@@ -300,7 +300,7 @@ async function irPara(page: Page, c: Cena, giro = 0, pitch = 0.3, espera = 900) 
   await page.waitForTimeout(espera);
 }
 
-const modo = (page: Page, m: 'hoje' | 'esboco') =>
+const modo = (page: Page, m: 'hoje' | 'esboco' | 'sem-afastar') =>
   page.evaluate((m) => window.__brumaluz!.esbocoCamera!.modo(m), m);
 
 async function foto(page: Page, nome: string) {
@@ -323,11 +323,16 @@ test('capturas: hoje e esboço nas quatro cenas', async ({ browser }) => {
     const { ctx, page } = await abrir(browser, tela, true);
     const cenas = await montarCenas(page);
     writeFileSync(`${PASTA}-cenas-${tela.nome}.json`, JSON.stringify(cenas, null, 1));
-    for (const c of cenas) {
+    const so = process.env.CAP_CENAS?.split(',');
+    for (const c of cenas.filter((q) => !so || so.includes(q.nome))) {
       await irPara(page, c, 0, 0.3, 2500);
       await assentar(page, 8);
       for (const pose of POSES)
-        for (const m of ['hoje', 'esboco'] as const) {
+        for (const m of (process.env.CAP_MODOS ?? 'hoje,esboco').split(',') as (
+          | 'hoje'
+          | 'esboco'
+          | 'sem-afastar'
+        )[]) {
           await modo(page, m);
           await irPara(page, c, pose.giro, pose.pitch, 1400);
           const info = await page.evaluate(() => window.__brumaluz!.esbocoCamera!.info());
@@ -637,7 +642,7 @@ test('mira: a criança simulada, hoje e esboço', async ({ browser }) => {
       await assentar(page, 8);
       // MODOS=hoje,esboco,esboco-perto (esboço com a distância confortável de 2,2 blocos)
       for (const m of (process.env.MODOS ?? 'hoje,esboco').split(',')) {
-        await modo(page, m === 'hoje' ? 'hoje' : 'esboco');
+        await modo(page, m === 'hoje' ? 'hoje' : m === 'sem-afastar' ? 'sem-afastar' : 'esboco');
         await page.evaluate(
           (d) => window.__brumaluz!.esbocoCamera!.conforto(d),
           m === 'esboco-perto' ? 2.2 : 3.2,
@@ -753,20 +758,23 @@ test('fps: hoje (sem o parâmetro) e esboço', async ({ browser }) => {
   test.skip(QUAL !== 'fps');
   const lento = Number(process.env.DESACELERAR_CPU ?? 0);
   for (const tela of TELAS.filter((t) => telas.includes(t.nome))) {
-    for (const esboco of [false, true]) {
+    for (const esboco of process.env.FPS_SO_ESBOCO ? [true] : [false, true]) {
       const { ctx, page } = await abrir(browser, tela, esboco);
       if (lento > 1 && tela.toque) {
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: lento });
       }
       const cenas = await montarCenas(page);
+      // FPS_MODO=sem-afastar: a sessão com o parâmetro mede esse modo no lugar do esboço
+      const fpsModo = process.env.FPS_MODO;
+      if (esboco && fpsModo === 'sem-afastar') await modo(page, 'sem-afastar');
       for (const c of cenas) {
         await irPara(page, c, Math.PI / 2, 0.3, 2500);
         await assentar(page, 8);
         const parado = await medir(page, false);
         const girando = await medir(page, true);
         console.log(
-          `FPS ${tela.nome} ${esboco ? 'esboco' : 'hoje'} ${c.nome} ${JSON.stringify({ parado, girando })}`,
+          `FPS ${tela.nome} ${esboco ? (process.env.FPS_MODO ?? 'esboco') : 'hoje'} ${c.nome} ${JSON.stringify({ parado, girando })}`,
         );
       }
       await ctx.close();

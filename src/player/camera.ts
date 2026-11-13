@@ -351,7 +351,11 @@ export interface ResultadoCamera {
  * Esboço 022 (`?esboco=camera`): em lugar fechado a câmera sobe um pouco e olha para baixo,
  * fica a uma distância confortável (atravessando paredes finas) e o recorte abre a vista.
  */
-export type ModoCamera = 'hoje' | 'esboco';
+/**
+ * 'sem-afastar': a câmera de hoje (mesma distância e mesmo desvio de parede), só com o recorte
+ * e a silhueta do boneco acesos quando ela chega perto por causa de um bloco.
+ */
+export type ModoCamera = 'hoje' | 'esboco' | 'sem-afastar';
 /** Lugar fechado: quanto inclina para baixo (rad) e quanto o pivô sobe (blocos), no máximo. */
 export const INCLINAR_FECHADO = 0.3;
 export const SUBIR_FECHADO = 0.45;
@@ -530,6 +534,12 @@ export function criarCameraOrbita(
       const livre = distanciaLivre(pivo, q.yaw, q.pitch, alvoDistancia, q.bloqueia);
       distancia = suavizarDistancia(distancia, livre, q.dt);
       const f = direcaoOlhar(q.yaw, q.pitch);
+      // sem afastar: o recorte acende quando a parede trouxe a câmera para perto
+      if (modo === 'sem-afastar') {
+        const perto = livre < alvoDistancia - 0.05;
+        forcaRecorte += ((perto ? 1 : 0) - forcaRecorte) * fracao(TAXA_RECORTE, q.dt);
+        if (forcaRecorte < 0.01) forcaRecorte = 0;
+      }
       ultimo = {
         posicao: {
           x: pivo.x - f.x * distancia,
@@ -542,7 +552,7 @@ export function criarCameraOrbita(
         desviando: livre < alvoDistancia - 0.4,
         pitchVisual: q.pitch,
         fechado: 0,
-        recorte: 0,
+        recorte: modo === 'sem-afastar' ? forcaRecorte : 0,
         atravessando: false,
       };
       return ultimo;

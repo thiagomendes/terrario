@@ -185,4 +185,22 @@ describe('recorte (esboço 022)', () => {
     // de lado do corpo (fora da silhueta) fica
     expect(cortado({ x: -0.8, y: 1.0, z: 1.2 }, r)).toBe(false);
   });
+
+  it('sem afastar: a distância é a de hoje e o recorte acende com a parede perto', () => {
+    const b = mundo(casinha());
+    const hoje = criarCameraOrbita();
+    const sem = criarCameraOrbita(undefined, undefined, 'sem-afastar');
+    const q = { dt: 1 / 60, olhos: { x: 1.5, y: 1.62, z: 1.5 }, yaw: 0, pitch: 0.3, bloqueia: b };
+    let rh = hoje.quadro(q);
+    let rs = sem.quadro(q);
+    for (let i = 0; i < 120; i++) {
+      rh = hoje.quadro(q);
+      rs = sem.quadro(q);
+    }
+    expect(rs.distancia).toBeCloseTo(rh.distancia, 6);
+    expect(rs.posicao).toEqual(rh.posicao);
+    expect(rs.pitchVisual).toBe(0.3);
+    expect(rs.recorte).toBeGreaterThan(0.9);
+    expect(sem.inclinacao()).toBe(0);
+  });
 });

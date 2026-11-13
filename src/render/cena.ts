@@ -685,7 +685,7 @@ export interface EstadoDepuracao {
   /** Esboço 022 (só com ?esboco=camera): liga e desliga a câmera de lugar apertado. */
   esbocoCamera?: {
     ativo: boolean;
-    modo: (m?: 'hoje' | 'esboco') => 'hoje' | 'esboco';
+    modo: (m?: 'hoje' | 'esboco' | 'sem-afastar') => 'hoje' | 'esboco' | 'sem-afastar';
     /** A distância confortável no lugar fechado (blocos). */
     conforto: (d: number) => void;
     info: () => {
@@ -2058,7 +2058,7 @@ export function criarCena(
   /** Esboço 022: o recorte aceso agora (null: desligado ou a câmera de hoje). */
   function recorteAtual(): Recorte | null {
     const e = estadoRecorte;
-    if (orbita.modo() !== 'esboco' || !(e.forca > 0)) return null;
+    if (orbita.modo() === 'hoje' || !(e.forca > 0)) return null;
     return {
       camera: { x: e.camera[0], y: e.camera[1], z: e.camera[2] },
       foco: { x: e.foco[0], y: e.foco[1], z: e.foco[2] },

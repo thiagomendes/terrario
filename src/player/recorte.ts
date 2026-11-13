@@ -90,10 +90,11 @@ export function quantoCorta(p: Vec3, r: Recorte, normalY = 0): number {
   const ay = r.foco.y - r.camera.y;
   const az = r.foco.z - r.camera.z;
   const L = Math.hypot(ax, ay, az);
-  if (!(L > MARGEM_RECORTE)) return 0;
   // o chão debaixo dos pés, visto de cima, fica
   if (normalY > 0.5 && p.y < r.piso && r.camera.y > p.y) return 0;
+  // a silhueta vale com a câmera colada (como no sombreador); o cone, só com espaço
   const corpo = quantoTapaCorpo(p, r);
+  if (!(L > MARGEM_RECORTE)) return corpo;
   const ux = ax / L;
   const uy = ay / L;
   const uz = az / L;
