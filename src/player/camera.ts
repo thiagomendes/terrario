@@ -352,10 +352,11 @@ export interface ResultadoCamera {
  * fica a uma distância confortável (atravessando paredes finas) e o recorte abre a vista.
  */
 /**
- * 'sem-afastar': a câmera de hoje (mesma distância e mesmo desvio de parede), só com o recorte
+ * 'esboco-ima': o esboço sem a inclinação automática do lugar fechado (a cena liga o ímã do
+ * toque para blocos). 'sem-afastar': a câmera de hoje (mesma distância e mesmo desvio de parede), só com o recorte
  * e a silhueta do boneco acesos quando ela chega perto por causa de um bloco.
  */
-export type ModoCamera = 'hoje' | 'esboco' | 'sem-afastar';
+export type ModoCamera = 'hoje' | 'esboco' | 'sem-afastar' | 'esboco-ima';
 /** Lugar fechado: quanto inclina para baixo (rad) e quanto o pivô sobe (blocos), no máximo. */
 export const INCLINAR_FECHADO = 0.3;
 export const SUBIR_FECHADO = 0.45;
@@ -394,6 +395,9 @@ export function criarCameraOrbita(
   let ultimo: ResultadoCamera | null = null;
   /** Quanto o pivô subiu por estar perto (blocos). */
   let subida = 0;
+  const ehEsboco = () => modo === 'esboco' || modo === 'esboco-ima';
+  /** Quanto o lugar fechado inclina (o modo do ímã não inclina sozinho). */
+  const inclinarFechado = () => (modo === 'esboco-ima' ? 0 : INCLINAR_FECHADO);
   function quadroEsboco(q: QuadroCamera, s: Vec3): ResultadoCamera {
     if (!q.segurar) fechado += (fechamento(s, q.bloqueia) - fechado) * fracao(TAXA_FECHADO, q.dt);
     // sobe um pouco no lugar fechado, se o teto deixar (o pivô nunca entra num bloco)
@@ -427,7 +431,7 @@ export function criarCameraOrbita(
           : 0;
       return { pivo, livre, alem, d: Math.max(livre, alem) };
     };
-    const base = q.pitch + INCLINAR_FECHADO * fechado;
+    const base = q.pitch + inclinarFechado() * fechado;
     // grua: sem lugar atrás (parede grossa colada nas costas), a câmera sobe por cima dela
     let querGrua = 0;
     if (q.segurar) querGrua = grua;
@@ -503,7 +507,7 @@ export function criarCameraOrbita(
         const av = o.y - seguido.y;
         if (Math.abs(av) > ATRASO_MAXIMO) seguido.y = o.y - Math.sign(av) * ATRASO_MAXIMO;
       }
-      if (modo === 'esboco') return quadroEsboco(q, seguido);
+      if (modo === 'esboco' || modo === 'esboco-ima') return quadroEsboco(q, seguido);
       // bem perto (pela distância do quadro anterior), o pivô sobe se o teto deixar
       const quer = subidaPerto(distancia, alturaPivo);
       const cabe = subidaLivre(
@@ -571,9 +575,9 @@ export function criarCameraOrbita(
       if (Number.isFinite(d) && d > 0) conforto = d;
     },
     /** Quanto o lugar fechado inclina o olhar para baixo agora (rad; 0 na câmera de hoje). */
-    inclinacao: (): number => (modo === 'esboco' ? INCLINAR_FECHADO * fechado + grua : 0),
+    inclinacao: (): number => (ehEsboco() ? inclinarFechado() * fechado + grua : 0),
     pitchVisual: (pitch: number): number =>
-      modo === 'esboco' ? limitarPitch(pitch + INCLINAR_FECHADO * fechado + grua) : pitch,
+      ehEsboco() ? limitarPitch(pitch + inclinarFechado() * fechado + grua) : pitch,
     /** Aproxima (negativo) ou afasta (positivo) em blocos. */
     aproximar(delta: number): number {
       alvoDistancia = limitarZoom(alvoDistancia + delta);

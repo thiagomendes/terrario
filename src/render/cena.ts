@@ -299,6 +299,7 @@ import {
   passoDaRoda,
   recentrar as recentrarCamera,
   type BloqueiaCamera,
+  type ModoCamera,
 } from '../player/camera';
 import { chave, chunksDesejados, planejar, respostaObsoleta } from './gerenciador';
 import { criarAnimador } from '../player/animacao';
@@ -685,7 +686,9 @@ export interface EstadoDepuracao {
   /** Esboço 022 (só com ?esboco=camera): liga e desliga a câmera de lugar apertado. */
   esbocoCamera?: {
     ativo: boolean;
-    modo: (m?: 'hoje' | 'esboco' | 'sem-afastar') => 'hoje' | 'esboco' | 'sem-afastar';
+    modo: (m?: ModoCamera) => ModoCamera;
+    /** Raio do ímã do toque para blocos (px CSS; só no modo 'esboco-ima'). */
+    ima: (px: number, ceu?: boolean) => void;
     /** A distância confortável no lugar fechado (blocos). */
     conforto: (d: number) => void;
     info: () => {
@@ -700,6 +703,8 @@ export interface EstadoDepuracao {
     prever: (
       x?: number,
       y?: number,
+      /** O raio cru do dedo, sem o ímã (o que a criança vê ali). */
+      cru?: boolean,
     ) => {
       fantasma: { x: number; y: number; z: number } | null;
       alvo: { x: number; y: number; z: number; normal: Vec3 } | null;
@@ -2095,8 +2100,82 @@ export function criarCena(
     };
   }
   function mirarToque(xCss: number, yCss: number): void {
-    raioToque = raioNaTela(xCss, yCss);
+    raioToque = raioDoToque(xCss, yCss);
     alvoMemoQuadro = -1;
+  }
+
+  /**
+   * Esboço 022, ímã do toque para blocos (só no modo 'esboco-ima'): o dedo que cai perto de um
+   * bloco pega o mais provável num raio pequeno da tela. Primeiro os fantasmas da obra (o ímã de
+   * meio bloco que eles já têm); senão, entre as faces que o raio acha em volta do dedo (no
+   * alcance), a de centro mais perto do dedo, mesmo que o raio cru tenha batido na vizinha.
+   * Devolve o raio pelo ponto escolhido: o resto da mira segue igual.
+   */
+  let raioIma = 28;
+  /** O dedo no céu (o raio cru não bate em nada) também puxa o bloco perto? */
+  let imaNoCeu = true;
+  const olhosAgora = (): Vec3 => ({
+    x: camera.position.x,
+    y: camera.position.y,
+    z: camera.position.z,
+  });
+  function raioDoToque(x: number, y: number): { origem: Vec3; direcao: Vec3 } {
+    const cru = raioNaTela(x, y);
+    if (orbita.modo() !== 'esboco-ima' || !(raioIma > 0)) return cru;
+    const antes = raioToque;
+    const memo = alvoMemoQuadro;
+    try {
+      const ghost = podeEncherObra();
+      raioToque = cru;
+      if (ghost && fantasmaNaMira()) return cru;
+      if (
+        !imaNoCeu &&
+        !(ghost && fantasmaNaMira()) &&
+        !alvoNoRaio(cru, true) &&
+        !mirarVisto(cru, olhosAgora(), ALCANCE_VER_LONGE)
+      )
+        return cru;
+      const pontos: [number, number][] = [[x, y]];
+      for (const k of [0.5, 1])
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          pontos.push([x + Math.cos(a) * raioIma * k, y + Math.sin(a) * raioIma * k]);
+        }
+      let melhor: { d: number; ponto: [number, number]; fantasma: boolean } | null = null;
+      for (const p of pontos) {
+        const r = raioNaTela(p[0], p[1]);
+        raioToque = r;
+        let centro: Vec3 | null = null;
+        let fantasma = false;
+        const f = ghost ? fantasmaNaMira() : null;
+        if (f) {
+          centro = { x: f.x + 0.5, y: f.y + 0.5, z: f.z + 0.5 };
+          fantasma = true;
+        } else {
+          const a = alvoNoRaio(r, true);
+          if (a)
+            centro = {
+              x: a.x + 0.5 + a.normal.x * 0.5,
+              y: a.y + 0.5 + a.normal.y * 0.5,
+              z: a.z + 0.5 + a.normal.z * 0.5,
+            };
+        }
+        if (!centro) continue;
+        const t = estado.telaDoPonto?.(centro.x, centro.y, centro.z);
+        const d = t ? Math.hypot(t.x - x, t.y - y) : Math.hypot(p[0] - x, p[1] - y);
+        // fantasma da obra antes de bloco; entre iguais, o centro mais perto do dedo
+        if (
+          !melhor ||
+          (fantasma && !melhor.fantasma) ||
+          (fantasma === melhor.fantasma && d < melhor.d)
+        )
+          melhor = { d, ponto: p, fantasma };
+      }
+      return melhor ? raioNaTela(melhor.ponto[0], melhor.ponto[1]) : cru;
+    } finally {
+      raioToque = antes;
+      alvoMemoQuadro = memo;
+    }
   }
   /**
    * O último bloco em que o dedo agiu e até quando o corpo vira para ele (a animação do
@@ -2561,6 +2640,10 @@ export function criarCena(
       return orbita.modo();
     },
     conforto: (d) => orbita.definirConforto(d),
+    ima: (px, ceu = true) => {
+      raioIma = px;
+      imaNoCeu = ceu;
+    },
     info: () => {
       const u = orbita.ultimo();
       return {
@@ -2572,9 +2655,10 @@ export function criarCena(
         opacidade: personagem.opacidade(),
       };
     },
-    prever: (x, y) => {
+    prever: (x, y, cru) => {
       const antes = raioToque;
-      raioToque = x === undefined || y === undefined ? null : raioNaTela(x, y);
+      raioToque =
+        x === undefined || y === undefined ? null : cru ? raioNaTela(x, y) : raioDoToque(x, y);
       alvoMemoQuadro = -1;
       const f = podeEncherObra() ? fantasmaNaMira() : null;
       const a = calcularAlvo();

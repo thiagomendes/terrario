@@ -300,7 +300,7 @@ async function irPara(page: Page, c: Cena, giro = 0, pitch = 0.3, espera = 900) 
   await page.waitForTimeout(espera);
 }
 
-const modo = (page: Page, m: 'hoje' | 'esboco' | 'sem-afastar') =>
+const modo = (page: Page, m: 'hoje' | 'esboco' | 'sem-afastar' | 'esboco-ima') =>
   page.evaluate((m) => window.__brumaluz!.esbocoCamera!.modo(m), m);
 
 async function foto(page: Page, nome: string) {
@@ -332,6 +332,7 @@ test('capturas: hoje e esboço nas quatro cenas', async ({ browser }) => {
           | 'hoje'
           | 'esboco'
           | 'sem-afastar'
+          | 'esboco-ima'
         )[]) {
           await modo(page, m);
           await irPara(page, c, pose.giro, pose.pitch, 1400);
@@ -454,7 +455,8 @@ async function pontosVistos(page: Page, a: Alvo) {
             const dw = Math.hypot(w[0] - cam[0], w[1] - cam[1], w[2] - cam[2]);
             if (dw > dBoneco) continue;
           }
-          const r = ec.prever(s.x, s.y);
+          // o que a criança vê ali: o raio cru (sem o ímã)
+          const r = ec.prever(s.x, s.y, true);
           if (!acerta(r, a)) continue;
           pontos.push({ sx: s.x, sy: s.y, w });
         }
@@ -642,7 +644,23 @@ test('mira: a criança simulada, hoje e esboço', async ({ browser }) => {
       await assentar(page, 8);
       // MODOS=hoje,esboco,esboco-perto (esboço com a distância confortável de 2,2 blocos)
       for (const m of (process.env.MODOS ?? 'hoje,esboco').split(',')) {
-        await modo(page, m === 'hoje' ? 'hoje' : m === 'sem-afastar' ? 'sem-afastar' : 'esboco');
+        // esboco-ima-28: o modo do ímã com raio de 28 px
+        const ima = /^esboco-ima-(\d+)(-sc)?$/.exec(m);
+        await modo(
+          page,
+          m === 'hoje'
+            ? 'hoje'
+            : m === 'sem-afastar'
+              ? 'sem-afastar'
+              : ima
+                ? 'esboco-ima'
+                : 'esboco',
+        );
+        if (ima)
+          await page.evaluate(([r, c]) => window.__brumaluz!.esbocoCamera!.ima(r, c), [
+            Number(ima[1]),
+            !ima[2],
+          ] as const);
         await page.evaluate(
           (d) => window.__brumaluz!.esbocoCamera!.conforto(d),
           m === 'esboco-perto' ? 2.2 : 3.2,
@@ -767,7 +785,8 @@ test('fps: hoje (sem o parâmetro) e esboço', async ({ browser }) => {
       const cenas = await montarCenas(page);
       // FPS_MODO=sem-afastar: a sessão com o parâmetro mede esse modo no lugar do esboço
       const fpsModo = process.env.FPS_MODO;
-      if (esboco && fpsModo === 'sem-afastar') await modo(page, 'sem-afastar');
+      if (esboco && (fpsModo === 'sem-afastar' || fpsModo === 'esboco-ima'))
+        await modo(page, fpsModo);
       for (const c of cenas) {
         await irPara(page, c, Math.PI / 2, 0.3, 2500);
         await assentar(page, 8);
@@ -780,4 +799,158 @@ test('fps: hoje (sem o parâmetro) e esboço', async ({ browser }) => {
       await ctx.close();
     }
   }
+});
+
+// ------------------------------------------------------------------------- ímã: falsos e vídeo
+
+/**
+ * Falsos positivos do ímã: toques no céu logo acima de um pilar e no chão em volta dele. O
+ * céu não devia pegar nada; o chão devia pegar o chão (não o pilar).
+ */
+test('ímã: toques no céu e no chão perto de um bloco', async ({ browser }) => {
+  test.skip(QUAL !== 'falsos');
+  const tela = TELAS.find((t) => t.nome === 'celular')!;
+  const { ctx, page } = await abrir(browser, tela, true);
+  await montarCenas(page);
+  const pilar = await page.evaluate(
+    (B) => {
+      const e = window.__brumaluz!;
+      const p = e.cidade!()!;
+      const X = Math.floor(p.nascimento.x) + 90;
+      const Z = Math.floor(p.nascimento.z);
+      const Y = 114;
+      for (let x = X - 7; x <= X + 7; x++)
+        for (let z = Z - 7; z <= Z + 7; z++) {
+          e.definirBloco!(x, Y - 1, z, B.pedra);
+          for (let y = Y; y <= Y + 6; y++) e.definirBloco!(x, y, z, 0);
+        }
+      e.definirBloco!(X, Y, Z, B.tabuas);
+      e.definirBloco!(X, Y + 1, Z, B.tabuas);
+      return { X, Y, Z };
+    },
+    { pedra: Bloco.PEDREGULHO, tabuas: Bloco.TABUAS },
+  );
+  const linhas: string[] = [];
+  const contas: Record<string, { ceu: number; ceuN: number; chao: number; chaoN: number }> = {};
+  const modos = (process.env.MODOS ?? 'hoje,esboco-ima-20,esboco-ima-28,esboco-ima-40').split(',');
+  for (const m of modos) {
+    const ima = /^esboco-ima-(\d+)(-sc)?$/.exec(m);
+    await modo(page, m === 'hoje' ? 'hoje' : 'esboco-ima');
+    if (ima)
+      await page.evaluate(([r, c]) => window.__brumaluz!.esbocoCamera!.ima(r, c), [
+        Number(ima[1]),
+        !ima[2],
+      ] as const);
+    const c = (contas[m] = { ceu: 0, ceuN: 0, chao: 0, chaoN: 0 });
+    for (const giro of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      // a criança a 2,5 blocos do pilar, olhando para ele, um pouco para baixo
+      const pes = {
+        x: pilar.X + 0.5 - Math.sin(giro) * 2.5,
+        y: pilar.Y,
+        z: pilar.Z + 0.5 - Math.cos(giro) * 2.5,
+      };
+      await irPara(page, { nome: 'pilar', pes, yaw: giro, alvos: [] }, 0, 0.15, 1300);
+      const r = await page.evaluate(
+        ({ P }) => {
+          const e = window.__brumaluz!;
+          const ec = e.esbocoCamera!;
+          const o: { ceu: boolean[]; chao: boolean[] } = { ceu: [], chao: [] };
+          // céu: acima do topo do pilar, de 8 em 8 px a partir da beirada
+          const topo = e.telaDoPonto!(P.X + 0.5, P.Y + 2, P.Z + 0.5);
+          if (topo) {
+            let y = topo.y;
+            while (y > 0 && ec.prever(topo.x, y, true).alvo) y -= 2;
+            for (const d of [6, 12, 20, 30]) {
+              const cru = ec.prever(topo.x, y - d, true);
+              if (cru.alvo) continue;
+              o.ceu.push(!!ec.prever(topo.x, y - d).alvo);
+            }
+          }
+          // chão: o centro das faces de cima das 8 células em volta do pilar
+          for (const [dx, dz] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+            [1, 1],
+            [-1, 1],
+            [1, -1],
+            [-1, -1],
+          ]) {
+            const s = e.telaDoPonto!(P.X + dx + 0.5, P.Y, P.Z + dz + 0.5);
+            if (!s) continue;
+            const cru = ec.prever(s.x, s.y, true).alvo;
+            if (!cru || cru.y !== P.Y - 1) continue;
+            const a = ec.prever(s.x, s.y).alvo;
+            o.chao.push(!!a && a.x === P.X && a.z === P.Z && a.y >= P.Y);
+          }
+          return o;
+        },
+        { P: pilar },
+      );
+      c.ceu += r.ceu.filter(Boolean).length;
+      c.ceuN += r.ceu.length;
+      c.chao += r.chao.filter(Boolean).length;
+      c.chaoN += r.chao.length;
+    }
+    linhas.push(`FALSOS ${m} ceu ${c.ceu}/${c.ceuN} chao-pegou-o-pilar ${c.chao}/${c.chaoN}`);
+    console.log(linhas[linhas.length - 1]);
+  }
+  mkdirSync(PASTA, { recursive: true });
+  writeFileSync(`${PASTA}/falsos.json`, JSON.stringify(contas));
+  await ctx.close();
+});
+
+/** Vídeo do ímã na obra (celular): toques de verdade com o erro do dedo, hoje e esboco-ima. */
+test('ímã: vídeo na obra', async ({ browser }) => {
+  test.skip(QUAL !== 'video-ima');
+  const tela = TELAS.find((t) => t.nome === 'celular')!;
+  const { ctx, page } = await abrir(browser, tela, true);
+  const cenas = await montarCenas(page);
+  const c = cenas.find((q) => q.nome === 'obra')!;
+  await irPara(page, c, 0, 0.3, 2500);
+  // a colher do pedreiro (enche qualquer fantasma)
+  await page
+    .waitForFunction(() => (window.__brumaluz!.colherRecebida ?? 0) > 0, undefined, {
+      timeout: 25_000,
+    })
+    .catch(() => undefined);
+  await page.evaluate(() => {
+    const e = window.__brumaluz!;
+    const i = e.inventario as unknown as { obter(i: number): { item: string } | null };
+    for (let k = 0; k < 9; k++) if (i.obter(k)?.item === 'colher_pedreiro') e.selecionarSlot!(k);
+  });
+  mkdirSync(`${PASTA}/videos`, { recursive: true });
+  for (const m of ['hoje', 'esboco-ima'] as const) {
+    await modo(page, m);
+    await page.evaluate(() => window.__brumaluz!.esbocoCamera!.ima(28));
+    await irPara(page, c, Math.PI * 0.75, 0.45, 1800);
+    const r = sorteio(77);
+    await comecarGravacao(page, 30);
+    await page.waitForTimeout(600);
+    let feitos = 0;
+    for (const a of c.alvos) {
+      const s = await page.evaluate(
+        (a) => window.__brumaluz!.telaDoPonto!(a.x + 0.5, a.y + 0.5, a.z + 0.5),
+        a,
+      );
+      const dx = r.normal() * SIGMA_DEDO;
+      const dy = r.normal() * SIGMA_DEDO;
+      if (!s) continue;
+      const antes = await page.evaluate(() => window.__brumaluz!.obraColocados ?? 0);
+      await page.touchscreen.tap(s.x + dx, s.y + dy);
+      await page.waitForTimeout(900);
+      if ((await page.evaluate(() => window.__brumaluz!.obraColocados ?? 0)) > antes) feitos++;
+    }
+    await page.waitForTimeout(600);
+    await pararGravacao(page, `${PASTA}/videos/celular-obra-${m}.webm`);
+    console.log(`VIDEO-IMA ${m} encheu ${feitos}/${c.alvos.length}`);
+    // desfaz: os fantasmas voltam para o outro modo
+    await page.evaluate((as) => {
+      const e = window.__brumaluz!;
+      for (const a of as) e.definirBloco!(a.x, a.y, a.z, 0);
+    }, c.alvos);
+    await page.waitForTimeout(1500);
+  }
+  await ctx.close();
 });
