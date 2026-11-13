@@ -10,6 +10,8 @@
  * tests/player/camera.test.ts); a cena só lê o resultado.
  */
 
+import { distanciaAtravessando, fechamento } from './recorte';
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -220,6 +222,22 @@ export function distanciaLivre(
   bloqueia: BloqueiaCamera,
 ): number {
   const f = direcaoOlhar(yaw, pitch);
+  const passos = Math.ceil((desejada - INICIO_COLISAO) / PASSO_COLISAO);
+  for (let i = 0; i <= passos; i++) {
+    const d = Math.min(desejada, INICIO_COLISAO + i * PASSO_COLISAO);
+    const c = { x: pivo.x - f.x * d, y: pivo.y - f.y * d, z: pivo.z - f.z * d };
+    if (bolinhaBate(c, yaw, pitch, bloqueia)) return Math.max(DISTANCIA_MINIMA, d - FOLGA_COLISAO);
+  }
+  return desejada;
+}
+
+/** A bolinha da câmera em `c` toca um bloco (centro, lados, cima e baixo)? */
+export function bolinhaBate(
+  c: Vec3,
+  yaw: number,
+  pitch: number,
+  bloqueia: BloqueiaCamera,
+): boolean {
   const rx = Math.cos(yaw);
   const rz = -Math.sin(yaw);
   // "cima" da câmera: perpendicular à frente, no plano vertical
@@ -227,24 +245,14 @@ export function distanciaLivre(
   const uy = Math.cos(pitch);
   const uz = Math.cos(yaw) * Math.sin(pitch);
   const r = RAIO_CAMERA;
-  const bate = (d: number): boolean => {
-    const cx = pivo.x - f.x * d;
-    const cy = pivo.y - f.y * d;
-    const cz = pivo.z - f.z * d;
-    return (
-      bloqueia(Math.floor(cx), Math.floor(cy), Math.floor(cz)) ||
-      bloqueia(Math.floor(cx + rx * r), Math.floor(cy), Math.floor(cz + rz * r)) ||
-      bloqueia(Math.floor(cx - rx * r), Math.floor(cy), Math.floor(cz - rz * r)) ||
-      bloqueia(Math.floor(cx + ux * r), Math.floor(cy + uy * r), Math.floor(cz + uz * r)) ||
-      bloqueia(Math.floor(cx - ux * r), Math.floor(cy - uy * r), Math.floor(cz - uz * r))
-    );
-  };
-  const passos = Math.ceil((desejada - INICIO_COLISAO) / PASSO_COLISAO);
-  for (let i = 0; i <= passos; i++) {
-    const d = Math.min(desejada, INICIO_COLISAO + i * PASSO_COLISAO);
-    if (bate(d)) return Math.max(DISTANCIA_MINIMA, d - FOLGA_COLISAO);
-  }
-  return desejada;
+  const { x: cx, y: cy, z: cz } = c;
+  return (
+    bloqueia(Math.floor(cx), Math.floor(cy), Math.floor(cz)) ||
+    bloqueia(Math.floor(cx + rx * r), Math.floor(cy), Math.floor(cz + rz * r)) ||
+    bloqueia(Math.floor(cx - rx * r), Math.floor(cy), Math.floor(cz - rz * r)) ||
+    bloqueia(Math.floor(cx + ux * r), Math.floor(cy + uy * r), Math.floor(cz + uz * r)) ||
+    bloqueia(Math.floor(cx - ux * r), Math.floor(cy - uy * r), Math.floor(cz - uz * r))
+  );
 }
 
 /** Perto da parede chega na hora; longe dela volta devagar (sem tranco). */
@@ -324,10 +332,41 @@ export interface ResultadoCamera {
   opacidade: number;
   /** Chegou perto por causa de uma parede (diagnóstico e testes). */
   desviando: boolean;
+  /** Pitch do desenho e da mira (o da criança mais a inclinação do lugar fechado). */
+  pitchVisual: number;
+  /** Esboço 022: quanto o lugar é fechado (0..1), o recorte (0..1) e se atravessa parede. */
+  fechado: number;
+  recorte: number;
+  atravessando: boolean;
 }
 
+/**
+ * Esboço 022 (`?esboco=camera`): em lugar fechado a câmera sobe um pouco e olha para baixo,
+ * fica a uma distância confortável (atravessando paredes finas) e o recorte abre a vista.
+ */
+export type ModoCamera = 'hoje' | 'esboco';
+/** Lugar fechado: quanto inclina para baixo (rad) e quanto o pivô sobe (blocos), no máximo. */
+export const INCLINAR_FECHADO = 0.3;
+export const SUBIR_FECHADO = 0.45;
+/** Distância confortável dentro de casa (blocos; o zoom manda se for menor). */
+export const DISTANCIA_CONFORTO = 3.2;
+const TAXA_FECHADO = 2.5;
+const TAXA_RECORTE = 6;
+const TAXA_ATRAVESSAR = 5;
+/** Lugar fechado: o boneco fica meio transparente até isto (nunca esconde a mira). */
+export const OPACIDADE_FECHADO = 0.6;
+
 /** O estado da câmera que segue o boneco: ponto seguido, distância atual e zoom. */
-export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) {
+export function criarCameraOrbita(
+  zoom = ZOOM_PADRAO,
+  alturaPivo = ALTURA_PIVO,
+  modoInicial: ModoCamera = 'hoje',
+) {
+  let modo = modoInicial;
+  /** Esboço: fechamento suave, inclinação e subida dele, força do recorte. */
+  let fechado = 0;
+  let extra = 0;
+  let forcaRecorte = 0;
   let seguido: Vec3 | null = null;
   /** Os olhos no quadro anterior (para reconhecer teleporte). */
   let anterior: Vec3 | null = null;
@@ -336,6 +375,59 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
   let ultimo: ResultadoCamera | null = null;
   /** Quanto o pivô subiu por estar perto (blocos). */
   let subida = 0;
+  function quadroEsboco(q: QuadroCamera, s: Vec3): ResultadoCamera {
+    fechado += (fechamento(s, q.bloqueia) - fechado) * fracao(TAXA_FECHADO, q.dt);
+    const pitch = limitarPitch(q.pitch + INCLINAR_FECHADO * fechado);
+    const f = direcaoOlhar(q.yaw, pitch);
+    // sobe um pouco no lugar fechado, se o teto deixar (o pivô nunca entra num bloco)
+    const quer = SUBIR_FECHADO * fechado;
+    const cabe = subidaLivre({ x: s.x, y: s.y + alturaPivo, z: s.z }, quer, q.bloqueia);
+    extra = Math.min(cabe, extra + (Math.min(quer, cabe) - extra) * fracao(TAXA_SUBIR_PERTO, q.dt));
+    subida = 0;
+    const pivo = pivoCamera(s, q.yaw, pitch, q.bloqueia, LADO_OMBRO, alturaPivo + extra);
+    const desejada =
+      alvoDistancia + (Math.min(alvoDistancia, DISTANCIA_CONFORTO) - alvoDistancia) * fechado;
+    const livre = distanciaLivre(pivo, q.yaw, pitch, desejada, q.bloqueia);
+    const alem =
+      livre < desejada - 0.05
+        ? distanciaAtravessando(
+            pivo,
+            f,
+            desejada,
+            (c) => !bolinhaBate(c, q.yaw, pitch, q.bloqueia),
+            q.bloqueia,
+          )
+        : 0;
+    const atravessando = alem > livre;
+    const alvo = atravessando ? alem : livre;
+    if (!Number.isFinite(distancia)) distancia = alvo;
+    else if (atravessando || distancia > livre + 0.05)
+      // atravessando (ou saindo de lá): suave nos dois sentidos, o recorte abre a vista
+      distancia +=
+        (alvo - distancia) * fracao(alvo < distancia ? TAXA_ATRAVESSAR * 2 : TAXA_ATRAVESSAR, q.dt);
+    else distancia = suavizarDistancia(distancia, alvo, q.dt);
+    // recorte aceso quando há bloco entre a câmera e o pivô
+    const tapa = distanciaLivre(pivo, q.yaw, pitch, distancia, q.bloqueia) < distancia - 0.05;
+    forcaRecorte += ((tapa ? 1 : 0) - forcaRecorte) * fracao(TAXA_RECORTE, q.dt);
+    if (forcaRecorte < 0.01) forcaRecorte = 0;
+    const opFechado = 1 - (1 - OPACIDADE_FECHADO) * Math.min(1, fechado / 0.8);
+    ultimo = {
+      posicao: {
+        x: pivo.x - f.x * distancia,
+        y: pivo.y - f.y * distancia,
+        z: pivo.z - f.z * distancia,
+      },
+      pivo,
+      distancia,
+      opacidade: Math.min(opacidadeBoneco(distancia), opacidadePitch(pitch), opFechado),
+      desviando: livre < alvoDistancia - 0.4,
+      pitchVisual: pitch,
+      fechado,
+      recorte: forcaRecorte,
+      atravessando,
+    };
+    return ultimo;
+  }
   return {
     quadro(q: QuadroCamera): ResultadoCamera {
       const o = q.olhos;
@@ -363,6 +455,7 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
         const av = o.y - seguido.y;
         if (Math.abs(av) > ATRASO_MAXIMO) seguido.y = o.y - Math.sign(av) * ATRASO_MAXIMO;
       }
+      if (modo === 'esboco') return quadroEsboco(q, seguido);
       // bem perto (pela distância do quadro anterior), o pivô sobe se o teto deixar
       const quer = subidaPerto(distancia, alturaPivo);
       const cabe = subidaLivre(
@@ -403,9 +496,24 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
         distancia,
         opacidade: Math.min(opacidadeBoneco(distancia), opacidadePitch(q.pitch)),
         desviando: livre < alvoDistancia - 0.4,
+        pitchVisual: q.pitch,
+        fechado: 0,
+        recorte: 0,
+        atravessando: false,
       };
       return ultimo;
     },
+    modo: () => modo,
+    definirModo(m: ModoCamera): void {
+      if (m === modo) return;
+      modo = m;
+      fechado = extra = forcaRecorte = 0;
+      subida = 0;
+      distancia = Number.NaN;
+    },
+    /** Pitch do desenho e da mira para o pitch da criança (com a inclinação do lugar). */
+    pitchVisual: (pitch: number): number =>
+      modo === 'esboco' ? limitarPitch(pitch + INCLINAR_FECHADO * fechado) : pitch,
     /** Aproxima (negativo) ou afasta (positivo) em blocos. */
     aproximar(delta: number): number {
       alvoDistancia = limitarZoom(alvoDistancia + delta);
@@ -420,7 +528,7 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
      * Altura do pivô acima dos olhos (negativa no toque), com a subida de quando a câmera
      * está bem perto: a mira usa a mesma.
      */
-    alturaPivo: () => alturaPivo + subida,
+    alturaPivo: () => alturaPivo + subida + extra,
     /** Ponto seguido (olhos com atraso); null antes do primeiro quadro. */
     seguido: (): Vec3 | null => (seguido ? { ...seguido } : null),
     ultimo: () => ultimo,
