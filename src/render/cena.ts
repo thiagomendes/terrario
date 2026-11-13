@@ -686,6 +686,8 @@ export interface EstadoDepuracao {
   esbocoCamera?: {
     ativo: boolean;
     modo: (m?: 'hoje' | 'esboco') => 'hoje' | 'esboco';
+    /** A distância confortável no lugar fechado (blocos). */
+    conforto: (d: number) => void;
     info: () => {
       fechado: number;
       recorte: number;
@@ -2558,6 +2560,7 @@ export function criarCena(
       }
       return orbita.modo();
     },
+    conforto: (d) => orbita.definirConforto(d),
     info: () => {
       const u = orbita.ultimo();
       return {
@@ -2644,6 +2647,8 @@ export function criarCena(
     },
     { passive: false },
   );
+  /** Esboço 022: segundos depois de mexer na câmera em que a inclinação do lugar não muda. */
+  const SEGURAR_INCLINACAO = 0.6;
   function atualizarCameraVisao(dt: number): void {
     const agora = performance.now();
     cameraVisao.rotation.copyFrom(camera.rotation);
@@ -2681,6 +2686,8 @@ export function criarCena(
       pitch: camera.rotation.x,
       bloqueia: bloqueiaCamera,
       folhas: folhasCamera,
+      // esboço 022: mirando (mexeu agora há pouco ou arrastando), a inclinação fica parada
+      segurar: arrastandoCamera || agora / 1000 - controle.mexeuEm < SEGURAR_INCLINACAO,
     });
     cameraVisao.position.set(r.posicao.x, r.posicao.y, r.posicao.z);
     cameraVisao.rotation.x = r.pitchVisual;
