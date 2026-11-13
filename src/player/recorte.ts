@@ -16,7 +16,7 @@
 import type { BloqueiaCamera, Vec3 } from './camera';
 
 /** Boca do cone na altura do ponto olhado (blocos de raio). */
-export const RAIO_RECORTE = 1.35;
+export const RAIO_RECORTE = 1.6;
 /** Raio mínimo perto da câmera (ela nunca fica dentro de um bloco desenhado). */
 export const RAIO_RECORTE_MINIMO = 0.3;
 /** O recorte acaba esta distância antes do ponto olhado (o que encosta no boneco fica). */
@@ -33,6 +33,51 @@ export interface Recorte {
   piso: number;
   /** 0 desligado, 1 inteiro (abre e fecha suave). */
   forca: number;
+  /**
+   * O corpo do boneco (dos pés à cabeça): o que fica na frente dele, visto da câmera, também
+   * some (a criança sempre se vê, mesmo com a parede colada nela).
+   */
+  corpo?: { pes: Vec3; cabeca: Vec3 };
+}
+
+/** Raio do corpo para o recorte da silhueta e a folga antes dele (blocos). */
+export const RAIO_CORPO = 0.42;
+export const FOLGA_CORPO = 0.35;
+
+/** Quanto o ponto tapa o corpo do boneco visto da câmera (0..1, pontilhado na beirada). */
+export function quantoTapaCorpo(p: Vec3, r: Recorte): number {
+  const c = r.corpo;
+  if (!c) return 0;
+  const C = r.camera;
+  let vx = p.x - C.x;
+  let vy = p.y - C.y;
+  let vz = p.z - C.z;
+  const dp = Math.hypot(vx, vy, vz);
+  if (!(dp > 1e-6)) return 0;
+  vx /= dp;
+  vy /= dp;
+  vz /= dp;
+  // o ponto do segmento do corpo mais perto do raio câmera → ponto
+  const ex = c.cabeca.x - c.pes.x;
+  const ey = c.cabeca.y - c.pes.y;
+  const ez = c.cabeca.z - c.pes.z;
+  const wx = C.x - c.pes.x;
+  const wy = C.y - c.pes.y;
+  const wz = C.z - c.pes.z;
+  const b = vx * ex + vy * ey + vz * ez;
+  const cc = ex * ex + ey * ey + ez * ez;
+  const d = vx * wx + vy * wy + vz * wz;
+  const e = ex * wx + ey * wy + ez * wz;
+  const den = cc - b * b;
+  let u = den > 1e-9 ? (e - b * d) / den : 0;
+  u = Math.min(1, Math.max(0, u));
+  const qx = c.pes.x + ex * u;
+  const qy = c.pes.y + ey * u;
+  const qz = c.pes.z + ez * u;
+  const s = (qx - C.x) * vx + (qy - C.y) * vy + (qz - C.z) * vz;
+  if (!(dp < s - FOLGA_CORPO)) return 0;
+  const dist = Math.hypot(C.x + vx * s - qx, C.y + vy * s - qy, C.z + vz * s - qz);
+  return Math.min(1, Math.max(0, (RAIO_CORPO * r.forca - dist) / BORDA_RECORTE + 0.5));
 }
 
 /**
@@ -46,6 +91,9 @@ export function quantoCorta(p: Vec3, r: Recorte, normalY = 0): number {
   const az = r.foco.z - r.camera.z;
   const L = Math.hypot(ax, ay, az);
   if (!(L > MARGEM_RECORTE)) return 0;
+  // o chão debaixo dos pés, visto de cima, fica
+  if (normalY > 0.5 && p.y < r.piso && r.camera.y > p.y) return 0;
+  const corpo = quantoTapaCorpo(p, r);
   const ux = ax / L;
   const uy = ay / L;
   const uz = az / L;
@@ -54,9 +102,7 @@ export function quantoCorta(p: Vec3, r: Recorte, normalY = 0): number {
   const dz = p.z - r.camera.z;
   const t = dx * ux + dy * uy + dz * uz;
   const fim = L - MARGEM_RECORTE;
-  if (t <= 0 || t >= fim) return 0;
-  // o chão debaixo dos pés, visto de cima, fica
-  if (normalY > 0.5 && p.y < r.piso && r.camera.y > p.y) return 0;
+  if (t <= 0 || t >= fim) return corpo;
   const rx = dx - ux * t;
   const ry = dy - uy * t;
   const rz = dz - uz * t;
@@ -64,7 +110,7 @@ export function quantoCorta(p: Vec3, r: Recorte, normalY = 0): number {
   const raio = Math.max(RAIO_RECORTE_MINIMO, (RAIO_RECORTE * t) / L) * r.forca;
   const lado = Math.min(1, Math.max(0, (raio - dist) / BORDA_RECORTE + 0.5));
   const fundo = Math.min(1, Math.max(0, (fim - t) / 0.25));
-  return lado * fundo;
+  return Math.max(corpo, lado * fundo);
 }
 
 export const cortado = (p: Vec3, r: Recorte | null, normalY = 0): boolean =>
@@ -156,11 +202,13 @@ export function fechamento(olhos: Vec3, bloqueia: BloqueiaCamera): number {
 
 /** A câmera atravessa no máximo isto de parede (blocos ao longo do raio). */
 export const PAREDE_MAXIMA = 2.6;
+/** Folhas valem só isto de parede (a copa inteira se atravessa; o recorte abre a vista). */
+export const PESO_FOLHAS = 0.25;
 
 /**
  * Até onde a câmera pode recuar atravessando paredes finas: a maior distância (até a pedida)
- * com a bolinha da câmera livre depois de ter passado por bloco, sem passar de PAREDE_MAXIMA
- * de bloco no caminho. 0 se não houver (fica a distância de sempre).
+ * com a câmera numa célula livre depois de ter passado por bloco, sem passar de PAREDE_MAXIMA
+ * de bloco no caminho (folhas pesam PESO_FOLHAS). 0 se não houver (fica a distância de sempre).
  */
 export function distanciaAtravessando(
   pivo: Vec3,
@@ -168,14 +216,21 @@ export function distanciaAtravessando(
   desejada: number,
   livre: (p: Vec3) => boolean,
   bloqueia: BloqueiaCamera,
+  folhas?: BloqueiaCamera,
 ): number {
   let parede = 0;
   let melhor = 0;
   for (let d = 0.3; d <= desejada + 1e-9; d += 0.1) {
     const p = { x: pivo.x - frente.x * d, y: pivo.y - frente.y * d, z: pivo.z - frente.z * d };
-    if (bloqueia(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) {
-      parede += 0.1;
+    const cx = Math.floor(p.x);
+    const cy = Math.floor(p.y);
+    const cz = Math.floor(p.z);
+    if (bloqueia(cx, cy, cz)) {
+      const folha = !!folhas && folhas(cx, cy, cz);
+      parede += folha ? 0.1 * PESO_FOLHAS : 0.1;
       if (parede > PAREDE_MAXIMA) break;
+      // dentro da copa a câmera pode ficar (vê por entre as folhas, o recorte abre a vista)
+      if (folha && livre(p)) melhor = d;
       continue;
     }
     if (parede > 0 && livre(p)) melhor = d;

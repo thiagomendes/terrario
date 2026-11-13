@@ -147,4 +147,42 @@ describe('recorte (esboço 022)', () => {
     esboco.definirModo('hoje');
     expect(esboco.pitchVisual(0.3)).toBe(0.3);
   });
+
+  it('grua: parede grossa e baixa nas costas, a câmera sobe por cima dela', () => {
+    // muro de 3 de altura e 6 de grossura logo atrás (z de -6 a -1), chão em y = -1
+    const c: [number, number, number][] = [];
+    for (let x = -4; x <= 4; x++)
+      for (let z = -6; z <= -1; z++) for (let y = -1; y <= 2; y++) c.push([x, y, z]);
+    for (let x = -4; x <= 4; x++) for (let z = 0; z <= 6; z++) c.push([x, -1, z]);
+    const b = mundo(c);
+    const hoje = criarCameraOrbita();
+    const esboco = criarCameraOrbita(undefined, undefined, 'esboco');
+    const q = { dt: 1 / 60, olhos: { x: 0.5, y: 1.62, z: 0.5 }, yaw: 0, pitch: 0.1, bloqueia: b };
+    let rh = hoje.quadro(q);
+    let re = esboco.quadro(q);
+    for (let i = 0; i < 120; i++) {
+      rh = hoje.quadro(q);
+      re = esboco.quadro(q);
+    }
+    expect(rh.distancia).toBeLessThan(1.6);
+    expect(re.distancia).toBeGreaterThan(2.2);
+    expect(re.pitchVisual).toBeGreaterThan(0.25);
+    expect(esboco.inclinacao()).toBeGreaterThan(0.15);
+  });
+
+  it('silhueta: a parede colada no boneco, na frente do corpo, some', () => {
+    // câmera de lado (x negativo), boneco em x = 0; a parede em x = -0,8 fica perto do pivô
+    const r: Recorte = {
+      camera: { x: -3.5, y: 2.6, z: 0 },
+      foco: { x: 0, y: 1.8, z: 0 },
+      piso: 0.05,
+      forca: 1,
+      corpo: { pes: { x: 0, y: 0.15, z: 0 }, cabeca: { x: 0, y: 1.75, z: 0 } },
+    };
+    const p = { x: -0.8, y: 1.0, z: 0 };
+    expect(cortado(p, { ...r, corpo: undefined })).toBe(false);
+    expect(cortado(p, r)).toBe(true);
+    // de lado do corpo (fora da silhueta) fica
+    expect(cortado({ x: -0.8, y: 1.0, z: 1.2 }, r)).toBe(false);
+  });
 });

@@ -323,6 +323,8 @@ export interface QuadroCamera {
   yaw: number;
   pitch: number;
   bloqueia: BloqueiaCamera;
+  /** Esboço 022: células de folhas (a câmera atravessa a copa). */
+  folhas?: BloqueiaCamera;
 }
 
 export interface ResultadoCamera {
@@ -351,6 +353,10 @@ export const SUBIR_FECHADO = 0.45;
 /** Distância confortável dentro de casa (blocos; o zoom manda se for menor). */
 export const DISTANCIA_CONFORTO = 3.2;
 const TAXA_FECHADO = 2.5;
+/** Grua: abaixo desta distância procura subir; para no primeiro pitch com esta folga. */
+export const GRUA_PERTO = 1.6;
+export const GRUA_BOA = 2.2;
+const TAXA_GRUA = 4;
 const TAXA_RECORTE = 6;
 const TAXA_ATRAVESSAR = 5;
 /** Lugar fechado: o boneco fica meio transparente até isto (nunca esconde a mira). */
@@ -367,6 +373,8 @@ export function criarCameraOrbita(
   let fechado = 0;
   let extra = 0;
   let forcaRecorte = 0;
+  /** Esboço: quanto a câmera subiu por cima de uma parede grossa nas costas (rad). */
+  let grua = 0;
   let seguido: Vec3 | null = null;
   /** Os olhos no quadro anterior (para reconhecer teleporte). */
   let anterior: Vec3 | null = null;
@@ -377,27 +385,56 @@ export function criarCameraOrbita(
   let subida = 0;
   function quadroEsboco(q: QuadroCamera, s: Vec3): ResultadoCamera {
     fechado += (fechamento(s, q.bloqueia) - fechado) * fracao(TAXA_FECHADO, q.dt);
-    const pitch = limitarPitch(q.pitch + INCLINAR_FECHADO * fechado);
-    const f = direcaoOlhar(q.yaw, pitch);
     // sobe um pouco no lugar fechado, se o teto deixar (o pivô nunca entra num bloco)
     const quer = SUBIR_FECHADO * fechado;
     const cabe = subidaLivre({ x: s.x, y: s.y + alturaPivo, z: s.z }, quer, q.bloqueia);
     extra = Math.min(cabe, extra + (Math.min(quer, cabe) - extra) * fracao(TAXA_SUBIR_PERTO, q.dt));
     subida = 0;
-    const pivo = pivoCamera(s, q.yaw, pitch, q.bloqueia, LADO_OMBRO, alturaPivo + extra);
     const desejada =
       alvoDistancia + (Math.min(alvoDistancia, DISTANCIA_CONFORTO) - alvoDistancia) * fechado;
-    const livre = distanciaLivre(pivo, q.yaw, pitch, desejada, q.bloqueia);
-    const alem =
-      livre < desejada - 0.05
-        ? distanciaAtravessando(
-            pivo,
-            f,
-            desejada,
-            (c) => !bolinhaBate(c, q.yaw, pitch, q.bloqueia),
-            q.bloqueia,
-          )
-        : 0;
+    /** Onde a câmera fica olhando com este pitch: livre de sempre ou atravessando parede fina. */
+    const avaliar = (pitch: number) => {
+      const pivo = pivoCamera(s, q.yaw, pitch, q.bloqueia, LADO_OMBRO, alturaPivo + extra);
+      const livre = distanciaLivre(pivo, q.yaw, pitch, desejada, q.bloqueia);
+      const alem =
+        livre < desejada - 0.05
+          ? distanciaAtravessando(
+              pivo,
+              direcaoOlhar(q.yaw, pitch),
+              desejada,
+              // do outro lado da parede basta a célula livre: o recorte e o avesso apagado
+              // cuidam do que encosta na câmera
+              // (ou numa célula de folhas: dentro da copa a câmera vê por entre elas)
+              (c) => {
+                const x = Math.floor(c.x);
+                const y = Math.floor(c.y);
+                const z = Math.floor(c.z);
+                return !q.bloqueia(x, y, z) || !!q.folhas?.(x, y, z);
+              },
+              q.bloqueia,
+              q.folhas,
+            )
+          : 0;
+      return { pivo, livre, alem, d: Math.max(livre, alem) };
+    };
+    const base = q.pitch + INCLINAR_FECHADO * fechado;
+    // grua: sem lugar atrás (parede grossa colada nas costas), a câmera sobe por cima dela
+    let querGrua = 0;
+    if (avaliar(limitarPitch(base + grua)).d < GRUA_PERTO) {
+      for (const k of [0, 0.2, 0.4, 0.6, 0.8]) {
+        if (avaliar(limitarPitch(base + k)).d >= GRUA_BOA) {
+          querGrua = k;
+          break;
+        }
+        querGrua = k;
+      }
+    } else if (grua > 0 && avaliar(limitarPitch(base)).d >= GRUA_BOA) querGrua = 0;
+    else querGrua = grua;
+    grua += (querGrua - grua) * fracao(TAXA_GRUA, q.dt);
+    if (grua < 0.005) grua = 0;
+    const pitch = limitarPitch(base + grua);
+    const f = direcaoOlhar(q.yaw, pitch);
+    const { pivo, livre, alem } = avaliar(pitch);
     const atravessando = alem > livre;
     const alvo = atravessando ? alem : livre;
     if (!Number.isFinite(distancia)) distancia = alvo;
@@ -507,13 +544,15 @@ export function criarCameraOrbita(
     definirModo(m: ModoCamera): void {
       if (m === modo) return;
       modo = m;
-      fechado = extra = forcaRecorte = 0;
+      fechado = extra = forcaRecorte = grua = 0;
       subida = 0;
       distancia = Number.NaN;
     },
     /** Pitch do desenho e da mira para o pitch da criança (com a inclinação do lugar). */
+    /** Quanto o lugar fechado inclina o olhar para baixo agora (rad; 0 na câmera de hoje). */
+    inclinacao: (): number => (modo === 'esboco' ? INCLINAR_FECHADO * fechado + grua : 0),
     pitchVisual: (pitch: number): number =>
-      modo === 'esboco' ? limitarPitch(pitch + INCLINAR_FECHADO * fechado) : pitch,
+      modo === 'esboco' ? limitarPitch(pitch + INCLINAR_FECHADO * fechado + grua) : pitch,
     /** Aproxima (negativo) ou afasta (positivo) em blocos. */
     aproximar(delta: number): number {
       alvoDistancia = limitarZoom(alvoDistancia + delta);

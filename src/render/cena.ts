@@ -89,6 +89,8 @@ import { criarVagalumes } from './vagalumes';
 import { coresDasPlantas, definirCoresPlantas } from '../mesh/plantasBrinquedo';
 import { PluginMundo } from './materialMundo';
 import { PluginBalanco } from './balanco';
+import { PluginRecorte, estadoRecorte } from './recorte';
+import { mirarComRecorte, cortado, type Recorte } from '../player/recorte';
 import { SEMENTE_PADRAO, TAM_X, TAM_Z } from '../world/chunk';
 import type { DadosMundo, MetaMundo, ModoJogo, RepositorioMundos } from '../jogo/mundos';
 import { caixasDoBloco, cercaConecta, direcaoDoYaw, vetorDirecao } from '../world/formas';
@@ -680,6 +682,27 @@ export interface EstadoDepuracao {
     /** Dedo arrastando a câmera (ela nunca gira sozinha enquanto isso). */
     arrastar: (ativo: boolean) => void;
   };
+  /** Esboço 022 (só com ?esboco=camera): liga e desliga a câmera de lugar apertado. */
+  esbocoCamera?: {
+    ativo: boolean;
+    modo: (m?: 'hoje' | 'esboco') => 'hoje' | 'esboco';
+    info: () => {
+      fechado: number;
+      recorte: number;
+      atravessando: boolean;
+      distancia: number;
+      pitchVisual: number;
+      opacidade: number;
+    };
+    /** O que um toque em (x, y) faria agora (sem x: a mira do centro), sem mexer em nada. */
+    prever: (
+      x?: number,
+      y?: number,
+    ) => {
+      fantasma: { x: number; y: number; z: number } | null;
+      alvo: { x: number; y: number; z: number; normal: Vec3 } | null;
+    };
+  };
   personagem?: {
     aparencia: () => Aparencia;
     definir: (parcial: Partial<Aparencia>) => void;
@@ -853,9 +876,12 @@ export function criarCena(
   scene.skipPointerMovePicking = true;
   // a câmera de terceira pessoa (spec 015): segue o boneco, desvia de blocos, zoom
   const toqueCamera = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // esboço 022 (só com ?esboco=camera): a câmera de lugar apertado, que dá para ligar e
+  // desligar na hora (a de hoje continua a padrão; sem o parâmetro nada muda)
+  const esbocoCamera = new URLSearchParams(location.search).get('esboco') === 'camera';
   const orbita = toqueCamera
-    ? criarCameraOrbita(ZOOM_PADRAO_TOQUE, ALTURA_PIVO_TOQUE)
-    : criarCameraOrbita();
+    ? criarCameraOrbita(ZOOM_PADRAO_TOQUE, ALTURA_PIVO_TOQUE, esbocoCamera ? 'esboco' : 'hoje')
+    : criarCameraOrbita(undefined, undefined, esbocoCamera ? 'esboco' : 'hoje');
   const edicoes = criarEdicoes(semente);
   if (dadosIniciais) edicoes.importar(dadosIniciais.edicoes);
   // spec 016: quem colocou cada bloco (a tabela do núcleo; muda pelos quadros)
@@ -1114,8 +1140,14 @@ export function criarCena(
     };
     if (m?.emissiveColor) {
       const nivel = (m.emissiveTexture?.level ?? 1) * (m.emissiveIntensity ?? 1);
-      cor.set(m.emissiveColor.r * nivel, m.emissiveColor.g * nivel, m.emissiveColor.b * nivel, m.alpha);
-    } else cor.set(glow.neutralColor.r, glow.neutralColor.g, glow.neutralColor.b, glow.neutralColor.a);
+      cor.set(
+        m.emissiveColor.r * nivel,
+        m.emissiveColor.g * nivel,
+        m.emissiveColor.b * nivel,
+        m.alpha,
+      );
+    } else
+      cor.set(glow.neutralColor.r, glow.neutralColor.g, glow.neutralColor.b, glow.neutralColor.a);
   };
   const tapaOGlow = (m: Mesh) => {
     oclusoresGlow.add(m.uniqueId);
@@ -1262,6 +1294,14 @@ export function criarCena(
   matPlanta.transparencyMode = Material.MATERIAL_ALPHATEST;
   matPlanta.alphaCutOff = 0.5;
   const mundoPlanta = new PluginMundo(matPlanta, { plantas: true });
+  // esboço 022: o recorte nos blocos, nas plantas, nos fantasmas da obra e nos veículos
+  if (esbocoCamera) {
+    new PluginRecorte(matSolido, { costas: true });
+    new PluginRecorte(matPlanta);
+    scene.onNewMaterialAddedObservable.add((m) => {
+      if (/^(fantasma|veiculos)/.test(m.name)) new PluginRecorte(m);
+    });
+  }
 
   // Clima e estações
   // dia e clima vêm do núcleo; até o primeiro quadro, vale o que estava salvo
@@ -1988,6 +2028,9 @@ export function criarCena(
     return v;
   };
 
+  /** Esboço 022: folhas (a câmera atravessa a copa inteira). */
+  const folhasCamera: BloqueiaCamera = (x, y, z) => !!obterBlocoDef(blocoEm(x, y, z))?.folhas;
+
   /**
    * Mira em terceira pessoa (spec 015): o raio do centro da tela passa pelo pivô da câmera
    * (acima e ao lado da cabeça) na direção do olhar e começa ali, depois do boneco; o
@@ -2003,11 +2046,34 @@ export function criarCena(
     return pivoCamera(
       s,
       camera.rotation.y,
-      camera.rotation.x,
+      orbita.pitchVisual(camera.rotation.x),
       bloqueiaCamera,
       LADO_OMBRO,
       orbita.alturaPivo(),
     );
+  }
+
+  /** Esboço 022: o recorte aceso agora (null: desligado ou a câmera de hoje). */
+  function recorteAtual(): Recorte | null {
+    const e = estadoRecorte;
+    if (orbita.modo() !== 'esboco' || !(e.forca > 0)) return null;
+    return {
+      camera: { x: e.camera[0], y: e.camera[1], z: e.camera[2] },
+      foco: { x: e.foco[0], y: e.foco[1], z: e.foco[2] },
+      piso: e.piso,
+      forca: e.forca,
+      corpo: {
+        pes: { x: e.pes[0], y: e.pes[1], z: e.pes[2] },
+        cabeca: { x: e.cabeca[0], y: e.cabeca[1], z: e.cabeca[2] },
+      },
+    };
+  }
+  /** O primeiro bloco que a criança vê no raio (com o recorte, passa pelo que sumiu). */
+  function mirarVisto(r: { origem: Vec3; direcao: Vec3 }, olhos: Vec3, alcance: number) {
+    const existe = (x: number, y: number, z: number) => ehAlvo(blocoEm(x, y, z));
+    const rec = recorteAtual();
+    if (rec) return mirarComRecorte(r.origem, r.direcao, olhos, alcance, existe, rec);
+    return mirarDaCamera(r.origem, r.direcao, olhos, alcance, existe);
   }
 
   /**
@@ -2053,7 +2119,7 @@ export function criarCena(
     if (raioToque) return raioToque;
     return {
       origem: pivoMira(),
-      direcao: direcaoDoOlhar(camera.rotation.y, camera.rotation.x),
+      direcao: direcaoDoOlhar(camera.rotation.y, orbita.pitchVisual(camera.rotation.x)),
     };
   }
 
@@ -2063,13 +2129,7 @@ export function criarCena(
    */
   function alvoNoRaio(r: { origem: Vec3; direcao: Vec3 }, toque: boolean) {
     const olhos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-    const a = mirarDaCamera(
-      r.origem,
-      r.direcao,
-      olhos,
-      toque ? ALCANCE_TOQUE : ALCANCE_MIRA,
-      (x, y, z) => ehAlvo(blocoEm(x, y, z)),
-    );
+    const a = mirarVisto(r, olhos, toque ? ALCANCE_TOQUE : ALCANCE_MIRA);
     if (a && toque && !clienteAlcanca(olhos, a.x, a.y, a.z)) return null;
     return a;
   }
@@ -2079,9 +2139,7 @@ export function criarCena(
   /** Fora do alcance, o raio do dedo bate num bloco que a criança vê? */
   function blocoLongeNoRaio(r: { origem: Vec3; direcao: Vec3 }): boolean {
     const olhos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-    return !!mirarDaCamera(r.origem, r.direcao, olhos, ALCANCE_VER_LONGE, (x, y, z) =>
-      ehAlvo(blocoEm(x, y, z)),
-    );
+    return !!mirarVisto(r, olhos, ALCANCE_VER_LONGE);
   }
 
   function calcularAlvo() {
@@ -2490,12 +2548,42 @@ export function criarCena(
       arrastandoCamera = ativo;
     },
   };
+  estado.esbocoCamera = {
+    ativo: esbocoCamera,
+    modo: (m) => {
+      if (m && esbocoCamera) {
+        orbita.definirModo(m);
+        estadoRecorte.forca = 0;
+        alvoMemoQuadro = -1;
+      }
+      return orbita.modo();
+    },
+    info: () => {
+      const u = orbita.ultimo();
+      return {
+        fechado: u?.fechado ?? 0,
+        recorte: u?.recorte ?? 0,
+        atravessando: u?.atravessando ?? false,
+        distancia: u?.distancia ?? 0,
+        pitchVisual: u?.pitchVisual ?? camera.rotation.x,
+        opacidade: personagem.opacidade(),
+      };
+    },
+    prever: (x, y) => {
+      const antes = raioToque;
+      raioToque = x === undefined || y === undefined ? null : raioNaTela(x, y);
+      alvoMemoQuadro = -1;
+      const f = podeEncherObra() ? fantasmaNaMira() : null;
+      const a = calcularAlvo();
+      raioToque = antes;
+      alvoMemoQuadro = -1;
+      return { fantasma: f ? { x: f.x, y: f.y, z: f.z } : null, alvo: a };
+    },
+  };
   estado.alvoDoDedo = (x, y) => {
     const r = raioNaTela(x, y);
     const olhos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-    const a = mirarDaCamera(r.origem, r.direcao, olhos, ALCANCE_VER_LONGE, (bx, by, bz) =>
-      ehAlvo(blocoEm(bx, by, bz)),
-    );
+    const a = mirarVisto(r, olhos, ALCANCE_VER_LONGE);
     if (!a) return null;
     const t = Math.hypot(r.direcao.x, r.direcao.y, r.direcao.z) || 1;
     const p = {
@@ -2533,7 +2621,8 @@ export function criarCena(
       yaw = Math.atan2(dx, dz);
       pitch = -Math.atan2(dy, Math.hypot(dx, dz));
     }
-    controle.apontar(yaw, pitch);
+    // esboço 022: o pitch achado é o do desenho (com a inclinação do lugar fechado)
+    controle.apontar(yaw, pitch - orbita.inclinacao());
     raioToque = null;
     alvoMemoQuadro = -1;
   };
@@ -2591,8 +2680,24 @@ export function criarCena(
       yaw: camera.rotation.y,
       pitch: camera.rotation.x,
       bloqueia: bloqueiaCamera,
+      folhas: folhasCamera,
     });
     cameraVisao.position.set(r.posicao.x, r.posicao.y, r.posicao.z);
+    cameraVisao.rotation.x = r.pitchVisual;
+    // esboço 022: o recorte segue a câmera e o pivô
+    const er = estadoRecorte;
+    er.camera[0] = r.posicao.x;
+    er.camera[1] = r.posicao.y;
+    er.camera[2] = r.posicao.z;
+    er.foco[0] = r.pivo.x;
+    er.foco[1] = r.pivo.y;
+    er.foco[2] = r.pivo.z;
+    er.piso = controle.jogador.y + 0.05;
+    er.pes[0] = er.cabeca[0] = controle.jogador.x;
+    er.pes[2] = er.cabeca[2] = controle.jogador.z;
+    er.pes[1] = controle.jogador.y + 0.15;
+    er.cabeca[1] = controle.jogador.y + 1.75;
+    er.forca = r.recorte;
     // perto demais: o boneco fica meio transparente (só troca quando o degrau muda)
     const op = degrauOpacidade(r.opacidade);
     if (op !== opacidadeAplicada) {
@@ -3880,7 +3985,8 @@ export function criarCena(
     const j = controle.jogador;
     caixasCriaturas.length = 0;
     for (const c of replicaCriaturas.lista) {
-      if (c.tipo === 'peixe' || c.estado === 'morrendo' || c.estado === 'seguir' || c.domada) continue;
+      if (c.tipo === 'peixe' || c.estado === 'morrendo' || c.estado === 'seguir' || c.domada)
+        continue;
       if (Math.abs(c.x - j.x) > 4 || Math.abs(c.z - j.z) > 4 || Math.abs(c.y - j.y) > 3) continue;
       const d = CRIATURAS[c.tipo];
       caixasCriaturas.push([c.x - d.mw, c.y, c.z - d.mw, c.x + d.mw, c.y + d.alt, c.z + d.mw]);
@@ -4012,7 +4118,9 @@ export function criarCena(
     pode: () => {
       const b = document.body;
       return (
-        !b.dataset.overlay && !b.classList.contains('modo-foto') && !b.classList.contains('tela-titulo')
+        !b.dataset.overlay &&
+        !b.classList.contains('modo-foto') &&
+        !b.classList.contains('tela-titulo')
       );
     },
   });
@@ -4924,16 +5032,27 @@ export function criarCena(
     const r = raioMira();
     const toque = raioToque !== null;
     const olhos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-    const s = mirarDaCamera(r.origem, r.direcao, olhos, ALCANCE_VER_LONGE, (x, y, z) =>
-      ehAlvo(blocoEm(x, y, z)),
-    );
+    const s = mirarVisto(r, olhos, ALCANCE_VER_LONGE);
     const solido = s ? (entradaNaCaixa(r.origem, r.direcao, s) ?? Infinity) : Infinity;
+    // esboço 022: o fantasma que sumiu no recorte não é pego (a criança não o vê)
+    const rec = recorteAtual();
+    const visivel = (c: Vec3): boolean => {
+      if (!rec) return true;
+      const t = entradaNaCaixa(r.origem, r.direcao, c, toque ? 0.5 : 0);
+      if (t === null) return true;
+      const d = r.direcao;
+      return !cortado(
+        { x: r.origem.x + d.x * t, y: r.origem.y + d.y * t, z: r.origem.z + d.z * t },
+        rec,
+      );
+    };
     return fantasmaNoRaio(r.origem, r.direcao, listaFantasmas, {
       limite: 40,
       ima: toque ? 0.5 : 0,
       solido,
       // o fantasma em que o boneco está não enche (o núcleo recusaria: o corpo ocupa a célula)
       alcanca: (c) =>
+        visivel(c) &&
         !colocacaoBloqueada(c, controle.jogador) &&
         (toque
           ? clienteAlcanca(olhos, c.x, c.y, c.z)
