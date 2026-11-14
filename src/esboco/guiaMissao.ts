@@ -47,6 +47,7 @@ import { tocarSomInterface } from '../audio/somInterface';
 import { marcarQuadroVisto } from '../ui/alma';
 import { EXTRAS_RODA } from '../ui/menuRoda';
 import { CONVITE_SVG, criarUx, type Ux } from './guiaUx';
+import { fantasmaNoRaio } from '../jogo/miraObra';
 
 // ------------------------------------------------------------------ cores (nada de arco-íris)
 /** Verde-água das pegadinhas: longe do dourado das estrelinhas do amigo (021). */
@@ -200,10 +201,12 @@ function dadosPegada(): VertexData {
   return vd;
 }
 
-function criarPegadas(scene: Scene) {
+function criarPegadas(scene: Scene, discreta = false) {
   /** Duas malhas: a pegada verde-água e a borda escura embaixo (lê em calçada clara e grama). */
-  const criar = (nome: string, cor: string, brilho: string, zOffset: number) => {
+  const criar = (nome: string, cor: string, brilho: string, zOffset: number, alfa: number) => {
     const mat = new StandardMaterial(nome, scene);
+    // rodada 3: o vaga-lume guia; as pegadas ficam mais quietas (menores e mais claras)
+    if (discreta) mat.alpha = alfa;
     mat.diffuseColor = Color3.FromHexString(cor);
     mat.emissiveColor = Color3.FromHexString(brilho);
     mat.specularColor = Color3.Black();
@@ -221,13 +224,13 @@ function criarPegadas(scene: Scene) {
     pe.setEnabled(false);
     return { pe, buf };
   };
-  const cima = criar('guia-pegadas', MENTA, MENTA_BRILHO, -3);
-  const borda = criar('guia-pegadas-borda', '#0b6f5c', '#06493c', -2);
+  const cima = criar('guia-pegadas', MENTA, MENTA_BRILHO, -3, 0.62);
+  const borda = criar('guia-pegadas-borda', '#0b6f5c', '#06493c', -2, 0.38);
   const m = new Matrix();
   const q = new Quaternion();
   const s = new Vector3();
   const p = new Vector3();
-  const TAM = 1.85;
+  const TAM = discreta ? 1.4 : 1.85;
   return {
     /** pts: [x, y, z, yaw, lado]. */
     desenhar(
@@ -519,7 +522,7 @@ const QUADRO_SVG = `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" 
 export function prepararEsbocoGuia(): void {
   const params = new URLSearchParams(location.search);
   const n = Number(params.get('ux'));
-  const ux = n === 1 || n === 2 || n === 3 ? n : 0;
+  const ux = n === 1 || n === 2 || n === 3 || n === 4 ? n : 0;
   const convite = Number(params.get('convite') ?? 120) || 120;
   // decisão 7: o quadro NÃO abre sozinho ao entrar no mundo (a criança entra e explora)
   const mundo = params.get('mundo');
@@ -547,7 +550,7 @@ export function prepararEsbocoGuia(): void {
   esperar();
 }
 
-function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: number): void {
+function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3 | 4, convite: number): void {
   const e = window.__brumaluz!;
   const plano = e.cidade!();
   if (!plano) return;
@@ -571,7 +574,9 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
   camada.append(ondaEl, maoEl, bordaEl);
   document.body.appendChild(camada);
 
-  const pegadas = criarPegadas(scene);
+  /** Rodada 3 (ux=4): o vaga-lume guia; sem a bolinha de lado; a câmera vira uma vez só. */
+  const r3 = nUx === 4;
+  const pegadas = criarPegadas(scene, r3);
   const farol = criarFarol(scene);
   /** O jeito de mostrar (rodada 2): null é o da rodada 1 (o cartão de hoje). */
   let ux: Ux | null = null;
@@ -602,14 +607,19 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
   let nasceu = 0;
   let apagando = 0;
   let ultimaBusca = 0;
-  let busca: { it: Generator<void, Caminho, void>; nova: boolean } | null = null;
+  let busca: { it: Generator<void, Caminho, void>; nova: boolean; virar: boolean } | null = null;
   let virarAte = 0;
   let virarDe = 0;
   let virarPara = 0;
   let virarPitch = 0.38;
+  let virarPitchDe = 0.38;
+  /** Quanto dura a virada (s): na rodada 3, mais devagar. */
+  const VIRAR_S = r3 ? 1.5 : 0.9;
   /** A mãozinha: onde (o fantasma) e desde quando a criança está parada sem pôr bloco. */
   let maoAtiva = false;
   let maoAlvo: { x: number; y: number; z: number } | null = null;
+  /** Quando a mãozinha começou a mostrar (a fase do toque, para o vaga-lume ir junto). */
+  let maoDesde = 0;
   let chegouObraEm = 0;
   let ultimaObra = 0;
   let colocadosAntes = -1;
@@ -706,10 +716,10 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     return out;
   }
 
-  function comecarBusca(nova: boolean): void {
+  function comecarBusca(nova: boolean, virar = nova): void {
     if (!alvo) return;
     const p = pes();
-    busca = { it: buscaPelaCidade(alvo, [p.x, p.y, p.z]), nova };
+    busca = { it: buscaPelaCidade(alvo, [p.x, p.y, p.z]), nova, virar };
     ultimaBusca = agoraS();
   }
   function andarBusca(orcamento: number): void {
@@ -720,6 +730,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     while (!r.done && performance.now() - t0 < orcamento);
     if (!r.done) return;
     const nova = busca.nova;
+    const virarAgora = busca.virar;
     busca = null;
     brutos = r.value.pts;
     marcas = espalharPegadas(brutos);
@@ -727,15 +738,22 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
       nasceu = agoraS();
       apagando = 0;
       // a câmera vira devagar para as primeiras pegadas (a criança vê para onde ir)
-      if (api.virar && marcas.length > 4) {
+      if (api.virar && virarAgora && marcas.length > 4) {
         const p = pes();
         const m = marcas[Math.min(marcas.length - 1, 8)];
         virarPara = Math.atan2(m[0] - p.x, m[2] - p.z);
         virarDe = yawDaCamera();
+        virarPitchDe = r3 ? pitchDaCamera() : 0.38;
         virarPitch = 0.38;
-        virarAte = agoraS() + 0.9;
+        virarAte = agoraS() + VIRAR_S;
       }
     }
+  }
+  function pitchDaCamera(): number {
+    const c = e.camera?.posicao?.();
+    const v = e.camera?.pivo?.();
+    if (!c || !v) return 0.38;
+    return Math.atan2(c[1] - v[1], Math.hypot(v[0] - c[0], v[2] - c[2]));
   }
   function yawDaCamera(): number {
     const c = e.camera?.posicao?.();
@@ -744,7 +762,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     return Math.atan2(v[0] - c[0], v[2] - c[2]);
   }
 
-  async function acender(id?: string): Promise<boolean> {
+  async function acender(id?: string, virar = true): Promise<boolean> {
     const m = id ? missaoPorId(id) : missaoDoCartao();
     if (!guiada(m)) return false;
     missaoId = m!.id;
@@ -756,8 +774,9 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     void imagemDaFigura(alvo.figura).then((img) => {
       bordaImg.src = img.src;
     });
-    tocarSomInterface('plim');
-    comecarBusca(true);
+    if (ux?.aoAcender) ux.aoAcender();
+    else tocarSomInterface('plim');
+    comecarBusca(true, virar);
     andarBusca(FATIA_BUSCA);
     return true;
   }
@@ -853,7 +872,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
       camada.appendChild(f);
       setTimeout(() => f.remove(), 800);
     }
-    tocarSomInterface('moeda');
+    if (!r3) tocarSomInterface('moeda');
     // voa para a bolinha do lugar, no cartão
     setTimeout(() => {
       const m = missaoDoCartao();
@@ -878,7 +897,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     if (a.tipo === 'lugar') {
       vistos.add(a.chave);
       // decisão 2: a câmera vira devagar para o lugar ao chegar (a placa e a porta à vista)
-      if (api.virar) {
+      if (api.virar && !r3) {
         const p = pes();
         const l = plano!.lotes.find((q) => q.uso === a.chave);
         if (l) {
@@ -888,7 +907,8 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
             virarPara = Math.atan2(cx - p.x, cz - p.z);
             virarDe = yawDaCamera();
             virarPitch = 0.42;
-            virarAte = agora + 0.9;
+            virarPitchDe = 0.42;
+            virarAte = agora + VIRAR_S;
           }
         }
       }
@@ -896,7 +916,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
       const m = missaoId ? missaoPorId(missaoId) : null;
       const falta = m && m.conta.tipo === 'lugares' && m.conta.usos.some((u) => !vistos.has(u));
       // o próximo lugar: a trilha pula para lá (o carimbo voa primeiro)
-      if (falta) setTimeout(() => void acender(missaoId!), 2300);
+      if (falta) setTimeout(() => void acender(missaoId!, !r3), 2300);
       else setTimeout(() => apagar(), 1000);
     } else {
       chegouObraEm = agora;
@@ -904,15 +924,20 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
       // chegou na obra: a câmera vira para ela (os blocos azuis à vista, a mãozinha neles)
       const n = a.chave.startsWith('canteiro:') ? Number(a.chave.slice(9)) : 0;
       const c = n ? centroDaObra(plano!, n) : null;
-      if (c && api.virar) {
+      if (c && api.virar && !r3) {
         const p = pes();
         virarPara = Math.atan2(c[0] - p.x, c[2] - p.z);
         virarDe = yawDaCamera();
         virarPitch = 0.5;
-        virarAte = agora + 0.9;
+        virarPitchDe = 0.5;
+        virarAte = agora + VIRAR_S;
       }
       maoAtiva = true;
       colocadosAntes = e.obraColocados ?? 0;
+      if (r3) {
+        const t = e.telaDoPonto?.(a.x, a.y + 2.2, a.z);
+        ux?.aoChegar('obra', t ?? { x: innerWidth / 2, y: innerHeight * 0.42 });
+      }
       setTimeout(() => {
         if (alvo === a) {
           pegadas.tirar();
@@ -928,7 +953,8 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
   // ---------------------------------------------------------------- a mãozinha da obra
   function fantasmaParaMao(): { x: number; y: number; z: number } | null {
     const p = pes();
-    const lista = (e.fantasmasPerto?.() ?? []).filter((f) => {
+    const todos = e.fantasmasPerto?.() ?? [];
+    const lista = todos.filter((f) => {
       const m = missaoId ? missaoPorId(missaoId) : null;
       return !m || m.conta.tipo !== 'obra' || f.canteiro === m.conta.canteiro;
     });
@@ -949,13 +975,18 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     let melhor: (typeof lista)[number] | null = null;
     let d = Infinity;
     for (const f of lista) {
-      if (f.y > yMin + 2) continue;
+      // rodada 3 (o bug da 2): só a camada de baixo, a que pulsa. Um fantasma de cima, sem nada
+      // embaixo, o núcleo não aceita (o dedo da criança "não fazia nada")
+      if (f.y > yMin) continue;
       const t = e.telaDoPonto?.(f.x + 0.5, f.y + 0.5, f.z + 0.5);
       // longe dos botões das bordas (em pé a tela é estreita: a margem encolhe)
       const mx = Math.min(190, innerWidth * 0.2);
       if (!t || t.x < mx || t.x > innerWidth - mx || t.y < 130 || t.y > innerHeight - 150)
         continue;
       if (gente.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < 75)) continue;
+      // rodada 3 (o bug da 2): o toque nesse ponto tem que pegar ESSE fantasma, e não um da
+      // frente (de outra camada) nem o chão de trás
+      if (!toquePega(t.x, t.y, f, todos)) continue;
       const k = Math.hypot(f.x + 0.5 - p.x, f.z + 0.5 - p.z);
       // nem colado no boneco (o corpo tapa), nem longe (o dedo não alcança)
       if (k > 4.5) continue;
@@ -966,6 +997,64 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
       }
     }
     return melhor ? { x: melhor.x, y: melhor.y, z: melhor.z } : null;
+  }
+
+  /**
+   * Rodada 3: sem bloco bom à vista (a câmera não vira mais ao chegar), o vaga-lume vai para o
+   * fantasma de baixo mais perto que o dedo alcança, mesmo fora da tela: a criança olha para ele,
+   * e aí a mãozinha aparece.
+   */
+  let fantasmaLongeCache: { em: number; f: { x: number; y: number; z: number } | null } | null = null;
+  function fantasmaParaVagalume(agora: number): { x: number; y: number; z: number } | null {
+    if (fantasmaLongeCache && agora - fantasmaLongeCache.em < 1) return fantasmaLongeCache.f;
+    const p = pes();
+    const m = missaoId ? missaoPorId(missaoId) : null;
+    const lista = (e.fantasmasPerto?.() ?? []).filter(
+      (f) => !m || m.conta.tipo !== 'obra' || f.canteiro === m.conta.canteiro,
+    );
+    let f: { x: number; y: number; z: number } | null = null;
+    if (lista.length) {
+      const yMin = Math.min(...lista.map((q) => q.y));
+      let d = Infinity;
+      for (const q of lista) {
+        if (q.y > yMin) continue;
+        const k = Math.hypot(q.x + 0.5 - p.x, q.z + 0.5 - p.z);
+        const custo = Math.abs(k - 2.5);
+        if (k > 1.2 && custo < d) {
+          d = custo;
+          f = { x: q.x, y: q.y, z: q.z };
+        }
+      }
+    }
+    fantasmaLongeCache = { em: agora, f };
+    return f;
+  }
+
+  /** O raio do dedo nesse ponto da tela pega o fantasma f (a mesma conta do jogo)? */
+  function toquePega(
+    x: number,
+    y: number,
+    f: { x: number; y: number; z: number },
+    lista: readonly { x: number; y: number; z: number }[],
+  ): boolean {
+    const cam = scene.getCameraByName('camera-visao') ?? scene.activeCamera;
+    if (!cam) return true;
+    const r = scene.createPickingRay(x, y, Matrix.Identity(), cam);
+    const o = { x: r.origin.x, y: r.origin.y, z: r.origin.z };
+    const d = { x: r.direction.x, y: r.direction.y, z: r.direction.z };
+    // o primeiro bloco de verdade no caminho (o tapume, um poste): o dedo bate nele antes
+    let solido = Infinity;
+    for (let s = 0.3; s < 14; s += 0.1) {
+      const bx = Math.floor(o.x + d.x * s);
+      const by = Math.floor(o.y + d.y * s);
+      const bz = Math.floor(o.z + d.z * s);
+      if (lerBloco(bx, by, bz) !== AR) {
+        solido = s;
+        break;
+      }
+    }
+    const p = fantasmaNoRaio(o, d, lista, { limite: 40, ima: 0.5, solido, alcanca: () => true });
+    return !!p && p.x === f.x && p.y === f.y && p.z === f.z;
   }
 
   function quadroMao(agora: number): void {
@@ -992,6 +1081,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     if (!maoAlvo) return;
     const t = e.telaDoPonto?.(maoAlvo.x + 0.5, maoAlvo.y + 0.5, maoAlvo.z + 0.5);
     if (!t) return;
+    if (!maoEl.classList.contains('mostra')) maoDesde = agora;
     for (const el of [maoEl, ondaEl]) {
       el.style.setProperty('--x', `${t.x}px`);
       el.style.setProperty('--y', `${t.y}px`);
@@ -1001,7 +1091,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
 
   // ---------------------------------------------------------------- a cada quadro
   function borda(agora: number): void {
-    if (!alvo || apagando) {
+    if (!alvo || apagando || r3) {
       bordaEl.classList.remove('mostra');
       return;
     }
@@ -1038,10 +1128,12 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
     const m = missaoDoCartao();
     if (alvo && (!m || m.id !== missaoId)) apagar();
     if (virarAte > agora) {
-      const k = 1 - (virarAte - agora) / 0.9;
+      const k = 1 - (virarAte - agora) / VIRAR_S;
       let d = virarPara - virarDe;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      e.apontar?.(virarDe + d * (1 - (1 - k) ** 3), virarPitch);
+      // rodada 3: entra e sai devagar (a criança não sente o puxão)
+      const q = r3 ? k * k * (3 - 2 * k) : 1 - (1 - k) ** 3;
+      e.apontar?.(virarDe + d * q, virarPitchDe + (virarPitch - virarPitchDe) * q);
     }
     if (!alvo) return;
     const p = pes();
@@ -1304,11 +1396,23 @@ function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: numb
         },
         marcas: () => marcas,
         perto: () => pertoAgora,
+        dica: () => {
+          if (maoAlvo && maoEl.classList.contains('mostra'))
+            return { ...maoAlvo, fase: ((agoraS() - maoDesde) % 2.6) / 2.6 };
+          // rodada 3: chegou na obra e nada bom à vista: ele mostra o bloco (a criança olha)
+          if (r3 && maoAtiva && agoraS() - chegouObraEm > 1.2 && !document.body.dataset.overlay) {
+            const f = fantasmaParaVagalume(agoraS());
+            return f ? { ...f, fase: 0 } : null;
+          }
+          return null;
+        },
+        solido: (x, y, z) => lerBloco(Math.floor(x), Math.floor(y), Math.floor(z)) !== AR,
         acender: () => void acender(),
         imagem: imagemDaFigura,
       },
     });
     Object.assign(api, {
+      ...ux.extras,
       ux: () => ux!.estado(),
       uxZerar: () => ux!.zerar(),
       uxCaixas: () => ux!.caixaNoMundo(),

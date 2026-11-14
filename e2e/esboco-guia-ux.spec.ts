@@ -7,7 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
  * criança escolhe a c3, segue a trilha, ganha o ✓ e as moedinhas) e mede quanto da tela o HUD
  * cobre. Na placa de vídeo: scripts/e2e-gpu.sh. Saída em GUIA_PASTA.
  *
- * GUIA_UX=1|2|3, GUIA_TAMANHO=deitado|empe, GUIA_VIDEO=1 (quadros a ~8 por segundo).
+ * GUIA_UX=1|2|3|4, GUIA_TAMANHO=deitado|empe, GUIA_VIDEO=1 (quadros a ~8 por segundo).
+ * Rodada 3 (GUIA_UX=4): o vaga-lume novo; o som dele vai num WAV ao lado dos quadros (som.wav,
+ * renderizado com os mesmos instantes em que tocou), e o retrato de estúdio dele.
  */
 declare const process: { env: Record<string, string | undefined> };
 const PASTA = process.env.GUIA_PASTA ?? 'capturas-030b';
@@ -32,6 +34,9 @@ const TAMANHOS = {
 } as const;
 
 type GuiaUx = {
+  retratoVagalume?(): string;
+  somDoVideo?(t0: number, duracao: number): Promise<string>;
+  amostraDeSom?(): Promise<string>;
   ux(): Record<string, unknown>;
   uxZerar(): void;
   uxCaixas(): { x: number; y: number; w: number; h: number }[];
@@ -171,6 +176,8 @@ function filmar(page: Page, nome: string): { parar: () => Promise<number>; marca
   const dir = `${PASTA}/quadros-${nome}`;
   mkdirSync(dir, { recursive: true });
   const t0 = Date.now();
+  // o relógio da página no mesmo instante (o som do vaga-lume é marcado nele)
+  const perf0 = page.evaluate(() => performance.now()).then((p) => p - (Date.now() - t0));
   const marcas: { o: string; t: number }[] = [];
   const marca = (o: string) => {
     marcas.push({ o, t: Date.now() - t0 });
@@ -198,6 +205,14 @@ function filmar(page: Page, nome: string): { parar: () => Promise<number>; marca
       await laco;
       writeFileSync(`${dir}/tempos.json`, JSON.stringify(tempos));
       writeFileSync(`${dir}/marcas.json`, JSON.stringify(marcas));
+      if (UX === 4) {
+        const dur = (Date.now() - t0) / 1000 + 1;
+        const b64 = await page.evaluate(
+          ({ p0, dur }) => (window.__guia as unknown as GuiaUx).somDoVideo!(p0, dur),
+          { p0: await perf0, dur },
+        );
+        writeFileSync(`${dir}/som.wav`, Buffer.from(b64, 'base64') as unknown as string);
+      }
       return i;
     },
   };
@@ -213,6 +228,7 @@ const SEL_CONVITE: Record<number, string> = {
   1: '[data-alma-carteira]',
   2: '[data-guia-balao]',
   3: '[data-guia-ajudante]',
+  4: '[data-guia-ajudante]',
 };
 
 /** Olha em volta devagar e dá uns passinhos (a criança explorando). */
@@ -308,6 +324,19 @@ test('ux: c3 do começo ao fim (entra, convite, trilha, ✓, moedinhas)', async 
   await foto(page, `${nome}-4-trilha`);
   await page.waitForTimeout(1200);
   const tempos: { lugar: string; s: number }[] = [];
+  if (UX === 4) {
+    // ela anda para o outro lado: ele volta ao ombro sem insistir; quando ela vira, ele volta a guiar
+    const ida = await page.evaluate(() => (window.__guia as unknown as GuiaUx).ux().modo);
+    for (let i = 0; i < 22; i++) {
+      await page.evaluate(() => window.__brumaluz!.controleDireto!.mover(-0.8, 0));
+      await page.waitForTimeout(60);
+    }
+    await page.evaluate(() => window.__brumaluz!.controleDireto!.mover(0, 0));
+    const volta = await page.evaluate(() => (window.__guia as unknown as GuiaUx).ux().modo);
+    f.marca(`outro-lado ${ida}>${volta}`);
+    await page.waitForTimeout(900);
+    await foto(page, `${nome}-4b-volta`);
+  }
   for (let k = 0; k < 3; k++) {
     const lugar = await page.evaluate(() => (window.__guia as unknown as GuiaUx).alvo()?.chave ?? null);
     if (!lugar) break;
@@ -315,6 +344,7 @@ test('ux: c3 do começo ao fim (entra, convite, trilha, ✓, moedinhas)', async 
     const r = await page.evaluate(() => (window.__guia as unknown as GuiaUx).andar({ teto: 120_000 }));
     tempos.push({ lugar, s: Math.round(r.s * 10) / 10 });
     f.marca(`chegou-${lugar}`);
+    if (UX === 4) console.log(`guia-ux: ${nome} estado ${JSON.stringify(await guia(page).ux())}`);
     await page.waitForTimeout(700);
     await foto(page, `${nome}-5-chegou-${k + 1}`);
     await page.waitForTimeout(1300);
@@ -344,6 +374,13 @@ test('ux: c3 do começo ao fim (entra, convite, trilha, ✓, moedinhas)', async 
   f.marca('fim');
   const quadros = await f.parar();
   console.log(`guia-ux: ${nome} ${quadros} quadros ${JSON.stringify(tempos)}`);
+  if (UX === 4) {
+    console.log(`guia-ux: ${nome} fim ${JSON.stringify(await guia(page).ux())}`);
+    const png = await page.evaluate(() => (window.__guia as unknown as GuiaUx).retratoVagalume!());
+    writeFileSync(`${PASTA}/vagalume-retrato.png`, Buffer.from(png.split(',')[1], 'base64') as unknown as string);
+    const amostra = await page.evaluate(() => (window.__guia as unknown as GuiaUx).amostraDeSom!());
+    writeFileSync(`${PASTA}/vagalume-sons.wav`, Buffer.from(amostra, 'base64') as unknown as string);
+  }
   writeFileSync(`${PASTA}/tempos-${nome}.json`, JSON.stringify({ tempos }, null, 1));
   await ctx.close();
 });
@@ -356,6 +393,11 @@ test('ux: c6 pela roda do menu (trilha, chegada, mãozinha)', async ({ browser }
   await criarMundo(page, id, ['c1', 'c2', 'c3', 'c4', 'c5'], [1, 2, 3]);
   await abrir(page, id, UX);
   const nome = `ux${UX}-c6-${TAMANHO}`;
+  await page.evaluate(() => {
+    const w = window as unknown as { __dicas?: string[] };
+    w.__dicas = [];
+    window.addEventListener('brumaluz:dicaMira', (ev) => w.__dicas!.push(String((ev as CustomEvent).detail)));
+  });
   const f = filmar(page, nome);
   f.marca('entrou');
   await page.waitForTimeout(1500);
@@ -377,11 +419,38 @@ test('ux: c6 pela roda do menu (trilha, chegada, mãozinha)', async ({ browser }
   const r = await page.evaluate(() => (window.__guia as unknown as GuiaUx).andar({ teto: 120_000 }));
   f.marca('chegou');
   console.log(`guia-ux: ${nome} chegou em ${r.s.toFixed(1)} s (${r.chegou})`);
+  if (UX === 4) {
+    // a câmera não vira mais ao chegar: se a mãozinha não aparece, a criança olha para onde o
+    // vaga-lume foi (arrasta a câmera devagar até ele, como um dedo faria)
+    const viu = await page
+      .waitForFunction(() => !!(window.__guia as unknown as GuiaUx).mao(), undefined, { timeout: 3500 })
+      .then(() => true)
+      .catch(() => false);
+    if (!viu) {
+      f.marca('olha-o-vagalume');
+      const [de, para] = await page.evaluate(() => {
+        const e = window.__brumaluz!;
+        const c = e.camera!.posicao();
+        const v = e.camera!.pivo();
+        const p = e.jogadorPes!();
+        const a = (window.__guia as unknown as GuiaUx).ux().ajudante as number[];
+        return [Math.atan2(v[0] - c[0], v[2] - c[2]), Math.atan2(a[0] - p[0], a[2] - p[2])];
+      });
+      let d = para - de;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      for (let i = 1; i <= 20; i++) {
+        const q = i / 20;
+        await page.evaluate((y) => window.__brumaluz!.apontar!(y, 0.5), de + d * q * q * (3 - 2 * q));
+        await page.waitForTimeout(60);
+      }
+    }
+  }
   await page
     .waitForFunction(() => !!(window.__guia as unknown as GuiaUx).mao(), undefined, { timeout: 15_000 })
     .catch(() => undefined);
   await page.waitForTimeout(1200);
   await foto(page, `${nome}-3-mao`);
+  if (UX === 4) console.log(`guia-ux: ${nome} na obra ${JSON.stringify(await guia(page).ux())}`);
   let postos = 0;
   for (let k = 0; k < 2; k++) {
     await page.waitForTimeout(1600);
@@ -393,6 +462,32 @@ test('ux: c6 pela roda do menu (trilha, chegada, mãozinha)', async ({ browser }
     );
     if (!t) break;
     const antes = await page.evaluate(() => window.__brumaluz!.obraColocados ?? 0);
+    if (UX === 4) {
+      // o toque vai onde ELE mostrou (a dica de agora)
+      await page.waitForFunction(() => (window.__guia as unknown as GuiaUx).ux().demo === true, undefined, { timeout: 12_000 }).catch(() => undefined);
+      await page.waitForTimeout(900);
+      await foto(page, `${nome}-3b-mostra-${k + 1}`);
+    }
+    if (process.env.GUIA_DEBUG)
+      console.log(
+        `guia-ux: debug ${JSON.stringify(
+          await page.evaluate(
+            ({ t, fm }) => {
+              const e = window.__brumaluz!;
+              const w = window as unknown as { __dicas?: string[] };
+              return {
+                t,
+                fm,
+                pes: e.jogadorPes?.(),
+                dedo: (e as unknown as { alvoDoDedo?: (x: number, y: number) => unknown }).alvoDoDedo?.(t.x, t.y),
+                el: document.elementFromPoint(t.x, t.y)?.className,
+                dicas: w.__dicas?.slice(-3),
+              };
+            },
+            { t, fm },
+          ),
+        )}`,
+      );
     await page.touchscreen.tap(t.x, t.y);
     await page.waitForTimeout(400);
     if ((await page.evaluate(() => window.__brumaluz!.obraColocados ?? 0)) > antes) postos++;
@@ -403,6 +498,7 @@ test('ux: c6 pela roda do menu (trilha, chegada, mãozinha)', async ({ browser }
   await f.parar();
   console.log(`guia-ux: ${nome} blocos ${postos}`);
   expect(r.chegou).toBe(true);
+  if (UX === 4) expect(postos).toBe(2);
   await ctx.close();
 });
 

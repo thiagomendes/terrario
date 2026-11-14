@@ -106,6 +106,34 @@ Leitura:
 - **UX2 "o mundo mostra"** lê bem (o balão amarrado é bonito e diz "é seu"), mas fica sempre colado no boneco, balança junto e faz o papel do ajudante com menos graça.
 - **Sugestão:** o **ajudante (UX3) para guiar** e o **canto vivo (UX1) só para a estrela e as moedinhas** (parado: só a estrela; abre para contar). O convite fica com o ajudante.
 
+## Rodada 3: a mistura escolhida e o vaga-lume novo (esboço curto, `?esboco=guia&ux=4`)
+O dono escolheu, depois da rodada 2 (com uma segunda opinião de acordo): **o vaga-lume guia** e **o canto do UX1 só para a estrela e as moedinhas**. Ele achou que o ajudante "parece uma abelha" e que quase some contra as árvores amarelas da cidade. Este esboço é só da mistura final, para ver o vaga-lume novo antes de implementar de verdade. Os UX1 a UX3 ficaram como estavam.
+
+Decisões (rodada 3):
+1. **O vaga-lume novo** (desenho nosso, no canvas): cabecinha escura com olhos grandes e claros, o colarinho laranja dos vaga-lumes de verdade, as costas escuras e fininhas, a **lanterninha verde-amarela** embaixo, que pulsa devagar (e acende forte no ✓), asinhas transparentes batendo, anteninhas finas **sem bolinha**. Nada de listra nem de corpo amarelo. Para ler no celular: **maior** (um tamanho fixo de tela, ~25% do lado menor, entre 86 e 128 px, de perto e de longe), **halo próprio** que pulsa com a lanterna e um **aro claro** por fora do contorno escuro (lê no amarelo, no verde e no cinza).
+2. **Sons dele** (sintetizados no esboço, WebAudio, `src/esboco/somVagalume.ts`): **chama** (a trilha acende, e o convite), **chegou** (no lugar) e **certo** (o ✓ com a moedinha); mais a **entrega** (no fim). Curtos, de sininho, com passa-baixa; seguem o volume dos efeitos.
+3. **O canto** é só a estrela do nível (parado) e abre de lado para contar quando as moedinhas chegam. O baú e o quadro moram na roda (como na rodada 2).
+4. **Sem a bolinha de lado.** As pegadinhas ficam mais quietas (menores, 1,4 em vez de 1,85, e meio transparentes): quem guia é o vaga-lume.
+5. **Moedinhas:** a cada ✓ uma moedinha voa do lugar com o carimbo e **fica girando em volta da lanterna**; na festa, **todas vão de uma vez** para o meio da tela, e a festa conta como hoje. O total não muda (modelo da 023 intacto; nada de moeda por ação).
+6. **Nunca atravessa parede:** ele voa **pela linha da trilha** (do ombro, pelas pegadinhas, até uns 6 blocos à frente), e uma trava final não deixa entrar em bloco (escorrega pelo eixo livre). Se a criança anda **para o outro lado** (mais de meio segundo contra a trilha), ele **volta ao ombro pela própria trilha, sem insistir**, e volta a guiar quando ela anda a favor (ou toca nele).
+7. **No lugar, ele mostra o gesto:** na obra (c6), ele vai para **cima do bloco azul** que a mãozinha toca e dá um "toquinho" junto com ela (a bolha some nessa hora, e ele não pega o toque: o dedo é do bloco). **Bug da rodada 2 corrigido** (em pé, a mãozinha apontava um piso entre os fantasmas e 0 de 2 blocos entravam no UX1): a mãozinha só escolhe um fantasma se o raio do dedo naquele ponto pega **esse** fantasma, a mesma conta do jogo (`fantasmaNoRaio`), sem outro fantasma na frente nem bloco no caminho.
+8. **A câmera vira uma vez só**, quando a criança acende a trilha (no "brincar" ou no toque nele), devagar (1,5 s, entra e sai macio). Nada de virar ao chegar, nem quando a trilha pula sozinha para o próximo lugar.
+9. **Com amigos:** cada um vê o vaga-lume do amigo **só descansando no ombro** dele (como um bichinho de estimação). O voo, a bolha, as pegadas e a trilha aparecem **só na tela de quem tem a missão** (como a trilha da rodada 1). Fica para a implementação (vai pela rede só "tem vaga-lume", nada da missão).
+
+Continua: o quadro não abre sozinho; o convite de ~2 min com o vaga-lume segurando o baú com "?", que brilha uma vez (agora com o som "chama"); o desenho do passeio na c3; o posto do pedreiro fora do tapume.
+
+### O que o esboço da rodada 3 mostrou (GPU, Cidade Grande, `e2e/esboco-guia-ux.spec.ts` com `GUIA_UX=4`)
+- **c3, celular deitado (844×390), do começo ao fim:** entra, nada abre; o convite com o vaga-lume aos 9 s (encurtado); o quadro pela roda; "brincar" acende a trilha (a câmera vira uma vez); a criança anda **para o outro lado** e ele **volta ao ombro** (`guia > volta`), depois volta a guiar; sorveteria em 7,3 s e padaria em 13,7 s (a escola já vista); uma moedinha junta nele a cada ✓; na festa, as que ele juntou vão de uma vez e o canto abre e conta (0 → 3, o mesmo total de hoje). **0 quadros com ele dentro de bloco** (medido a cada quadro).
+- **c6, celular em pé (390×844):** chegou ao canteiro 4 em 24,5 s. Sem a virada da câmera ao chegar, os blocos de baixo ficaram fora da tela: o vaga-lume **foi para cima do bloco** mais perto; no teste a criança "olha para ele" (arrasta a câmera até ele, 1,2 s) e aí a mãozinha aparece **embaixo dele**, no mesmo bloco. **2 de 2 blocos postos** nos toques onde ele mostrou.
+- **Tamanho:** 98 px de tela nos dois jeitos do celular (o da rodada 2 tinha ~30 px de corpinho). Contra as árvores amarelas ele lê pelo corpo escuro e pelo aro claro (`vagalume-cidade.jpg`).
+- **Trilha para trás da câmera** (quando ela pula sozinha para o próximo lugar, sem virar a câmera): ele não some; para na beirada da tela, do lado da trilha, e espera ela virar.
+- **Som:** os quatro sons tocam nos momentos certos (o vídeo leva o som renderizado nos mesmos instantes; amostra separada em `vagalume-sons.mp3`).
+
+Para a implementação (achados):
+- **Ao chegar na obra sem virar a câmera**, a criança precisa olhar para o vaga-lume. Se na rodada em família ela não olhar, a saída é ele "puxar" o olhar (voar um pouco para o lado da obra e voltar) ou uma virada só de alguns graus; nada de virar a câmera inteira.
+- **A mãozinha só mostra bloco da camada de baixo** e só onde o raio do dedo pega aquele bloco (era o bug da rodada 2: ela mostrava um bloco de cima, sem nada embaixo, e o toque não fazia nada).
+- **Em pé**, a bolha com o desenho fica perto da cabeça do boneco; na versão de verdade, a bolha pode ir para o lado do vaga-lume quando ele está no ombro.
+
 ## Esboço, rodada 1 (14 nov 2026, `?esboco=guia`, `src/esboco/guiaMissao.ts`)
 Rodou no jogo de verdade (motor, mundo, núcleo, cartão e quadro da 023), na Cidade Grande, com a c3 e a c6. Vídeos e capturas no relatório visual.
 
@@ -191,7 +219,7 @@ Regras:
 - **Tela (Playwright, GPU):** c3 inteira e c6 até 3 blocos no toque, andando pelo controle de verdade; trilha nasce em até 300 ms; nada tapa o HUD; a trilha some ao chegar e volta com o toque no cartão.
 - **Capturas e vídeos** para o relatório visual.
 
-## Perguntas para o dono (rodada 2)
+## Perguntas para o dono (rodada 2, respondidas na rodada 3)
 Vídeos e folha de contato no relatório visual da rodada 2 (`030b`).
 1. **Qual jeito?** (recomendação do esboço: **UX3 "ajudante", com a peça do UX1 no canto no lugar do contador**; ver abaixo). Ou um jeito só, como está?
 2. **O baú** (a carteira) foi também para a roda do menu, porque no UX1 tocar na peça com missão acende a trilha. Pode?
