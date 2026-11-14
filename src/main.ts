@@ -217,10 +217,15 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (esboco === 'amigos') (await import('./esboco/amigos')).prepararEsbocoAmigos();
   // esboço 014d (só com ?esboco=estetica): a estética firme dos veículos ao lado da de hoje
   if (esboco === 'estetica') (await import('./esboco/veiculosEstetica')).prepararEsbocoEstetica();
+  // esboço da spec 031 (só com ?esboco=missoes): missões da Era dos Dinos e do Doce Reino
+  if (esboco === 'missoes') (await import('./esboco/missoesTemas')).prepararEsbocoMissoes();
   // spec 023 (T14): a lojinha premium na roda do menu, de qualquer mundo (a roda é montada
   // com a cena; a alma, que abre a lojinha, vem depois e ouve o pedido)
   // spec 030: o quadro de missões (só onde há missões) e o baú moram na roda do menu
-  if (mundoAlmaDaPlanta(temaMundo.mundo.povoado?.planta) && !EXTRAS_RODA.some((x) => x.id === 'missoes'))
+  if (
+    mundoAlmaDaPlanta(temaMundo.mundo.povoado?.planta) &&
+    !EXTRAS_RODA.some((x) => x.id === 'missoes')
+  )
     EXTRAS_RODA.push({
       id: 'missoes',
       nome: 'Missões',
@@ -714,7 +719,9 @@ function ligarAlma(armazenamento: Storage | null, cena: ReturnType<typeof criarC
   });
   // spec 030: a trilha de pegadinhas até o lugar da missão, a placa e o convite
   const guiar = () =>
-    cena.estado.ready && cena.estado.cenaBabylon ? ligarGuiaMissao(cena.estado, almaUi) : setTimeout(guiar, 300);
+    cena.estado.ready && cena.estado.cenaBabylon
+      ? ligarGuiaMissao(cena.estado, almaUi)
+      : setTimeout(guiar, 300);
   guiar();
   // spec 023 (T10): o que a criança veste da lojinha vai na aparência (e pela rede, como a
   // fantasia: os amigos veem). Ao vestir, o puf de brilho. Ouve antes do aviso ao editor: o

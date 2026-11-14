@@ -409,6 +409,11 @@ export interface FonteGuia {
   };
   /** O guia pode aparecer agora (sem painel por cima, sem modo foto)? */
   pode(): boolean;
+  /**
+   * Esboço 031 (só `?esboco=missoes`): outro resolvedor de alvo, para os mundos que ainda não
+   * têm missão de verdade (Era dos Dinos, Doce Reino). Sem ele, o de sempre (`alvoDaMissao`).
+   */
+  alvo?(m: Missao, de: { x: number; z: number }, atual: string | null): AlvoGuia | null;
 }
 
 export interface ApiGuia {
@@ -638,6 +643,7 @@ export function criarGuiaMissao(f: FonteGuia): GuiaMissao {
   function resolver(manter: boolean): AlvoGuia | null {
     if (!missao) return null;
     const p = f.pes();
+    if (f.alvo) return f.alvo(missao, { x: p[0], z: p[2] }, manter ? (alvo?.chave ?? null) : null);
     return alvoDaMissao(
       missao,
       f.mundo(),
