@@ -32,7 +32,81 @@ Uma criança de 3 anos, sem ler, aceita a missão e **chega ao lugar certo e com
 
 Medida de sucesso: na rodada em família, a criança chega ao alvo da c3 e da c6 sozinha, sem o pai apontar.
 
-## Esboço (14 nov 2026, `?esboco=guia`, `src/esboco/guiaMissao.ts`)
+## Decisões do dono (rodada 1, 14 nov 2026)
+1. **Tocar no cartão (ou na peça da missão) acende a trilha.** O quadro de missões abre pela **roda do menu** (item "Missões", o quadrinho de cortiça).
+2. **A câmera vira devagar** para as primeiras pegadas ao acender, e para o lugar ao chegar (no passeio também, não só na obra).
+3. **Pegadinhas verde-água** (não setas).
+4. **O pedreiro sai da frente dos blocos:** o posto dele vai para a calçada, do lado de fora do tapume, ao lado da entrada (`POSTO_PEDREIRO = [6, -1]`, depois da placa; do lado esquerdo o teste da colher falhava: o núcleo não achava chão para ele nascer).
+5. **A figurinha e a festa da c3** ganham o desenho do **passeio** (um tênis verde-água na frente de duas casinhas, com passinhos), no lugar do sorvete (`arte.ts: passeio`).
+6. **Com amigos, a trilha de cada criança só aparece na tela dela** (como a do amigo da 021). Nada vai pela rede.
+7. **O quadro NÃO abre sozinho ao entrar no mundo.** "Deixa a criança entrar no mundo, explorar... não jogar a missão na cara." Sem missão escolhida, depois de **~2 min brincando** (contando só com o jogo à vista, sem painel aberto) aparece um **convite pequeno: o baú com um "?"** (desenho, não letra). Ele brilha **uma vez** (estrelinhas e o "plim") e fica quieto. Tocar nele abre o quadro. Com missão escolhida ele some; quando a missão acaba, o relógio volta a zero.
+
+Também tirado na rodada 2: o selinho de pegadinhas do cartão (o toque no cartão já acende a trilha). A bolinha de lado (o alvo fora da tela) só aparece **enquanto a trilha está acesa**.
+
+## Rodada 2: três jeitos de mostrar a missão no celular
+A preocupação do dono: no celular, não lotar a área de jogo (a 015 levou os botões para a roda por isso), mas **sem "só esconder tudo"**: uma experiência boa de verdade. O esboço tem os três jeitos atrás de `?esboco=guia&ux=1|2|3` (`src/esboco/guiaUx.ts`), com a mesma trilha, a mesma placa do alvo, o mesmo convite e as mesmas c3 e c6. `&convite=<s>` encurta os 2 min para filmar.
+
+### UX1 "canto vivo"
+Uma peça só no canto de cima (onde hoje fica a carteira), que muda com o momento e **mora sempre no mesmo lugar**:
+- **Parada, sem missão:** só a estrela do nível (46 px). As moedinhas ficam guardadas.
+- **Com missão:** a estrela com um **selinho** do desenho da missão (o passeio na c3, a obra na c6).
+- **Missão escolhida no quadro:** o desenho voa do quadro para a peça, e um **balãozinho** desce embaixo dela por ~4 s (no passeio, as três bolinhas com os desenhos dos lugares; na obra, a obra e a barra); depois volta a ser selinho.
+- **Moedinhas chegando** (a festa): a peça abre de lado e conta moeda por moeda; fecha ~2,5 s depois.
+- **Tocar:** com missão, abre o balãozinho e acende a trilha; com o convite, abre o quadro; sem nada, o baú (como hoje). O baú também foi para a roda.
+- **O ✓ do lugar:** o carimbo sai da porta e voa para a bolinha certa do balãozinho, que desce sozinho.
+- **O convite:** o baú com "?" no lugar do selinho.
+
+### UX2 "o mundo mostra"
+Quase nada na tela:
+- **A missão é um balão verde-água amarrado na mochila do boneco** (um fio de verdade, que balança com o andar). Dentro, o desenho de **aonde ir agora** (o sorvete, depois o pão; na obra, a obra); no passeio, três pontinhos embaixo do desenho.
+- **O alvo brilha** com o desenho flutuando (a placa e o anel no chão, iguais aos da rodada 1).
+- **O ✓ sai do lugar** (da porta) e voa para o balão, que dá um pulinho e troca o desenho.
+- **As moedinhas** vão para um **contador pequenininho** no canto (34 px de altura).
+- **Tocar no balão:** acende a trilha; com o convite (o balão aparece com o baú e o "?"), abre o quadro.
+
+### UX3 "ajudante"
+- **Um vaga-lume** nosso (desenhado no canvas: corpinho creme-dourado, barriguinha de luz, asinhas batendo, rostinho, anteninhas; brilho quente, nada de arco-íris) fica **perto da criança**, ao lado do ombro.
+- **Com missão e trilha acesa:** ele leva a bolha com o desenho de aonde ir e **voa na frente, pelas pegadinhas** (uns 5 blocos), e espera se a criança parar. Deixa um rastrinho de luz.
+- **Ao chegar:** dá uma voltinha em cima do lugar; o ✓ voa para ele e a bolha troca para o próximo lugar.
+- **Sem missão:** descansa perto dela. **Convite:** ele segura o baú com "?" e brilha uma vez.
+- **Tocar nele:** acende a trilha / abre o quadro (com o convite).
+- As moedinhas vão para o contador pequenininho (como no UX2).
+
+### Quanto da tela o HUD cobre
+Medido no esboço (GPU, Cidade Grande, c3 com a escola já vista). Método: o 3D escondido, o fundo magenta, captura da tela e conta dos pixels que não são magenta (`e2e/esboco-guia-ux.spec.ts`, "cobertura"). Conta **todo** o HTML por cima do jogo: botões, bússola, minimapa, mochila, joystick, barra, a peça da missão. O joystick e a bússola, que são meio transparentes, contam inteiros. O ajudante do UX3 é 3D e entra à parte ("no mundo": a caixa do corpinho e da bolha projetadas).
+
+**Celular deitado (844×390)**
+
+| | Sem missão | Sem missão, com o convite | Com missão (calma, trilha acesa) | Momento mais cheio¹ |
+| --- | --- | --- | --- | --- |
+| **Hoje (main)** | 27,7% (o cartão sempre à vista) | — | 27,7% | 27,7% (+ o quadro abre sozinho na 1ª visita: 100%) |
+| **UX1 canto vivo** | 22,6% | 22,9% | 24,0% | 26,9% |
+| **UX2 o mundo mostra** | 23,0% | 24,0% | 25,2% | 25,4% |
+| **UX3 ajudante** | 23,0% + 0,4% no mundo | 23,0% + 0,7% | 24,1% + 0,8% | 24,4% |
+
+**Celular em pé (390×844)**
+
+| | Sem missão | Sem missão, com o convite | Com missão (calma, trilha acesa) | Momento mais cheio¹ |
+| --- | --- | --- | --- | --- |
+| **Hoje (main)** | 22,4% | — | 22,4% | 22,4% (+ quadro na 1ª visita) |
+| **UX1 canto vivo** | 18,0% | 18,3% | 19,6% | 22,1% |
+| **UX2 o mundo mostra** | 18,4% | 19,4% | 20,8% | 20,7% |
+| **UX3 ajudante** | 18,4% + 1,8% no mundo | 18,4% + 3,4% | 19,7% + 3,9% | 19,6% |
+
+¹ O alvo fora da tela (a bolinha de lado acesa) e, no UX1, a peça aberta com o balãozinho.
+
+Leitura:
+- **O grosso (~22% deitado, ~18% em pé) é o HUD de base** (joystick, barra, pular/correr, bússola, minimapa, mochila, informações, roda), igual nos três. A parte da missão e da carteira custa hoje **~5 pontos** (deitado) e ~4 (em pé), e fica sempre à vista; nos três jeitos ela cai para **~0,5 a 2 pontos** na maior parte do tempo, e só sobe por alguns segundos (UX1 aberto, a bolinha de lado).
+- O ganho de verdade não é só a porcentagem: é **o quadro não abrir sozinho** (hoje cobre 100% da tela na primeira visita) e **o cartão não ficar o tempo todo no canto**.
+- Se quisermos ganhar mais área, o próximo passo é o HUD de base (fora desta spec): a barra de 9 lugares (~10% deitado) e a bússola (~3%), contas de caixa aproximadas.
+
+### Leitura do esboço (recomendação)
+- **UX3 "ajudante"** é o que mais conversa com quem tem 3 anos: um bichinho que vai na frente é "seguir alguém", não "ler um mapa". Ele leva o desenho de aonde ir, espera quando ela para e comemora no lugar. Custa quase nada fixo na tela. Os riscos: fica por cima de tudo (passa na frente de morador e da cabeça do boneco quando a trilha vai reto para a frente da câmera; no esboço ele voa mais alto e mais longe por isso) e, na obra, tinha que sair de cima dos blocos (agora sobe para cima da cabeça e a mãozinha desvia dele).
+- **UX1 "canto vivo"** é o mais previsível e o melhor para as moedinhas (a peça abre e conta no mesmo lugar de sempre); mas é um canto, e a criança pequena olha para o meio da tela.
+- **UX2 "o mundo mostra"** lê bem (o balão amarrado é bonito e diz "é seu"), mas fica sempre colado no boneco, balança junto e faz o papel do ajudante com menos graça.
+- **Sugestão:** o **ajudante (UX3) para guiar** e o **canto vivo (UX1) só para a estrela e as moedinhas** (parado: só a estrela; abre para contar). O convite fica com o ajudante.
+
+## Esboço, rodada 1 (14 nov 2026, `?esboco=guia`, `src/esboco/guiaMissao.ts`)
 Rodou no jogo de verdade (motor, mundo, núcleo, cartão e quadro da 023), na Cidade Grande, com a c3 e a c6. Vídeos e capturas no relatório visual.
 
 1. **Trilha de pegadinhas** verde-água, deitadas no chão, pé esquerdo e pé direito, com borda escura (lê na calçada clara e na grama). Diferente das estrelinhas douradas do amigo (021): outra cor, outra forma, no chão e não no ar. Nada de arco-íris.
@@ -44,7 +118,7 @@ Rodou no jogo de verdade (motor, mundo, núcleo, cartão e quadro da 023), na Ci
 3. **Ao chegar:**
    - **c3:** o carimbo verde de "feito" pula na porta e voa para a bolinha **daquele** lugar no cartão (com ✓); a trilha pula para o próximo lugar.
    - **c6:** a câmera vira para a obra e a **mãozinha** (desenho nosso) vem, toca num bloco azul alcançável e uma ondinha verde-água sai do dedo. Mostra duas vezes; volta com calma se a criança ficar ~8 s parada sem pôr bloco. Nunca trava nada, nunca aponta para o pedreiro nem para o próprio boneco.
-4. **O cartão:** um selinho de pegadinhas no canto (tocar = trilha) e um brilho verde-água enquanto a trilha está acesa.
+4. **O cartão:** um brilho verde-água enquanto a trilha está acesa (o selinho de pegadinhas saiu na rodada 2).
 
 ## Experiência medida (para não frustrar)
 Medido no esboço (Cidade Grande, semente 1337, nascimento na praça, celular deitado 844×390, placa de vídeo):
@@ -107,22 +181,24 @@ Regras:
 
 ## Cuidados legais (ver `.sdd/cuidados-legais.md`)
 - **Sem dado novo:** a trilha usa só a posição de jogo no aparelho; nada sai do jogo. Os lugares vistos já são do núcleo (`extras.alma`); a spec só manda a lista deles na vista do cartão (hoje só vai o número).
-- **Sem pressão:** a trilha nunca acende sozinha fora do "brincar" e do toque no cartão; nada pisca para chamar a criança de volta, nada de contagem.
+- **Sem pressão:** a trilha nunca acende sozinha fora do "brincar" e do toque no cartão; o quadro não abre sozinho; o convite só aparece depois de ~2 min brincando, brilha uma vez e fica quieto; nada pisca para chamar a criança de volta, nada de contagem.
 - **Arte original:** pegadas, placa, carimbo e mãozinha desenhados no projeto.
 - **Atravessar a rua:** a trilha cruza na faixa (a rede dos moradores). É de brincadeira, mas não ensina o contrário.
 
 ## Testes
 - **Unidade (Vitest):** `alvoDaMissao` para cada tipo; lugar mais perto pela calçada; bolinha certa no passeio; mãozinha nunca fora da área segura (a conta pura); a rota pelas calçadas começa e termina dentro do lote certo.
+- **Rodada 2 (esboço):** `e2e/esboco-guia-ux.spec.ts`: o roteiro inteiro em cada jeito (nada abre ao entrar; convite; quadro; c3 com ✓ e moedinhas), a c6 pela roda do menu em pé (2 blocos postos onde a mãozinha mostrou, nos três), e a medida da cobertura.
 - **Tela (Playwright, GPU):** c3 inteira e c6 até 3 blocos no toque, andando pelo controle de verdade; trilha nasce em até 300 ms; nada tapa o HUD; a trilha some ao chegar e volta com o toque no cartão.
 - **Capturas e vídeos** para o relatório visual.
 
-## Perguntas para o dono
-1. **Tocar no cartão acende a trilha**, e o quadro de missões passa a abrir só pela roda do menu (e sozinho na primeira visita). Ou o toque no cartão abre o quadro e a trilha acende ao fechar?
-2. **A câmera vira sozinha** para as primeiras pegadas (ao acender) e para a obra (ao chegar). Ajuda muito a quem tem 3 anos, mas mexe na câmera que a 022 deixou firme. Pode?
-3. **Pegadinhas verde-água** ou setinhas no chão? (o esboço usou pegadinhas: "anda por aqui" sem ler.)
-4. **O pedreiro na frente da obra:** mudar o posto dele para o lado do tapume (fora da frente dos blocos), ou deixar e só fazer a mãozinha desviar dele?
-5. **A figura da c3:** trocar o sorvete do álbum e da festa por um desenho de "passeio" (os três lugares juntos ou um mapinha), para não confundir com a c6?
-6. **Trilha também na nuvem** (com amigos): a de cada criança só na tela dela, como a do amigo?
+## Perguntas para o dono (rodada 2)
+Vídeos e folha de contato no relatório visual da rodada 2 (`030b`).
+1. **Qual jeito?** (recomendação do esboço: **UX3 "ajudante", com a peça do UX1 no canto no lugar do contador**; ver abaixo). Ou um jeito só, como está?
+2. **O baú** (a carteira) foi também para a roda do menu, porque no UX1 tocar na peça com missão acende a trilha. Pode?
+3. **Moedinhas "saindo da coisa que ela fez"** (UX2): hoje (023) a moeda só vem quando a missão acaba, então elas saem do último lugar/da festa. Quer moedinhas pequenas por ação (cada bloco da obra, cada trigo colhido)? Isso mexe no modelo da alma (023) e na conta de 3,6 moedas por missão.
+4. **O vaga-lume:** a cara está boa? Com antenas e corpo amarelo ele lembra um pouco uma abelhinha; dá para puxar mais para vaga-lume (corpo escuro e a barriguinha de luz maior).
+5. **O convite** conta 2 min só com o jogo à vista (painel aberto não conta) e zera quando a missão acaba. Assim?
+6. **O balão (UX2) e o vaga-lume (UX3) com amigos:** só na tela de cada um (como a trilha), ou os amigos veem o ajudante dos outros?
 
 ## Fora desta parte
 - Os outros mundos (026, 027): o resolvedor vale para eles, mas cada um entra com a sua spec.

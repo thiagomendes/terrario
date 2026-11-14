@@ -44,6 +44,9 @@ import { centroDaObra, loteDoCanteiro, noLoteObra } from '../world/obras';
 import { arte } from '../ui/alma/arte';
 import { desenhoDaObra } from '../ui/alma/figuras';
 import { tocarSomInterface } from '../audio/somInterface';
+import { marcarQuadroVisto } from '../ui/alma';
+import { EXTRAS_RODA } from '../ui/menuRoda';
+import { CONVITE_SVG, criarUx, type Ux } from './guiaUx';
 
 // ------------------------------------------------------------------ cores (nada de arco-íris)
 /** Verde-água das pegadinhas: longe do dourado das estrelinhas do amigo (021). */
@@ -274,7 +277,9 @@ function imagemDaFigura(nome: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.onload = () => ok(img);
     img.onerror = () => ok(img);
-    if (nome.startsWith('obra:')) {
+    if (nome === '__convite') {
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(CONVITE_SVG)}`;
+    } else if (nome.startsWith('obra:')) {
       // o mesmo desenho do cartão (já pronto, com as texturas carregadas)
       const pronto = document.querySelector<HTMLImageElement | HTMLCanvasElement>(
         '[data-alma-missao] .tarefa .principal img, [data-alma-missao] .tarefa .principal canvas',
@@ -408,9 +413,6 @@ const CERTO_SVG = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" a
   <circle cx="32" cy="31" r="27" fill="#6fd35a" stroke="${CONTORNO}" stroke-width="3"/>
   <path d="M18 32 L28 42 L46 22" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
-const PEGADINHAS_SVG = `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <g fill="${MENTA_ESCURA}"><ellipse cx="10" cy="22" rx="4" ry="5.5"/><circle cx="7" cy="14.5" r="1.6"/><circle cx="10" cy="13.5" r="1.5"/><circle cx="13" cy="14.5" r="1.4"/>
-  <ellipse cx="22" cy="13" rx="4" ry="5.5"/><circle cx="19" cy="5.5" r="1.6"/><circle cx="22" cy="4.5" r="1.5"/><circle cx="25" cy="5.5" r="1.4"/></g></svg>`;
 
 const CSS = `
 .guia-camada { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
@@ -443,12 +445,8 @@ const CSS = `
 .guia-borda .ponta::before { content: ''; position: absolute; left: 34px; top: -11px; border-top: 11px solid transparent; border-bottom: 11px solid transparent;
   border-left: 15px solid ${MENTA_ESCURA}; }
 @keyframes guia-pulsa { 50% { scale: 1.1; } }
-/* o cartão: o brilho verde-água enquanto a trilha está acesa, e as pegadinhas (toque = trilha) */
-.alma-missao .guia-selo { position: absolute; left: -7px; bottom: -7px; width: 26px; height: 26px; border-radius: 50%; background: ${CREME};
-  box-shadow: 0 0 0 2.5px ${MENTA_ESCURA}, 0 2px 0 rgba(0,0,0,0.15); display: grid; place-items: center; pointer-events: none; }
-.alma-missao .guia-selo svg { width: 20px; height: 20px; }
+/* o cartão: o brilho verde-água enquanto a trilha está acesa (tocar no cartão = trilha) */
 body.guia-acesa .alma-missao { box-shadow: 0 0 0 4px ${MENTA}, 0 0 16px ${MENTA}, 0 3px 0 rgba(150, 110, 60, 0.35); }
-body.guia-acesa .alma-missao .guia-selo { animation: guia-pulsa 1s ease-in-out infinite; }
 .alma-bolinhas .b { position: relative; }
 .alma-bolinhas .b.guia-ok::after { content: ''; position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px;
   background: url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(CERTO_SVG)}") center / contain no-repeat; }
@@ -507,17 +505,49 @@ declare global {
 
 type AlmaUiJanela = { vista(): VistaAlmaMundo | null };
 
+/** O quadro de missões na roda do menu (decisão 1: ele não abre mais pelo cartão). */
+const QUADRO_SVG = `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="3" y="5" width="26" height="22" rx="3" fill="#e6b877" stroke="#5a3a22" stroke-width="2"/>
+  <rect x="6" y="8" width="20" height="16" rx="1.5" fill="#f3d9a4"/>
+  <rect x="7.5" y="10" width="7.5" height="9" rx="1.2" fill="#fffaf0" stroke="#5a3a22" stroke-width="1.3" transform="rotate(-6 11 14)"/>
+  <rect x="17" y="10.5" width="7.5" height="9" rx="1.2" fill="#fffaf0" stroke="#5a3a22" stroke-width="1.3" transform="rotate(5 21 15)"/>
+  <path d="M11.2 12.4 l0.9 1.9 2 .2 -1.5 1.3 .5 2 -1.9-1.1 -1.8 1.1 .4-2 -1.5-1.3 2-.2 z" fill="#ffc93d"/>
+  <path d="M18.6 16 l2.4-2.2 2.4 2.2 v2.6 h-4.8 z" fill="#5fe3c4" stroke="#5a3a22" stroke-width="1"/>
+  <circle cx="11" cy="9.6" r="1.4" fill="#e8402f"/><circle cx="21" cy="10" r="1.4" fill="#e8402f"/>
+</svg>`;
+
 export function prepararEsbocoGuia(): void {
+  const params = new URLSearchParams(location.search);
+  const n = Number(params.get('ux'));
+  const ux = n === 1 || n === 2 || n === 3 ? n : 0;
+  const convite = Number(params.get('convite') ?? 120) || 120;
+  // decisão 7: o quadro NÃO abre sozinho ao entrar no mundo (a criança entra e explora)
+  const mundo = params.get('mundo');
+  try {
+    if (mundo) marcarQuadroVisto(localStorage, mundo);
+  } catch {
+    // sem armazenamento: o esboço segue
+  }
+  // decisão 1: o quadro abre pela roda do menu; o baú também (no UX1 a peça do canto é da missão)
+  const almaUi = () =>
+    (window as unknown as { __almaUi?: { hud: { quadro(): boolean }; bau: { abrir(): void } } })
+      .__almaUi;
+  if (!EXTRAS_RODA.some((x) => x.id === 'missoes'))
+    EXTRAS_RODA.push(
+      { id: 'missoes', nome: 'Missões', icone: QUADRO_SVG, aoEscolher: () => almaUi()?.hud.quadro() },
+      { id: 'bau', nome: 'Baú', icone: arte('bau'), aoEscolher: () => almaUi()?.bau.abrir() },
+    );
   const esperar = () => {
     const e = window.__brumaluz;
     const ui = (window as unknown as { __almaUi?: AlmaUiJanela }).__almaUi;
-    if (e?.ready && e.cenaBabylon && e.cidade && ui) ligar(e.cenaBabylon() as Scene, ui);
+    if (e?.ready && e.cenaBabylon && e.cidade && ui && ui.vista())
+      ligar(e.cenaBabylon() as Scene, ui, ux, convite);
     else setTimeout(esperar, 250);
   };
   esperar();
 }
 
-function ligar(scene: Scene, ui: AlmaUiJanela): void {
+function ligar(scene: Scene, ui: AlmaUiJanela, nUx: 0 | 1 | 2 | 3, convite: number): void {
   const e = window.__brumaluz!;
   const plano = e.cidade!();
   if (!plano) return;
@@ -543,6 +573,8 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
 
   const pegadas = criarPegadas(scene);
   const farol = criarFarol(scene);
+  /** O jeito de mostrar (rodada 2): null é o da rodada 1 (o cartão de hoje). */
+  let ux: Ux | null = null;
 
   // ---------------------------------------------------------------- leitura do mundo
   const AR = Bloco.AR;
@@ -560,7 +592,8 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
   };
 
   // ---------------------------------------------------------------- estado do guia
-  const vistos = new Set<string>();
+  // os lugares do passeio já vistos (o núcleo manda na vista do quadro)
+  const vistos = new Set<string>(ui.vista()?.abertas.flatMap((a) => a.usos ?? []) ?? []);
   let missaoId: string | null = null;
   let alvo: AlvoGuia | null = null;
   let brutos: V3[] = [];
@@ -581,6 +614,8 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
   let ultimaObra = 0;
   let colocadosAntes = -1;
   let dicaPausada = 0;
+  /** A pegada mais perto da criança agora (o ajudante voa na frente dela). */
+  let pertoAgora = 0;
 
   const agoraS = () => performance.now() / 1000;
   const missaoDoCartao = (): Missao | null => {
@@ -766,17 +801,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
     const c = document.querySelector<HTMLElement>('[data-alma-missao]');
     if (!c) return;
     const m = missaoDoCartao();
-    if (!guiada(m)) {
-      c.querySelector('.guia-selo')?.remove();
-      return;
-    }
-    if (!c.querySelector('.guia-selo')) {
-      const selo = document.createElement('span');
-      selo.className = 'guia-selo';
-      selo.innerHTML = PEGADINHAS_SVG;
-      c.querySelector('.tarefa')?.appendChild(selo);
-    }
-    if (m!.conta.tipo !== 'lugares') return;
+    if (!guiada(m) || m!.conta.tipo !== 'lugares') return;
     // a bolinha de cada lugar acende quando ESSE lugar foi visto (não "a primeira vazia")
     const bs = c.querySelectorAll<HTMLElement>('.alma-bolinhas .b');
     m!.conta.usos.forEach((u, i) => {
@@ -816,6 +841,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
     el.innerHTML = CERTO_SVG;
     el.style.transform = `translate(${x0}px, ${y0}px)`;
     camada.appendChild(el);
+    ux?.aoChegar(alvo!.tipo, { x: x0, y: y0 });
     for (let i = 0; i < 8; i++) {
       const f = document.createElement('span');
       f.className = 'guia-faisca';
@@ -833,7 +859,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
       const m = missaoDoCartao();
       const i = m && m.conta.tipo === 'lugares' ? m.conta.usos.indexOf(uso) : -1;
       const b = document.querySelectorAll<HTMLElement>('[data-alma-missao] .alma-bolinhas .b')[i];
-      const r = b?.getBoundingClientRect();
+      const r = ux ? ux.destinoCarimbo(uso) : b?.getBoundingClientRect();
       if (r) {
         el.style.transform = `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(0.2)`;
         el.style.opacity = '0.4';
@@ -851,6 +877,21 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
     apagando = agora;
     if (a.tipo === 'lugar') {
       vistos.add(a.chave);
+      // decisão 2: a câmera vira devagar para o lugar ao chegar (a placa e a porta à vista)
+      if (api.virar) {
+        const p = pes();
+        const l = plano!.lotes.find((q) => q.uso === a.chave);
+        if (l) {
+          const cx = l.x0 + l.largura / 2;
+          const cz = l.z0 + l.profundidade / 2;
+          if (Math.hypot(cx - p.x, cz - p.z) > 1.5) {
+            virarPara = Math.atan2(cx - p.x, cz - p.z);
+            virarDe = yawDaCamera();
+            virarPitch = 0.42;
+            virarAte = agora + 0.9;
+          }
+        }
+      }
       carimbar(a.chave);
       const m = missaoId ? missaoPorId(missaoId) : null;
       const falta = m && m.conta.tipo === 'lugares' && m.conta.usos.some((u) => !vistos.has(u));
@@ -898,6 +939,8 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
       .filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < 10)
       .flatMap((c) => [e.telaDoPonto?.(c.x, c.y + 0.7, c.z), e.telaDoPonto?.(c.x, c.y + 1.5, c.z)])
       .filter((t): t is { x: number; y: number } => !!t);
+    // nem embaixo do ajudante (UX3)
+    if (ux) gente.push(...ux.evitar());
     // nem atrás do próprio boneco (o dedo cairia nele)
     for (const dy of [0.5, 1.1, 1.7]) {
       const t = e.telaDoPonto?.(p.x, p.y + dy, p.z);
@@ -908,7 +951,9 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
     for (const f of lista) {
       if (f.y > yMin + 2) continue;
       const t = e.telaDoPonto?.(f.x + 0.5, f.y + 0.5, f.z + 0.5);
-      if (!t || t.x < 190 || t.x > innerWidth - 190 || t.y < 130 || t.y > innerHeight - 150)
+      // longe dos botões das bordas (em pé a tela é estreita: a margem encolhe)
+      const mx = Math.min(190, innerWidth * 0.2);
+      if (!t || t.x < mx || t.x > innerWidth - mx || t.y < 130 || t.y > innerHeight - 150)
         continue;
       if (gente.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < 75)) continue;
       const k = Math.hypot(f.x + 0.5 - p.x, f.z + 0.5 - p.z);
@@ -1010,6 +1055,7 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
       if (mp.d > 5 || (longe && agora - ultimaBusca > 3)) comecarBusca(false);
     }
     const perto = Math.max(0, mp.i);
+    pertoAgora = perto;
     const t = agora - nasceu;
     pegadas.desenhar(
       marcas,
@@ -1228,4 +1274,44 @@ function ligar(scene: Scene, ui: AlmaUiJanela): void {
     },
   };
   window.__guia = api;
+
+  // ---------------------------------------------------------------- rodada 2: os três jeitos
+  let proximoCache: { em: number; id: string; a: AlvoGuia | null } | null = null;
+  const fixadaAgora = (): Missao | null => {
+    const id = ui.vista()?.fixada;
+    return id ? (missaoPorId(id) ?? null) : null;
+  };
+  const pub = (a: AlvoGuia | null) =>
+    a ? { chave: a.chave, x: a.x, y: a.y, z: a.z, figura: a.figura } : null;
+  if (nUx) {
+    ux = criarUx({
+      n: nUx,
+      scene,
+      camada,
+      convite,
+      guia: {
+        acesa: () => !!alvo && !apagando,
+        alvo: () => (apagando ? null : pub(alvo)),
+        proximo: () => {
+          const m = fixadaAgora();
+          if (!guiada(m)) return null;
+          const agora = agoraS();
+          if (!proximoCache || proximoCache.id !== m!.id || agora - proximoCache.em > 1) {
+            const p = pes();
+            proximoCache = { em: agora, id: m!.id, a: alvoDaMissao(m!, plano!, vistos, p) };
+          }
+          return pub(proximoCache.a);
+        },
+        marcas: () => marcas,
+        perto: () => pertoAgora,
+        acender: () => void acender(),
+        imagem: imagemDaFigura,
+      },
+    });
+    Object.assign(api, {
+      ux: () => ux!.estado(),
+      uxZerar: () => ux!.zerar(),
+      uxCaixas: () => ux!.caixaNoMundo(),
+    });
+  }
 }
