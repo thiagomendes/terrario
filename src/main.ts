@@ -216,6 +216,8 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (esboco === 'amigos') (await import('./esboco/amigos')).prepararEsbocoAmigos();
   // esboço 014d (só com ?esboco=estetica): a estética firme dos veículos ao lado da de hoje
   if (esboco === 'estetica') (await import('./esboco/veiculosEstetica')).prepararEsbocoEstetica();
+  // esboço da spec 030 (só com ?esboco=guia): a trilha e a mãozinha da missão, à parte
+  if (esboco === 'guia') (await import('./esboco/guiaMissao')).prepararEsbocoGuia();
   // spec 023 (T14): a lojinha premium na roda do menu, de qualquer mundo (a roda é montada
   // com a cena; a alma, que abre a lojinha, vem depois e ouve o pedido)
   if (!EXTRAS_RODA.some((x) => x.id === 'lojinha'))
