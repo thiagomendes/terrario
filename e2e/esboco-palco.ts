@@ -7,14 +7,22 @@ import type { Page } from '@playwright/test';
  */
 export type V3 = [number, number, number];
 
-export async function abrirPalco(page: Page, w: number, h: number, esboco = 'cidade') {
+export async function abrirPalco(
+  page: Page,
+  w: number,
+  h: number,
+  esboco = 'cidade',
+  distancia = 6,
+  /** Meia largura e meia profundidade da área que não pode ter nada protegido (estrutura rara). */
+  livre: [number, number] = [64, 48],
+) {
   await page.setViewportSize({ width: w, height: h });
-  await page.addInitScript(() => {
+  await page.addInitScript((distancia) => {
     try {
       localStorage.setItem(
         'terrario:config',
         JSON.stringify({
-          distancia: 6,
+          distancia,
           mostrarFps: false,
           qualidade: 'alta',
           mostrarAtalhos: false,
@@ -23,7 +31,7 @@ export async function abrirPalco(page: Page, w: number, h: number, esboco = 'cid
     } catch {
       // sem armazenamento: fica a distância padrão
     }
-  });
+  }, distancia);
   page.on('pageerror', (err) => console.log('erro na página:', String(err)));
   page.on('console', (m) => {
     if (m.text().startsWith('pedreiro') || m.text().startsWith('esboco'))
@@ -87,17 +95,17 @@ export async function abrirPalco(page: Page, w: number, h: number, esboco = 'cid
     );
     // nada protegido no palco (estrutura rara do tema): o palco não conseguiria tirar
     const protegido = await page.evaluate(
-      ([x, z]) => {
+      ([x, z, lx, lz]) => {
         const e = window.__brumaluz!;
-        for (let dx = -64; dx <= 64; dx += 3)
-          for (let dz = -48; dz <= 48; dz += 3)
+        for (let dx = -lx; dx <= lx; dx += 3)
+          for (let dz = -lz; dz <= lz; dz += 3)
             for (let y = 58; y < 110; y += 2) {
               const p = e.protecao!(x + dx, y, z + dz);
               if (p && p !== 'livre') return true;
             }
         return false;
       },
-      [x, z] as const,
+      [x, z, livre[0], livre[1]] as const,
     );
     if (protegido) {
       console.log('lugar', k, 'tem estrutura protegida');

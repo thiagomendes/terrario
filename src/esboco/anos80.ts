@@ -31,6 +31,7 @@ import { caixaArredondada, cilindro, criarPlasticos, dadosPlaca, esfera } from '
 import { criarBoneco } from '../render/boneco';
 import type { Peca, PlanoBoneco, Junta } from '../personagem/boneco';
 import { aparenciaPadrao, type Aparencia } from '../personagem/aparencia';
+import { construirBairro, type CtxBairro } from './anos80Bairro';
 import { abrirBanca80, abrirQuadro80, festa80, folhaDeDesenhos, ligarUi80 } from './anos80Ui';
 
 // ------------------------------------------------------------------ céu e texturas provisórias
@@ -53,7 +54,15 @@ const PINTORES_ESBOCO: Record<string, Pintor> = {
   // a lã preta vira o pano do palco (azul-noite, quase preto, com trama)
   // a vitrine: só a moldura escura (o vidro é vazio no recorte)
   vidro: (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? com('#2e2d36') : [0, 0, 0, 0]),
-  la_branca: feltro('#f4ecdc'),
+  la_branca: (x, y, s) =>
+    com(y % 8 === 7 ? '#e6dcc8' : '#f4ecdc', 0.95 + hash2(x >> 1, y >> 1, s) * 0.06),
+  // o chão do bairro (rodada 3): gramado aparado em faixas, asfalto, calçada de cimento, muro pastel
+  grama_topo: (x, y, s) =>
+    com(((x >> 3) & 1) === 0 ? '#4ea64a' : '#47994a', 0.95 + hash2(x, y, s) * 0.08),
+  pedra_lisa: (x, y, s) =>
+    com(['#3a3a40', '#404047', '#36363c', '#3d3d44'][Math.floor(hash2(x, y, s) * 4)]),
+  tijolos_pedra: (x, y, s) =>
+    y < 2 ? com('#f4f1e6') : com('#f2d48a', 0.95 + hash2(x, y, s) * 0.06),
   // o ladrilho aceso da pista de dança (o cristal-luz já brilha e espalha luz de noite)
   cristal: (x, y) =>
     x === 0 || y === 0 || x === 15 || y === 15
@@ -217,8 +226,12 @@ function ligar(scene: Scene): void {
   const lote: { x: number; y: number; z: number; v: number }[] = [];
   let soPecas = false;
   let soBlocos = false;
+  /** O que o palco pôs acima do chão (a limpeza das sobras do terreno não apaga). */
+  const nossos = new Set<string>();
   const por = (x: number, y: number, z: number, b: number) => {
-    if (!soPecas) lote.push({ x, y, z, v: b });
+    if (soPecas) return;
+    lote.push({ x, y, z, v: b });
+    if (b !== Bloco.AR) nossos.add(`${x},${y},${z}`);
   };
   const enviar = () => e.editarLote!(lote.splice(0));
   let O = { ox: 0, oz: 0, y: 64 };
@@ -528,33 +541,39 @@ function ligar(scene: Scene): void {
     }),
   ];
   /**
-   * Cabelão dos anos 80 em camadas lisas (elipses largas, uma atrás da outra, cada uma mais larga
-   * e mais baixa: a silhueta de juba em triângulo), mechas na frente e volume armado em cima.
-   * Grande = o do vocalista: mais largo e descendo até a cintura.
+   * Cabelo comprido e LISO dos roqueiros (rodada 3, pedido do dono): uma cortina reta atrás, na
+   * largura da cabeça, caindo além dos ombros; laterais retas; pontas em mechas separadas; topo
+   * liso e franja reta. Nunca mais largo que a cabeça: o boneco vem primeiro, o cabelo é detalhe.
+   * Grande = o do vocalista (mais comprido, não mais largo).
    */
   const jubaPecas = (cor: string, grande = false): Peca[] => {
     const l: Peca[] = [];
-    const g = grande ? 1.15 : 1;
-    const el = (n: string, r: V3, p: V3, c = cor) =>
-      l.push(pc(`juba-${n}`, 'cabeca', 'esfera', r, p, c, { brilho: 0.35 }));
-    const claro = misturarCor(cor, '#ffffff', 0.18);
-    el('c1', [0.52 * g, 0.4, 0.22], [0, 0.02, -0.33]);
-    el('c2', [0.6 * g, 0.4, 0.22], [0, -0.4, -0.37]);
-    el('c3', [0.66 * g, 0.38, 0.21], [0, -0.8, -0.39]);
-    // as pontas afinam em mechas (nada de monte no chão)
-    if (grande)
-      [-0.34, 0, 0.34].forEach((x, i) =>
-        el(`p${i}`, [0.17, 0.34, 0.14], [x, -1.18 - (i === 1 ? 0.08 : 0), -0.4]),
-      );
-    el('reflexo', [0.07 * g, 0.5, 0.05], [0.18, -0.45, -0.58], claro);
-    el('r1', [0.3 * g, 0.08, 0.05], [-0.1, 0.18, -0.12], claro);
+    const comp = grande ? 0.78 : 0.45;
+    const bl = (n: string, t: V3, p: V3, raio = 0.05, c = cor) =>
+      l.push(pc(`juba-${n}`, 'cabeca', 'caixa', t, p, c, { raio, brilho: 0.5 }));
+    const h = 0.5 + comp;
+    bl('costas', [0.74, h, 0.12], [0, 0.25 - h / 2, -0.36], 0.05);
+    bl(
+      'reflexo',
+      [0.05, h * 0.7, 0.02],
+      [0.16, 0.25 - h * 0.4, -0.425],
+      0.01,
+      misturarCor(cor, '#ffffff', 0.22),
+    );
     for (const lado of [-1, 1]) {
-      el(`l${lado}`, [0.13, 0.46 * g, 0.26], [lado * 0.41, -0.22, -0.14]);
-      el(`m${lado}`, [0.1, grande ? 0.5 : 0.36, 0.1], [lado * 0.46, grande ? -0.6 : -0.5, -0.1]);
+      const hl = 0.42 + comp * 0.55;
+      bl(`lado${lado}`, [0.07, hl, 0.44], [lado * 0.385, 0.2 - hl / 2, -0.1], 0.03);
     }
-    el('topo', [0.48 * g, 0.2, 0.44], [0, 0.38, -0.04]);
-    el('topo2', [0.36 * g, 0.16, 0.34], [0, 0.5, -0.12]);
-    [-0.2, 0.04, 0.24].forEach((x, i) => el(`f${i}`, [0.1, 0.09, 0.08], [x, 0.27, 0.29]));
+    [-0.24, 0, 0.24].forEach((x, i) =>
+      bl(
+        `mecha${i}`,
+        [0.21, 0.2, 0.1],
+        [x + (i - 1) * 0.02, 0.25 - h - 0.06 - (i === 1 ? 0.06 : 0), -0.36],
+        0.04,
+      ),
+    );
+    bl('topo', [0.78, 0.14, 0.72], [0, 0.37, -0.02], 0.06);
+    bl('franja', [0.64, 0.11, 0.06], [0, 0.27, 0.33], 0.03);
     return l;
   };
   function misturarCor(a: string, b: string, t: number): string {
@@ -636,19 +655,19 @@ function ligar(scene: Scene): void {
     corpo: 'masculino',
     pele: 0,
     cabelo: 2,
-    corCabelo: '#a8692e',
-    peito: '#3a3944',
-    manga: '#3a3944',
+    corCabelo: '#1c1a20',
+    peito: '#2a2930',
+    manga: '#2a2930',
     camiseta: '#e8302a',
     calca: '#25407a',
     sapato: '#fff6e8',
     juba: true,
     jubaGrande: true,
     extras: () => [
-      ...jaquetaTachas('#3a3944', '#2f8cff'),
+      ...jaquetaTachas('#2a2930', '#2f8cff'),
       ...remendosCostas('#3a6fb8'),
       ...faixaBraco('#e8302a'),
-      ...munhequeira('#3a3944'),
+      ...munhequeira('#2a2930'),
       ...testa('#e8302a'),
       ...tenisCanoAlto('#e8302a'),
       // a listra branca de lado na calça justa (uma cor só)
@@ -1018,19 +1037,118 @@ function ligar(scene: Scene): void {
   const confetes: { m: Mesh; x0: number; z0: number; v: number; f: number; giro: number }[] = [];
   const fumaca: Mesh[] = [];
 
+  // ---------------------------------------------------------------- o contexto do bairro (rodada 3)
+  const ctxBairro: CtxBairro & { luzesRua?: Mesh[] } = {
+    X: (x) => O.ox + x,
+    Z: (z) => O.oz + z,
+    get Y() {
+      return O.y;
+    },
+    soPecas: () => soPecas,
+    por,
+    caixa,
+    cil,
+    bola,
+    placa,
+    tubo,
+    textura,
+    quadro,
+    neon,
+    cor: (hex, brilho = 0.3, alfa = 1) => pl.cor(hex, brilho, alfa),
+    // rodada 3, regra do dono: nada de liso redondo no bairro (barra quadrada, cubo, coluna quadrada)
+    barra(a, b, lado, cor) {
+      if (soBlocos) return FALSO;
+      const va = new Vector3(...a);
+      const vb = new Vector3(...b);
+      const d = vb.subtract(va);
+      const m = caixa(
+        lado * 2,
+        d.length(),
+        lado * 2,
+        cor,
+        0,
+        0,
+        0,
+        Math.min(0.02, lado * 0.3),
+        0.5,
+      );
+      m.position.copyFrom(va.add(d.scale(0.5)));
+      const eixo = d.normalize();
+      const up = new Vector3(0, 1, 0);
+      const ang = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(up, eixo))));
+      const giro = Vector3.Cross(up, eixo);
+      if (giro.length() > 1e-6) m.rotate(giro.normalize(), ang);
+      else if (ang > 3) m.rotation.x = Math.PI;
+      return m;
+    },
+    cubo: (r, cor, x, y, z, br = 0.4) =>
+      caixa(r * 2, r * 2, r * 2, cor, x, y, z, Math.min(0.05, r * 0.25), br),
+    coluna: (h, r0, r1, cor, x, y, z, br = 0.3) => {
+      const r = Math.max(r0, r1);
+      return caixa(r * 2, h, r * 2, cor, x, y, z, Math.min(0.04, r * 0.2), br);
+    },
+    matTextura(tex) {
+      const m = new StandardMaterial('esb80-tecido', scene);
+      m.diffuseTexture = tex;
+      m.specularColor = new Color3(0.05, 0.05, 0.05);
+      m.emissiveColor = new Color3(0.25, 0.25, 0.25);
+      return m;
+    },
+    grupo(x, y, z, rotY, fazer) {
+      if (soBlocos) {
+        fazer();
+        return null;
+      }
+      const no = new TransformNode('esb80-grupo', scene);
+      no.position.set(x, y, z);
+      no.rotation.y = rotY;
+      const antes = pecas.length;
+      fazer();
+      for (let i = antes; i < pecas.length; i++) if (!pecas[i].parent) pecas[i].parent = no;
+      return no;
+    },
+    morador: (nome, look, x, y, z, yaw, pose) => morador(nome, look as Look, x, y, z, yaw, pose),
+    pc,
+    looks: LOOKS as unknown as Record<string, Record<string, unknown>>,
+    estrela: (r, ri) => estrelaPerfil(r, ri),
+    raio: (k) => raioPerfil(k),
+    van,
+    lhama,
+    estojo,
+    torre,
+    get pontos() {
+      return pontos;
+    },
+    rodas: [],
+  };
+
   // ---------------------------------------------------------------- montar
   const pontos: Record<string, V3> = {};
   let fase: 0 | 1 | 2 | 3 = 0;
   const showPecas: Mesh[] = [];
   const bandaPecas: TransformNode[] = [];
   function montar() {
-    const eb = e.bloco!;
+    /** A coluna já chegou (tem chão de pedra em algum lugar lá embaixo)? */
+    const vistas = new Map<number, boolean>();
+    const carregada = (x: number, z: number) => {
+      const k = x * 100003 + z;
+      const v = vistas.get(k);
+      if (v !== undefined) return v;
+      let r = false;
+      for (let y = 8; y < 60 && !r; y += 6) if ((e.bloco!(x, y, z) ?? 0) !== 0) r = true;
+      vistas.set(k, r);
+      return r;
+    };
+    const eb = (x: number, y: number, z: number) =>
+      carregada(x, z) ? e.bloco!(x, y, z) : (e.blocoGerado?.(x, y, z) ?? 0);
     const [px, , pz] = e.posicao!;
-    const ox = Math.floor(px) - 60;
-    const oz = Math.floor(pz) - 45;
-    const W = 120,
-      D = 90,
-      M = 20;
+    const ox = Math.floor(px) - 92;
+    // o bairro fica 32 blocos ao norte do jogador: a estrutura rara protegida deste mundo cai no
+    // fundo do bairro, atrás das casas, e não dentro da Casa anos 80
+    const oz = Math.floor(pz) - 40;
+    const W = 180,
+      D = 150,
+      M = 40;
     const naoChao = new Set<number>([
       Bloco.FOLHAGEM,
       Bloco.FOLHAS_BETULA,
@@ -1071,6 +1189,23 @@ function ligar(scene: Scene): void {
       }
     construir();
     enviar();
+    // o terreno que chega depois (chunk que ainda não tinha carregado) é limpo de novo: nada de
+    // morro da roça dentro do bairro
+    const limparSobras = () => {
+      for (let x = ox - M; x < ox + W + M; x++)
+        for (let z = oz - M; z < oz + D + M; z++) {
+          vistas.delete(x * 100003 + z);
+          if (!carregada(x, z)) continue;
+          for (let y = Y + 1; y < Math.min(127, Y + 50); y++) {
+            const b = e.bloco!(x, y, z);
+            if (b && !nossos.has(`${x},${y},${z}`)) lote.push({ x, y, z, v: Bloco.AR });
+          }
+          const topo = e.bloco!(x, Y, z);
+          if (!topo || topo === Bloco.AGUA) lote.push({ x, y: Y, z, v: Bloco.TERRA_MUSGOSA });
+        }
+      enviar();
+    };
+    for (const ms of [5000, 12000, 22000, 34000]) setTimeout(limparSobras, ms);
     // as peças só depois que os blocos chegaram (como no esboço da 014)
     setTimeout(() => {
       soPecas = true;
@@ -1087,6 +1222,8 @@ function ligar(scene: Scene): void {
     const X = (x: number) => ox + x;
     const Z = (z: number) => oz + z;
     soBlocos = !soPecas;
+    // rodada 3 (bairro compacto): o palco chega 20 blocos mais perto da avenida
+    const ZS = (z: number) => Z(z + 20);
     // ------------------------------------------------ o palco gigante (de frente para +z)
     const x0 = 44,
       x1 = 76,
@@ -1095,22 +1232,22 @@ function ligar(scene: Scene): void {
     const H = 3; // altura do tablado
     for (let x = x0; x <= x1; x++)
       for (let z = z0; z <= z1; z++) {
-        for (let y = 1; y < H; y++) por(X(x), Y + y, Z(z), Bloco.LA_PRETA);
+        for (let y = 1; y < H; y++) por(X(x), Y + y, ZS(z), Bloco.LA_PRETA);
         // tablado preto fosco (o quadriculado fica só na pista de dança)
-        por(X(x), Y + H, Z(z), Bloco.LA_PRETA);
+        por(X(x), Y + H, ZS(z), Bloco.LA_PRETA);
       }
     // a beira da frente do tablado em rosa-choque, a saia do palco em turquesa
     for (let x = x0; x <= x1; x++) {
-      por(X(x), Y + H, Z(z1), Bloco.LA_LARANJA);
-      for (let y = 1; y < H; y++) por(X(x), Y + y, Z(z1), Bloco.LA_PRETA);
+      por(X(x), Y + H, ZS(z1), Bloco.LA_LARANJA);
+      for (let y = 1; y < H; y++) por(X(x), Y + y, ZS(z1), Bloco.LA_PRETA);
     }
     // o fundo do palco: pano roxo-noite alto, com as asas laterais
     for (let x = x0; x <= x1; x++)
-      for (let y = H + 1; y <= H + 12; y++) por(X(x), Y + y, Z(z0), Bloco.LA_PRETA);
+      for (let y = H + 1; y <= H + 12; y++) por(X(x), Y + y, ZS(z0), Bloco.LA_PRETA);
     for (const xa of [x0, x1])
       for (let z = z0; z <= z0 + 5; z++)
         for (let y = H + 1; y <= H + 12; y++)
-          por(X(xa), Y + y, Z(z), y === H + 12 ? Bloco.LA_LARANJA : Bloco.LA_PRETA);
+          por(X(xa), Y + y, ZS(z), y === H + 12 ? Bloco.LA_LARANJA : Bloco.LA_PRETA);
     // a passarela que entra na plateia (o vocalista canta na ponta)
     for (let x = 58; x <= 63; x++)
       for (let z = z1 + 1; z <= z1 + 5; z++) {
@@ -1118,55 +1255,65 @@ function ligar(scene: Scene): void {
           por(
             X(x),
             Y + y,
-            Z(z),
+            ZS(z),
             x === 58 || x === 63 || z === z1 + 5 ? Bloco.LA_VERDE : Bloco.LA_PRETA,
           );
         por(
           X(x),
           Y + H,
-          Z(z),
+          ZS(z),
           x === 58 || x === 63 || z === z1 + 5 ? Bloco.LA_LARANJA : Bloco.LA_PRETA,
         );
       }
     // escadinha do lado direito (a criança sobe no palco)
     for (let k = 0; k < H; k++)
       for (let z = z1 - 3; z <= z1 - 1; z++)
-        por(X(x1 + 1 + (H - 1 - k)), Y + 1 + k, Z(z), Bloco.TABUAS);
-    pontos.palco = [X(60), Y + H + 1, Z(16)];
-    pontos.frente = [X(60), Y + 1, Z(34)];
+        por(X(x1 + 1 + (H - 1 - k)), Y + 1 + k, ZS(z), Bloco.TABUAS);
+    pontos.palco = [X(60), Y + H + 1, ZS(16)];
+    pontos.frente = [X(60), Y + 1, ZS(34)];
     // barreira da plateia
     for (let x = x0 - 2; x <= x1 + 2; x++)
-      if (x < 56 || x > 65) por(X(x), Y + 1, Z(z1 + 5), Bloco.CERCA);
+      if (x < 56 || x > 65) por(X(x), Y + 1, ZS(z1 + 5), Bloco.CERCA);
     for (let z = z1 + 5; z <= z1 + 7; z++) {
-      por(X(56), Y + 1, Z(z), Bloco.CERCA);
-      por(X(65), Y + 1, Z(z), Bloco.CERCA);
+      por(X(56), Y + 1, ZS(z), Bloco.CERCA);
+      por(X(65), Y + 1, ZS(z), Bloco.CERCA);
     }
-    for (let x = 56; x <= 65; x++) por(X(x), Y + 1, Z(z1 + 7), Bloco.CERCA);
+    for (let x = 56; x <= 65; x++) por(X(x), Y + 1, ZS(z1 + 7), Bloco.CERCA);
 
     if (soPecas) {
       const yT = Y + H + 1;
       // torres de treliça dos dois lados e a viga de luzes por cima
       for (const xt of [x0 - 2, x1 + 2]) {
-        torre(X(xt), Z(z0 + 2), Y + 1, 18);
-        torre(X(xt), Z(z1 - 1), Y + 1, 18);
+        torre(X(xt), ZS(z0 + 2), Y + 1, 18);
+        torre(X(xt), ZS(z1 - 1), Y + 1, 18);
       }
       for (const zt of [z0 + 2, z1 - 1])
-        viga([X(x0 - 2), Y + 18, Z(zt)], [X(x1 + 2), Y + 18, Z(zt)]);
-      viga([X(x0 - 2), Y + 18, Z(z0 + 2)], [X(x0 - 2), Y + 18, Z(z1 - 1)]);
-      viga([X(x1 + 2), Y + 18, Z(z0 + 2)], [X(x1 + 2), Y + 18, Z(z1 - 1)]);
+        viga([X(x0 - 2), Y + 18, ZS(zt)], [X(x1 + 2), Y + 18, ZS(zt)]);
+      viga([X(x0 - 2), Y + 18, ZS(z0 + 2)], [X(x0 - 2), Y + 18, ZS(z1 - 1)]);
+      viga([X(x1 + 2), Y + 18, ZS(z0 + 2)], [X(x1 + 2), Y + 18, ZS(z1 - 1)]);
       // holofotes na viga da frente: duas cores por vez, nunca o espectro em ordem
       const cores = [NEON.rosa, NEON.ciano, '#fff1c8', NEON.ciano, NEON.amarelo, NEON.rosa];
       for (let i = 0; i < 8; i++)
-        holofote(X(x0 + 2 + i * 4), Y + 17.9, Z(z1 - 1), cores[i % cores.length], i);
+        holofote(X(x0 + 2 + i * 4), Y + 17.9, ZS(z1 - 1), cores[i % cores.length], i);
       // caixas de som penduradas nas torres (as torres de PA)
       for (const xt of [x0 - 2, x1 + 2])
         for (let k = 0; k < 4; k++)
           for (const dx of [-0.82, 0.82]) {
-            caixa(1.6, 1.4, 1.2, '#24232b', X(xt) + dx, Y + 15 - k * 1.5, Z(z1 + 1.2), 0.08, 0.5);
-            caixa(1.3, 1.0, 0.04, '#3d3c48', X(xt) + dx, Y + 15 - k * 1.5, Z(z1 + 1.82), 0.04, 0.1);
+            caixa(1.6, 1.4, 1.2, '#24232b', X(xt) + dx, Y + 15 - k * 1.5, ZS(z1 + 1.2), 0.08, 0.5);
+            caixa(
+              1.3,
+              1.0,
+              0.04,
+              '#3d3c48',
+              X(xt) + dx,
+              Y + 15 - k * 1.5,
+              ZS(z1 + 1.82),
+              0.04,
+              0.1,
+            );
           }
       // o letreiro de neon no fundo: a estrela grande, os raios e os arcos
-      const zF = Z(z0) + 1.08;
+      const zF = ZS(z0) + 1.08;
       // a logo do Festival Trovão: o raio grande (cromo, vermelho e amarelo por dentro)
       placa(raioPerfil(5.2), 0.12, neon('#c8ccd6', 0.55), X(60.5), yT + 7.2, zF + 0.02);
       placa(raioPerfil(4.7), 0.14, pl.cor('#2b2a33', 0.2), X(60.5), yT + 7.2, zF + 0.05);
@@ -1195,13 +1342,13 @@ function ligar(scene: Scene): void {
         [6, 6.5, '#e8302a'],
         [0, 9, '#ffe14a'],
       ] as const) {
-        caixa(0.7, 0.03, 0.1, cor, X(60.5 + dx), yT + 0.01, Z(z0 + dz), 0.01).rotation.y = 0.785;
-        caixa(0.7, 0.03, 0.1, cor, X(60.5 + dx), yT + 0.01, Z(z0 + dz), 0.01).rotation.y = -0.785;
+        caixa(0.7, 0.03, 0.1, cor, X(60.5 + dx), yT + 0.01, ZS(z0 + dz), 0.01).rotation.y = 0.785;
+        caixa(0.7, 0.03, 0.1, cor, X(60.5 + dx), yT + 0.01, ZS(z0 + dz), 0.01).rotation.y = -0.785;
       }
       // a parede de amplificadores no fundo, de ponta a ponta
       for (let xa = x0 + 7.5; xa <= x1 - 7; xa += 2.1)
         if (Math.abs(xa - 60.5) > 4.2)
-          pilhaAmp(X(xa), yT - 1, Z(z0 + 1.2), xa < 60 ? NEON.rosa : NEON.ciano, 2);
+          pilhaAmp(X(xa), yT - 1, ZS(z0 + 1.2), xa < 60 ? NEON.rosa : NEON.ciano, 2);
       // flâmulas compridas nas torres (só a estrela, sem letra)
       for (const [xt, cor] of [
         [x0 - 2, '#e8302a'],
@@ -1219,9 +1366,9 @@ function ligar(scene: Scene): void {
           pl.cor(cor, 0.4),
           X(xt),
           Y + 17,
-          Z(z1 - 1) + 0.9,
+          ZS(z1 - 1) + 0.9,
         );
-        placa(raioPerfil(1.0), 0.12, pl.cor('#ffe14a', 0.6), X(xt), Y + 13.4, Z(z1 - 1) + 0.96);
+        placa(raioPerfil(1.0), 0.12, pl.cor('#ffe14a', 0.6), X(xt), Y + 13.4, ZS(z1 - 1) + 0.96);
       }
       // pilhas de amplificadores dos dois lados do tablado
       for (const [xa, cor] of [
@@ -1230,24 +1377,24 @@ function ligar(scene: Scene): void {
         [x1 - 4.2, NEON.rosa],
         [x1 - 2, NEON.ciano],
       ] as const)
-        pilhaAmp(X(xa), yT - 1, Z(z0 + 2.2), cor);
+        pilhaAmp(X(xa), yT - 1, ZS(z0 + 2.2), cor);
       // o praticável da bateria (degrau vermelho) e a bateria de dois bumbos
-      caixa(7, 1.6, 4.4, '#e8402f', X(60.5), yT - 1 + 0.8, Z(z0 + 4.2), 0.08, 0.5);
-      caixa(7.1, 0.12, 4.5, '#fff6e8', X(60.5), yT - 1 + 1.62, Z(z0 + 4.2), 0.04, 0.5);
+      caixa(7, 1.6, 4.4, '#e8402f', X(60.5), yT - 1 + 0.8, ZS(z0 + 4.2), 0.08, 0.5);
+      caixa(7.1, 0.12, 4.5, '#fff6e8', X(60.5), yT - 1 + 1.62, ZS(z0 + 4.2), 0.04, 0.5);
       // os instrumentos da banda (só depois da missão dos instrumentos)
       const banda = new TransformNode('esb80-banda', scene);
       const antes = pecas.length;
-      bateria(X(60.5), yT - 1 + 1.6, Z(z0 + 4.4));
-      teclado(X(67.5), yT - 1 + 1, Z(z1 - 6));
+      bateria(X(60.5), yT - 1 + 1.6, ZS(z0 + 4.4));
+      teclado(X(67.5), yT - 1 + 1, ZS(z1 - 6));
       for (let i = antes; i < pecas.length; i++) pecas[i].parent = banda;
       bandaPecas.push(banda);
-      pedestal(X(58.6), yT - 1 + 1, Z(z1 + 3.2));
+      pedestal(X(58.6), yT - 1 + 1, ZS(z1 + 3.2));
       // chafarizes de faíscas na beira do palco e os canhões de confete
-      for (const xc of [x0 + 1, x0 + 9, x1 - 9, x1 - 1]) chafariz(X(xc), yT - 1 + 1, Z(z1 - 0.6));
+      for (const xc of [x0 + 1, x0 + 9, x1 - 9, x1 - 1]) chafariz(X(xc), yT - 1 + 1, ZS(z1 - 0.6));
       // as estrelinhas do acorde final: saem de cima da passarela para todo lado (frias, de brinquedo)
       {
         const coresE = ['#ffe14a', '#fff6e8', '#ffd23d', '#fff6e8'];
-        const c = new Vector3(X(60.5), yT + 4.5, Z(z1 + 2));
+        const c = new Vector3(X(60.5), yT + 4.5, ZS(z1 + 2));
         for (let i = 0; i < 160; i++) {
           const m = new Mesh('esb80-estouro', scene);
           dadosPlaca(estrelaPerfil(0.36, 0.16), 0.02).applyToMesh(m);
@@ -1273,7 +1420,7 @@ function ligar(scene: Scene): void {
         m.material = pl.cor(cores[i % cores.length], 0.4);
         (m.material as StandardMaterial).backFaceCulling = false;
         const x0c = X(x0 + hash2(i, 1, 3) * (x1 - x0));
-        const z0c = Z(z1 - 6 + hash2(i, 2, 3) * 22);
+        const z0c = ZS(z1 - 6 + hash2(i, 2, 3) * 22);
         m.position.set(x0c, Y + 2 + hash2(i, 4, 3) * 15, z0c);
         m.setEnabled(false);
         confetes.push({
@@ -1297,7 +1444,7 @@ function ligar(scene: Scene): void {
         f.position.set(
           X(x0 + 2 + hash2(i, 2, 8) * (x1 - x0 - 4)),
           yT - 0.5,
-          Z(z0 + 3 + hash2(i, 3, 8) * 12),
+          ZS(z0 + 3 + hash2(i, 3, 8) * 12),
         );
         f.scaling.set(1.6, 0.55, 1.2);
         f.setEnabled(false);
@@ -1306,7 +1453,7 @@ function ligar(scene: Scene): void {
       }
       // a banda: o vocalista (o morador-símbolo do mundo), a guitarrista e o roadie
       const yP = yT;
-      morador('vocalista', VOCALISTA, X(60.5), yP, Z(z1 + 3.6), 0, {
+      morador('vocalista', VOCALISTA, X(60.5), yP, ZS(z1 + 3.6), 0, {
         // a pose de vocalista: o microfone na boca e o punho lá no alto
         bracoD: [-2.5, 0.1, 0.85],
         bracoE: [-0.35, 0, -1.85],
@@ -1315,7 +1462,7 @@ function ligar(scene: Scene): void {
         pernaE: [0.05, 0, -0.62],
         pernaD: [-0.05, 0, 0.62],
       });
-      pontos.vocalista = [X(60.5), yP, Z(z1 + 3.6)];
+      pontos.vocalista = [X(60.5), yP, ZS(z1 + 3.6)];
       {
         const sg = MeshBuilder.CreateCylinder(
           'esb80-sigame',
@@ -1323,8 +1470,8 @@ function ligar(scene: Scene): void {
           scene,
         );
         sg.material = feixeDegrade('#fff1c8', 0.13);
-        const topo = new Vector3(X(60.5), Y + 18, Z(z1 - 1));
-        const pe = new Vector3(X(60.5), yP, Z(z1 + 3.6));
+        const topo = new Vector3(X(60.5), Y + 18, ZS(z1 - 1));
+        const pe = new Vector3(X(60.5), yP, ZS(z1 + 3.6));
         sg.position.copyFrom(topo.add(pe).scale(0.5));
         const d = pe.subtract(topo);
         sg.scaling.y = d.length() / 15;
@@ -1333,7 +1480,7 @@ function ligar(scene: Scene): void {
         sigaMe.push(sg);
         pecas.push(sg);
       }
-      const gt = morador('guitarrista', GUITARRISTA, X(53.5), yP, Z(z1 - 4), 0.35, {
+      const gt = morador('guitarrista', GUITARRISTA, X(53.5), yP, ZS(z1 - 4), 0.35, {
         bracoD: [-0.9, 0, 0.5],
         bracoE: [-1.1, 0.3, -0.35],
         cabeca: [0.25, 0, -0.1],
@@ -1352,30 +1499,29 @@ function ligar(scene: Scene): void {
           g.scaling.setAll(0.95);
         }
       }
-      morador('roadie', ROADIE, X(x0 + 1.2), yP, Z(z1 - 2), 0.9, {
+      morador('roadie', ROADIE, X(x0 + 1.2), yP, ZS(z1 - 2), 0.9, {
         bracoD: [-0.6, 0, 0.3],
         bracoE: [-0.2, 0, -0.2],
       });
       // os estojos dos instrumentos espalhados pelo campo (a missão a1)
-      estojo(X(22), Y + 1, Z(44), 0.4);
-      estojo(X(96), Y + 1, Z(52), -0.3);
-      estojo(X(66), Y + 1, Z(62), 1.2);
-      pontos.estojo = [X(66), Y + 1, Z(62)];
+      estojo(X(144), Y + 1, Z(44), 0.4);
+      estojo(X(66), Y + 1, Z(66), 1.2);
+      pontos.estojo = [X(66), Y + 1, Z(66)];
 
       // ------------------------------------------------ a plateia (moradores de braços para o alto)
       const plateia: [keyof typeof LOOKS, number, number][] = [
-        ['DANCARINA', 50, 30.5],
+        ['ROADIE', 50, 30.5],
         ['PATINADOR', 54.5, 32],
         ['LANCHE', 58, 30.2],
         ['GUITARRISTA', 66.5, 31.5],
         ['ROADIE', 47, 33.5],
-        ['DANCARINA', 71, 30.5],
-        ['PATINADOR', 62, 34],
-        ['GUITARRISTA', 52, 35.5],
+        ['PATINADOR', 71, 30.5],
+        ['LANCHE', 62, 34],
+        ['ROADIE', 52, 35.5],
         ['DANCARINA', 69, 35],
-        ['LANCHE', 74.5, 33],
+        ['PATINADOR', 74.5, 33],
         ['ROADIE', 57, 37],
-        ['GUITARRISTA', 45, 31],
+        ['LANCHE', 45, 31],
       ];
       plateia.forEach(([k, xx, zz], i) =>
         morador(
@@ -1383,7 +1529,7 @@ function ligar(scene: Scene): void {
           LOOKS[k],
           X(xx),
           Y + 1 + (i % 3 === 0 ? 0.35 : 0),
-          Z(zz),
+          ZS(zz),
           Math.PI + (hash2(i, 1, 2) - 0.5) * 0.5,
           {
             // braços abertos em V (o boneco tem cabeça grande: o V aparece dos lados da cabeça)
@@ -1395,9 +1541,14 @@ function ligar(scene: Scene): void {
           },
         ),
       );
-      pontos.plateia = [X(60), Y + 1, Z(32)];
+      pontos.plateia = [X(60), Y + 1, ZS(32)];
     }
 
+    // o fliperama na beira da avenida (rodada 3: a Rua anos 80 começa nele)
+    // rodada 3 (bairro compacto): o fliperama e a pista de patins vão para perto da pracinha
+    const XF = (x: number) => X(x + 122);
+    const ZF = (z: number) => Z(z + 34);
+    const XP = (x: number) => X(x + 122);
     // ------------------------------------------------ o fliperama (à esquerda, de frente para +z)
     const fx0 = 6,
       fx1 = 22,
@@ -1406,7 +1557,7 @@ function ligar(scene: Scene): void {
       FH = 7;
     for (let x = fx0; x <= fx1; x++)
       for (let z = fz0; z <= fz1; z++) {
-        por(X(x), Y, Z(z), Bloco.LA_VERDE);
+        por(XF(x), Y, ZF(z), Bloco.LA_VERDE);
         for (let y = 1; y <= FH; y++) {
           const borda = x === fx0 || x === fx1 || z === fz0 || z === fz1;
           if (!borda) continue;
@@ -1417,18 +1568,18 @@ function ligar(scene: Scene): void {
           // a frente aberta (de shopping), com colunas a cada 4
           if (z === fz1 && x > fx0 && x < fx1 && y >= 1 && y <= 5 && (x - fx0) % 4 !== 2)
             b = Bloco.AR;
-          por(X(x), Y + y, Z(z), b);
+          por(XF(x), Y + y, ZF(z), b);
         }
-        por(X(x), Y + FH + 1, Z(z), Bloco.LA_PRETA);
+        por(XF(x), Y + FH + 1, ZF(z), Bloco.LA_PRETA);
       }
-    for (let x = fx0; x <= fx1; x++) por(X(x), Y + FH + 1, Z(fz1), Bloco.LA_LARANJA);
-    pontos.fliperama = [X(14.5), Y + 1, Z(fz1)];
+    for (let x = fx0; x <= fx1; x++) por(XF(x), Y + FH + 1, ZF(fz1), Bloco.LA_LARANJA);
+    pontos.fliperama = [XF(14.5), Y + 1, ZF(fz1)];
     if (soPecas) {
       // as máquinas de fliperama encostadas no fundo, com a tela acesa
       const corpos = ['#e8302a', '#2f8cff', '#ffd23d', '#e8302a', '#2f8cff'];
       for (let i = 0; i < 5; i++) {
-        const mx = X(fx0 + 2.5 + i * 2.8);
-        const mz = Z(fz0 + 1.8);
+        const mx = XF(fx0 + 2.5 + i * 2.8);
+        const mz = ZF(fz0 + 1.8);
         caixa(1.5, 2.6, 1.2, corpos[i], mx, Y + 1 + 1.3, mz, 0.08, 0.6);
         caixa(1.5, 0.5, 0.5, '#2e2d36', mx, Y + 1 + 1.15, mz + 0.75, 0.06, 0.4);
         bola(0.11, '#e8402f', mx - 0.3, Y + 1 + 1.55, mz + 0.85, 0.8);
@@ -1447,30 +1598,30 @@ function ligar(scene: Scene): void {
         [fz0 + 9, NEON.rosa],
       ] as const)
         tubo(
-          [X(fx0 + 1.5), Y + FH - 0.3, Z(dz)],
-          [X(fx1 - 0.5), Y + FH - 0.3, Z(dz)],
+          [XF(fx0 + 1.5), Y + FH - 0.3, ZF(dz)],
+          [XF(fx1 - 0.5), Y + FH - 0.3, ZF(dz)],
           0.06,
           neon(cor, 0.9),
         );
       // o letreiro de neon em cima da porta: o controle (manche) e duas estrelas
       const yL = Y + FH + 3.4;
-      const zL = Z(fz1) + 0.7;
-      caixa(9, 3.2, 0.3, '#24232b', X(14.5), yL, zL - 0.1, 0.2, 0.3);
-      cil(0.3, 0.9, 1.1, neon(NEON.ciano, 0.9), X(14.5), yL - 1, zL + 0.15).rotation.x =
+      const zL = ZF(fz1) + 0.7;
+      caixa(9, 3.2, 0.3, '#24232b', XF(14.5), yL, zL - 0.1, 0.2, 0.3);
+      cil(0.3, 0.9, 1.1, neon(NEON.ciano, 0.9), XF(14.5), yL - 1, zL + 0.15).rotation.x =
         Math.PI / 2;
       tubo(
-        [X(14.5), yL - 0.9, zL + 0.25],
-        [X(14.5) + 0.5, yL + 0.6, zL + 0.25],
+        [XF(14.5), yL - 0.9, zL + 0.25],
+        [XF(14.5) + 0.5, yL + 0.6, zL + 0.25],
         0.14,
         neon(NEON.amarelo, 0.9),
       );
-      bola(0.5, neon(NEON.rosa, 1.1), X(14.5) + 0.6, yL + 0.85, zL + 0.25);
+      bola(0.5, neon(NEON.rosa, 1.1), XF(14.5) + 0.6, yL + 0.85, zL + 0.25);
       for (const dx of [-3, 3])
         placa(
           estrelaPerfil(0.8),
           0.1,
           neon(dx < 0 ? NEON.amarelo : NEON.rosa, 1),
-          X(14.5 + dx),
+          XF(14.5 + dx),
           yL,
           zL + 0.12,
         );
@@ -1481,16 +1632,26 @@ function ligar(scene: Scene): void {
         [2, 39.5],
       ] as const) {
         const p = textura(96, 128, (g) => poster(g, k));
-        quadro(1.5, 2.0, p, X(fx1) + 1.02, Y + 3.2, Z(dz), -Math.PI / 2);
+        quadro(1.5, 2.0, p, XF(fx1) + 1.02, Y + 3.2, ZF(dz), -Math.PI / 2);
       }
       // a pista quadriculada na frente do fliperama, com o globo de espelhos no arco
-      torre(X(8), Z(48), Y + 1, 6.6, 0.6);
-      torre(X(21), Z(48), Y + 1, 6.6, 0.6);
-      viga([X(8), Y + 6.7, Z(48)], [X(21), Y + 6.7, Z(48)]);
+      torre(XP(8), Z(48), Y + 1, 6.6, 0.6);
+      torre(XP(21), Z(48), Y + 1, 6.6, 0.6);
+      viga([XP(8), Y + 6.7, Z(48)], [XP(21), Y + 6.7, Z(48)]);
       for (let i = 0; i < 14; i++)
-        bola(0.12, neon(i % 2 ? NEON.amarelo : NEON.rosa, 1), X(8.5 + i), Y + 6.55, Z(48.4));
-      tubo([X(14.5), Y + 6.7, Z(48)], [X(14.5), Y + 6.2, Z(48)], 0.03, '#c9cdd6');
-      const globo = bola(0.8, pl.cor('#6a7088', 0.9), X(14.5), Y + 5.4, Z(48));
+        bola(0.12, neon(i % 2 ? NEON.amarelo : NEON.rosa, 1), XP(8.5 + i), Y + 6.55, Z(48.4));
+      tubo([XP(14.5), Y + 6.7, Z(48)], [XP(14.5), Y + 6.2, Z(48)], 0.03, '#c9cdd6');
+      const globo = caixa(
+        1.2,
+        1.2,
+        1.2,
+        pl.cor('#6a7088', 0.9),
+        XP(14.5),
+        Y + 5.4,
+        Z(48),
+        0.04,
+        0.9,
+      );
       for (let i = 0; i < 40; i++) {
         const pt = MeshBuilder.CreateDisc(
           'esb80-pontinho',
@@ -1499,18 +1660,18 @@ function ligar(scene: Scene): void {
         );
         pt.material = neon(i % 3 ? '#ffffff' : '#ffd8f0', 1);
         pt.rotation.x = Math.PI / 2;
-        pt.position.set(X(8 + hash2(i, 1, 4) * 14), Y + 1.03, Z(45 + hash2(i, 2, 4) * 10));
+        pt.position.set(XP(8 + hash2(i, 1, 4) * 14), Y + 1.03, Z(45 + hash2(i, 2, 4) * 10));
         pecas.push(pt);
       }
-      if (globo !== FALSO) globoEspelho(globo);
+      if (globo !== FALSO) globo.rotation.set(0.6, 0.785, 0.6);
       // a dançarina e o patinador na pista
-      morador('dancarina', DANCARINA, X(12.5), Y + 1, Z(50), 0.3, {
+      morador('dancarina', DANCARINA, XP(12.5), Y + 1, Z(50), 0.3, {
         bracoD: [0, 0, 2.6],
         bracoE: [-0.1, 0, -0.8],
         pernaE: [-0.5, 0, -0.15],
         tronco: [0, 0.2, 0.1],
       });
-      morador('patinador', PATINADOR, X(17), Y + 1.12, Z(51), -0.4, {
+      morador('patinador', PATINADOR, XP(17), Y + 1.12, Z(51), -0.4, {
         // a remada do patins: inclinado para a frente, uma perna empurra para trás e para o lado
         bracoD: [0.5, 0, 0.9],
         bracoE: [-0.6, 0, -0.9],
@@ -1518,30 +1679,30 @@ function ligar(scene: Scene): void {
         pernaE: [-0.15, 0, 0],
         tronco: [0.3, 0, 0],
       });
-      pontos.pista = [X(14.5), Y + 1, Z(50)];
+      pontos.pista = [XP(14.5), Y + 1, Z(50)];
       // o suporte dos patins (um toque calça, outro tira; de graça, só neste mundo)
-      caixa(1.6, 0.18, 0.7, '#3a3944', X(24), Y + 1.09, Z(50), 0.05, 0.4);
-      tubo([X(23.3), Y + 1, Z(50)], [X(23.3), Y + 2.6, Z(50)], 0.05, ferro);
-      tubo([X(24.7), Y + 1, Z(50)], [X(24.7), Y + 2.6, Z(50)], 0.05, ferro);
-      tubo([X(23.3), Y + 2.6, Z(50)], [X(24.7), Y + 2.6, Z(50)], 0.05, ferro);
+      caixa(1.6, 0.18, 0.7, '#3a3944', XP(24), Y + 1.09, Z(50), 0.05, 0.4);
+      tubo([XP(23.3), Y + 1, Z(50)], [XP(23.3), Y + 2.6, Z(50)], 0.05, ferro);
+      tubo([XP(24.7), Y + 1, Z(50)], [XP(24.7), Y + 2.6, Z(50)], 0.05, ferro);
+      tubo([XP(23.3), Y + 2.6, Z(50)], [XP(24.7), Y + 2.6, Z(50)], 0.05, ferro);
       for (const [dx, dy, cor] of [
         [-0.35, 1.45, '#e8302a'],
         [0.35, 1.45, '#2f8cff'],
         [-0.35, 2.05, '#fff6e8'],
         [0.35, 2.05, '#ffe14a'],
       ] as const) {
-        caixa(0.34, 0.36, 0.5, '#fff6e8', X(24 + dx), Y + dy + 0.06, Z(50), 0.08, 0.4);
-        caixa(0.35, 0.07, 0.51, cor, X(24 + dx), Y + dy + 0.12, Z(50), 0.02, 0.5);
-        caixa(0.24, 0.05, 0.44, '#3d3c48', X(24 + dx), Y + dy - 0.14, Z(50), 0.02);
+        caixa(0.34, 0.36, 0.5, '#fff6e8', XP(24 + dx), Y + dy + 0.06, Z(50), 0.08, 0.4);
+        caixa(0.35, 0.07, 0.51, cor, XP(24 + dx), Y + dy + 0.12, Z(50), 0.02, 0.5);
+        caixa(0.24, 0.05, 0.44, '#3d3c48', XP(24 + dx), Y + dy - 0.14, Z(50), 0.02);
         for (const dz of [-0.13, 0.13]) {
-          const r = cil(0.08, 0.07, 0.07, cor, X(24 + dx), Y + dy - 0.2, Z(50 + dz), 0.6);
+          const r = cil(0.08, 0.07, 0.07, cor, XP(24 + dx), Y + dy - 0.2, Z(50 + dz), 0.6);
           r.rotation.z = Math.PI / 2;
         }
       }
       // o patins de neon em cima do suporte (o desenho diz o que é, sem palavra)
       {
         const yq = Y + 3.3;
-        caixa(1.5, 1.1, 0.12, '#2b2a33', X(24), yq, Z(50), 0.1);
+        caixa(1.5, 1.1, 0.12, '#2b2a33', XP(24), yq, Z(50), 0.1);
         placa(
           [
             [-0.45, 0.35],
@@ -1553,14 +1714,14 @@ function ligar(scene: Scene): void {
           ],
           0.06,
           neon('#ff4fb4', 1),
-          X(24),
+          XP(24),
           yq,
           Z(50) + 0.1,
         );
         for (const dx of [-0.3, 0.3])
-          bola(0.1, neon('#fff6e8', 1), X(24) + dx, yq - 0.32, Z(50) + 0.12);
+          bola(0.1, neon('#fff6e8', 1), XP(24) + dx, yq - 0.32, Z(50) + 0.12);
       }
-      pontos.patins = [X(24), Y + 1, Z(50)];
+      pontos.patins = [XP(24), Y + 1, Z(50)];
       // ladrilhos que acendem sob os pés da dançarina e do patinador
       for (const [lx, lz] of [
         [12, 50],
@@ -1569,7 +1730,7 @@ function ligar(scene: Scene): void {
       ] as const) {
         const tl = MeshBuilder.CreateGround('esb80-ladrilho', { width: 1, height: 1 }, scene);
         tl.material = neon('#ffe8f6', 0.9);
-        tl.position.set(X(lx) + 0.5, Y + 1.02, Z(lz) + 0.5);
+        tl.position.set(XP(lx) + 0.5, Y + 1.02, Z(lz) + 0.5);
         pecas.push(tl);
       }
       // faíscas das rodinhas, atrás do patinador
@@ -1578,7 +1739,7 @@ function ligar(scene: Scene): void {
           estrelaPerfil(0.07 + (i % 3) * 0.02, 0.03),
           0.01,
           neon(i % 2 ? '#ffe14a' : '#fff6e8', 1.2),
-          X(17.3) + (hash2(i, 1, 9) - 0.5) * 0.5,
+          XP(17.3) + (hash2(i, 1, 9) - 0.5) * 0.5,
           Y + 1.12 + hash2(i, 2, 9) * 0.3,
           Z(50.2) - i * 0.12,
         );
@@ -1587,7 +1748,7 @@ function ligar(scene: Scene): void {
     }
     for (let x = 7; x <= 22; x++)
       for (let z = 45; z <= 55; z++)
-        por(X(x), Y, Z(z), (x + z) % 2 ? Bloco.CRISTAL_LUZ : Bloco.LA_PRETA);
+        por(XP(x), Y, Z(z), (x + z) % 2 ? Bloco.CRISTAL_LUZ : Bloco.LA_PRETA);
 
     // ------------------------------------------------ o rádio gigante e a fita com o lápis
     if (soPecas) {
@@ -1759,17 +1920,12 @@ function ligar(scene: Scene): void {
       }
       // ------------------------------------------------ a van da banda (atrás do palco)
       van(X(24), Y + 1, Z(14), 0.25);
-      // ------------------------------------------------ o pastinho das lhamas
-      for (let x = 96; x <= 106; x++) {
-        por(X(x), Y + 1, Z(66), Bloco.CERCA);
-        por(X(x), Y + 1, Z(78), Bloco.CERCA);
-      }
-      lhama(X(76.6), Y + 1, Z(29.6), Math.PI + 0.2, '#f4e6cf', '#2a6bff');
-      lhama(X(79.2), Y + 1, Z(30.4), Math.PI - 0.15, '#e8c8a8', '#e8302a');
+      lhama(X(76.6), Y + 1, Z(49.6), Math.PI + 0.2, '#f4e6cf', '#2a6bff');
+      lhama(X(79.2), Y + 1, Z(50.4), Math.PI - 0.15, '#e8c8a8', '#e8302a');
       for (const [nx, ny, nz, cor] of [
-        [76.2, 4.6, 29.4, '#3a9cff'],
-        [77.4, 5.2, 29.8, '#ffe14a'],
-        [79.6, 4.8, 30.2, '#ff3a2e'],
+        [76.2, 4.6, 49.4, '#3a9cff'],
+        [77.4, 5.2, 49.8, '#ffe14a'],
+        [79.6, 4.8, 50.2, '#ff3a2e'],
       ] as const) {
         bola(0.13, neon(cor, 1), X(nx), Y + ny, Z(nz)).scaling.set(1.2, 0.9, 0.6);
         tubo(
@@ -1779,26 +1935,13 @@ function ligar(scene: Scene): void {
           neon(cor, 1),
         );
       }
-      caixa(1.6, 1, 1, '#e8c860', X(102), Y + 1.5, Z(69.5), 0.12, 0.2);
-      for (const dx of [-0.4, 0.4])
-        caixa(0.14, 1.04, 1.04, '#e8302a', X(102 + dx), Y + 1.5, Z(69.5), 0.04, 0.4);
-      for (let i = 0; i < 6; i++)
-        caixa(1.62, 0.03, 0.03, '#c9a040', X(102), Y + 1.15 + i * 0.13, Z(69) - 0.01, 0.01);
-      pontos.lhamas = [X(78), Y + 1, Z(30)];
-      pontos.pasto = [X(102), Y + 1, Z(72)];
+      pontos.lhamas = [X(78), Y + 1, Z(50)];
       // o ouricinho do moicano (aparece de noite)
       ourico(X(46), Y + 1, Z(58), 0.4);
       pontos.ourico = [X(46), Y + 1, Z(58)];
-    } else {
-      for (let x = 96; x <= 106; x++) {
-        por(X(x), Y + 1, Z(66), Bloco.CERCA);
-        por(X(x), Y + 1, Z(78), Bloco.CERCA);
-      }
-      for (let z = 66; z <= 78; z++) {
-        por(X(96), Y + 1, Z(z), Bloco.CERCA);
-        por(X(106), Y + 1, Z(z), Bloco.CERCA);
-      }
     }
+    // ------------------------------------------------ o bairro anos 80 em volta (rodada 3)
+    construirBairro(ctxBairro);
     soBlocos = false;
   }
 
@@ -2091,12 +2234,12 @@ function ligar(scene: Scene): void {
     if (tipo === 'lanche')
       morador('lanche', LANCHE, x - Math.sin(rot) * 0.2, y, z - Math.cos(rot) * 0.3, rot);
   }
-  function van(x: number, y: number, z: number, rot: number) {
+  function van(x: number, y: number, z: number, rot: number, corVan = '#2a5ad8') {
     const no = new TransformNode('esb80-van', scene);
     no.position.set(x, y, z);
     no.rotation.y = rot;
     const antes = pecas.length;
-    caixa(3.2, 2.6, 7.6, '#2a5ad8', 0, 1.75, 0, 0.45, 0.8);
+    caixa(3.2, 2.6, 7.6, corVan, 0, 1.75, 0, 0.45, 0.8);
     caixa(3.24, 0.5, 7.64, '#fff6e8', 0, 0.75, 0, 0.2, 0.5);
     for (const lado of [-1, 1]) {
       placa(
@@ -2330,10 +2473,12 @@ function ligar(scene: Scene): void {
       e.hora = h === 0 ? 0.42 : h === 1 ? 0.735 : 0.95;
       noiteFunda = h === 2;
       for (const m of moicanos) m.material = neon('#3a9cff', h === 2 ? 1.3 : 0.5);
+      for (const m of ctxBairro.luzesRua ?? [])
+        m.material = neon('#ffe8b0', h === 2 ? 1.4 : h === 1 ? 0.9 : 0.35);
       // a noite de verdade no chão: o piso de luz do mundo baixa (no tema, um campo do céu)
       for (const nome of ['atlas', 'atlas-plantas']) {
         const m = scene.getMaterialByName(nome) as StandardMaterial | null;
-        if (m) m.emissiveColor.setAll(h === 2 ? 0.3 : h === 1 ? 0.8 : 1);
+        if (m) m.emissiveColor.setAll(h === 2 ? 0.45 : h === 1 ? 0.8 : 1);
       }
     },
     show,
@@ -2342,7 +2487,9 @@ function ligar(scene: Scene): void {
       for (const m of sigaMe) m.setEnabled(ligado && showLigado);
     },
     semJogador() {
-      e.teleportar!(O.ox + 60, O.oz + 4, O.y + 1);
+      // o jogador fica escondido debaixo do cruzamento, no meio do bairro: os pedaços do mundo
+      // carregam em volta do centro (nada flutua sem chão nas fotos)
+      e.teleportar!(O.ox + 98, O.oz + 85, O.y - 8);
     },
     correr(sim: boolean) {
       tFixo = sim ? null : 1.7;

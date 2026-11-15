@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { abrirPalco, camera, pontosDoPalco, type V3 } from './esboco-palco';
 
 /**
@@ -34,7 +34,7 @@ const soma = (a: V3, d: V3): V3 => [a[0] + d[0], a[1] + d[1], a[2] + d[2]];
 void (null as unknown as Api);
 
 async function preparar(page: Page, w: number, h: number) {
-  await abrirPalco(page, w, h, 'anos80');
+  await abrirPalco(page, w, h, 'anos80', 8, [130, 115]);
   await api(page, 'semJogador');
   await page.waitForTimeout(3000);
   return pontosDoPalco(page);
@@ -240,4 +240,66 @@ test('esboço do festival: filme do show', async ({ page }) => {
       quality: 85,
     });
   }
+});
+
+test('esboço do festival: o bairro anos 80', async ({ page }) => {
+  test.setTimeout(900_000);
+  const p = await preparar(page, 1280, 720);
+  // a limpeza das sobras do terreno passa até ~34 s depois de montar
+  await page.waitForTimeout(30000);
+  const c = (n: string) => p[n];
+  // 1. o bairro inteiro do alto, no entardecer
+  await api(page, 'hora', 1);
+  await api(page, 'show', 2);
+  await page.waitForTimeout(6000);
+  const meio = soma(c('nascer'), [-22, 0, 5]);
+  await camera(page, soma(meio, [70, 58, 95]), soma(meio, [-12, 0, -14]), 60);
+  await foto(page, '30-bairro-do-alto-entardecer');
+  await camera(page, soma(meio, [-80, 45, -60]), soma(meio, [8, 0, 20]), 62);
+  await foto(page, '30b-bairro-do-alto-sudoeste');
+  // 2. o que a criança vê ao nascer, na pracinha
+  await camera(page, soma(c('nascer'), [0, 2.2, -10.5]), soma(c('nascer'), [14, 6, 20]), 80);
+  await foto(page, '39-ao-nascer');
+  await camera(page, soma(c('nascer'), [2, 3.2, -6]), soma(c('nascer'), [-40, 9, -32]), 72);
+  await foto(page, '39b-ao-nascer-olhando-o-palco');
+  // 3. as zonas, na altura dos olhos
+  await camera(page, soma(c('rua'), [12, 2.4, -2.6]), soma(c('rua'), [19.5, 3.6, 8]), 70);
+  await foto(page, '31-rua-anos80');
+  await camera(page, soma(c('sala'), [5, 3.2, -8.5]), soma(c('sala'), [-5, 2, 4]), 74);
+  await foto(page, '32-casa-por-dentro');
+  await camera(page, soma(c('sala'), [9, 2.1, -6]), soma(c('sala'), [12.5, 1.4, 6]), 62);
+  await foto(page, '32b-quarto-de-brinquedos');
+  await camera(page, soma(c('carrossel'), [-8, 3, -21]), soma(c('carrossel'), [12, 7, 8]), 66);
+  await foto(page, '33-parque');
+  await camera(page, soma(c('rampa'), [-15, 4, 3]), soma(c('rampa'), [2, 1.5, 0]), 64);
+  await foto(page, '34-pista-e-rampa');
+  await camera(page, soma(c('palco'), [4, 3, 30]), soma(c('palco'), [0, 4, 2]), 64);
+  await foto(page, '35-festival');
+  // 4. os brinquedos de andar: a roda-gigante e o bate-bate
+  await camera(
+    page,
+    soma(c('rodaCadeira'), [7, 2.2, -2.5]),
+    soma(c('rodaCadeira'), [0, 1.0, 0.3]),
+    58,
+  );
+  await foto(page, '37-passeio-na-roda-gigante');
+  await camera(page, soma(c('bateBate'), [-9, 5.5, -11]), soma(c('bateBate'), [-1, 1, 0]), 56);
+  await foto(page, '38-carrinho-bate-bate');
+  // 5. a rua de noite, com o neon
+  await api(page, 'hora', 2);
+  await page.waitForTimeout(6000);
+  await camera(page, soma(c('rua'), [12, 2.4, -2.6]), soma(c('rua'), [19.5, 3.6, 8]), 70);
+  await foto(page, '36-rua-de-noite');
+  await camera(page, soma(meio, [70, 58, 95]), soma(meio, [-12, 0, -14]), 60);
+  await foto(page, '30c-bairro-do-alto-noite');
+  await camera(page, soma(c('roda'), [-6, -11, -34]), soma(c('roda'), [0, -2, 0]), 60);
+  await foto(page, '33b-parque-de-noite');
+});
+
+test('esboço do festival: o mapa do bairro', async ({ page }) => {
+  const svg = readFileSync('.sdd/specs/026-mundo-anos-80/referencia/mapa.svg', 'utf8');
+  await page.setViewportSize({ width: 1180, height: 700 });
+  await page.setContent(`<!doctype html><html><body style="margin:0">${svg}</body></html>`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${PASTA}/mapa.png` });
 });
