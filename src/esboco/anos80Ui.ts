@@ -35,12 +35,12 @@ export const MISSOES_80: Missao[] = [
   {
     id: 'f2',
     mundo: 'cidade-grande',
-    nome: 'Feno para 2 lhamas',
+    nome: 'Levar as lhamas para o show',
     desenho: {
       tipo: 'arte',
       principal: 'a80Lhama',
       selo: 'a80Feno',
-      resultado: 'a80LhamaCoracao',
+      resultado: 'a80LhamaShow',
       bolinha: 'a80Lhama',
       placa: 'a80Lhama',
     },
@@ -97,7 +97,8 @@ export function abrirQuadro80(progresso: Record<string, number> = { f1: 1 }): vo
   caixa.setAttribute('data-alma-quadro', '');
   caixa.appendChild(botaoFechar(() => ui.hud.fechar()));
   const grade = document.createElement('div');
-  grade.className = 'alma-quadro com-proxima';
+  const empe0 = innerWidth <= 560;
+  grade.className = empe0 ? 'alma-quadro' : 'alma-quadro com-proxima';
   grade.style.setProperty('--n', '2');
   MISSOES_80.forEach((m, i) => {
     const c = document.createElement('div');
@@ -133,8 +134,8 @@ export function abrirQuadro80(progresso: Record<string, number> = { f1: 1 }): vo
     const empe = innerWidth <= 560;
     const gap = parseFloat(getComputedStyle(grade).columnGap) || 18;
     if (empe) {
-      const h = Math.max(cartoes[0].offsetHeight, cartoes[1].offsetHeight);
-      grade.style.maxHeight = `${Math.round(2 * (h + gap) + 10 + 64 + 34)}px`;
+      // em pé as três cabem inteiras; se a tela for menor, a grade rola (sem cortar nada)
+      grade.style.maxHeight = '';
     } else {
       const w = Math.max(cartoes[0].offsetWidth, cartoes[1].offsetWidth);
       grade.style.setProperty('--larg-cartao', `${w}px`);

@@ -48,19 +48,19 @@ const feltro =
     com(base, 0.92 + hash2(x, y, s) * 0.1);
 const PINTORES_ESBOCO: Record<string, Pintor> = {
   // rosa-choque (lã laranja) e turquesa (lã verde): as cores do neon nos blocos
-  la_laranja: feltro('#ff3fae'),
-  la_verde: feltro('#12c9b6'),
+  la_laranja: feltro('#d92b22'),
+  la_verde: feltro('#22408a'),
   // a lã preta vira o pano do palco (azul-noite, quase preto, com trama)
   // a vitrine: só a moldura escura (o vidro é vazio no recorte)
-  vidro: (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? com('#1a1822') : [0, 0, 0, 0]),
+  vidro: (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? com('#2e2d36') : [0, 0, 0, 0]),
   la_branca: feltro('#f4ecdc'),
   // o ladrilho aceso da pista de dança (o cristal-luz já brilha e espalha luz de noite)
   cristal: (x, y) =>
     x === 0 || y === 0 || x === 15 || y === 15
-      ? com('#0e8f86')
-      : com(x + y < 12 ? '#7ffff0' : '#2ee6d6'),
+      ? com('#b0206e')
+      : com(x + y < 12 ? '#ffb8e2' : '#ff4fb4'),
   la_preta: (x, y, s) =>
-    com((x + y) % 4 === 0 ? '#1d1830' : '#231d3a', 0.94 + hash2(x, y, s) * 0.08),
+    com((x + y) % 4 === 0 ? '#2b2a33' : '#33323c', 0.94 + hash2(x, y, s) * 0.08),
 };
 
 const NOITE: Omit<QuadroCeu, 'h'> = {
@@ -172,17 +172,18 @@ interface Esboco80 {
   /** 0 dia, 1 entardecer, 2 noite. */
   hora(h: 0 | 1 | 2): void;
   /** O show: 0 palco vazio (instrumentos no chão), 1 banda montada, 2 o show com a festa. */
-  show(f: 0 | 1 | 2): void;
+  show(f: 0 | 1 | 2 | 3): void;
   /** Esconde o jogador (fica atrás do palco). */
   semJogador(): void;
   pontos: Record<string, V3>;
 }
 
 const NEON: Record<string, string> = {
-  rosa: '#ff3fae',
-  ciano: '#16f2e0',
+  rosa: '#ff3a2e',
+  pink: '#ff3fae',
+  ciano: '#2f8cff',
   amarelo: '#ffe14a',
-  roxo: '#a45cff',
+  roxo: '#c8ccd6',
   azul: '#3a8bff',
   laranja: '#ff8a2a',
   branco: '#fff6e8',
@@ -271,6 +272,7 @@ function ligar(scene: Scene): void {
     return m;
   };
   const sigaMe: Mesh[] = [];
+  let sigaMeLigado = true;
   const feixes = new Map<string, StandardMaterial>();
   const feixe = (hex: string, a = 0.16) => {
     const k = `${hex}|${a}`;
@@ -414,6 +416,7 @@ function ligar(scene: Scene): void {
     extras?: (p: PlanoBoneco) => Peca[];
     /** Juba de roqueiro: volume extra de cabelo atrás e dos lados. */
     juba?: boolean;
+    jubaGrande?: boolean;
   };
   const bonecos: {
     raiz: TransformNode;
@@ -460,13 +463,13 @@ function ligar(scene: Scene): void {
       pc(`${j}-cadarco`, j, 'caixa', [0.08, 0.1, 0.02], [0, -0.22, 0.115], sola, { raio: 0.01 }),
     ]);
   /** Tachinhas no ombro da jaqueta e a gola levantada. */
-  const jaquetaTachas = (couro: string): Peca[] => [
-    pc('gola-alta', 'tronco', 'caixa', [0.5, 0.12, 0.38], [0, 0.44, -0.01], couro, { raio: 0.04 }),
-    pc('lapela-e', 'tronco', 'caixa', [0.09, 0.32, 0.02], [-0.12, 0.25, 0.18], couro, {
+  const jaquetaTachas = (couro: string, friso = couro): Peca[] => [
+    pc('gola-alta', 'tronco', 'caixa', [0.5, 0.12, 0.38], [0, 0.44, -0.01], friso, { raio: 0.04 }),
+    pc('lapela-e', 'tronco', 'caixa', [0.09, 0.32, 0.02], [-0.12, 0.25, 0.18], friso, {
       rot: [0, 0, -0.2],
       raio: 0.02,
     }),
-    pc('lapela-d', 'tronco', 'caixa', [0.09, 0.32, 0.02], [0.12, 0.25, 0.18], couro, {
+    pc('lapela-d', 'tronco', 'caixa', [0.09, 0.32, 0.02], [0.12, 0.25, 0.18], friso, {
       rot: [0, 0, 0.2],
       raio: 0.02,
     }),
@@ -499,40 +502,69 @@ function ligar(scene: Scene): void {
       ),
     ),
   ];
+  /** Remendos nas costas (raio, estrela, coração): o colete de batalha que a plateia vê. */
+  const remendosCostas = (fundo: string): Peca[] => [
+    pc('costas-colete', 'tronco', 'caixa', [0.4, 0.36, 0.02], [0, 0.22, -0.178], fundo, {
+      raio: 0.02,
+    }),
+    pc('costas-raio', 'tronco', 'placa', [0.16, 0.16, 0.014], [0, 0.26, -0.19], '#ffe14a', {
+      perfil: raioPerfil(0.11),
+    }),
+    pc('costas-estrela', 'tronco', 'placa', [0.08, 0.08, 0.014], [-0.12, 0.12, -0.19], '#e8302a', {
+      perfil: estrelaPerfil(0.05),
+    }),
+    pc('costas-coracao', 'tronco', 'esfera', [0.035, 0.03, 0.01], [0.12, 0.13, -0.19], '#ff5a7a'),
+  ];
   /** Remendos (estrela, raio) no colete de brim. */
   const remendos = (): Peca[] => [
     pc('remendo-estrela', 'tronco', 'placa', [0.1, 0.1, 0.012], [-0.13, 0.27, 0.178], '#ffe14a', {
       perfil: estrelaPerfil(0.06),
     }),
-    pc('remendo-raio', 'tronco', 'placa', [0.1, 0.1, 0.012], [0.13, 0.2, 0.178], '#16f2e0', {
+    pc('remendo-raio', 'tronco', 'placa', [0.1, 0.1, 0.012], [0.13, 0.2, 0.178], '#3a9cff', {
       perfil: raioPerfil(0.07),
     }),
-    pc('remendo-quadro', 'tronco', 'caixa', [0.09, 0.07, 0.012], [0.12, 0.33, 0.176], '#ff3fae', {
+    pc('remendo-quadro', 'tronco', 'caixa', [0.09, 0.07, 0.012], [0.12, 0.33, 0.176], '#e8302a', {
       raio: 0.01,
     }),
   ];
-  /** Cabelão dos anos 80: uma juba comprida (até as costas), duas mechas na frente e volume em cima. */
-  const jubaPecas = (cor: string): Peca[] => {
+  /**
+   * Cabelão dos anos 80 em camadas lisas (elipses largas, uma atrás da outra, cada uma mais larga
+   * e mais baixa: a silhueta de juba em triângulo), mechas na frente e volume armado em cima.
+   * Grande = o do vocalista: mais largo e descendo até a cintura.
+   */
+  const jubaPecas = (cor: string, grande = false): Peca[] => {
     const l: Peca[] = [];
-    const bloco = (n: string, t: V3, p: V3, raio = 0.12) =>
-      l.push(pc(`juba-${n}`, 'cabeca', 'caixa', t, p, cor, { raio, brilho: 0.3 }));
-    const cacho = (n: string, r: number, x: number, y: number, z: number) =>
-      l.push(
-        pc(`juba-${n}`, 'cabeca', 'esfera', [r, r * 0.9, r * 0.85], [x, y, z], cor, {
-          brilho: 0.3,
-        }),
+    const g = grande ? 1.15 : 1;
+    const el = (n: string, r: V3, p: V3, c = cor) =>
+      l.push(pc(`juba-${n}`, 'cabeca', 'esfera', r, p, c, { brilho: 0.35 }));
+    const claro = misturarCor(cor, '#ffffff', 0.18);
+    el('c1', [0.52 * g, 0.4, 0.22], [0, 0.02, -0.33]);
+    el('c2', [0.6 * g, 0.4, 0.22], [0, -0.4, -0.37]);
+    el('c3', [0.66 * g, 0.38, 0.21], [0, -0.8, -0.39]);
+    // as pontas afinam em mechas (nada de monte no chão)
+    if (grande)
+      [-0.34, 0, 0.34].forEach((x, i) =>
+        el(`p${i}`, [0.17, 0.34, 0.14], [x, -1.18 - (i === 1 ? 0.08 : 0), -0.4]),
       );
-    bloco('massa', [0.92, 1.12, 0.28], [0, -0.32, -0.32], 0.14);
-    bloco('ponta', [0.8, 0.3, 0.24], [0, -0.92, -0.3], 0.12);
-    for (const lado of [-1, 1])
-      bloco(`lado${lado}`, [0.12, 0.7, 0.4], [lado * 0.41, -0.14, -0.14], 0.05);
-    for (const lado of [-1, 1])
-      bloco(`mecha${lado}`, [0.14, 0.6, 0.12], [lado * 0.37, -0.52, 0.16], 0.06);
-    bloco('topo', [0.86, 0.24, 0.78], [0, 0.35, -0.04], 0.11);
-    [-0.26, 0, 0.26].forEach((x, i) => cacho(`t${i}`, 0.2, x, 0.42, -0.12));
-    [-0.2, 0.04, 0.24].forEach((x, i) => cacho(`f${i}`, 0.1, x, 0.27, 0.29));
+    el('reflexo', [0.07 * g, 0.5, 0.05], [0.18, -0.45, -0.58], claro);
+    el('r1', [0.3 * g, 0.08, 0.05], [-0.1, 0.18, -0.12], claro);
+    for (const lado of [-1, 1]) {
+      el(`l${lado}`, [0.13, 0.46 * g, 0.26], [lado * 0.41, -0.22, -0.14]);
+      el(`m${lado}`, [0.1, grande ? 0.5 : 0.36, 0.1], [lado * 0.46, grande ? -0.6 : -0.5, -0.1]);
+    }
+    el('topo', [0.48 * g, 0.2, 0.44], [0, 0.38, -0.04]);
+    el('topo2', [0.36 * g, 0.16, 0.34], [0, 0.5, -0.12]);
+    [-0.2, 0.04, 0.24].forEach((x, i) => el(`f${i}`, [0.1, 0.09, 0.08], [x, 0.27, 0.29]));
     return l;
   };
+  function misturarCor(a: string, b: string, t: number): string {
+    const pa = parseInt(a.slice(1), 16);
+    const pb = parseInt(b.slice(1), 16);
+    const c = [16, 8, 0].map((sh) =>
+      Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t),
+    );
+    return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  }
   function morador(
     nome: string,
     look: Look,
@@ -567,7 +599,7 @@ function ligar(scene: Scene): void {
         if (['cabelo', 'nuca', 'lado-1', 'lado1', 'costas'].includes(q.nome))
           q.cor = look.corCabelo;
       }
-      if (look.juba) p.pecas.push(...jubaPecas(look.corCabelo));
+      if (look.juba) p.pecas.push(...jubaPecas(look.corCabelo, !!look.jubaGrande));
       if (look.extras) p.pecas.push(...look.extras(p));
       return p;
     };
@@ -605,26 +637,28 @@ function ligar(scene: Scene): void {
     pele: 0,
     cabelo: 2,
     corCabelo: '#a8692e',
-    peito: '#1a1822',
-    manga: '#1a1822',
-    camiseta: '#ff3fae',
-    calca: '#2a6bff',
+    peito: '#3a3944',
+    manga: '#3a3944',
+    camiseta: '#e8302a',
+    calca: '#25407a',
     sapato: '#fff6e8',
     juba: true,
+    jubaGrande: true,
     extras: () => [
-      ...jaquetaTachas('#1a1822'),
-      ...faixaBraco('#e8402f'),
-      ...munhequeira('#1a1822'),
-      ...testa('#e8402f'),
-      ...tenisCanoAlto('#e8402f'),
-      // a listra branca de lado na calça justa (uma cor só, nada de faixa colorida)
+      ...jaquetaTachas('#3a3944', '#2f8cff'),
+      ...remendosCostas('#3a6fb8'),
+      ...faixaBraco('#e8302a'),
+      ...munhequeira('#3a3944'),
+      ...testa('#e8302a'),
+      ...tenisCanoAlto('#e8302a'),
+      // a listra branca de lado na calça justa (uma cor só)
       ...(['pernaE', 'pernaD'] as Junta[]).map((j, i) =>
         pc(`${j}-listra`, j, 'caixa', [0.02, 0.2, 0.05], [i ? 0.087 : -0.087, -0.1, 0], '#fff6e8', {
           raio: 0.008,
         }),
       ),
-      // o microfone na mão direita
-      pc('mic-cabo', 'maoD', 'cilindro', [0.18, 0.03, 0.045], [0, -0.09, 0.0], '#1a1822'),
+      // o microfone erguido na mão direita (cabo escuro, grade cinza para cima)
+      pc('mic-cabo', 'maoD', 'cilindro', [0.18, 0.03, 0.045], [0, -0.09, 0.0], '#2e2d36'),
       pc('mic-anel', 'maoD', 'cilindro', [0.03, 0.06, 0.06], [0, -0.18, 0.0], '#e6e8f0', {
         brilho: 0.9,
       }),
@@ -642,17 +676,18 @@ function ligar(scene: Scene): void {
     cabelo: 6,
     corCabelo: '#f0d27a',
     peito: '#3a6fb8',
-    manga: '#7a3cd8',
-    camiseta: '#7a3cd8',
-    calca: '#ff3fae',
-    sapato: '#1a1822',
+    manga: '#2a5ad8',
+    camiseta: '#2a5ad8',
+    calca: '#e8302a',
+    sapato: '#2e2d36',
     juba: true,
     extras: () => [
       // colete de brim aberto por cima da camiseta roxa, com remendos
       ...remendos(),
-      ...faixaBraco('#16f2e0'),
-      ...munhequeira('#1a1822'),
-      ...tenisCanoAlto('#1a1822', '#ffe14a'),
+      ...remendosCostas('#3a6fb8'),
+      ...faixaBraco('#3a9cff'),
+      ...munhequeira('#2e2d36'),
+      ...tenisCanoAlto('#2e2d36', '#ffe14a'),
     ],
   };
   const ROADIE: Look = {
@@ -660,8 +695,8 @@ function ligar(scene: Scene): void {
     pele: 3,
     cabelo: 0,
     corCabelo: '#1e1a22',
-    peito: '#1a1822',
-    manga: '#1a1822',
+    peito: '#2e2d36',
+    manga: '#2e2d36',
     camiseta: '#ffe14a',
     calca: '#5a6a3a',
     sapato: '#6a4a2a',
@@ -673,16 +708,16 @@ function ligar(scene: Scene): void {
       pc('bone-aba', 'cabeca', 'caixa', [0.42, 0.04, 0.24], [0, 0.29, -0.44], '#ffe14a', {
         raio: 0.02,
       }),
-      pc('fone-arco', 'cabeca', 'caixa', [0.86, 0.04, 0.08], [0, 0.22, 0.02], '#2a2440', {
+      pc('fone-arco', 'cabeca', 'caixa', [0.86, 0.04, 0.08], [0, 0.22, 0.02], '#3d3c48', {
         raio: 0.02,
       }),
-      pc('fone-e', 'cabeca', 'cilindro', [0.08, 0.1, 0.1], [-0.42, -0.02, 0], '#2a2440', {
+      pc('fone-e', 'cabeca', 'cilindro', [0.08, 0.1, 0.1], [-0.42, -0.02, 0], '#3d3c48', {
         rot: [0, 0, Math.PI / 2],
       }),
-      pc('fone-d', 'cabeca', 'cilindro', [0.08, 0.1, 0.1], [0.42, -0.02, 0], '#2a2440', {
+      pc('fone-d', 'cabeca', 'cilindro', [0.08, 0.1, 0.1], [0.42, -0.02, 0], '#3d3c48', {
         rot: [0, 0, Math.PI / 2],
       }),
-      pc('fone-haste', 'cabeca', 'caixa', [0.03, 0.03, 0.22], [0.42, -0.1, 0.16], '#2a2440', {
+      pc('fone-haste', 'cabeca', 'caixa', [0.03, 0.03, 0.22], [0.42, -0.1, 0.16], '#3d3c48', {
         rot: [0, -0.4, 0],
       }),
       pc('fita', 'tronco', 'cilindro', [0.06, 0.08, 0.08], [0.24, -0.03, 0.06], '#e8d8a8', {
@@ -708,9 +743,9 @@ function ligar(scene: Scene): void {
     pele: 7,
     cabelo: 3,
     corCabelo: '#c9a45c',
-    peito: '#16b8c8',
+    peito: '#2f8cff',
     manga: '#fff6e8',
-    camiseta: '#16b8c8',
+    camiseta: '#2f8cff',
     calca: '#1d3a8a',
     sapato: '#fff6e8',
     extras: () => [
@@ -725,11 +760,11 @@ function ligar(scene: Scene): void {
         pc(`${j}-patins`, j, 'caixa', [0.22, 0.16, 0.3], [0, -0.25, 0.03], '#fff6e8', {
           raio: 0.04,
         }),
-        pc(`${j}-base`, j, 'caixa', [0.18, 0.04, 0.32], [0, -0.35, 0.03], '#2a2440', {
+        pc(`${j}-base`, j, 'caixa', [0.18, 0.04, 0.32], [0, -0.35, 0.03], '#3d3c48', {
           raio: 0.01,
         }),
         ...[-0.09, 0.15].map((dz, i) =>
-          pc(`${j}-roda${i}`, j, 'cilindro', [0.07, 0.06, 0.06], [0, -0.39, dz], '#ff3fae', {
+          pc(`${j}-roda${i}`, j, 'cilindro', [0.07, 0.06, 0.06], [0, -0.39, dz], '#e8302a', {
             rot: [0, 0, Math.PI / 2],
           }),
         ),
@@ -745,7 +780,7 @@ function ligar(scene: Scene): void {
     manga: '#fff6e8',
     camiseta: '#fff6e8',
     calca: '#2a3a6a',
-    sapato: '#1a1822',
+    sapato: '#2e2d36',
     extras: () => [
       pc('viseira-lanche', 'cabeca', 'caixa', [0.8, 0.1, 0.34], [0, 0.2, 0.34], '#e8402f', {
         raio: 0.03,
@@ -759,7 +794,7 @@ function ligar(scene: Scene): void {
   const LOOKS = { VOCALISTA, GUITARRISTA, ROADIE, DANCARINA, PATINADOR, LANCHE };
 
   // ---------------------------------------------------------------- peças do palco
-  const ferro = '#9aa0b4';
+  const ferro = '#d4d8e2';
   /** Torre de treliça quadrada (4 pernas e as diagonais). */
   function torre(x: number, z: number, y0: number, alt: number, lado = 1.4) {
     const h = lado / 2;
@@ -804,7 +839,7 @@ function ligar(scene: Scene): void {
     if (soBlocos) return;
     const no = new TransformNode('esb80-holofote', scene);
     no.position.set(x, y, z);
-    const lata = cilindro('esb80-lata', scene, 0.7, 0.26, 0.32, pl.cor('#1a1822', 0.6));
+    const lata = cilindro('esb80-lata', scene, 0.7, 0.26, 0.32, pl.cor('#2e2d36', 0.6));
     lata.parent = no;
     lata.position.y = -0.3;
     const lente = cilindro('esb80-lente', scene, 0.04, 0.29, 0.29, neon(cor, 0.3));
@@ -828,8 +863,8 @@ function ligar(scene: Scene): void {
   function pilhaAmp(x: number, y: number, z: number, cor: string, andares = 3) {
     for (let k = 0; k < andares; k++) {
       const yy = y + 0.6 + k * 1.22;
-      caixa(1.9, 1.18, 1.0, '#141018', x, yy, z, 0.08, 0.5);
-      caixa(1.7, 0.9, 0.04, '#2a2440', x, yy - 0.06, z + 0.51, 0.04, 0.1);
+      caixa(1.9, 1.18, 1.0, '#24232b', x, yy, z, 0.08, 0.5);
+      caixa(1.7, 0.9, 0.04, '#3d3c48', x, yy - 0.06, z + 0.51, 0.04, 0.1);
       if (k === andares - 1) {
         caixa(1.86, 0.16, 0.06, '#c9a24a', x, yy + 0.47, z + 0.5, 0.03, 0.8);
         for (let i = 0; i < 5; i++)
@@ -868,7 +903,7 @@ function ligar(scene: Scene): void {
       const p = cil(0.04, 0.6, 0.62, '#f2c24a', x + dx, y + h, z - 0.4, 0.95);
       p.rotation.z = dx > 0 ? -0.2 : 0.2;
     }
-    caixa(0.6, 0.5, 0.6, '#2a2440', x, y + 0.6, z - 1.3, 0.2);
+    caixa(0.6, 0.5, 0.6, '#3d3c48', x, y + 0.6, z - 1.3, 0.2);
   }
   /** A guitarra em V de brinquedo (corpo rosa-choque, braço, cabeça pontuda). */
   function guitarraV(x: number, y: number, z: number, rotZ: number, rotY = 0) {
@@ -890,7 +925,7 @@ function ligar(scene: Scene): void {
       ],
       0.14,
     ).applyToMesh(corpo);
-    corpo.material = pl.cor('#ff3fae', 0.8);
+    corpo.material = pl.cor('#e8302a', 0.8);
     corpo.parent = no;
     const braco = caixaArredondada(
       'esb80-braco',
@@ -914,7 +949,7 @@ function ligar(scene: Scene): void {
       ],
       0.07,
     ).applyToMesh(cab);
-    cab.material = pl.cor('#1a1822', 0.6);
+    cab.material = pl.cor('#2e2d36', 0.6);
     cab.parent = no;
     cab.position.y = 1.0;
     const est = new Mesh('esb80-guitarra-estrela', scene);
@@ -926,8 +961,8 @@ function ligar(scene: Scene): void {
   }
   /** O teclado no pedestal (azul-elétrico, teclas brancas e pretas). */
   function teclado(x: number, y: number, z: number) {
-    tubo([x - 0.4, y, z + 0.3], [x + 0.4, y + 1.1, z - 0.3], 0.04, '#2a2440');
-    tubo([x + 0.4, y, z + 0.3], [x - 0.4, y + 1.1, z - 0.3], 0.04, '#2a2440');
+    tubo([x - 0.4, y, z + 0.3], [x + 0.4, y + 1.1, z - 0.3], 0.04, '#3d3c48');
+    tubo([x + 0.4, y, z + 0.3], [x - 0.4, y + 1.1, z - 0.3], 0.04, '#3d3c48');
     const t = caixa(1.6, 0.14, 0.5, '#2f7fff', x, y + 1.2, z, 0.05, 0.7);
     t.rotation.x = -0.15;
     caixa(1.4, 0.04, 0.24, '#fff6e8', x, y + 1.29, z + 0.08, 0.01, 0.4).rotation.x = -0.15;
@@ -937,7 +972,7 @@ function ligar(scene: Scene): void {
           0.07,
           0.05,
           0.12,
-          '#1a1822',
+          '#2e2d36',
           x - 0.62 + i * 0.155,
           y + 1.32,
           z + 0.02,
@@ -954,11 +989,11 @@ function ligar(scene: Scene): void {
   /** O estojo de instrumento no chão (o que a criança acha na missão), com o brilho em cima. */
   const estojos: Mesh[] = [];
   function estojo(x: number, y: number, z: number, rot: number) {
-    const m = caixa(1.1, 0.3, 0.55, '#2a2440', x, y + 0.15, z, 0.12, 0.6);
+    const m = caixa(1.1, 0.3, 0.55, '#3d3c48', x, y + 0.15, z, 0.12, 0.6);
     m.rotation.y = rot;
     const f = caixa(1.12, 0.06, 0.1, '#ffe14a', x, y + 0.2, z, 0.02, 0.8);
     f.rotation.y = rot;
-    const est = placa(estrelaPerfil(0.16), 0.03, neon('#ff3fae', 0.8), x, y + 0.31, z);
+    const est = placa(raioPerfil(0.2), 0.03, neon('#e8302a', 0.8), x, y + 0.31, z);
     est.rotation.x = Math.PI / 2;
     const brilho = placa(estrelaPerfil(0.22, 0.08), 0.02, neon('#fff2a0', 1.2), x, y + 1.0, z);
     if (brilho !== FALSO) estojos.push(m, f, est, brilho);
@@ -967,23 +1002,25 @@ function ligar(scene: Scene): void {
   const faiscas: { m: Mesh; x: number; y: number; z: number; v: number; f: number }[] = [];
   function chafariz(x: number, y: number, z: number) {
     if (soBlocos) return;
-    caixa(0.5, 0.3, 0.5, '#2a2440', x, y + 0.15, z, 0.06);
+    caixa(0.5, 0.3, 0.5, '#3d3c48', x, y + 0.15, z, 0.06);
     for (let i = 0; i < 26; i++) {
       const m = new Mesh('esb80-faisca', scene);
       dadosPlaca(estrelaPerfil(0.11, 0.045), 0.01).applyToMesh(m);
-      m.material = neon(i % 3 ? '#fff2a0' : '#ffd0f0', 0.9);
+      m.material = neon(i % 3 ? '#fff2a0' : '#ffd23d', 0.9);
       m.billboardMode = Mesh.BILLBOARDMODE_ALL;
       m.setEnabled(false);
       faiscas.push({ m, x, y: y + 0.3, z, v: 4.5 + hash2(i, 3, 7) * 2.5, f: hash2(i, 5, 9) });
       pecas.push(m);
     }
   }
+  const estouro: { m: Mesh; c: Vector3; d: Vector3 }[] = [];
+  const lhamasNos: TransformNode[] = [];
   const confetes: { m: Mesh; x0: number; z0: number; v: number; f: number; giro: number }[] = [];
   const fumaca: Mesh[] = [];
 
   // ---------------------------------------------------------------- montar
   const pontos: Record<string, V3> = {};
-  let fase: 0 | 1 | 2 = 0;
+  let fase: 0 | 1 | 2 | 3 = 0;
   const showPecas: Mesh[] = [];
   const bandaPecas: TransformNode[] = [];
   function montar() {
@@ -1065,15 +1102,15 @@ function ligar(scene: Scene): void {
     // a beira da frente do tablado em rosa-choque, a saia do palco em turquesa
     for (let x = x0; x <= x1; x++) {
       por(X(x), Y + H, Z(z1), Bloco.LA_LARANJA);
-      for (let y = 1; y < H; y++)
-        por(X(x), Y + y, Z(z1), x % 4 < 2 ? Bloco.LA_PRETA : Bloco.LA_ROXA);
+      for (let y = 1; y < H; y++) por(X(x), Y + y, Z(z1), Bloco.LA_PRETA);
     }
     // o fundo do palco: pano roxo-noite alto, com as asas laterais
     for (let x = x0; x <= x1; x++)
       for (let y = H + 1; y <= H + 12; y++) por(X(x), Y + y, Z(z0), Bloco.LA_PRETA);
     for (const xa of [x0, x1])
       for (let z = z0; z <= z0 + 5; z++)
-        for (let y = H + 1; y <= H + 12; y++) por(X(xa), Y + y, Z(z), Bloco.LA_ROXA);
+        for (let y = H + 1; y <= H + 12; y++)
+          por(X(xa), Y + y, Z(z), y === H + 12 ? Bloco.LA_LARANJA : Bloco.LA_PRETA);
     // a passarela que entra na plateia (o vocalista canta na ponta)
     for (let x = 58; x <= 63; x++)
       for (let z = z1 + 1; z <= z1 + 5; z++) {
@@ -1082,7 +1119,7 @@ function ligar(scene: Scene): void {
             X(x),
             Y + y,
             Z(z),
-            x === 58 || x === 63 || z === z1 + 5 ? Bloco.LA_ROXA : Bloco.LA_PRETA,
+            x === 58 || x === 63 || z === z1 + 5 ? Bloco.LA_VERDE : Bloco.LA_PRETA,
           );
         por(
           X(x),
@@ -1118,23 +1155,22 @@ function ligar(scene: Scene): void {
       viga([X(x0 - 2), Y + 18, Z(z0 + 2)], [X(x0 - 2), Y + 18, Z(z1 - 1)]);
       viga([X(x1 + 2), Y + 18, Z(z0 + 2)], [X(x1 + 2), Y + 18, Z(z1 - 1)]);
       // holofotes na viga da frente: duas cores por vez, nunca o espectro em ordem
-      const cores = [NEON.rosa, NEON.ciano, NEON.amarelo, NEON.roxo, NEON.ciano, NEON.rosa];
+      const cores = [NEON.rosa, NEON.ciano, '#fff1c8', NEON.ciano, NEON.amarelo, NEON.rosa];
       for (let i = 0; i < 8; i++)
         holofote(X(x0 + 2 + i * 4), Y + 17.9, Z(z1 - 1), cores[i % cores.length], i);
       // caixas de som penduradas nas torres (as torres de PA)
       for (const xt of [x0 - 2, x1 + 2])
         for (let k = 0; k < 4; k++)
           for (const dx of [-0.82, 0.82]) {
-            caixa(1.6, 1.4, 1.2, '#141018', X(xt) + dx, Y + 15 - k * 1.5, Z(z1 + 1.2), 0.08, 0.5);
-            caixa(1.3, 1.0, 0.04, '#2a2440', X(xt) + dx, Y + 15 - k * 1.5, Z(z1 + 1.82), 0.04, 0.1);
+            caixa(1.6, 1.4, 1.2, '#24232b', X(xt) + dx, Y + 15 - k * 1.5, Z(z1 + 1.2), 0.08, 0.5);
+            caixa(1.3, 1.0, 0.04, '#3d3c48', X(xt) + dx, Y + 15 - k * 1.5, Z(z1 + 1.82), 0.04, 0.1);
           }
       // o letreiro de neon no fundo: a estrela grande, os raios e os arcos
       const zF = Z(z0) + 1.08;
-      placa(estrelaPerfil(3.8), 0.12, neon(NEON.roxo, 0.55), X(60.5), yT + 7.4, zF + 0.02);
-      placa(estrelaPerfil(3.35), 0.14, pl.cor('#1d1830', 0.2), X(60.5), yT + 7.4, zF + 0.05);
-      placa(estrelaPerfil(2.9), 0.18, neon(NEON.rosa, 1), X(60.5), yT + 7.4, zF + 0.08);
-      placa(estrelaPerfil(2.45), 0.2, pl.cor('#1d1830', 0.2), X(60.5), yT + 7.4, zF + 0.1);
-      placa(estrelaPerfil(1.3), 0.22, neon(NEON.amarelo, 1.1), X(60.5), yT + 7.4, zF + 0.12);
+      // a logo do Festival Trovão: o raio grande (cromo, vermelho e amarelo por dentro)
+      placa(raioPerfil(5.2), 0.12, neon('#c8ccd6', 0.55), X(60.5), yT + 7.2, zF + 0.02);
+      placa(raioPerfil(4.7), 0.14, pl.cor('#2b2a33', 0.2), X(60.5), yT + 7.2, zF + 0.05);
+      placa(raioPerfil(4.25), 0.18, neon(NEON.rosa, 1.05), X(60.5), yT + 7.2, zF + 0.08);
       for (const [dx, cor, k] of [
         [-7.5, NEON.ciano, 2.6],
         [8.5, NEON.ciano, 2.6],
@@ -1156,7 +1192,7 @@ function ligar(scene: Scene): void {
       // marcas de fita no chão do palco (amarelo e rosa)
       for (const [dx, dz, cor] of [
         [-6, 6, '#ffe14a'],
-        [6, 6.5, '#ff3fae'],
+        [6, 6.5, '#e8302a'],
         [0, 9, '#ffe14a'],
       ] as const) {
         caixa(0.7, 0.03, 0.1, cor, X(60.5 + dx), yT + 0.01, Z(z0 + dz), 0.01).rotation.y = 0.785;
@@ -1168,8 +1204,8 @@ function ligar(scene: Scene): void {
           pilhaAmp(X(xa), yT - 1, Z(z0 + 1.2), xa < 60 ? NEON.rosa : NEON.ciano, 2);
       // flâmulas compridas nas torres (só a estrela, sem letra)
       for (const [xt, cor] of [
-        [x0 - 2, '#ff3fae'],
-        [x1 + 2, '#16c9b6'],
+        [x0 - 2, '#e8302a'],
+        [x1 + 2, '#2f8cff'],
       ] as const) {
         placa(
           [
@@ -1185,7 +1221,7 @@ function ligar(scene: Scene): void {
           Y + 17,
           Z(z1 - 1) + 0.9,
         );
-        placa(estrelaPerfil(0.75), 0.12, pl.cor('#ffe14a', 0.6), X(xt), Y + 13.4, Z(z1 - 1) + 0.96);
+        placa(raioPerfil(1.0), 0.12, pl.cor('#ffe14a', 0.6), X(xt), Y + 13.4, Z(z1 - 1) + 0.96);
       }
       // pilhas de amplificadores dos dois lados do tablado
       for (const [xa, cor] of [
@@ -1208,9 +1244,32 @@ function ligar(scene: Scene): void {
       pedestal(X(58.6), yT - 1 + 1, Z(z1 + 3.2));
       // chafarizes de faíscas na beira do palco e os canhões de confete
       for (const xc of [x0 + 1, x0 + 9, x1 - 9, x1 - 1]) chafariz(X(xc), yT - 1 + 1, Z(z1 - 0.6));
+      // as estrelinhas do acorde final: saem de cima da passarela para todo lado (frias, de brinquedo)
+      {
+        const coresE = ['#ffe14a', '#fff6e8', '#ffd23d', '#fff6e8'];
+        const c = new Vector3(X(60.5), yT + 4.5, Z(z1 + 2));
+        for (let i = 0; i < 160; i++) {
+          const m = new Mesh('esb80-estouro', scene);
+          dadosPlaca(estrelaPerfil(0.36, 0.16), 0.02).applyToMesh(m);
+          m.material = neon(coresE[i % 4], 1.2);
+          m.billboardMode = Mesh.BILLBOARDMODE_ALL;
+          m.setEnabled(false);
+          const u = hash2(i, 11, 3) * 2 - 1;
+          const a = hash2(i, 12, 3) * Math.PI * 2;
+          const r = Math.sqrt(1 - u * u);
+          const d = new Vector3(
+            Math.cos(a) * r,
+            Math.abs(u) * 0.8 + 0.2,
+            Math.sin(a) * r * 0.7 + 0.25,
+          );
+          d.scaleInPlace(0.55 + hash2(i, 13, 3) * 0.45);
+          estouro.push({ m, c, d });
+          pecas.push(m);
+        }
+      }
       for (let i = 0; i < 260; i++) {
         const m = MeshBuilder.CreatePlane('esb80-confete', { width: 0.22, height: 0.13 }, scene);
-        const cores = ['#ff3fae', '#16f2e0', '#ffe14a', '#a45cff', '#fff6e8', '#3a8bff'];
+        const cores = ['#e8302a', '#3a9cff', '#ffe14a', '#c8ccd6', '#fff6e8', '#2a6bff'];
         m.material = pl.cor(cores[i % cores.length], 0.4);
         (m.material as StandardMaterial).backFaceCulling = false;
         const x0c = X(x0 + hash2(i, 1, 3) * (x1 - x0));
@@ -1233,7 +1292,7 @@ function ligar(scene: Scene): void {
           'esb80-fumaca',
           scene,
           0.9 + hash2(i, 1, 8) * 0.8,
-          feixe(i % 3 ? '#cfc0ff' : '#ffc0e8', 0.22),
+          feixe(i % 3 ? '#dfe8ff' : '#f4f6ff', 0.2),
         );
         f.position.set(
           X(x0 + 2 + hash2(i, 2, 8) * (x1 - x0 - 4)),
@@ -1249,12 +1308,12 @@ function ligar(scene: Scene): void {
       const yP = yT;
       morador('vocalista', VOCALISTA, X(60.5), yP, Z(z1 + 3.6), 0, {
         // a pose de vocalista: o microfone na boca e o punho lá no alto
-        bracoD: [-2.05, 0.2, 0.42],
-        bracoE: [-0.45, 0, -1.8],
-        cabeca: [-0.18, 0.1, 0.1],
-        tronco: [-0.1, 0.12, 0.05],
-        pernaE: [0.12, 0, -0.24],
-        pernaD: [-0.12, 0, 0.24],
+        bracoD: [-2.5, 0.1, 0.85],
+        bracoE: [-0.35, 0, -1.85],
+        cabeca: [-0.26, 0.08, 0.06],
+        tronco: [-0.14, 0.1, 0.04],
+        pernaE: [0.05, 0, -0.62],
+        pernaD: [-0.05, 0, 0.62],
       });
       pontos.vocalista = [X(60.5), yP, Z(z1 + 3.6)];
       {
@@ -1347,13 +1406,13 @@ function ligar(scene: Scene): void {
       FH = 7;
     for (let x = fx0; x <= fx1; x++)
       for (let z = fz0; z <= fz1; z++) {
-        por(X(x), Y, Z(z), Bloco.LA_ROXA);
+        por(X(x), Y, Z(z), Bloco.LA_VERDE);
         for (let y = 1; y <= FH; y++) {
           const borda = x === fx0 || x === fx1 || z === fz0 || z === fz1;
           if (!borda) continue;
           let b: number = Bloco.LA_PRETA;
           if (y === 3) b = Bloco.LA_LARANJA;
-          if (y === FH) b = Bloco.LA_ROXA;
+          if (y === FH) b = Bloco.LA_VERDE;
           // a vitrine da frente (vidro do chão ao teto, com a porta no meio)
           // a frente aberta (de shopping), com colunas a cada 4
           if (z === fz1 && x > fx0 && x < fx1 && y >= 1 && y <= 5 && (x - fx0) % 4 !== 2)
@@ -1366,16 +1425,16 @@ function ligar(scene: Scene): void {
     pontos.fliperama = [X(14.5), Y + 1, Z(fz1)];
     if (soPecas) {
       // as máquinas de fliperama encostadas no fundo, com a tela acesa
-      const corpos = ['#ff3fae', '#16b8c8', '#ffd23d', '#ff3fae', '#16b8c8'];
+      const corpos = ['#e8302a', '#2f8cff', '#ffd23d', '#e8302a', '#2f8cff'];
       for (let i = 0; i < 5; i++) {
         const mx = X(fx0 + 2.5 + i * 2.8);
         const mz = Z(fz0 + 1.8);
         caixa(1.5, 2.6, 1.2, corpos[i], mx, Y + 1 + 1.3, mz, 0.08, 0.6);
-        caixa(1.5, 0.5, 0.5, '#1a1822', mx, Y + 1 + 1.15, mz + 0.75, 0.06, 0.4);
+        caixa(1.5, 0.5, 0.5, '#2e2d36', mx, Y + 1 + 1.15, mz + 0.75, 0.06, 0.4);
         bola(0.11, '#e8402f', mx - 0.3, Y + 1 + 1.55, mz + 0.85, 0.8);
-        cil(0.25, 0.03, 0.03, '#1a1822', mx - 0.3, Y + 1 + 1.42, mz + 0.85);
+        cil(0.25, 0.03, 0.03, '#2e2d36', mx - 0.3, Y + 1 + 1.42, mz + 0.85);
         bola(0.07, '#ffe14a', mx + 0.15, Y + 1 + 1.45, mz + 0.9, 0.8);
-        bola(0.07, '#16f2e0', mx + 0.38, Y + 1 + 1.45, mz + 0.9, 0.8);
+        bola(0.07, '#3a9cff', mx + 0.38, Y + 1 + 1.45, mz + 0.9, 0.8);
         const tela = textura(128, 112, (g) => telaFliperama(g, i));
         quadro(1.15, 1.0, tela, mx, Y + 1 + 2.05, mz + 0.62, Math.PI, true).rotation.x = -0.12;
         const marq = textura(128, 32, (g) => letreiroMaquina(g, i));
@@ -1396,7 +1455,7 @@ function ligar(scene: Scene): void {
       // o letreiro de neon em cima da porta: o controle (manche) e duas estrelas
       const yL = Y + FH + 3.4;
       const zL = Z(fz1) + 0.7;
-      caixa(9, 3.2, 0.3, '#141018', X(14.5), yL, zL - 0.1, 0.2, 0.3);
+      caixa(9, 3.2, 0.3, '#24232b', X(14.5), yL, zL - 0.1, 0.2, 0.3);
       cil(0.3, 0.9, 1.1, neon(NEON.ciano, 0.9), X(14.5), yL - 1, zL + 0.15).rotation.x =
         Math.PI / 2;
       tubo(
@@ -1431,7 +1490,18 @@ function ligar(scene: Scene): void {
       for (let i = 0; i < 14; i++)
         bola(0.12, neon(i % 2 ? NEON.amarelo : NEON.rosa, 1), X(8.5 + i), Y + 6.55, Z(48.4));
       tubo([X(14.5), Y + 6.7, Z(48)], [X(14.5), Y + 6.2, Z(48)], 0.03, '#c9cdd6');
-      const globo = bola(0.8, pl.cor('#d8dcef', 1), X(14.5), Y + 5.4, Z(48));
+      const globo = bola(0.8, pl.cor('#6a7088', 0.9), X(14.5), Y + 5.4, Z(48));
+      for (let i = 0; i < 40; i++) {
+        const pt = MeshBuilder.CreateDisc(
+          'esb80-pontinho',
+          { radius: 0.1, tessellation: 10 },
+          scene,
+        );
+        pt.material = neon(i % 3 ? '#ffffff' : '#ffd8f0', 1);
+        pt.rotation.x = Math.PI / 2;
+        pt.position.set(X(8 + hash2(i, 1, 4) * 14), Y + 1.03, Z(45 + hash2(i, 2, 4) * 10));
+        pecas.push(pt);
+      }
       if (globo !== FALSO) globoEspelho(globo);
       // a dançarina e o patinador na pista
       morador('dancarina', DANCARINA, X(12.5), Y + 1, Z(50), 0.3, {
@@ -1441,13 +1511,79 @@ function ligar(scene: Scene): void {
         tronco: [0, 0.2, 0.1],
       });
       morador('patinador', PATINADOR, X(17), Y + 1.12, Z(51), -0.4, {
-        bracoD: [0, 0, 1.4],
-        bracoE: [0, 0, -1.4],
-        pernaD: [-0.4, 0, 0],
-        pernaE: [0.3, 0, 0],
-        tronco: [0.15, 0, 0],
+        // a remada do patins: inclinado para a frente, uma perna empurra para trás e para o lado
+        bracoD: [0.5, 0, 0.9],
+        bracoE: [-0.6, 0, -0.9],
+        pernaD: [0.55, 0, 0.25],
+        pernaE: [-0.15, 0, 0],
+        tronco: [0.3, 0, 0],
       });
       pontos.pista = [X(14.5), Y + 1, Z(50)];
+      // o suporte dos patins (um toque calça, outro tira; de graça, só neste mundo)
+      caixa(1.6, 0.18, 0.7, '#3a3944', X(24), Y + 1.09, Z(50), 0.05, 0.4);
+      tubo([X(23.3), Y + 1, Z(50)], [X(23.3), Y + 2.6, Z(50)], 0.05, ferro);
+      tubo([X(24.7), Y + 1, Z(50)], [X(24.7), Y + 2.6, Z(50)], 0.05, ferro);
+      tubo([X(23.3), Y + 2.6, Z(50)], [X(24.7), Y + 2.6, Z(50)], 0.05, ferro);
+      for (const [dx, dy, cor] of [
+        [-0.35, 1.45, '#e8302a'],
+        [0.35, 1.45, '#2f8cff'],
+        [-0.35, 2.05, '#fff6e8'],
+        [0.35, 2.05, '#ffe14a'],
+      ] as const) {
+        caixa(0.34, 0.36, 0.5, '#fff6e8', X(24 + dx), Y + dy + 0.06, Z(50), 0.08, 0.4);
+        caixa(0.35, 0.07, 0.51, cor, X(24 + dx), Y + dy + 0.12, Z(50), 0.02, 0.5);
+        caixa(0.24, 0.05, 0.44, '#3d3c48', X(24 + dx), Y + dy - 0.14, Z(50), 0.02);
+        for (const dz of [-0.13, 0.13]) {
+          const r = cil(0.08, 0.07, 0.07, cor, X(24 + dx), Y + dy - 0.2, Z(50 + dz), 0.6);
+          r.rotation.z = Math.PI / 2;
+        }
+      }
+      // o patins de neon em cima do suporte (o desenho diz o que é, sem palavra)
+      {
+        const yq = Y + 3.3;
+        caixa(1.5, 1.1, 0.12, '#2b2a33', X(24), yq, Z(50), 0.1);
+        placa(
+          [
+            [-0.45, 0.35],
+            [-0.05, 0.35],
+            [-0.05, 0.0],
+            [0.42, -0.05],
+            [0.45, -0.2],
+            [-0.45, -0.2],
+          ],
+          0.06,
+          neon('#ff4fb4', 1),
+          X(24),
+          yq,
+          Z(50) + 0.1,
+        );
+        for (const dx of [-0.3, 0.3])
+          bola(0.1, neon('#fff6e8', 1), X(24) + dx, yq - 0.32, Z(50) + 0.12);
+      }
+      pontos.patins = [X(24), Y + 1, Z(50)];
+      // ladrilhos que acendem sob os pés da dançarina e do patinador
+      for (const [lx, lz] of [
+        [12, 50],
+        [17, 51],
+        [16, 52],
+      ] as const) {
+        const tl = MeshBuilder.CreateGround('esb80-ladrilho', { width: 1, height: 1 }, scene);
+        tl.material = neon('#ffe8f6', 0.9);
+        tl.position.set(X(lx) + 0.5, Y + 1.02, Z(lz) + 0.5);
+        pecas.push(tl);
+      }
+      // faíscas das rodinhas, atrás do patinador
+      for (let i = 0; i < 7; i++) {
+        const fp = placa(
+          estrelaPerfil(0.07 + (i % 3) * 0.02, 0.03),
+          0.01,
+          neon(i % 2 ? '#ffe14a' : '#fff6e8', 1.2),
+          X(17.3) + (hash2(i, 1, 9) - 0.5) * 0.5,
+          Y + 1.12 + hash2(i, 2, 9) * 0.3,
+          Z(50.2) - i * 0.12,
+        );
+        fp.billboardMode = Mesh.BILLBOARDMODE_ALL;
+      }
     }
     for (let x = 7; x <= 22; x++)
       for (let z = 45; z <= 55; z++)
@@ -1466,8 +1602,8 @@ function ligar(scene: Scene): void {
           corpo: 'feminino',
           pele: 5,
           corCabelo: '#2a1a14',
-          calca: '#ff3fae',
-          camiseta: '#16f2e0',
+          calca: '#2e2d36',
+          camiseta: '#2f8cff',
         },
         X(84),
         Y + 1,
@@ -1502,7 +1638,7 @@ function ligar(scene: Scene): void {
           corCabelo: '#1e1a22',
           juba: true,
           peito: '#ff8a2a',
-          calca: '#16b8c8',
+          calca: '#2f8cff',
         },
         X(89.2),
         Y + 1.12,
@@ -1550,13 +1686,13 @@ function ligar(scene: Scene): void {
       for (let y = 1; y <= 9; y++)
         for (let dx = 0; dx < 2; dx++)
           for (let dz = 0; dz < 2; dz++)
-            por(X(gx + dx), Y + y, Z(78 + dz), y % 3 === 0 ? Bloco.LA_LARANJA : Bloco.LA_ROXA);
+            por(X(gx + dx), Y + y, Z(78 + dz), y % 3 === 0 ? Bloco.LA_LARANJA : Bloco.LA_VERDE);
     for (let x = 50; x <= 71; x++)
       for (let y = 10; y <= 11; y++)
         por(X(x), Y + y, Z(78), y === 10 ? Bloco.LA_PRETA : Bloco.LA_VERDE);
     if (soPecas) {
-      placa(estrelaPerfil(2.2), 0.2, neon(NEON.amarelo, 1), X(61), Y + 14, Z(78.5));
-      placa(estrelaPerfil(1.8), 0.24, neon(NEON.rosa, 0.9), X(61), Y + 14, Z(78.6));
+      placa(raioPerfil(2.6), 0.2, neon(NEON.amarelo, 1), X(61), Y + 14, Z(78.5));
+      placa(raioPerfil(1.9), 0.24, neon(NEON.rosa, 0.9), X(61), Y + 14, Z(78.6));
       for (let i = 0; i < 21; i++)
         bola(0.16, neon(i % 2 ? NEON.ciano : NEON.amarelo, 1), X(50.5 + i), Y + 10.5, Z(79.1));
       for (let i = 0; i < 21; i++)
@@ -1564,9 +1700,9 @@ function ligar(scene: Scene): void {
       // as flâmulas penduradas no portão (estrela, raio, estrela), de duas cores cada
       (
         [
-          [54, '#ff3fae', 'estrela'],
-          [61, '#7a3cd8', 'raio'],
-          [68, '#16c9b6', 'estrela'],
+          [54, '#e8302a', 'estrela'],
+          [61, '#2a5ad8', 'raio'],
+          [68, '#2f8cff', 'estrela'],
         ] as const
       ).forEach(([gx, cor, sim]) => {
         placa(
@@ -1593,7 +1729,7 @@ function ligar(scene: Scene): void {
         );
       });
       // as bandeirinhas do campo (triângulos rosa, turquesa, amarelo e branco)
-      const corBand = ['#ff3fae', '#16f2e0', '#ffe14a', '#fff6e8'];
+      const corBand = ['#e8302a', '#3a9cff', '#ffe14a', '#fff6e8'];
       for (const [ax, az, bx, bz] of [
         [40, 30, 40, 76],
         [82, 30, 82, 76],
@@ -1628,14 +1764,28 @@ function ligar(scene: Scene): void {
         por(X(x), Y + 1, Z(66), Bloco.CERCA);
         por(X(x), Y + 1, Z(78), Bloco.CERCA);
       }
-      lhama(X(100), Y + 1, Z(71), 0.6, '#f4e6cf', '#a45cff');
-      lhama(X(103), Y + 1, Z(74), -2.4, '#e8c8a8', '#ff3fae');
+      lhama(X(76.6), Y + 1, Z(29.6), Math.PI + 0.2, '#f4e6cf', '#2a6bff');
+      lhama(X(79.2), Y + 1, Z(30.4), Math.PI - 0.15, '#e8c8a8', '#e8302a');
+      for (const [nx, ny, nz, cor] of [
+        [76.2, 4.6, 29.4, '#3a9cff'],
+        [77.4, 5.2, 29.8, '#ffe14a'],
+        [79.6, 4.8, 30.2, '#ff3a2e'],
+      ] as const) {
+        bola(0.13, neon(cor, 1), X(nx), Y + ny, Z(nz)).scaling.set(1.2, 0.9, 0.6);
+        tubo(
+          [X(nx) + 0.13, Y + ny, Z(nz)],
+          [X(nx) + 0.13, Y + ny + 0.5, Z(nz)],
+          0.03,
+          neon(cor, 1),
+        );
+      }
       caixa(1.6, 1, 1, '#e8c860', X(102), Y + 1.5, Z(69.5), 0.12, 0.2);
       for (const dx of [-0.4, 0.4])
-        caixa(0.14, 1.04, 1.04, '#ff3fae', X(102 + dx), Y + 1.5, Z(69.5), 0.04, 0.4);
+        caixa(0.14, 1.04, 1.04, '#e8302a', X(102 + dx), Y + 1.5, Z(69.5), 0.04, 0.4);
       for (let i = 0; i < 6; i++)
         caixa(1.62, 0.03, 0.03, '#c9a040', X(102), Y + 1.15 + i * 0.13, Z(69) - 0.01, 0.01);
-      pontos.lhamas = [X(102), Y + 1, Z(72)];
+      pontos.lhamas = [X(78), Y + 1, Z(30)];
+      pontos.pasto = [X(102), Y + 1, Z(72)];
       // o ouricinho do moicano (aparece de noite)
       ourico(X(46), Y + 1, Z(58), 0.4);
       pontos.ourico = [X(46), Y + 1, Z(58)];
@@ -1659,14 +1809,14 @@ function ligar(scene: Scene): void {
     // linhas de varredura (o toque de tubo de imagem, bem de leve)
     g.fillStyle = 'rgba(255,255,255,0.05)';
     for (let y = 0; y < 112; y += 4) g.fillRect(0, y, 128, 1);
-    const cores = ['#ff3fae', '#16f2e0', '#ffe14a', '#a45cff', '#3a8bff'];
+    const cores = ['#e8302a', '#3a9cff', '#ffe14a', '#2a6bff', '#3a8bff'];
     if (i % 3 === 0) {
       // a navinha de brinquedo e as estrelas
       for (let k = 0; k < 18; k++) {
         g.fillStyle = cores[k % 5];
         g.fillRect((k * 37) % 120, (k * 23) % 70, 3, 3);
       }
-      g.fillStyle = '#16f2e0';
+      g.fillStyle = '#3a9cff';
       g.beginPath();
       g.moveTo(64, 74);
       g.lineTo(52, 98);
@@ -1680,9 +1830,9 @@ function ligar(scene: Scene): void {
       g.fillRect(36, 0, 56, 112);
       g.fillStyle = '#fff6e8';
       for (let y = 4; y < 112; y += 22) g.fillRect(62, y, 4, 12);
-      g.fillStyle = '#ff3fae';
+      g.fillStyle = '#e8302a';
       g.fillRect(48, 70, 16, 24);
-      g.fillStyle = '#16f2e0';
+      g.fillStyle = '#3a9cff';
       g.fillRect(70, 30, 14, 20);
     } else {
       // os blocos que caem (montar a parede)
@@ -1697,7 +1847,7 @@ function ligar(scene: Scene): void {
     }
   }
   function letreiroMaquina(g: CanvasRenderingContext2D, i: number) {
-    const cores = ['#ff3fae', '#16f2e0', '#ffe14a', '#a45cff', '#3a8bff'];
+    const cores = ['#e8302a', '#3a9cff', '#ffe14a', '#2a6bff', '#3a8bff'];
     g.fillStyle = '#140c2c';
     g.fillRect(0, 0, 128, 32);
     g.fillStyle = cores[i % 5];
@@ -1714,17 +1864,28 @@ function ligar(scene: Scene): void {
     g.fill();
   }
   function poster(g: CanvasRenderingContext2D, k: number) {
-    const fundos = ['#1d1240', '#ff3fae', '#16b8c8'];
+    const fundos = ['#2b2a33', '#e8302a', '#2458d6'];
     g.fillStyle = fundos[k];
     g.fillRect(0, 0, 96, 128);
     g.fillStyle = '#fff6e8';
     g.fillRect(4, 4, 88, 4);
     g.fillRect(4, 120, 88, 4);
     if (k === 0) {
+      // a logo do festival: o raio
       g.fillStyle = '#ffe14a';
-      estrela(g, 48, 56, 30, 13);
-      g.fillStyle = '#ff3fae';
-      estrela(g, 48, 56, 14, 6);
+      g.beginPath();
+      for (const [x, y] of [
+        [52, 14],
+        [74, 14],
+        [58, 52],
+        [76, 52],
+        [38, 112],
+        [50, 66],
+        [32, 66],
+      ])
+        g.lineTo(x, y);
+      g.closePath();
+      g.fill();
     } else if (k === 1) {
       // a guitarra-raio
       g.fillStyle = '#1d1240';
@@ -1758,11 +1919,11 @@ function ligar(scene: Scene): void {
   }
   function globoEspelho(globo: Mesh) {
     // pastilhas de espelho em volta do globo
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 90; i++) {
       const a = (i * 2.399) % (Math.PI * 2);
-      const yN = 1 - (2 * (i + 0.5)) / 70;
+      const yN = 1 - (2 * (i + 0.5)) / 90;
       const r = Math.sqrt(1 - yN * yN);
-      const p = MeshBuilder.CreatePlane('esb80-pastilha', { size: 0.2 }, scene);
+      const p = MeshBuilder.CreatePlane('esb80-pastilha', { size: 0.24 }, scene);
       p.material = i % 7 === 0 ? neon('#ffffff', 1.2) : pl.cor(i % 3 ? '#eef2ff' : '#b8c0dc', 1);
       p.parent = globo;
       p.position.set(Math.cos(a) * r * 0.82, yN * 0.82, Math.sin(a) * r * 0.82);
@@ -1776,19 +1937,19 @@ function ligar(scene: Scene): void {
     no.rotation.y = rot;
     const antes = pecas.length;
     caixa(6, 3.2, 1.6, '#c9cdd6', 0, 1.7, 0, 0.3, 0.8);
-    caixa(5.8, 0.4, 1.62, '#1a1822', 0, 0.4, 0, 0.15, 0.4);
+    caixa(5.8, 0.4, 1.62, '#2e2d36', 0, 0.4, 0, 0.15, 0.4);
     for (const dx of [-1.8, 1.8]) {
-      cil(0.2, 1.1, 1.1, '#2a2440', dx, 1.7, 0.82, 0.4).rotation.x = Math.PI / 2;
-      cil(0.24, 0.5, 0.5, '#1a1822', dx, 1.7, 0.86, 0.5).rotation.x = Math.PI / 2;
-      cil(0.26, 0.2, 0.2, '#ff3fae', dx, 1.7, 0.9, 0.7).rotation.x = Math.PI / 2;
+      cil(0.2, 1.1, 1.1, '#3d3c48', dx, 1.7, 0.82, 0.4).rotation.x = Math.PI / 2;
+      cil(0.24, 0.5, 0.5, '#2e2d36', dx, 1.7, 0.86, 0.5).rotation.x = Math.PI / 2;
+      cil(0.26, 0.2, 0.2, '#e8302a', dx, 1.7, 0.9, 0.7).rotation.x = Math.PI / 2;
     }
-    caixa(1.6, 1.0, 0.1, '#2a2440', 0, 1.7, 0.82, 0.05, 0.5);
-    caixa(1.3, 0.6, 0.06, '#ff3fae', 0, 1.7, 0.86, 0.04, 0.4);
-    caixa(5, 0.24, 0.06, '#16c9b6', 0, 2.95, 0.82, 0.04, 0.5);
-    for (let i = 0; i < 5; i++) caixa(0.32, 0.18, 0.2, '#1a1822', -1.2 + i * 0.6, 3.36, 0.3, 0.05);
-    tubo([-2, 3.3, 0], [-1.6, 4.3, 0], 0.12, '#1a1822');
-    tubo([-1.6, 4.3, 0], [1.6, 4.3, 0], 0.12, '#1a1822');
-    tubo([1.6, 4.3, 0], [2, 3.3, 0], 0.12, '#1a1822');
+    caixa(1.6, 1.0, 0.1, '#3d3c48', 0, 1.7, 0.82, 0.05, 0.5);
+    caixa(1.3, 0.6, 0.06, '#e8302a', 0, 1.7, 0.86, 0.04, 0.4);
+    caixa(5, 0.24, 0.06, '#2f8cff', 0, 2.95, 0.82, 0.04, 0.5);
+    for (let i = 0; i < 5; i++) caixa(0.32, 0.18, 0.2, '#2e2d36', -1.2 + i * 0.6, 3.36, 0.3, 0.05);
+    tubo([-2, 3.3, 0], [-1.6, 4.3, 0], 0.12, '#2e2d36');
+    tubo([-1.6, 4.3, 0], [1.6, 4.3, 0], 0.12, '#2e2d36');
+    tubo([1.6, 4.3, 0], [2, 3.3, 0], 0.12, '#2e2d36');
     tubo([2.4, 3.3, -0.3], [3.6, 6.2, -0.3], 0.04, '#e6e8f0');
     for (let i = antes; i < pecas.length; i++) if (!pecas[i].parent) pecas[i].parent = no;
   }
@@ -1798,7 +1959,7 @@ function ligar(scene: Scene): void {
     no.rotation.y = rot;
     const antes = pecas.length;
     // a fita em pé (como um banco de encosto), azul com a etiqueta creme
-    caixa(5.6, 3.6, 0.7, '#ff3fae', 0, 1.8, 0, 0.18, 0.7);
+    caixa(5.6, 3.6, 0.7, '#e8302a', 0, 1.8, 0, 0.18, 0.7);
     caixa(4.6, 1.1, 0.06, '#fff6e0', 0, 2.75, 0.36, 0.05, 0.3);
     caixa(3.6, 0.12, 0.07, '#2f7fff', 0, 2.95, 0.4, 0.02, 0.3);
     caixa(3.6, 0.12, 0.07, '#ffd23d', 0, 2.65, 0.4, 0.02, 0.3);
@@ -1810,7 +1971,7 @@ function ligar(scene: Scene): void {
       [0, 0.32],
     ] as const)
       bola(0.09, '#c9cdd6', dx, dy, 0.38, 0.9);
-    caixa(3.2, 1.2, 0.06, '#1a1822', 0, 1.6, 0.36, 0.5, 0.4);
+    caixa(3.2, 1.2, 0.06, '#2e2d36', 0, 1.6, 0.36, 0.5, 0.4);
     for (const dx of [-1, 1]) {
       cil(0.1, 0.42, 0.42, '#fff6e8', dx, 1.6, 0.4, 0.5).rotation.x = Math.PI / 2;
       for (let k = 0; k < 6; k++) {
@@ -1819,7 +1980,7 @@ function ligar(scene: Scene): void {
           0.1,
           0.1,
           0.12,
-          '#1a1822',
+          '#2e2d36',
           dx + Math.cos(a) * 0.24,
           1.6 + Math.sin(a) * 0.24,
           0.44,
@@ -1835,7 +1996,7 @@ function ligar(scene: Scene): void {
         [-1.5, 0.75],
       ],
       0.08,
-      pl.cor('#d9338f', 0.5),
+      pl.cor('#b8241e', 0.5),
       0,
       0.05,
       0.38,
@@ -1895,8 +2056,8 @@ function ligar(scene: Scene): void {
         bola(0.24, '#fff2c8', dx, 1.82, 1.5, 0.2).scaling.set(1, 0.6, 1);
       }
       for (const [dx, c] of [
-        [0.7, '#16c9b6'],
-        [1.2, '#ff3fae'],
+        [0.7, '#2f8cff'],
+        [1.2, '#e8302a'],
       ] as const)
         cil(0.4, 0.13, 0.17, c, dx, 1.42, 1.5, 0.5);
     } else {
@@ -1916,9 +2077,9 @@ function ligar(scene: Scene): void {
       ];
       (
         [
-          ['#1a1822', NEON.rosa],
-          ['#ff3fae', '#1a1822'],
-          ['#16c9b6', NEON.amarelo],
+          ['#2e2d36', NEON.rosa],
+          ['#e8302a', '#2e2d36'],
+          ['#2f8cff', NEON.amarelo],
         ] as const
       ).forEach(([c, e2], i) => {
         const dx = -1.2 + i * 1.2;
@@ -1935,13 +2096,13 @@ function ligar(scene: Scene): void {
     no.position.set(x, y, z);
     no.rotation.y = rot;
     const antes = pecas.length;
-    caixa(3.2, 2.6, 7.6, '#7a3cd8', 0, 1.75, 0, 0.45, 0.8);
+    caixa(3.2, 2.6, 7.6, '#2a5ad8', 0, 1.75, 0, 0.45, 0.8);
     caixa(3.24, 0.5, 7.64, '#fff6e8', 0, 0.75, 0, 0.2, 0.5);
     for (const lado of [-1, 1]) {
       placa(
         raioPerfil(1.1),
         0.06,
-        pl.cor('#ff3fae', 0.6),
+        pl.cor('#e8302a', 0.6),
         lado * 1.62,
         1.8,
         0.4,
@@ -1950,7 +2111,7 @@ function ligar(scene: Scene): void {
       for (const dz of [-2.2, -0.8, 1.6])
         caixa(0.06, 0.8, 1.1, '#1d2a5a', lado * 1.61, 2.45, dz, 0.08, 1);
       for (const dz of [-2.4, 2.4]) {
-        const r = cil(0.5, 0.55, 0.55, '#1a1822', lado * 1.4, 0.55, dz, 0.2);
+        const r = cil(0.5, 0.55, 0.55, '#2e2d36', lado * 1.4, 0.55, dz, 0.2);
         r.rotation.z = Math.PI / 2;
         const c = cil(0.52, 0.25, 0.25, '#c9cdd6', lado * 1.42, 0.55, dz, 0.9);
         c.rotation.z = Math.PI / 2;
@@ -1964,6 +2125,8 @@ function ligar(scene: Scene): void {
   function lhama(x: number, y: number, z: number, rot: number, la: string, franja: string) {
     const no = new TransformNode('esb80-lhama', scene);
     no.position.set(x, y, z);
+    no.metadata = y;
+    lhamasNos.push(no);
     no.rotation.y = rot;
     const antes = pecas.length;
     caixa(0.9, 0.85, 1.5, la, 0, 1.25, 0, 0.35, 0.2);
@@ -1986,7 +2149,7 @@ function ligar(scene: Scene): void {
       bola(0.025, '#ffffff', dx + 0.02, 2.73, 1.22, 0.8);
     }
     // a mantinha listrada (duas cores) no lombo
-    caixa(0.96, 0.08, 1.0, '#16c9b6', 0, 1.7, 0, 0.04, 0.3);
+    caixa(0.96, 0.08, 1.0, '#2f8cff', 0, 1.7, 0, 0.04, 0.3);
     caixa(0.97, 0.09, 0.2, franja, 0, 1.7, 0, 0.03, 0.3);
     caixa(0.32, 0.3, 0.3, la, 0, 1.4, -0.85, 0.14, 0.2);
     for (let i = antes; i < pecas.length; i++) if (!pecas[i].parent) pecas[i].parent = no;
@@ -2000,7 +2163,7 @@ function ligar(scene: Scene): void {
     const antes = pecas.length;
     const corpo = bola(0.42, '#8a6a52', 0, 0.36, 0, 0.2);
     corpo.scaling.set(1, 0.8, 1.15);
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 0; i++) {
       const a = (i / 16) * Math.PI * 2;
       const e2 = cil(
         0.32,
@@ -2016,25 +2179,14 @@ function ligar(scene: Scene): void {
     // o moicano: 5 barbatanas grossas da testa até a nuca (brilha de leve de noite)
     for (let i = 0; i < 5; i++) {
       const h = 0.34 - Math.abs(i - 1.5) * 0.06;
-      const m = caixa(0.07, h, 0.13, neon('#ff3fae', 0.75), 0, 0.62 + h / 2, 0.2 - i * 0.12, 0.03);
+      const m = caixa(0.07, h, 0.13, neon('#3a9cff', 0.75), 0, 0.62 + h / 2, 0.2 - i * 0.12, 0.03);
       m.rotation.x = -0.15 - i * 0.12;
       moicanos.push(m);
     }
-    // espinhos curtos e grossos no contorno
-    for (let i = 0; i < 8; i++) {
-      const a = Math.PI * (0.15 + (0.7 * i) / 7);
-      const e3 = cil(
-        0.22,
-        0.07,
-        0.0,
-        '#5a3e30',
-        Math.cos(a) * 0.42,
-        0.32 + Math.sin(a) * 0.3,
-        -0.18,
-        0.2,
-      );
-      e3.rotation.z = a - Math.PI / 2;
-      e3.rotation.x = -0.5;
+    // nada de espinho pontudo: carocinhos redondos e macios no contorno (lê como pelúcia)
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.12 + (0.76 * i) / 8);
+      bola(0.11, '#a07c62', Math.cos(a) * 0.4, 0.34 + Math.sin(a) * 0.28, -0.16, 0.2);
     }
     for (const dx of [-0.18, 0.18]) caixa(0.12, 0.08, 0.16, '#e8b89a', dx, 0.04, 0.2, 0.04);
     bola(0.28, '#f4dcc4', 0, 0.3, 0.34, 0.2).scaling.set(1, 0.85, 0.8);
@@ -2049,20 +2201,30 @@ function ligar(scene: Scene): void {
 
   // ---------------------------------------------------------------- o show, a hora e a câmera
   let showLigado = false;
-  function show(f: 0 | 1 | 2) {
+  function show(f: 0 | 1 | 2 | 3) {
     fase = f;
     for (const b of bandaPecas) b.setEnabled(f >= 1);
     for (const m of estojos) m.setEnabled(f === 0);
-    showLigado = f === 2;
+    showLigado = f >= 2;
+    // 3: o acorde final (a criança toca e vem a explosão de estrelinhas e a plateia vibra)
+    tEstouro = f === 3 ? (tFixo !== null ? t - 0.75 : t) : -99;
+    for (const b of bonecos)
+      if (b.prefixo.startsWith('personagem80-plateia')) {
+        b.pose.bracoD = f === 3 ? [-0.2, 0, 2.75] : [-0.35, 0, 2.05];
+        b.pose.bracoE = f === 3 ? [-0.2, 0, -2.75] : [-0.35, 0, -2.05];
+      }
     for (const h of holofotes) {
-      h.luz.setEnabled(f === 2);
-      h.lente.material = f === 2 ? neon(corDaLente(h), 1.3) : neon(corDaLente(h), 0.25);
+      h.luz.setEnabled(f >= 2);
+      h.lente.material = f >= 2 ? neon(corDaLente(h), 1.3) : neon(corDaLente(h), 0.25);
+      // no acorde final todos os feixes ficam brancos por um instante
+      if (f === 3) h.luz.material = feixeDegrade('#fff6e8', 0.55);
+      else if (f === 2) h.luz.material = feixeDegrade(corDaLente(h), 0.5);
     }
-    for (const a of amps) a.tela.material = neon(a.cor, f === 2 ? 1.2 : 0.25);
-    for (const m of fumaca) m.setEnabled(f === 2);
-    for (const m of sigaMe) m.setEnabled(f === 2);
-    for (const c of confetes) c.m.setEnabled(f === 2);
-    for (const fa of faiscas) fa.m.setEnabled(f === 2);
+    for (const a of amps) a.tela.material = neon(a.cor, f >= 2 ? 1.2 : 0.25);
+    for (const m of fumaca) m.setEnabled(f >= 2);
+    for (const m of sigaMe) m.setEnabled(f >= 2 && sigaMeLigado);
+    for (const c of confetes) c.m.setEnabled(f === 3);
+    for (const fa of faiscas) fa.m.setEnabled(f >= 2);
     void showPecas;
   }
   const lenteCor = new Map<TransformNode, string>();
@@ -2075,6 +2237,7 @@ function ligar(scene: Scene): void {
     return c;
   }
   let t = 0;
+  let tEstouro = -99;
   let quadros = 0;
   let noiteFunda = false;
   /** Tempo parado (as fotos saem do mesmo jeito); null deixa correr (vídeo). */
@@ -2083,11 +2246,45 @@ function ligar(scene: Scene): void {
     t = tFixo ?? t + scene.getEngine().getDeltaTime() / 1000;
     for (const bo of bonecos) aplicarPoseFixa(bo.prefixo, bo.pose);
     // de noite o chão escurece de verdade (a luz vem do palco, do fliperama e da pista)
-    if (noiteFunda) for (const l of scene.lights) l.intensity *= 0.45;
     if (++quadros % 20 === 0)
       for (const n of scene.transformNodes)
         if (/^(criatura-\d+|morador-)/.test(n.name) && n.isEnabled()) n.setEnabled(false);
-    if (!showLigado) return;
+    if (!showLigado) {
+      for (const e2 of estouro) e2.m.setEnabled(false);
+      return;
+    }
+    // o vocalista bate cabeça no tempo (meio tempo da música, 75 por minuto), o cabelão junto
+    const batida = Math.max(0, Math.sin(t * Math.PI * 2 * 1.25));
+    const voc = bonecos.find((b) => b.prefixo === 'personagem80-vocalista');
+    if (voc && tFixo === null) {
+      voc.pose.cabeca = [-0.22 + batida * 0.5, 0.08, 0.06];
+      voc.pose.tronco = [-0.12 + batida * 0.16, 0.1, 0.04];
+    }
+    // a plateia pula e as lhamas balançam no ritmo
+    bonecos.forEach((b, i) => {
+      if (!b.prefixo.startsWith('personagem80-plateia')) return;
+      const pulo = Math.max(0, Math.sin(t * 7.85 + i * 1.7)) * (fase === 3 ? 0.45 : 0.18);
+      b.raiz.position.y = b.base[1] + pulo;
+    });
+    lhamasNos.forEach((n, i) => {
+      n.position.y = (n.metadata as number) + Math.abs(Math.sin(t * 3.93 + i)) * 0.14;
+      n.rotation.z = Math.sin(t * 3.93 + i) * 0.05;
+    });
+    // a explosão de estrelinhas do acorde final
+    const k = (t - tEstouro) / 1.9;
+    for (const e2 of estouro) {
+      const vivo = k >= 0 && k < 1;
+      e2.m.setEnabled(vivo);
+      if (!vivo) continue;
+      const d = 1 - (1 - k) * (1 - k);
+      e2.m.position.set(
+        e2.c.x + e2.d.x * d * 11,
+        e2.c.y + e2.d.y * d * 11 - k * k * 4,
+        e2.c.z + e2.d.z * d * 11,
+      );
+      e2.m.scaling.setAll(1.2 - k * 0.8);
+      e2.m.rotation.z = k * 6 + e2.d.x;
+    }
     for (const h of holofotes) {
       h.no.rotation.z = h.base + Math.sin(t * 0.9 + h.fase * 0.7) * 0.45;
       h.no.rotation.x = -0.25 + Math.cos(t * 0.7 + h.fase) * 0.2;
@@ -2132,9 +2329,18 @@ function ligar(scene: Scene): void {
       e.pausarDia = true;
       e.hora = h === 0 ? 0.42 : h === 1 ? 0.735 : 0.95;
       noiteFunda = h === 2;
-      for (const m of moicanos) m.material = neon('#ff3fae', h === 2 ? 1.3 : 0.5);
+      for (const m of moicanos) m.material = neon('#3a9cff', h === 2 ? 1.3 : 0.5);
+      // a noite de verdade no chão: o piso de luz do mundo baixa (no tema, um campo do céu)
+      for (const nome of ['atlas', 'atlas-plantas']) {
+        const m = scene.getMaterialByName(nome) as StandardMaterial | null;
+        if (m) m.emissiveColor.setAll(h === 2 ? 0.3 : h === 1 ? 0.8 : 1);
+      }
     },
     show,
+    sigaMe(ligado: boolean) {
+      sigaMeLigado = ligado;
+      for (const m of sigaMe) m.setEnabled(ligado && showLigado);
+    },
     semJogador() {
       e.teleportar!(O.ox + 60, O.oz + 4, O.y + 1);
     },

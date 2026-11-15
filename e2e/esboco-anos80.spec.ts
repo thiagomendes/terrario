@@ -55,14 +55,21 @@ test('esboço do festival: computador', async ({ page }) => {
   await page.waitForTimeout(5000);
   await camera(page, soma(palco, [0, 3.5, 30]), soma(palco, [0, 5, 0]), 64);
   await foto(page, '02-palco-noite-show');
+  await api(page, 'show', 3);
+  await page.waitForTimeout(1200);
+  await camera(page, soma(palco, [0, 2.4, 27]), soma(palco, [0, 5.5, 4]), 66);
+  await foto(page, '24-acorde-final');
+  await api(page, 'show', 2);
   // 3. o vocalista de perto (o morador-símbolo)
   const v = p.vocalista;
+  await api(page, 'sigaMe', false);
   await camera(page, soma(v, [1.6, 1.5, 4.1]), soma(v, [0, 1.2, 0]), 40);
   await foto(page, '03-vocalista-perto-noite');
   await api(page, 'hora', 1);
   await page.waitForTimeout(4000);
   await camera(page, soma(v, [-1.5, 1.3, 4.2]), soma(v, [0, 1.25, 0]), 40);
   await foto(page, '04-vocalista-perto-entardecer');
+  await api(page, 'sigaMe', true);
   // 4. a guitarrista e a bateria
   await camera(page, soma(palco, [-6, 2.2, 8]), soma(palco, [-6.5, 1.3, 1]), 48);
   await foto(page, '05-guitarrista-e-bateria');
@@ -101,12 +108,21 @@ test('esboço do festival: computador', async ({ page }) => {
   await foto(page, '21-barraca-do-lanche');
   await camera(page, soma(p.provador, [0, 1.7, 5.6]), soma(p.provador, [0, 1.1, 0]), 50);
   await foto(page, '22-fantasias');
+  await api(page, 'hora', 2);
+  await page.waitForTimeout(4000);
+  await camera(page, soma(p.pista, [5.5, 1.8, 4.2]), soma(p.pista, [2.5, 0.9, 0.6]), 52);
+  await foto(page, '23-patins-na-pista');
+  await camera(page, soma(p.patins, [2.4, 2.2, 3.8]), soma(p.patins, [0, 2.0, 0]), 52);
+  await foto(page, '25-suporte-dos-patins');
   await camera(page, soma(p.fita, [-1.5, 2.6, 8]), soma(p.fita, [0, 2, 0]), 50);
   await foto(page, '14-fita-com-lapis');
   // 9. as lhamas e o ouricinho da noite
   await api(page, 'hora', 0);
   await page.waitForTimeout(4000);
-  await camera(page, soma(p.lhamas, [-4, 3.5, -7]), soma(p.lhamas, [1, 1.5, 0]), 50);
+  await api(page, 'hora', 2);
+  await api(page, 'show', 2);
+  await page.waitForTimeout(4000);
+  await camera(page, soma(p.lhamas, [-1.5, 3.0, -6]), soma(p.lhamas, [0.5, 1.8, 0.5]), 52);
   await foto(page, '15-lhamas');
   await api(page, 'hora', 2);
   await page.waitForTimeout(5000);
@@ -134,6 +150,7 @@ test('esboço do festival: celular', async ({ page }) => {
   await page.waitForTimeout(5000);
   await camera(page, soma(palco, [0, 3, 34]), soma(palco, [0, 6, 0]), 74);
   await foto(page, 'celular-em-pe-palco');
+  await api(page, 'sigaMe', false);
   await camera(page, soma(p.vocalista, [0.8, 1.4, 3.6]), soma(p.vocalista, [0, 1.3, 0]), 55);
   await foto(page, 'celular-em-pe-vocalista');
   await page.setViewportSize({ width: 844, height: 390 });
@@ -192,24 +209,30 @@ test('esboço do festival: filme do show', async ({ page }) => {
   const dir = `${PASTA}/filme`;
   mkdirSync(dir, { recursive: true });
   // a câmera chega devagar da plateia até o vocalista (~12 s a 10 quadros por segundo)
-  const N = 120;
+  const N = 150;
   const v = p.vocalista;
   for (let i = 0; i < N; i++) {
-    const k = i / (N - 1);
+    // chega da plateia até perto do vocalista e, no acorde final, abre para ver a explosão
+    const k = Math.min(1, i / 105);
     const e = k * k * (3 - 2 * k);
+    const volta = i > 112 ? Math.min(1, (i - 112) / 14) : 0;
+    const vv = volta * volta * (3 - 2 * volta);
     const pos: V3 = [
-      v[0] + 6 * Math.cos(e * 1.2 + 0.4) - 1,
-      v[1] + 2.4 - e * 1.0,
-      v[2] + 22 - e * 17.5,
+      v[0] + 6 * Math.cos(e * 1.2 + 0.4) - 1 - vv * 0.5,
+      v[1] + 2.4 - e * 1.0 + vv * 1.4,
+      v[2] + 22 - e * 17.5 + vv * 7,
     ];
-    const alvo: V3 = [v[0], v[1] + 3.5 - e * 2.3, v[2] - 1 + e];
+    const alvo: V3 = [v[0], v[1] + 3.5 - e * 2.3 + vv * 2.2, v[2] - 1 + e - vv * 2];
+    const fov = 58 - e * 14 + vv * 18;
     await page.evaluate(
       ([a, b, f]) =>
         (
           window as unknown as { __esboco: { camera(a: V3, b: V3, f: number): void } }
         ).__esboco.camera(a, b, f),
-      [pos, alvo, 58 - e * 14] as const,
+      [pos, alvo, fov] as const,
     );
+    if (i === 95) await api(page, 'sigaMe', false);
+    if (i === 118) await api(page, 'show', 3);
     await page.waitForTimeout(40);
     await page.screenshot({
       path: `${dir}/${String(i).padStart(4, '0')}.jpg`,

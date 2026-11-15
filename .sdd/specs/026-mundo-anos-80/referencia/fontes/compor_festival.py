@@ -5,7 +5,8 @@ da 014: MIDI escrito aqui -> FluidSynth + FluidR3_GM (licença MIT) -> ffmpeg.
 Arranjo (Mi maior com o sétimo grau abaixado: E5, D5, A5, B5, os acordes de "power chord"):
   - guitarra abafada (Guitar Mutes, 28) galopando em colcheias e semicolcheias: o "chug" da época,
     baixinho, de brinquedo;
-  - guitarra com drive leve (Overdriven, 29) nos acordes de quinta, nunca a distorção pesada;
+  - guitarra com distorção (Distortion, 30) nos acordes de quinta e dobrando a melodia no refrão, numa
+    oitava abaixo (rodada 2: mais metal, a pedido do dono), sempre com velocidade moderada;
   - baixo de sintetizador (Synth Bass 1, 38) nas fundamentais;
   - bateria de brinquedo (kit Power, banco 128, programa 16): bumbo duplo em semicolcheias no refrão,
     tons no virado e o prato de ataque;
@@ -65,7 +66,8 @@ def escrever(caminho, canais, ev, fim):
 
 CANAIS = {
     'abafada': (0, 28, 92, 40, 0),
-    'drive': (1, 29, 74, 88, 0),
+    'drive': (1, 30, 70, 88, 0),
+    'dobra': (7, 30, 64, 40, 0),
     'baixo': (2, 38, 96, 64, 0),
     'serra': (3, 81, 70, 58, 0),
     'glock': (4, 9, 66, 76, 0),
@@ -171,6 +173,8 @@ for c in range(4):
     for (ini, n, du) in MEL[c]:
         nota(tc + ini * COLC, 'serra', n, 92, du * COLC - 40)
         nota(tc + ini * COLC, 'glock', n + 12, 78, min(du * COLC, PPQ))
+        # a guitarra com distorção dobra a melodia uma oitava abaixo (o jeito metal do refrão)
+        nota(tc + ini * COLC, 'dobra', n - 12, 84, du * COLC - 40)
 
 # ------------------------------------------------------------------ 11–12: a subida e o final
 tc = t0 + 10 * COMP
