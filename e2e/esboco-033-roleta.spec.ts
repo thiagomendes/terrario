@@ -239,6 +239,38 @@ for (const tela of telas)
     }
   });
 
+test('roleta: depurar o toque', async ({ browser }) => {
+  test.skip(QUAL !== 'depurar');
+  const { ctx, page, cdp } = await abrir(browser, 'deitado', 'vila-neon');
+  await page.evaluate(() => {
+    const w = window as unknown as { __log: string[] };
+    w.__log = [];
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'touchstart', 'touchend'])
+      window.addEventListener(
+        t,
+        (e) => {
+          const el = e.target as Element;
+          const p = e as PointerEvent;
+          w.__log.push(`${t} ${el?.className?.toString?.() ?? el?.nodeName} ${p.clientX ?? ''},${p.clientY ?? ''}`);
+        },
+        true,
+      );
+  });
+  await tocarSeletor(cdp, page, '[data-botao-roda]');
+  await espera(page, 700);
+  const b = await bandeja(page);
+  console.log(`BANDEJA ${JSON.stringify(b)}`);
+  console.log(`NO PONTO ${await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.className.toString(), [b.x, b.y])}`);
+  await tocarEm(cdp, page, b.x, b.y);
+  await espera(page, 600);
+  console.log(`MENU1 ${await page.evaluate(() => window.__brumaluz!.gestos!.menu())}`);
+  await page.touchscreen.tap(b.x, b.y);
+  await espera(page, 600);
+  console.log(`LOG ${JSON.stringify(await page.evaluate(() => (window as unknown as { __log: string[] }).__log))}`);
+  console.log(`MENU ${await page.evaluate(() => window.__brumaluz!.gestos!.menu())}`);
+  await ctx.close();
+});
+
 for (const tela of telas)
   test(`roleta: as variantes, ${tela}`, async ({ browser }) => {
     test.skip(QUAL !== 'variantes');

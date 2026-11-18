@@ -248,6 +248,31 @@ async function montarCenas(page: Page): Promise<Cena[]> {
         ])
           e.definirBloco!(X + dx, Y + 1, Z + dz, B.folhas);
         caixa(X, Y, Z, X, Y + 3, Z, B.tronco);
+        // 5 (a mais na 033): campo aberto, onde a câmera afastada não bate em nada (nas outras
+        // quatro as paredes seguram a câmera perto); a criança olha para +z
+        {
+          const X5 = N.x + 92;
+          const Z5 = N.z - 2;
+          caixa(X5 - 8, Y - 1, Z5 - 8, X5 + 8, Y - 1, Z5 + 8, B.grama);
+          caixa(X5 - 8, Y, Z5 - 8, X5 + 8, Y + 10, Z5 + 8, 0);
+          caixa(X5 + 1, Y, Z5 + 3, X5 + 1, Y + 1, Z5 + 3, B.tabuas);
+          e.definirBloco!(X5 - 2, Y, Z5 + 2, B.pedra);
+          e.definirBloco!(X5, Y, Z5 + 4, B.pedra);
+          cenas.push({
+            nome: 'campo',
+            pes: { x: X5 + 0.5, y: Y, z: Z5 + 0.5 },
+            yaw: 0,
+            alvos: [
+              { tipo: 'quebrar', x: X5 + 1, y: Y + 1, z: Z5 + 3 },
+              { tipo: 'quebrar', x: X5 - 2, y: Y, z: Z5 + 2 },
+              { tipo: 'quebrar', x: X5, y: Y, z: Z5 + 4 },
+              { tipo: 'quebrar', x: X5 - 1, y: Y - 1, z: Z5 + 2 },
+              { tipo: 'colocar', x: X5, y: Y, z: Z5 + 2 },
+              { tipo: 'colocar', x: X5 + 2, y: Y, z: Z5 + 1 },
+              { tipo: 'colocar', x: X5 + 1, y: Y + 2, z: Z5 + 3 },
+            ],
+          });
+        }
         cenas.push({
           nome: 'copa',
           pes: { x: X + 1.5, y: Y, z: Z + 0.5 },
@@ -529,7 +554,10 @@ for (const tela of telas)
       await assentar(page, 8);
       for (const zoom of ZOOMS) {
         await zoomAgora(page, zoom);
-        await page.waitForTimeout(1200);
+        await irPara(page, c, 0, 0.3, 1500);
+        console.log(
+          `DIST ${tela} ${c.nome} ${zoom} ${(await page.evaluate(() => window.__brumaluz!.camera!.distancia())).toFixed(2)}`,
+        );
         for (let i = 0; i < c.alvos.length; i++)
           for (const giro of giros)
             for (const s of sementes) {
@@ -561,6 +589,35 @@ for (const tela of telas)
           (100 * m.filter((t) => t.visivelInicio > 0).length) / n
         ).toFixed(1)}% px ${(m.reduce((s, t) => s + t.tamanho, 0) / n).toFixed(1)}`,
       );
+    }
+    await ctx.close();
+  });
+
+// ------------------------------------------------------------------- as cenas da mira, de perto
+
+for (const tela of telas)
+  test(`cenas: as cenas da mira em cada distância, ${tela}`, async ({ browser }) => {
+    test.skip(QUAL !== 'cenas');
+    const { ctx, page } = await abrirTema(browser, tela, 'cidade-grande');
+    await blocoNaMao(page);
+    const cenas = await montarCenas(page);
+    const so = (process.env[`CENAS_${tela}`] ?? process.env.CENAS)?.split(',');
+    for (const c of cenas.filter((q) => !so || so.includes(q.nome))) {
+      await irPara(page, c, 0, 0.3, 2500);
+      await assentar(page, 8);
+      // os blocos da cena estão lá? (o núcleo recusa edição em terreno protegido)
+      const conferido = await page.evaluate((c) => {
+        const e = window.__brumaluz!;
+        return c.alvos.map((a) => (a.tipo === 'quebrar' ? e.bloco!(a.x, a.y, a.z) : -1));
+      }, c);
+      console.log(`CENA ${tela} ${c.nome} blocos dos alvos ${JSON.stringify(conferido)}`);
+      for (const zoom of ZOOMS) {
+        await zoomAgora(page, zoom);
+        await irPara(page, c, 0, 0.3, 1800);
+        const d = await page.evaluate(() => window.__brumaluz!.camera!.distancia());
+        console.log(`CENA ${tela} ${c.nome} ${zoom} distância de verdade ${d.toFixed(2)}`);
+        await foto(page, `${tela}-cena-${c.nome}-${rotulo(zoom)}`);
+      }
     }
     await ctx.close();
   });

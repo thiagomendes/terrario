@@ -108,7 +108,7 @@ export const CSS_ROLETA = `
 .roleta.aberta { pointer-events: auto; }
 .roleta .bandeja { position: absolute; left: 50%; width: min(560px, calc(100vw - 16px)); height: calc(var(--tam) + 58px);
   transform: translate(-50%, 40px); opacity: 0; transition: transform 0.24s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.16s;
-  border-radius: 26px; background: rgba(255, 247, 232, 0.58);
+  border-radius: 26px; background: rgba(255, 247, 232, 0.66);
   box-shadow: 0 4px 0 rgba(150, 110, 60, 0.28), 0 10px 22px rgba(40, 25, 10, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.7);
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%);
           mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%); }
@@ -322,6 +322,9 @@ export function criarRoleta(
   let pos0 = 0;
   let t0 = 0;
   let moveu = false;
+  let tocado: HTMLElement | null = null;
+  /** Quando a abinha "Voltar" apareceu (ms). */
+  let voltarDesde = -Infinity;
   const historico: { t: number; p: number }[] = [];
   el.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
@@ -336,6 +339,8 @@ export function criarRoleta(
     }
     e.preventDefault();
     dedo = e.pointerId;
+    // o botão em que o dedo encostou (um toque escolhe por ele, não por onde o dedo soltou)
+    tocado = ((e.target as Element | null)?.closest?.('.item') as HTMLElement | null) ?? null;
     arrastando = true;
     moveu = false;
     x0 = e.clientX;
@@ -369,8 +374,7 @@ export function criarRoleta(
     if (!moveu && dur < 600) {
       // um toque: em qual botão?
       pos = pos0;
-      const alvoEl = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.item');
-      const c = chips.find((q) => q.b === alvoEl);
+      const c = chips.find((q) => q.b === tocado);
       if (c) {
         const k = chips.indexOf(c) - R;
         if (k === 0) escolherMeio();
@@ -436,6 +440,9 @@ export function criarRoleta(
   bVoltar.addEventListener('pointerdown', (e) => e.stopPropagation());
   bVoltar.addEventListener('click', (e) => {
     e.stopPropagation();
+    // a abinha nasce no meio (do item escolhido) e voa para o canto: o clique do próprio toque
+    // que abriu a lista cairia nela e voltaria na hora
+    if (performance.now() - voltarDesde < 450) return;
     lista?.aoVoltar?.();
   });
 
@@ -497,7 +504,7 @@ export function criarRoleta(
     // a abinha fica em cima da bandeja, no canto esquerdo (pela posição de layout da bandeja,
     // sem a animação de abrir)
     const fimX = -bandeja.offsetWidth / 2 + 44;
-    const fimY = bandeja.offsetTop - 14;
+    const fimY = bandeja.offsetTop - 30;
     const meioX = 0;
     const meioY = bandeja.offsetTop + 8 + ajuste.tamanho / 2;
     bVoltar.style.top = '0px';
@@ -508,6 +515,7 @@ export function criarRoleta(
       bVoltar.style.transition = '';
     }
     bVoltar.style.transform = `translate(${fimX.toFixed(1)}px, ${fimY.toFixed(1)}px) scale(1)`;
+    if (animarDoMeio || !bVoltar.classList.contains('ativo')) voltarDesde = performance.now();
     bVoltar.classList.add('ativo');
   }
 
