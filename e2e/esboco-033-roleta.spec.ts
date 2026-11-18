@@ -1,6 +1,7 @@
 import { test, type Browser, type CDPSession, type Page } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { assentar, criarMundo } from './guia-palco';
+import { gravarTela } from './gravarTela033';
 
 /**
  * Esboço 033 (`?esboco=033`): a roleta no lugar da roda do menu. Só com ESBOCO_ROLETA:
@@ -301,9 +302,8 @@ for (const tela of telas)
 for (const tela of telas)
   test(`roleta: o vídeo da criança de 3 anos, ${tela}`, async ({ browser }) => {
     test.skip(QUAL !== 'video');
-    const dir = `${PASTA}/video-roleta-${tela}`;
-    const { ctx, page, cdp, t0 } = await abrir(browser, tela, 'vila-neon', '', dir);
-    const marcas: Record<string, number> = { inicio: (Date.now() - t0) / 1000 };
+    const { ctx, page, cdp } = await abrir(browser, tela, 'vila-neon');
+    const parar = await gravarTela(page, `${PASTA}/quadros-roleta-${tela}`, TELAS[tela].width * 2, TELAS[tela].height * 2);
     await espera(page, 800);
     await tocarSeletor(cdp, page, '[data-botao-roda]');
     await espera(page, 1200);
@@ -334,8 +334,6 @@ for (const tela of telas)
     await espera(page, 900);
     await tocarEm(cdp, page, b.x, b.y);
     await espera(page, 4200);
-    marcas.fim = (Date.now() - t0) / 1000;
-    mkdirSync(PASTA, { recursive: true });
-    writeFileSync(`${PASTA}/video-roleta-${tela}-marcas.json`, JSON.stringify(marcas));
+    await parar();
     await ctx.close();
   });

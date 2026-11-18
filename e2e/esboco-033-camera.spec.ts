@@ -2,6 +2,7 @@ import { test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Bloco } from '../src/world/blocks';
 import { andarPelaTrilha, assentar, criarMundo } from './guia-palco';
+import { gravarTela } from './gravarTela033';
 
 /**
  * Esboço 033 (`?esboco=033`): no celular, a câmera começa mais afastada. Mede várias distâncias
@@ -717,6 +718,8 @@ for (const tela of telas)
       await irPara(page, obra, 0, 0.3, 2500);
       await assentar(page, 8);
       await cadaZoom(page, tela, 'cidade-obra', () => irPara(page, obra, Math.PI * 0.75, 0.4, 200));
+      // de frente para os blocos azuis (encostada no tapume, como a criança enche a obra)
+      await cadaZoom(page, tela, 'cidade-obra-frente', () => irPara(page, obra, 0, 0.35, 200));
       await ctx.close();
     }
     // mundo aberto: o Rancho Alegre, de onde nasce
@@ -740,29 +743,35 @@ for (const tela of telas)
 for (const tela of telas)
   test(`guia: pegadas, placa e mãozinha de longe, ${tela}`, async ({ browser }) => {
     test.skip(QUAL !== 'guia');
+    // c3 (passeio): as pegadas e a placa do lugar; c1 (obra): a mãozinha no canteiro
+    for (const missao of (process.env.GUIA_MISSOES ?? 'c3,c1').split(','))
     for (const zoom of [4.4, recDa(tela)]) {
       const { ctx, page } = await contexto(browser, tela);
-      const id = `e033-guia-${tela}-${zoom}`;
-      await criarMundo(page, id, 'cidade-grande', { alma: { local: { feitas: ['c1', 'c2'] } } });
+      const id = `e033-guia-${tela}-${missao}-${zoom}`;
+      await criarMundo(page, id, 'cidade-grande', {
+        alma: { local: { feitas: missao === 'c3' ? ['c1', 'c2'] : [] } },
+      });
       await page.goto(`/?mundo=${id}&esboco=033&zoomDeitado=${zoom}&zoomEmPe=${zoom}`);
       await pronto(page);
       await assentar(page);
       await page.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:missoes')));
       await page.waitForSelector('[data-alma-quadro]', { timeout: 20_000 });
       await page.waitForTimeout(500);
-      await page.locator('[data-alma-jogar="c3"]').first().tap();
+      await page.locator(`[data-alma-jogar="${missao}"]`).first().tap();
       await page.waitForFunction(() => (window.__guia?.pegadas() ?? 0) > 0, undefined, { timeout: 15_000 });
       await page.waitForTimeout(2200);
-      await foto(page, `${tela}-guia-trilha-${rotulo(zoom)}`);
+      await foto(page, `${tela}-guia-${missao}-trilha-${rotulo(zoom)}`);
       const placa = await page.evaluate(() => window.__guia!.caixaPlaca());
-      console.log(`GUIA ${tela} ${zoom} placa ${JSON.stringify(placa)} pegadas ${await page.evaluate(() => window.__guia!.pegadas())}`);
-      const r = await andarPelaTrilha(page, 150_000);
-      console.log(`GUIA ${tela} ${zoom} andou ${JSON.stringify(r)}`);
-      // na obra: a mãozinha vem tocar num bloco azul
-      await page.waitForFunction(() => !!window.__guia?.mao(), undefined, { timeout: 20_000 }).catch(() => undefined);
-      await page.waitForTimeout(900);
-      await foto(page, `${tela}-guia-mao-${rotulo(zoom)}`);
-      console.log(`GUIA ${tela} ${zoom} mão ${JSON.stringify(await page.evaluate(() => window.__guia!.mao()))}`);
+      console.log(`GUIA ${tela} ${missao} ${zoom} placa ${JSON.stringify(placa)} pegadas ${await page.evaluate(() => window.__guia!.pegadas())}`);
+      if (missao === 'c1') {
+        const r = await andarPelaTrilha(page, 150_000);
+        console.log(`GUIA ${tela} ${missao} ${zoom} andou ${JSON.stringify(r)}`);
+        // na obra: a mãozinha vem tocar num bloco azul (foto no meio do toque dela)
+        await page.waitForFunction(() => !!window.__guia?.mao(), undefined, { timeout: 30_000 }).catch(() => undefined);
+        await page.waitForTimeout(1000);
+        await foto(page, `${tela}-guia-${missao}-mao-${rotulo(zoom)}`);
+        console.log(`GUIA ${tela} ${missao} ${zoom} mão ${JSON.stringify(await page.evaluate(() => window.__guia!.mao()))}`);
+      }
       await ctx.close();
     }
   });
@@ -803,24 +812,37 @@ for (const tela of telas)
   test(`fps: hoje e a recomendada, ${tela}`, async ({ browser }) => {
     test.skip(QUAL !== 'fps');
     const lento = Number(process.env.DESACELERAR_CPU ?? 4);
-    for (const tema of ['vila-neon', 'cidade-grande'])
-      for (const zoom of [4.4, recDa(tela)]) {
-        const { ctx, page } = await abrirTema(browser, tela, tema, zoom);
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: lento });
-        await page.evaluate(() => {
-          const e = window.__brumaluz!;
-          const p = e.vila?.() ?? e.cidade?.();
-          if (!p) return;
-          e.teleportar!(p.nascimento.x + 2, p.nascimento.z + 3, p.h + 1.2);
-          e.apontar!((p.nascimento as { olhar?: number }).olhar ?? 0, 0.3);
-        });
-        await assentar(page, 9);
-        const parado = await medir(page, false);
-        const girando = await medir(page, true);
-        console.log(`FPS ${tela} ${tema} ${zoom} ${JSON.stringify({ parado, girando })}`);
-        await ctx.close();
-      }
+    // uma sessão por mundo; hoje e a recomendada se alternam 3 vezes (a mediana de cada)
+    for (const tema of ['vila-neon', 'cidade-grande']) {
+      const { ctx, page } = await abrirTema(browser, tela, tema);
+      await page.evaluate(() => {
+        const e = window.__brumaluz!;
+        const p = e.vila?.() ?? e.cidade?.();
+        if (!p) return;
+        e.teleportar!(p.nascimento.x + 2, p.nascimento.z + 3, p.h + 1.2);
+        e.apontar!((p.nascimento as { olhar?: number }).olhar ?? 0, 0.3);
+      });
+      await assentar(page, 9);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: lento });
+      await page.waitForTimeout(4000);
+      const r: Record<string, { parado: number[]; girando: number[] }> = {};
+      for (let volta = 0; volta < 3; volta++)
+        for (const zoom of [4.4, recDa(tela)]) {
+          await zoomAgora(page, zoom);
+          await page.waitForTimeout(1500);
+          const parado = await medir(page, false);
+          const girando = await medir(page, true);
+          const q = (r[zoom] ??= { parado: [], girando: [] });
+          q.parado.push(parado.fps);
+          q.girando.push(girando.fps);
+          console.log(`FPS-VOLTA ${tela} ${tema} ${zoom} ${parado.fps} ${girando.fps}`);
+        }
+      const med = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+      for (const [zoom, q] of Object.entries(r))
+        console.log(`FPS ${tela} ${tema} ${zoom} parado ${med(q.parado)} girando ${med(q.girando)}`);
+      await ctx.close();
+    }
   });
 
 // --------------------------------------------------------------------------------- vídeo
@@ -828,8 +850,7 @@ for (const tela of telas)
 for (const tela of telas)
   test(`vídeo: andando na Vila Neon com a recomendada, ${tela}`, async ({ browser }) => {
     test.skip(QUAL !== 'video');
-    const dir = `${PASTA}/video-bruto-${tela}`;
-    const { ctx, page } = await abrirTema(browser, tela, 'vila-neon', recDa(tela), dir);
+    const { ctx, page } = await abrirTema(browser, tela, 'vila-neon', recDa(tela));
     await page.addStyleTag({ content: '.dica-mira { display: none !important; }' });
     await page.evaluate(() => {
       const e = window.__brumaluz!;
@@ -838,7 +859,8 @@ for (const tela of telas)
       e.apontar!(p.nascimento.olhar, 0.3);
     });
     await assentar(page, 9);
-    const t0 = Date.now();
+    const v = TELAS[tela].viewport;
+    const parar = await gravarTela(page, `${PASTA}/quadros-camera-${tela}`, v.width * 2, v.height * 2);
     // anda pela rua com o joystick de verdade (o controle direto), vira devagar e volta
     await page.evaluate(async () => {
       const e = window.__brumaluz!;
@@ -861,6 +883,6 @@ for (const tela of telas)
       ctl.mover(0, 0);
       await espera(800);
     });
-    writeFileSync(`${PASTA}/video-${tela}-inicio.txt`, String((Date.now() - t0) / 1000));
+    await parar();
     await ctx.close();
   });

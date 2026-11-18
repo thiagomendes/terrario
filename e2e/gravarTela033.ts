@@ -1,0 +1,41 @@
+import type { Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+/**
+ * Esboço 033: grava a tela inteira (o jogo e a interface por cima) pelo screencast do Chromium,
+ * quadro a quadro, com a hora de cada um. O vídeo da página do Playwright no celular emulado
+ * cortava a parte de baixo (onde fica a roleta). O mp4 de 30 quadros constantes sai depois pelo
+ * ffmpeg, com a `lista.txt` (cada quadro dura até o seguinte).
+ */
+export async function gravarTela(page: Page, dir: string, largura: number, altura: number) {
+  mkdirSync(dir, { recursive: true });
+  const cdp = await page.context().newCDPSession(page);
+  const tempos: { arquivo: string; t: number }[] = [];
+  let n = 0;
+  cdp.on('Page.screencastFrame', (f) => {
+    const arquivo = `${String(n++).padStart(5, '0')}.jpg`;
+    writeFileSync(`${dir}/${arquivo}`, Buffer.from(f.data, 'base64') as unknown as string);
+    tempos.push({ arquivo, t: f.metadata.timestamp ?? Date.now() / 1000 });
+    void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
+  });
+  await cdp.send('Page.startScreencast', {
+    format: 'jpeg',
+    quality: 88,
+    maxWidth: largura,
+    maxHeight: altura,
+    everyNthFrame: 1,
+  });
+  return async () => {
+    await cdp.send('Page.stopScreencast').catch(() => undefined);
+    await page.waitForTimeout(200);
+    const linhas: string[] = [];
+    for (let i = 0; i < tempos.length; i++) {
+      const d = i + 1 < tempos.length ? tempos[i + 1].t - tempos[i].t : 1 / 30;
+      linhas.push(`file '${tempos[i].arquivo}'`, `duration ${Math.max(0.001, d).toFixed(4)}`);
+    }
+    if (tempos.length) linhas.push(`file '${tempos[tempos.length - 1].arquivo}'`);
+    writeFileSync(`${dir}/lista.txt`, linhas.join('\n'));
+    const dur = tempos.length > 1 ? tempos[tempos.length - 1].t - tempos[0].t : 0;
+    console.log(`GRAVOU ${dir} ${tempos.length} quadros em ${dur.toFixed(1)} s (${(tempos.length / Math.max(0.1, dur)).toFixed(1)} por segundo)`);
+  };
+}
