@@ -54,7 +54,9 @@ async function contexto(browser: Browser, tela: NomeTela, video?: string) {
     viewport: t.viewport,
     isMobile: true,
     hasTouch: true,
-    deviceScaleFactor: 3,
+    // 2 (não 3, como na 022): duas páginas de 3× estouravam a memória da placa de 6 GB ("Unable
+    // to create vertex buffer"); a mira é em px CSS, então a conta não muda
+    deviceScaleFactor: Number(process.env.ESCALA ?? 2),
     ...(video ? { recordVideo: { dir: video, size: { width: t.viewport.width * 2, height: t.viewport.height * 2 } } } : {}),
   });
   const page = await ctx.newPage();
@@ -391,7 +393,7 @@ async function pontosVistos(page: Page, a: Alvo) {
           p[eixos[1]] = v;
           const w: [number, number, number] = [f.c.x + p[0], f.c.y + p[1], f.c.z + p[2]];
           const s = e.telaDoPonto!(w[0], w[1], w[2]);
-          if (!s) continue;
+          if (!s || !Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
           if (s.x < 2 || s.y < 2 || s.x > innerWidth - 2 || s.y > innerHeight - 2) continue;
           const sob = document.elementFromPoint(s.x, s.y);
           if (sob !== canvas && !sob?.classList.contains('olhar')) continue;
@@ -521,7 +523,8 @@ for (const tela of telas)
     await blocoNaMao(page);
     const cenas = await montarCenas(page);
     const todas: Tentativa[] = [];
-    for (const c of cenas) {
+    const so = (process.env[`CENAS_${tela}`] ?? process.env.CENAS)?.split(',');
+    for (const c of cenas.filter((q) => !so || so.includes(q.nome))) {
       await irPara(page, c, 0, 0.3, 2500);
       await assentar(page, 8);
       for (const zoom of ZOOMS) {
@@ -546,7 +549,7 @@ for (const tela of telas)
       }
     }
     mkdirSync(PASTA, { recursive: true });
-    writeFileSync(`${PASTA}/mira-${tela}.json`, JSON.stringify(todas));
+    writeFileSync(`${PASTA}/mira-${tela}${process.env.MIRA_SUFIXO ?? ''}.json`, JSON.stringify(todas));
     // o resumo por distância (as quatro cenas juntas)
     for (const zoom of ZOOMS) {
       const m = todas.filter((t) => t.zoom === zoom);

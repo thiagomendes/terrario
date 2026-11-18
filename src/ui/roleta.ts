@@ -142,9 +142,12 @@ export const CSS_ROLETA = `
   display: grid; place-items: center; box-shadow: 0 2px 0 #d9b56a; }
 .roleta .voltar .seta svg { width: 20px; height: 20px; }
 .roleta .voltar .rotulo { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; padding: 1px 8px; border-radius: 999px;
-  background: #fff7e8; color: #3b2a1e; font: 800 0.8rem/1.2 var(--jogo, system-ui), sans-serif; box-shadow: 0 1px 0 #e9d6b2; white-space: nowrap; }
+  background: #fff7e8; color: #3b2a1e; font: 800 0.9rem/1.2 var(--jogo, system-ui), sans-serif; box-shadow: 0 1px 0 #e9d6b2; white-space: nowrap; }
 .roleta.aberta .voltar.ativo { opacity: 1; pointer-events: auto; }
-body.toque-ativo .roleta kbd { display: none; }
+.roleta .item kbd { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
+  display: grid; place-items: center; font: 800 0.7rem var(--jogo, system-ui), sans-serif; color: var(--tinta, #3b2a1e);
+  background: #ffe4a8; box-shadow: 0 1px 0 #d9b56a; pointer-events: none; }
+body.toque-ativo .roleta kbd, body.sem-teclas .roleta kbd { display: none; }
 body[data-overlay] .roleta, body.modo-foto .roleta, body.tela-titulo .roleta { display: none; }
 /* roleta aberta: os avisos e o que fica embaixo dela dão licença (voltam quando ela fecha) */
 .toast-area.sob-roda, .legendas.sob-roda { opacity: 0; transition: opacity 0.15s; }
@@ -401,7 +404,24 @@ export function criarRoleta(
     },
     { passive: false },
   );
-  // setas andam, Enter e espaço escolhem o do meio
+  // setas andam, Enter e espaço escolhem o do meio (com a roleta aberta, no computador, as
+  // setas são dela e não andam com o boneco)
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!aberta) return;
+      const alvoEl = e.target as HTMLElement | null;
+      if (alvoEl && (alvoEl.tagName === 'INPUT' || alvoEl.tagName === 'TEXTAREA')) return;
+      if (e.code === 'ArrowRight') irPara(Math.round(alvo) + 1);
+      else if (e.code === 'ArrowLeft') irPara(Math.round(alvo) - 1);
+      else if (e.code === 'Enter' || e.code === 'Space') escolherMeio();
+      else if (e.code === 'Backspace') subirOuFechar();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
   el.addEventListener('keydown', (e) => {
     if (!aberta) return;
     if (e.code === 'ArrowRight' || e.code === 'ArrowDown') irPara(Math.round(alvo) + 1);
@@ -459,7 +479,10 @@ export function criarRoleta(
   function licenca(sob: boolean): void {
     for (const a of document.querySelectorAll('.toast-area, .legendas'))
       a.classList.toggle('sob-roda', sob);
-    const tapa = ajuste.lugar === 'acima' ? ['.toque .joystick', '.toque .botoes'] : ['.barra', '.toque .joystick', '.toque .botoes'];
+    const tapa =
+      ajuste.lugar === 'baixo'
+        ? ['.barra', '.toque .joystick', '.toque .botoes']
+        : ['.toque .joystick', '.toque .botoes'];
     for (const a of document.querySelectorAll(tapa.join(','))) a.classList.toggle('sob-roleta', sob);
   }
 
