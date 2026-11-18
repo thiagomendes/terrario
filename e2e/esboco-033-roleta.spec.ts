@@ -37,7 +37,8 @@ async function abrir(
   const v = TELAS[tela];
   const ctx = await browser.newContext({
     viewport: v,
-    isMobile: true,
+    // SEM_MOBILE=1 nos vídeos: com isMobile o screencast perde 88 px de baixo (onde fica a roleta)
+    isMobile: !process.env.SEM_MOBILE,
     hasTouch: true,
     deviceScaleFactor: 2,
     ...(video ? { recordVideo: { dir: video, size: { width: v.width * 2, height: v.height * 2 } } } : {}),

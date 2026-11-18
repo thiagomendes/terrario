@@ -53,7 +53,8 @@ async function contexto(browser: Browser, tela: NomeTela, video?: string) {
   const t = TELAS[tela];
   const ctx = await browser.newContext({
     viewport: t.viewport,
-    isMobile: true,
+    // SEM_MOBILE=1 nos vídeos: com isMobile o screencast perde 88 px de baixo
+    isMobile: !process.env.SEM_MOBILE,
     hasTouch: true,
     // 2 (não 3, como na 022): duas páginas de 3× estouravam a memória da placa de 6 GB ("Unable
     // to create vertex buffer"); a mira é em px CSS, então a conta não muda

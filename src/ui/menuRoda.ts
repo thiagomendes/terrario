@@ -90,9 +90,15 @@ export const EXTRAS_RODA: ExtraRoda[] = [];
  * roleta no lugar da roda) e se os gestos de festa viram um terceiro nível (`&nivel3=1`).
  * Sem o esboço, nada muda: a roda de sempre.
  */
-export const ESBOCO_RODA: { criar: ((op: OpcoesRoda) => Roda) | null; nivel3: boolean } = {
+export const ESBOCO_RODA: {
+  criar: ((op: OpcoesRoda) => Roda) | null;
+  nivel3: boolean;
+  /** O ícone do grupo "Festa" (um desenho que não é de nenhum gesto de dentro dele). */
+  iconeFesta: string | null;
+} = {
   criar: null,
   nivel3: false,
+  iconeFesta: null,
 };
 /** Os gestos de festa (o terceiro nível do esboço 033). */
 const GESTOS_FESTA: ReadonlySet<string> = new Set([
@@ -298,7 +304,11 @@ export function criarMenuRoda(op: OpcoesMenuRoda, raiz: HTMLElement = document.b
         pai: paiGestos,
       };
     // esboço 033 (&nivel3=1): "Festa" abre os gestos de festa (o ícone é o do primeiro deles)
-    const itemFesta: ItemRoda = { id: 'festa', nome: 'Festa', icone: festa[0].icone };
+    const itemFesta: ItemRoda = {
+      id: 'festa',
+      nome: 'Festa',
+      icone: ESBOCO_RODA.iconeFesta ?? festa[0].icone,
+    };
     const lg: ListaRoda = {
       itens: [...gs.filter((g) => !GESTOS_FESTA.has(g.id)), itemFesta],
       aoEscolher: (id) => (id === 'festa' ? roda.abrir(lf) : op.fazerGesto(id)),
