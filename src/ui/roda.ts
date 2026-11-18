@@ -24,6 +24,8 @@ export interface ListaRoda {
   aoVoltar?(): void;
   /** Escolher não fecha a roda (quem escolheu troca de lista). */
   manter?(id: string): boolean;
+  /** Esboço 033: o item de cima que abriu esta lista (a roleta mostra o ícone no "Voltar"). */
+  pai?: ItemRoda;
 }
 
 export interface OpcoesRoda {

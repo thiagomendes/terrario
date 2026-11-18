@@ -9,7 +9,14 @@
  * fecha a roda do menu: o mouse preso na câmera é solto sem a pausa e volta a prender quando a
  * roda fecha, a não ser que o item escolhido abra uma tela.
  */
-import { criarRoda, teclaDaRoda, type ItemRoda, type ListaRoda, type Roda } from './roda';
+import {
+  criarRoda,
+  teclaDaRoda,
+  type ItemRoda,
+  type ListaRoda,
+  type OpcoesRoda,
+  type Roda,
+} from './roda';
 import { alternarTelaCheia, podeAlternarTelaCheia } from './telaCheia';
 
 /** Ícones do esboço dos menus (viewBox 0 0 32 32). */
@@ -77,6 +84,24 @@ export interface ExtraRoda {
   semTela?: true;
 }
 export const EXTRAS_RODA: ExtraRoda[] = [];
+
+/**
+ * Esboço 033 (só com ?esboco=033, posto pelo main.ts antes da cena): quem desenha o menu (a
+ * roleta no lugar da roda) e se os gestos de festa viram um terceiro nível (`&nivel3=1`).
+ * Sem o esboço, nada muda: a roda de sempre.
+ */
+export const ESBOCO_RODA: { criar: ((op: OpcoesRoda) => Roda) | null; nivel3: boolean } = {
+  criar: null,
+  nivel3: false,
+};
+/** Os gestos de festa (o terceiro nível do esboço 033). */
+const GESTOS_FESTA: ReadonlySet<string> = new Set([
+  'comemorar',
+  'aplaudir',
+  'dancar',
+  'pulo-estrela',
+  'roqueiro',
+]);
 
 /** Tecla que abre e fecha a roda do menu no computador (O de "opções"). */
 export const TECLA_MENU = 'KeyO';
@@ -188,7 +213,7 @@ export function criarMenuRoda(op: OpcoesMenuRoda, raiz: HTMLElement = document.b
   /** O item escolhido abre uma tela: o mouse fica solto. */
   let abriuTela = false;
 
-  const roda = criarRoda({
+  const roda = (ESBOCO_RODA.criar ?? criarRoda)({
     rotulo: 'Menu',
     aoMudar: (aberta) => {
       bRoda.classList.toggle('ativo', aberta);
@@ -261,12 +286,34 @@ export function criarMenuRoda(op: OpcoesMenuRoda, raiz: HTMLElement = document.b
     else if (it.codigo) tecla(it.codigo);
   }
   let gestos = op.gestos;
-  const listaDeGestos = (gs: readonly ItemRoda[]): ListaRoda => ({
-    // 1 a 9 e o 0 para o décimo
-    itens: gs.map((g, i) => ({ ...g, tecla: String((i + 1) % 10) })),
-    aoEscolher: (id) => op.fazerGesto(id),
-    aoVoltar: () => abrirMenu(),
-  });
+  const paiGestos: ItemRoda = { id: 'gestos', nome: 'Gestos', icone: svg(IC.gestos) };
+  const listaDeGestos = (gs: readonly ItemRoda[]): ListaRoda => {
+    const festa = gs.filter((g) => GESTOS_FESTA.has(g.id));
+    if (!ESBOCO_RODA.nivel3 || festa.length < 2)
+      return {
+        // 1 a 9 e o 0 para o décimo
+        itens: gs.map((g, i) => ({ ...g, tecla: String((i + 1) % 10) })),
+        aoEscolher: (id) => op.fazerGesto(id),
+        aoVoltar: () => abrirMenu(),
+        pai: paiGestos,
+      };
+    // esboço 033 (&nivel3=1): "Festa" abre os gestos de festa (o ícone é o do primeiro deles)
+    const itemFesta: ItemRoda = { id: 'festa', nome: 'Festa', icone: festa[0].icone };
+    const lg: ListaRoda = {
+      itens: [...gs.filter((g) => !GESTOS_FESTA.has(g.id)), itemFesta],
+      aoEscolher: (id) => (id === 'festa' ? roda.abrir(lf) : op.fazerGesto(id)),
+      manter: (id) => id === 'festa',
+      aoVoltar: () => abrirMenu(),
+      pai: paiGestos,
+    };
+    const lf: ListaRoda = {
+      itens: festa,
+      aoEscolher: (id) => op.fazerGesto(id),
+      aoVoltar: () => roda.abrir(lg),
+      pai: itemFesta,
+    };
+    return lg;
+  };
   let listaGestos: ListaRoda = listaDeGestos(gestos);
   // desempenho: os botões das duas listas já ficam montados (abrir não cria nada)
   roda.preparar(listaDoMenu());
