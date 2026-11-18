@@ -7,9 +7,13 @@
  */
 import { ZOOM_MAXIMO, ZOOM_MINIMO, ZOOM_PADRAO_TOQUE } from '../player/camera';
 
-/** A recomendada do esboço (blocos): deitado e em pé. */
-export const ZOOM_ESBOCO_DEITADO = 5.1;
-export const ZOOM_ESBOCO_EM_PE = 5.5;
+/**
+ * A recomendada do esboço (blocos): deitado +8 % (4,75) e em pé +15 % (5,06). A criança
+ * simulada no campo aberto perde acerto de primeira deitado já a partir de +15 % (50 % → 44 %);
+ * em pé fica igual até +15 % (60 % → 61 %) e cai a partir de +25 %.
+ */
+export const ZOOM_ESBOCO_DEITADO = 4.75;
+export const ZOOM_ESBOCO_EM_PE = 5.06;
 
 export function esboco033(busca: string = typeof location === 'undefined' ? '' : location.search) {
   return new URLSearchParams(busca).get('esboco') === '033';

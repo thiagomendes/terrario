@@ -32,7 +32,7 @@ const telas = (process.env.TELAS ?? 'deitado,empe').split(',') as NomeTela[];
 /** Hoje (4,4) e as candidatas: +8 %, +15 %, +25 %, +35 %. */
 const ZOOMS = (process.env.ZOOMS ?? '4.4,4.75,5.06,5.5,5.94').split(',').map(Number);
 /** A recomendada (deitado, em pé): ZOOM_REC=5.06,5.5. */
-const REC = (process.env.ZOOM_REC ?? '5.06,5.5').split(',').map(Number);
+const REC = (process.env.ZOOM_REC ?? '4.75,5.06').split(',').map(Number);
 const recDa = (t: NomeTela) => (t === 'empe' ? REC[1] : REC[0]);
 const rotulo = (z: number) => (z === 4.4 ? 'hoje' : `${z.toFixed(2)}`);
 
