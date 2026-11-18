@@ -34,6 +34,28 @@ export async function gravarTela(page: Page, dir: string, largura: number, altur
   const cdp = await page.context().newCDPSession(page);
   const tempos: { arquivo: string; t: number }[] = [];
   let n = 0;
+  // GRAVAR=fotos: cada quadro é uma foto da página inteira (mais lento, mas sem perder a parte de
+  // baixo, que o screencast do contêiner cortava mesmo com a janela grande)
+  if (process.env.GRAVAR === 'fotos') {
+    let vivo = true;
+    const laco = (async () => {
+      while (vivo) {
+        try {
+          // (o Page.captureScreenshot cru também perdia os 88 px; a foto do Playwright não)
+          const arquivo = `${String(n++).padStart(5, '0')}.jpg`;
+          await page.screenshot({ path: `${dir}/${arquivo}`, type: 'jpeg', quality: 82, scale: 'css' });
+          tempos.push({ arquivo, t: Date.now() / 1000 });
+        } catch {
+          break;
+        }
+      }
+    })();
+    return async () => {
+      vivo = false;
+      await laco;
+      fechar();
+    };
+  }
   cdp.on('Page.screencastFrame', (f) => {
     const arquivo = `${String(n++).padStart(5, '0')}.jpg`;
     writeFileSync(`${dir}/${arquivo}`, Buffer.from(f.data, 'base64') as unknown as string);
@@ -50,6 +72,9 @@ export async function gravarTela(page: Page, dir: string, largura: number, altur
   return async () => {
     await cdp.send('Page.stopScreencast').catch(() => undefined);
     await page.waitForTimeout(200);
+    fechar();
+  };
+  function fechar(): void {
     const linhas: string[] = [];
     for (let i = 0; i < tempos.length; i++) {
       const d = i + 1 < tempos.length ? tempos[i + 1].t - tempos[i].t : 1 / 30;
