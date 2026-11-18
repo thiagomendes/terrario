@@ -1,38 +1,55 @@
-import type { Page } from '@playwright/test';
+import { chromium, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
+declare const process: { env: Record<string, string | undefined> };
+
 /**
- * Esboço 033: grava a tela inteira (o jogo e a interface por cima), quadro a quadro, com a hora
- * de cada um. O vídeo da página do Playwright e o screencast do Chromium, no contêiner, perdiam
- * 88 px de baixo da tela (onde fica a roleta); aqui cada quadro é uma foto de verdade da página
- * (Page.captureScreenshot, o mais rápido que a placa der). O mp4 de 30 quadros constantes sai
- * depois pelo ffmpeg, com a `lista.txt` (cada quadro dura até o seguinte).
+ * Esboço 033: grava a tela inteira (o jogo e a interface por cima) pelo screencast do Chromium,
+ * quadro a quadro, com a hora de cada um. O mp4 de 30 quadros constantes sai depois pelo
+ * ffmpeg, com a `lista.txt` (cada quadro dura até o seguinte).
+ *
+ * No contêiner, a janela do navegador sem tela é menor que a tela do celular deitado e o
+ * screencast (e o vídeo do Playwright) perdiam 88 px de baixo, onde fica a roleta: os vídeos
+ * abrem um navegador próprio com a janela grande (`navegadorJanelaGrande`).
  */
-export async function gravarTela(page: Page, dir: string, _largura: number, _altura: number) {
+export async function navegadorJanelaGrande(): Promise<Browser> {
+  const gpu = process.env.E2E_GPU
+    ? {
+        ignoreDefaultArgs: ['--headless'],
+        args: [
+          '--headless=new',
+          '--enable-gpu',
+          '--ignore-gpu-blocklist',
+          '--disable-software-rasterizer',
+          '--use-gl=angle',
+          '--use-angle=gl-egl',
+        ],
+      }
+    : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] };
+  return chromium.launch({ ...gpu, args: [...gpu.args, '--window-size=2000,2000'] });
+}
+
+export async function gravarTela(page: Page, dir: string, largura: number, altura: number) {
   mkdirSync(dir, { recursive: true });
   const cdp = await page.context().newCDPSession(page);
   const tempos: { arquivo: string; t: number }[] = [];
   let n = 0;
-  let vivo = true;
-  const laco = (async () => {
-    while (vivo) {
-      try {
-        const r = await cdp.send('Page.captureScreenshot', {
-          format: 'jpeg',
-          quality: 85,
-          optimizeForSpeed: true,
-        });
-        const arquivo = `${String(n++).padStart(5, '0')}.jpg`;
-        writeFileSync(`${dir}/${arquivo}`, Buffer.from(r.data, 'base64') as unknown as string);
-        tempos.push({ arquivo, t: Date.now() / 1000 });
-      } catch {
-        break;
-      }
-    }
-  })();
+  cdp.on('Page.screencastFrame', (f) => {
+    const arquivo = `${String(n++).padStart(5, '0')}.jpg`;
+    writeFileSync(`${dir}/${arquivo}`, Buffer.from(f.data, 'base64') as unknown as string);
+    tempos.push({ arquivo, t: f.metadata.timestamp ?? Date.now() / 1000 });
+    void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
+  });
+  await cdp.send('Page.startScreencast', {
+    format: 'jpeg',
+    quality: 88,
+    maxWidth: largura,
+    maxHeight: altura,
+    everyNthFrame: 1,
+  });
   return async () => {
-    vivo = false;
-    await laco;
+    await cdp.send('Page.stopScreencast').catch(() => undefined);
+    await page.waitForTimeout(200);
     const linhas: string[] = [];
     for (let i = 0; i < tempos.length; i++) {
       const d = i + 1 < tempos.length ? tempos[i + 1].t - tempos[i].t : 1 / 30;

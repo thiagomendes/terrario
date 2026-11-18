@@ -41,11 +41,14 @@ export function escalaNaRoleta(u: number): number {
   return Math.max(0.42, 1 - 0.22 * Math.min(a, 1) - 0.2 * Math.max(0, Math.min(a, 2.6) - 1));
 }
 
-/** Some para as pontas: inteiro até o vizinho, metade no seguinte, nada passando de 2,6. */
+/**
+ * Some para as pontas: inteiro até o vizinho, pouco mais da metade no seguinte (bem apagado ele
+ * parecia sujeira no chão claro), nada passando de 3,2.
+ */
 export function opacidadeNaRoleta(u: number): number {
   const a = Math.abs(u);
   if (a <= 1) return 1;
-  return Math.max(0, 1 - (a - 1) * 0.62);
+  return Math.max(0, 1 - (a - 1) * 0.45);
 }
 
 /**
@@ -103,12 +106,15 @@ export function ajusteDaBusca(busca: string): AjusteRoleta {
 const SETA =
   '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M18 8 L10 16 L18 24" fill="none" stroke="#3b2a1e" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+const XIS =
+  '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M10 10 L22 22 M22 10 L10 22" fill="none" stroke="#3b2a1e" stroke-width="3.4" stroke-linecap="round"/></svg>';
+
 export const CSS_ROLETA = `
 .roleta { position: fixed; inset: 0; z-index: 55; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; --tam: 96px; }
 .roleta.aberta { pointer-events: auto; }
 .roleta .bandeja { position: absolute; left: 50%; width: min(560px, calc(100vw - 16px)); height: calc(var(--tam) + 58px);
   transform: translate(-50%, 40px); opacity: 0; transition: transform 0.24s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.16s;
-  border-radius: 26px; background: rgba(255, 247, 232, 0.66);
+  border-radius: 26px; background: rgba(255, 247, 232, 0.42);
   box-shadow: 0 4px 0 rgba(150, 110, 60, 0.28), 0 10px 22px rgba(40, 25, 10, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.7);
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%);
           mask-image: linear-gradient(90deg, transparent 0, #000 13%, #000 87%, transparent 100%); }
@@ -131,18 +137,18 @@ export const CSS_ROLETA = `
 .roleta .nome-meio { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); max-width: calc(100% - 40px);
   padding: 3px 14px; border-radius: 999px; background: #fff7e8; color: #3b2a1e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font: 800 1.05rem/1.25 var(--jogo, system-ui), sans-serif; box-shadow: 0 2px 0 #e9d6b2; pointer-events: none; }
-/* a abinha "Voltar" com o ícone de onde a criança veio, no canto de cima da bandeja */
-.roleta .voltar { position: absolute; left: 50%; width: 68px; height: 68px; margin: -34px; padding: 0; border: 0; border-radius: 999px;
-  display: grid; place-items: center; cursor: pointer; background: #fff7e8; opacity: 0; pointer-events: none;
+/* a plaquinha de cima da bandeja: dentro de uma lista, "Voltar" com o ícone de onde a criança
+   veio; na de cima, "Fechar". Sempre no mesmo lugar (um lugar só para sair). */
+.roleta .voltar { position: absolute; left: 0; top: 0; height: 58px; margin: 0; padding: 0 18px 0 8px; border: 0; border-radius: 999px;
+  display: flex; align-items: center; gap: 6px; cursor: pointer; background: #fff7e8; opacity: 0; pointer-events: none; white-space: nowrap;
   box-shadow: 0 4px 0 #e9d6b2, 0 8px 14px rgba(60, 35, 10, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.85);
   transition: transform 0.28s cubic-bezier(0.3, 1.2, 0.5, 1), opacity 0.16s; will-change: transform, opacity; touch-action: none; }
-.roleta .voltar .pai { width: 40px; height: 40px; display: grid; place-items: center; }
+.roleta .voltar .seta { width: 40px; height: 40px; border-radius: 999px; background: #ffe4a8; display: grid; place-items: center; box-shadow: 0 2px 0 #d9b56a; flex: none; }
+.roleta .voltar .seta svg { width: 24px; height: 24px; }
+.roleta .voltar .pai { width: 40px; height: 40px; display: grid; place-items: center; flex: none; }
+.roleta .voltar .pai:empty { display: none; }
 .roleta .voltar .pai svg { width: 40px; height: 40px; }
-.roleta .voltar .seta { position: absolute; left: -8px; top: 50%; width: 30px; height: 30px; margin-top: -15px; border-radius: 999px; background: #ffe4a8;
-  display: grid; place-items: center; box-shadow: 0 2px 0 #d9b56a; }
-.roleta .voltar .seta svg { width: 20px; height: 20px; }
-.roleta .voltar .rotulo { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; padding: 1px 8px; border-radius: 999px;
-  background: #fff7e8; color: #3b2a1e; font: 800 0.9rem/1.2 var(--jogo, system-ui), sans-serif; box-shadow: 0 1px 0 #e9d6b2; white-space: nowrap; }
+.roleta .voltar .rotulo { color: #3b2a1e; font: 800 1.05rem/1 var(--jogo, system-ui), sans-serif; }
 .roleta.aberta .voltar.ativo { opacity: 1; pointer-events: auto; }
 .roleta .item kbd { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
   display: grid; place-items: center; font: 800 0.7rem var(--jogo, system-ui), sans-serif; color: var(--tinta, #3b2a1e);
@@ -152,6 +158,8 @@ body[data-overlay] .roleta, body.modo-foto .roleta, body.tela-titulo .roleta { d
 /* roleta aberta: os avisos e o que fica embaixo dela dão licença (voltam quando ela fecha) */
 .toast-area.sob-roda, .legendas.sob-roda { opacity: 0; transition: opacity 0.15s; }
 .sob-roleta { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.15s; }
+/* tela baixa (celular deitado): a bandeja mais baixa, o nome encostado no botão (cobre menos o boneco) */
+@media (max-height: 520px) { .roleta .bandeja { height: calc(var(--tam) + 44px); } .roleta .nome-meio { bottom: 5px; } }
 @media (prefers-reduced-motion: reduce) { .roleta .bandeja, .roleta .voltar { transition: none; } }
 `;
 
@@ -193,7 +201,7 @@ export function criarRoleta(
   bVoltar.className = 'voltar';
   bVoltar.setAttribute('aria-label', 'Voltar');
   bVoltar.setAttribute('data-item', 'voltar');
-  bVoltar.innerHTML = `<span class="pai"></span><span class="seta">${SETA}</span><span class="rotulo">Voltar</span>`;
+  bVoltar.innerHTML = `<span class="seta">${SETA}</span><span class="pai"></span><span class="rotulo">Voltar</span>`;
   el.append(bandeja, bVoltar);
   raiz.append(el);
 
@@ -443,7 +451,7 @@ export function criarRoleta(
     // a abinha nasce no meio (do item escolhido) e voa para o canto: o clique do próprio toque
     // que abriu a lista cairia nela e voltaria na hora
     if (performance.now() - voltarDesde < 450) return;
-    lista?.aoVoltar?.();
+    subirOuFechar();
   });
 
   function focarMeio(): void {
@@ -494,23 +502,24 @@ export function criarRoleta(
   }
 
   function posicionarVoltar(l: ListaRoda, animarDoMeio: boolean): void {
-    const pai = l.pai ?? paiDe.get(l);
-    if (!l.aoVoltar || !pai) {
-      bVoltar.classList.remove('ativo');
-      return;
-    }
-    (bVoltar.querySelector('.pai') as HTMLElement).innerHTML = pai.icone;
-    bVoltar.setAttribute('aria-label', `Voltar (${pai.nome})`);
-    // a abinha fica em cima da bandeja, no canto esquerdo (pela posição de layout da bandeja,
-    // sem a animação de abrir)
-    const fimX = -bandeja.offsetWidth / 2 + 44;
-    const fimY = bandeja.offsetTop - 30;
-    const meioX = 0;
-    const meioY = bandeja.offsetTop + 8 + ajuste.tamanho / 2;
-    bVoltar.style.top = '0px';
+    const pai = l.aoVoltar ? (l.pai ?? paiDe.get(l) ?? null) : null;
+    // dentro de uma lista: "Voltar" com o ícone de onde veio; na de cima: "Fechar"
+    (bVoltar.querySelector('.seta') as HTMLElement).innerHTML = pai ? SETA : XIS;
+    (bVoltar.querySelector('.pai') as HTMLElement).innerHTML = pai?.icone ?? '';
+    (bVoltar.querySelector('.rotulo') as HTMLElement).textContent = pai ? 'Voltar' : 'Fechar';
+    bVoltar.setAttribute('aria-label', pai ? `Voltar (${pai.nome})` : 'Fechar');
+    bVoltar.setAttribute('data-item', pai ? 'voltar' : 'fechar');
+    // em cima da bandeja (pela posição de layout dela, sem a animação de abrir): em pé, no meio
+    // (o canto de baixo é do joystick); deitado, no canto esquerdo (o meio é do boneco)
+    const emPe = innerHeight > innerWidth;
+    const larg = bVoltar.offsetWidth || 150;
+    const esq = bandeja.offsetLeft - bandeja.offsetWidth / 2;
+    const fimX = emPe ? (innerWidth - larg) / 2 : esq + 10;
+    const fimY = bandeja.offsetTop - 66;
     if (animarDoMeio) {
+      // nasce do botão escolhido, no meio da fileira, e sobe para o lugar dela
       bVoltar.style.transition = 'none';
-      bVoltar.style.transform = `translate(${meioX}px, ${meioY}px) scale(${(ajuste.tamanho / 68).toFixed(3)})`;
+      bVoltar.style.transform = `translate(${((innerWidth - larg) / 2).toFixed(1)}px, ${(bandeja.offsetTop + 8).toFixed(1)}px) scale(0.8)`;
       void bVoltar.offsetWidth;
       bVoltar.style.transition = '';
     }

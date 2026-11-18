@@ -2,7 +2,7 @@ import { test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Bloco } from '../src/world/blocks';
 import { andarPelaTrilha, assentar, criarMundo } from './guia-palco';
-import { gravarTela } from './gravarTela033';
+import { gravarTela, navegadorJanelaGrande } from './gravarTela033';
 
 /**
  * Esboço 033 (`?esboco=033`): no celular, a câmera começa mais afastada. Mede várias distâncias
@@ -707,8 +707,9 @@ for (const tela of telas)
           const e = window.__brumaluz!;
           const p = e.cidade!()!;
           e.voar?.(false);
-          e.teleportar!(p.nascimento.x + 0.5, p.nascimento.z + 0.5, p.h + 1.2);
-          e.apontar!(p.nascimento.olhar ?? 0, 0.3);
+          // um pouco além de onde nasce (bem no nascimento um banco de pedra tapava o boneco)
+          e.teleportar!(p.nascimento.x + 2, p.nascimento.z + 3, p.h + 1.2);
+          e.apontar!((p.nascimento.olhar ?? 0) + 0.6, 0.3);
         });
       await rua();
       await assentar(page, 9);
@@ -849,8 +850,9 @@ for (const tela of telas)
 // --------------------------------------------------------------------------------- vídeo
 
 for (const tela of telas)
-  test(`vídeo: andando na Vila Neon com a recomendada, ${tela}`, async ({ browser }) => {
+  test(`vídeo: andando na Vila Neon com a recomendada, ${tela}`, async () => {
     test.skip(QUAL !== 'video');
+    const browser = await navegadorJanelaGrande();
     const { ctx, page } = await abrirTema(browser, tela, 'vila-neon', recDa(tela));
     await page.addStyleTag({ content: '.dica-mira { display: none !important; }' });
     await page.evaluate(() => {
@@ -886,4 +888,5 @@ for (const tela of telas)
     });
     await parar();
     await ctx.close();
+    await browser.close();
   });

@@ -26,8 +26,9 @@ describe('roleta do esboço 033', () => {
     expect(escalaNaRoleta(2)).toBeLessThan(escalaNaRoleta(1));
     expect(escalaNaRoleta(9)).toBeGreaterThanOrEqual(0.42);
     expect(opacidadeNaRoleta(0.9)).toBe(1);
-    expect(opacidadeNaRoleta(2)).toBeLessThan(0.5);
-    expect(opacidadeNaRoleta(2.7)).toBe(0);
+    expect(opacidadeNaRoleta(2)).toBeLessThan(0.6);
+    expect(opacidadeNaRoleta(2)).toBeGreaterThan(0.45);
+    expect(opacidadeNaRoleta(3.3)).toBe(0);
   });
 
   it('nenhum botão encosta no vizinho (o vão nunca some)', () => {
