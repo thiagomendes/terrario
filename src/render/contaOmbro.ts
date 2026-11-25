@@ -92,6 +92,12 @@ export interface Tela {
    * ficam atrás deles em nenhuma ação, a não ser no aceno, que passa rápido.
    */
   obstaculos?: readonly Retangulo[];
+  /** Estudo dos tesouros (037): a mão neste tamanho (px), na faixa larga. */
+  alvoPx?: number;
+  /** Estudo dos tesouros (037): só a mão desvia da interface (o item pode passar atrás). */
+  soMao?: boolean;
+  /** Estudo dos tesouros (037): o comer (0,7 s) pode passar atrás da interface, como o aceno. */
+  comerPassa?: boolean;
 }
 
 /** A folga (px) entre a mão, ou o item, e um retângulo da interface. */
@@ -145,13 +151,13 @@ export function ombroServe(ombro: Vec3, tela: Tela, fovV = FOV_BRACO, acoes: rea
     const px = (w / 2) * (1 + m[0] / (m[2] * tanH));
     const py = (h / 2) * (1 - m[1] / (m[2] * tanV));
     const r = (RAIO_MAO / (m[2] * tanV)) * (h / 2);
-    if (px - r < 0 || px + r > w || py - r < 0 || py + r > h) return false;
+    if ((px - r < 0 || px + r > w || py - r < 0 || py + r > h) && !(tela.comerPassa && PASSA_POR_CIMA.has(i))) return false;
     // segurando, o bloco (uma mão abaixo dela) fica acima dos botões
     if (i === 0 && py + 2.2 * r > botoes - 8) return false;
     // a mão e o item fora dos botões, da barra e do mapinha
-    if (tela.obstaculos && !PASSA_POR_CIMA.has(i))
+    if (tela.obstaculos && !PASSA_POR_CIMA.has(i) && !(tela.comerPassa && i === 7))
       for (const q of tela.obstaculos)
-        if (encosta(px, py, r, q) || encosta(px, py - ITEM_ACIMA * r, ITEM_RAIO * r, q)) return false;
+        if (encosta(px, py, r, q) || (!tela.soMao && encosta(px, py - ITEM_ACIMA * r, ITEM_RAIO * r, q))) return false;
   }
   return true;
 }
@@ -169,6 +175,8 @@ export function acharOmbro(tela: Tela, fovV = FOV_BRACO): ResultadoOmbro | null 
   // primeiro, os pontos da tela do esboço aprovado; com a interface ocupando todos eles (o celular
   // deitado: a barra embaixo, o mapinha e a mochila à direita), a faixa livre mais embaixo e
   // mais à direita
+  // (estudo dos tesouros: a mão num tamanho dado, o lugar mais baixo e mais à direita onde cabe)
+  if (tela.alvoPx) return buscarOmbro(tela, fovV, { ...GRADE_LARGA, alvoPx: tela.alvoPx });
   return buscarOmbro(tela, fovV, GRADE_ESBOCO) ?? (tela.obstaculos?.length ? buscarOmbro(tela, fovV, GRADE_LARGA) : null);
 }
 
@@ -179,6 +187,7 @@ interface Grade {
   /** A mão procurada (diâmetro em frações da altura da tela); sem ela, a regra do esboço. */
   alvoAltura?: number;
   segurar: readonly [number, number];
+  alvoPx?: number;
 }
 /**
  * Na faixa larga, a mão tem até 12% da altura da tela (em pé, 9%; no computador, 14%). No celular
@@ -237,6 +246,14 @@ function buscarOmbro(tela: Tela, fovV: number, grade: Grade): ResultadoOmbro | n
     ? Math.min(h * grade.alvoAltura, w * MAO_MAX_LARGURA)
     : Math.min(menor * FATOR_MAO, w * MAO_MAX_LARGURA);
   let melhor: { tx: number; ty: number; z: number; px: number } | null = null;
+  if (grade.alvoPx) {
+    const zAlvo = (RAIO_MAO / (tanV * grade.alvoPx)) * h;
+    for (const t of trechos) {
+      if (zAlvo > zDe(t.kIni) + 1e-6 || zAlvo < zDe(t.kFim) - 1e-6) continue;
+      if (!melhor || t.ty < melhor.ty - 1e-6 || (Math.abs(t.ty - melhor.ty) < 1e-6 && t.tx > melhor.tx))
+        melhor = { tx: t.tx, ty: t.ty, z: zAlvo, px: grade.alvoPx };
+    }
+  } else
   for (const t of trechos) {
     // a distância mais perto (mão maior) do trecho com a mão ainda ≤ alvo
     let k = t.kFim;

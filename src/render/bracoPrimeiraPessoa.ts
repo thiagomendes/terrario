@@ -227,6 +227,21 @@ function fundirPorMaterial(no: TransformNode): void {
   }
 }
 
+/** ESTUDO DOS TESOUROS (037): as opções do esboço do estudo, postas pelo e2e. */
+interface EstudoTesouros {
+  /** A mão neste tamanho (px) e as regras da conta do ombro para a interface. */
+  maoPx?: number;
+  soMao?: boolean;
+  comerPassa?: boolean;
+  botoes?: number;
+  /** O guarda-chuva: na mão (dir, escala), ou no mundo, em pé (frente e lado em graus). */
+  guarda?: { mundo?: boolean; dir?: [number, number, number]; escala: number; frente?: number; lado?: number };
+  varinha?: [number, number, number];
+  /** A pipa: na frente (hoje) ou atrás e no alto, onde ela voa de fora. */
+  pipa?: 'frente' | 'atras';
+}
+const estudo = () => (globalThis as { __estudoTesouros?: EstudoTesouros }).__estudoTesouros;
+
 /** O giro que leva o eixo y (para `sai`) para a direção `d` (normalizada aqui). */
 function cabo(d: readonly [number, number, number], sai: 1 | -1): Quaternion {
   const para = new Vector3(d[0], d[1], d[2]).normalize();
@@ -280,12 +295,24 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
   fio.rotationQuaternion = Quaternion.Identity();
   fio.setEnabled(false);
   semBrilho(fio);
+  // ESTUDO DOS TESOUROS (037, só o esboço do estudo, ramo estudo/037-tesouros): o e2e põe as
+  // opções em `globalThis.__estudoTesouros`; sem ele, nada muda
+  let estudoVisto = '';
+  const noMundo = new TransformNode('pp-tesouro-mundo', scene);
+  noMundo.rotationQuaternion = Quaternion.Identity();
   const montarTesouro = (a: Aparencia) => {
     tesouroId = a.premium?.mao ?? null;
     pipaNo = raboNo = null;
     noTesouro.parent = juntaMao;
     noTesouro.position.setAll(0);
-    const def = tesouroId ? TESOURO_DENTRO[tesouroId] : undefined;
+    const est = estudo();
+    const def = tesouroId
+      ? tesouroId === 'varinha-bolhas' && est?.varinha
+        ? { dir: est.varinha, escala: 1, sai: -1 as const }
+        : tesouroId === 'guarda-chuva-gotinhas' && est?.guarda && !est.guarda.mundo
+          ? { dir: est.guarda.dir ?? [0, 1, 0], escala: est.guarda.escala, sai: 1 as const }
+          : TESOURO_DENTRO[tesouroId]
+      : undefined;
     noTesouro.rotationQuaternion = def ? cabo(def.dir, def.sai) : Quaternion.Identity();
     noTesouro.scaling.setAll(def?.escala ?? 1);
     if (!tesouroId) return;
@@ -301,6 +328,16 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
       guarda.rotationQuaternion = null;
       guarda.rotation.setAll(0);
       fundirPorMaterial(guarda);
+      // (estudo: o guarda-chuva no mundo, em pé, no tamanho de verdade, preso na mão por fora)
+      if (est?.guarda?.mundo) {
+        guarda.parent = noMundo;
+        noMundo.scaling.setAll(ESCALA_BONECO * est.guarda.escala);
+        for (const m of guarda.getChildMeshes(false)) {
+          m.renderingGroupId = GRUPO;
+          m.alwaysSelectAsActiveMesh = true;
+          m.isPickable = false;
+        }
+      }
     }
     if (tesouroId === 'pipa-lacinhos') {
       pipaNo = scene.getTransformNodeByName('pp-braco-junta-pipa');
@@ -360,6 +397,12 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
 
   // ---------------------------------------------------------------- o ombro desta tela
   const cache = criarCacheOmbro((f) => setTimeout(f, 0));
+  const cachesEstudo = new Map<string, ReturnType<typeof criarCacheOmbro>>();
+  const cacheEstudo = (k: string) => {
+    let c = cachesEstudo.get(k);
+    if (!c) cachesEstudo.set(k, (c = criarCacheOmbro((f) => setTimeout(f, 0))));
+    return c;
+  };
   let achado: ResultadoOmbro | null | undefined;
   let interfaceMedida: { botoes: number; obstaculos: Retangulo[] } = { botoes: 0, obstaculos: [] };
   let botoesEm = -Infinity;
@@ -371,6 +414,17 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
       interfaceMedida = medirInterface(r.width, r.height);
       botoesEm = agora;
     }
+    const est = estudo();
+    if (est?.maoPx)
+      return cacheEstudo(JSON.stringify(est)).obter({
+        w: r.width,
+        h: r.height,
+        ...interfaceMedida,
+        botoes: est.botoes ?? interfaceMedida.botoes,
+        alvoPx: est.maoPx,
+        soMao: est.soMao,
+        comerPassa: est.comerPassa,
+      });
     return cache.obter({ w: r.width, h: r.height, ...interfaceMedida });
   };
   addEventListener('resize', () => {
@@ -518,6 +572,7 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
     fio.setEnabled(false);
   };
   const apagar = () => {
+    noMundo.setEnabled(false);
     osso.setEnabled(false);
     sombra.setEnabled(false);
     apagarPipa();
@@ -542,6 +597,16 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
       PIPA_TELA[1] * PIPA_DISTANCIA * tanV + Math.sin(t * 1.1) * 0.06,
       PIPA_DISTANCIA,
     );
+    // (estudo: a pipa onde ela voa de fora, atrás e no alto da criança: 1,09 à esquerda, 1,2 acima
+    // dos olhos e 1,55 atrás, virada para quem olha)
+    if (estudo()?.pipa === 'atras') {
+      const f = camera.getDirection(Vector3.Forward());
+      const fh = new Vector3(f.x, 0, f.z).normalize();
+      const dir = new Vector3(fh.z, 0, -fh.x);
+      const mundo = camera.globalPosition.add(dir.scale(-1.09)).add(new Vector3(0, 1.2, 0)).add(fh.scale(-1.55));
+      const inv = camera.getWorldMatrix().clone().invert();
+      noPipa.position.copyFrom(Vector3.TransformCoordinates(mundo, inv));
+    }
     pipaNo.rotation.z = Math.sin(t * 1.3) * 0.12;
     pipaNo.rotation.x = Math.sin(t * 0.9) * 0.06;
     if (raboNo) {
@@ -571,7 +636,11 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
       apagar();
       return;
     }
-    if (!vista || en.aparencia !== aparenciaDaVista) montarVista(en.aparencia);
+    const chaveEstudo = JSON.stringify(estudo() ?? null);
+    if (!vista || en.aparencia !== aparenciaDaVista || chaveEstudo !== estudoVisto) {
+      estudoVisto = chaveEstudo;
+      montarVista(en.aparencia);
+    }
     const agora = performance.now() / 1000;
     // ---------------- o corpo de verdade: a cabeça some quando a câmera passa por ela; os braços
     // do corpo só aparecem olhando para baixo, quando a mão da frente já saiu (nunca dois braços)
@@ -641,6 +710,7 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
     if (!achado || peso <= 0.02) {
       // (o osso leva o braço e o item juntos: nada fica preso na tela)
       osso.setEnabled(false);
+      noMundo.setEnabled(false);
       apagarPipa();
       return;
     }
@@ -720,6 +790,20 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
     // ---------------- a pipa no céu da frente, com o fio até a mão
     if (tesouroId === 'pipa-lacinhos' && tesouroNaMao) pipaNoCeu(dt);
     else apagarPipa();
+    // (estudo: o guarda-chuva no mundo, preso na mão, com o cabo em pé, inclinado `frente` e `lado`)
+    const estG = estudo()?.guarda;
+    if (estG?.mundo && tesouroId === 'guarda-chuva-gotinhas' && tesouroNaMao && juntaMao) {
+      noMundo.setEnabled(true);
+      juntaMao.computeWorldMatrix(true);
+      noMundo.position.copyFrom(juntaMao.getAbsolutePosition());
+      const f = camera.getDirection(Vector3.Forward());
+      const fh = new Vector3(f.x, 0, f.z).normalize();
+      const dir = new Vector3(fh.z, 0, -fh.x);
+      const fr = ((estG.frente ?? 0) * Math.PI) / 180;
+      const la = ((estG.lado ?? 0) * Math.PI) / 180;
+      const eixo = dir.scale(Math.sin(la)).add(new Vector3(0, Math.cos(fr) * Math.cos(la), 0)).add(fh.scale(Math.sin(fr)));
+      noMundo.rotationQuaternion = cabo([eixo.x, eixo.y, eixo.z], 1);
+    } else noMundo.setEnabled(false);
     // ---------------- a conferência: o ombro, com a grossura da manga, fora da tela
     maoNaTela = projetar(ombro.add(new Vector3(...direcaoDoBraco(x, z)).scale(BRACO)));
     ombroNaTela = projetar(ombro);
