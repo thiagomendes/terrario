@@ -163,6 +163,11 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 
 - **t33, o portão visual na câmera, na interface e nas dicas (28 nov; `desenvolvedor-jogo`).** Fotos e índice em `capturas-027/parte2/t33/`.
   - **Instável, a investigar:** `e2e/dentro-027b.spec.ts:149` ("a torre nunca se desfaz") caiu uma vez, com o corte em 0 numa amostra da subida. O teste lê o `k` do último quadro logo depois de `passeio()` dar `sobe`. Rodado de novo sozinho (`--repeat-each 2`), passou nas duas. Não foi para a quarentena; fica para a conferência do `testador`.
+- **t33, a arte e o desempenho (28 nov; `artista-voxel`).** Fotos e índice em `capturas-027/parte2/t33/artista/`. Commits `6f92729d`, `ba7dc3c0` e `91728bdb`.
+  - **Desempenho (T31):** medianas de 9 rodadas alternadas contra a `main`, em quadros: vovó -2%, loja +6%, castelo -2%, palco -19%. No palco, a `main` mede sem show; em pé, a câmera da festa continua a 7. Mesmo assim o palco passa do piso de 45 da parte 1, e o orquestrador aceitou.
+  - **Pendência pequena: a mesa roxa da loja** ainda enche o pé da tela em `loja-dentro-outro-lado`, em pé. O corte das peças perto da lente só vai até 1,5 bloco, e a câmera de dentro fica a uns 4 ou 5 blocos da mesa. O corte reto do primeiro plano foi testado e saiu: deixava a mesa e os pufes cortados ao meio, ocos. A ideia é pôr as peças grandes da loja em malhas próprias que viram vulto, como os moradores (`opacidadeDeMorador`). Aceita assim nesta parte (decisão do orquestrador).
+  - **Pendência pequena: o show em pé.** No `n8-4-show`, o Bento fica cortado na beirada esquerda. A câmera mira sempre a criança e não tem deslocamento de lado, só o de altura (`baixarVista`). Mirar entre a criança e a banda pede esse deslocamento na câmera (`player/camera.ts`), e por isso ficou anotado.
+  - **Baixos não feitos** (sem o detalhe na mão e sem tempo): as sobrancelhas da Vovó, a rolha no cartão da poção, os brilhos da vitrine virando estrelinhas e o tijolo solto acima da Loja.
 
 ### Parte 1, passo a passo
 - **T00 (21 nov): feita.** Medidas na placa de vídeo (`MEDIR_027=1`, `e2e/partida-027.spec.ts`), em `capturas-027/partida/`:

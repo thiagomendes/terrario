@@ -1,0 +1,111 @@
+{
+ "chamadas": 98,
+ "sala": {
+  "k": 1,
+  "paredes": [
+   1,
+   0,
+   0,
+   0
+  ],
+  "dentro": true,
+  "yaw": 0,
+  "pitch": 0.9414180757047621,
+  "espelho": null,
+  "prova": null,
+  "vista": 0,
+  "dentroDe": {
+   "x0": -84,
+   "z0": -144,
+   "x1": -74,
+   "z1": -133,
+   "y": 76,
+   "teto": 81,
+   "porta": [
+    -79,
+    -145
+   ],
+   "fundo": [
+    0,
+    1
+   ]
+  },
+  "malhas": {
+   "salas": [
+    "castelo"
+   ],
+   "malhas": 15,
+   "triangulos": 16344
+  },
+  "camLivre": true,
+  "camOlho": [
+   -78.05,
+   82.74267989071706,
+   -141.98500237697982
+  ],
+  "camDist": 6.505735408644568,
+  "tufinho": {
+   "nome": "tufinho",
+   "x": -47.5,
+   "y": 76.64,
+   "z": -232.5,
+   "vivo": false,
+   "emPe": false,
+   "patas": []
+  },
+  "naParede": [
+   {
+    "x": -78.5,
+    "z": -138.5,
+    "ver": false,
+    "nome": "baile-lustre--5,-9-parede"
+   },
+   {
+    "x": -78.5,
+    "z": -138.5,
+    "ver": false,
+    "nome": "baile-lustre--5,-9-parede-luz"
+   },
+   {
+    "x": -78.5,
+    "z": -145,
+    "ver": false,
+    "nome": "baile-porta-castelo--5,-10-parede"
+   }
+  ]
+ },
+ "pecas": {
+  "chunks": 19,
+  "malhas": 44,
+  "triangulos": 203428,
+  "sosias": 0,
+  "semChao": 0,
+  "sosiasLista": [
+   {
+    "nome": "torre",
+    "caixa": {
+     "x0": -75.5,
+     "z0": -147.5,
+     "x1": -67.5,
+     "z1": -139.5
+    },
+    "visivel": false
+   },
+   {
+    "nome": "abobora",
+    "caixa": {
+     "x0": -36.5,
+     "z0": -190.5,
+     "x1": -12.5,
+     "z1": -166.5
+    },
+    "visivel": false
+   }
+  ],
+  "sosiaEmDobro": [],
+  "animando": {
+   "abobora": 0,
+   "portas": []
+  }
+ }
+}
