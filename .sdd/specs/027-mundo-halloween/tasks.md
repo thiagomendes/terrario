@@ -161,6 +161,9 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
     - No ar, o servidor não aceita o teleporte de uma vez: o teste anda em passinhos de 3 blocos a cada 150 ms. Quatro tentativas, antes do acerto, deixaram salas de teste sem uso.
     - **Falta a fase de depois**, com o servidor 21 e o site da parte 2 no ar: `E2E_ENV="-u 1000:1000 -e HOME=/tmp -e NUVEM_027B=depois" scripts/e2e-gpu.sh -c playwright.nuvem.config.ts e2e-nuvem/baile-027b.spec.ts --trace off`. Ela confere três coisas: nada do que a Ana pôs ficou no caminho; a mochila ganhou 3 tábuas, 20 tijolos, 1 baú e 1 sofá só; e o passeio da torre sobe até o alto e desce.
 
+- **t33, o portão visual na câmera, na interface e nas dicas (28 nov; `desenvolvedor-jogo`).** Fotos e índice em `capturas-027/parte2/t33/`.
+  - **Instável, a investigar:** `e2e/dentro-027b.spec.ts:149` ("a torre nunca se desfaz") caiu uma vez, com o corte em 0 numa amostra da subida. O teste lê o `k` do último quadro logo depois de `passeio()` dar `sobe`. Rodado de novo sozinho (`--repeat-each 2`), passou nas duas. Não foi para a quarentena; fica para a conferência do `testador`.
+
 ### Parte 1, passo a passo
 - **T00 (21 nov): feita.** Medidas na placa de vídeo (`MEDIR_027=1`, `e2e/partida-027.spec.ts`), em `capturas-027/partida/`:
   - carregar a Vila Neon no celular em pé (390×844) com a CPU 4× mais lenta, do pedido do mundo até a cortina sair: 10,2 s, 12,0 s e 12,9 s; **mediana 12,0 s** (a meta da Noite das Fantasias é até 10% acima, medida na mesma rodada na T22);

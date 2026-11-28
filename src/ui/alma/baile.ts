@@ -91,7 +91,7 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const aberta = (id: string) => !!ui?.vista()?.abertas.some((a) => a.id === id);
   const usosDe = (id: string) => ui?.vista()?.abertas.find((a) => a.id === id)?.usos ?? [];
   const tela = (x: number, y: number, z: number) => e.telaDoPonto?.(x, y, z) ?? null;
-  // parte 2 (portão visual): perto do caldeirão com a n6 aberta, a dica de comer cala; com as três
+  // parte 2 (portão visual): com a n6 aberta, a dica de comer cala; perto do caldeirão, com as três
   // frutas, ela vira a de pôr no caldeirão (o mesmo ponto do toque dele)
   // (t32: e continua calada depois que a poção sai, até a criança se afastar do caldeirão: a n6
   // fechava no "blub" e a dica de comer a uva voltava em cima dela, no blub e na poção)
@@ -102,7 +102,10 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     const perto = !!pes && Math.hypot(pes[0] - kx, pes[2] - kz) <= ALCANCE_PARTE2.caldeirao + 1;
     if (!perto) n6Perto = false;
     if (!aberta(M_POCAO)) return n6Perto ? 'calar' : null;
-    if (!perto) return null;
+    // (t33, decisão do orquestrador: com a n6 aberta, a dica de comer cala a missão inteira, na
+    // parreira, na hortelã e na macieira também: ela tapava a criança colhendo; volta quando a n6
+    // fecha)
+    if (!perto) return 'calar';
     n6Perto = true;
     const usos = usosDe(M_POCAO);
     if (!USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) || usos.includes(USOS_POCAO[3])) return 'calar';

@@ -307,6 +307,12 @@ for (const tela of TOQUE) {
     await tocarNoMundo(page, [es.x, es.y + 1.9, es.z]);
     // (colada no espelho, como a criança fica: a câmera vira para o rosto, de três quartos)
     await foto(page, pasta, 'n7-3-espelho', 2000);
+    console.log(
+      `ESPELHO ${tela} ${JSON.stringify(await page.evaluate(() => {
+        const s = (window.__brumaluz as unknown as { salaBaile?: () => { camDist: number; espelho: unknown; vista: number } }).salaBaile?.();
+        return s ? { dist: +s.camDist.toFixed(2), espelho: !!s.espelho, lente: +s.vista.toFixed(3), moldura: window.__brumaluz!.molduraEspelho?.() } : null;
+      }))}`,
+    );
     await page.waitForTimeout(2500);
     const pl = p.pontos.palco;
     const [mx, mz] = [(pl.x0 + pl.x1 + 1) / 2, (pl.z0 + pl.z1 + 1) / 2];
