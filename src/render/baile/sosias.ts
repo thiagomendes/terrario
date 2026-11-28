@@ -18,6 +18,7 @@ import type { PlanoBaile } from '../../world/noiteFantasias';
 import type { RetanguloVila } from '../../world/vilaNeon';
 import type { OpcoesRenderBaile } from './index';
 import { criarPaletaLuz } from '../vila/luzes';
+import { caminhoDaTorre } from '../../jogo/torreBaile';
 
 export interface SosiasBaile {
   quadro(t: number, x: number, z: number, noite: number, alto?: number): void;
@@ -116,6 +117,13 @@ export function criarSosiasBaile(scene: Scene, plano: PlanoBaile, opcoes: Opcoes
       c(cx(x - 0.5, x + 0.5, yTopo - 2, yTopo, z - 0.5, z + 0.5, '#6a4498'));
       c(cx(x - 0.05, x + 1.2, yTopo, yTopo + 0.6, z - 0.05, z + 0.05, '#f0862a'));
       for (const y of [y0 + 4, y0 + 8]) l(cx(x - 0.5, x + 0.5, y, y + 1, z - 2.62, z - 2.5, '#ffd87e'));
+      // parte 2: o escorregador em espiral (a calha em cubinhos sobre o trilho do núcleo), para
+      // ele não aparecer de repente quando o pedaço chega
+      const desce = caminhoDaTorre(plano).pontos.filter((q) => q.fase === 'desce');
+      for (let i = 0; i < desce.length; i += 2) {
+        const q = desce[i];
+        c(cx(q.x - 0.42, q.x + 0.42, q.y - 0.42, q.y - 0.24, q.z - 0.42, q.z + 0.42, (i >> 1) % 6 < 3 ? '#e8b23a' : '#f08a2c'));
+      }
     });
   }
   // a abóbora gigante: a bola laranja achatada, os gomos, o talo e o rosto (aceso de noite)

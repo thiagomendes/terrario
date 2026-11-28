@@ -1,0 +1,207 @@
+import { test, type Browser, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+
+/**
+ * Fotos da 027, parte 2 (T26 a T28): a casa da Vovó, a Loja e o Castelinho por dentro, no jogo de
+ * verdade (sem esboço): por fora com a porta aberta, e lá dentro com a câmera do jogo (o telhado
+ * some e a câmera olha a sala de cima), de dia e de noite. Só na placa:
+ *
+ *   E2E_ENV="-e FOTOS_DENTRO=empe,deitado,pc,vovo" scripts/e2e-gpu.sh e2e/dentro-027b-fotos.spec.ts --workers 2 --trace off
+ *
+ * `FOTOS_DENTRO` escolhe as telas (`empe`, `deitado`, `pc`) e os lugares (`vovo`, `loja`,
+ * `castelo`; sem nenhum, os três). As fotos vão para capturas-027/parte2/t26 (a Vovó), t27 (a
+ * Loja) e t28 (o Castelinho), com o custo de cada sala em `custo-<lugar>-<tela>.json`.
+ */
+declare const process: { env: Record<string, string | undefined> };
+const QUAL = (process.env.FOTOS_DENTRO ?? '').split(',').filter(Boolean);
+test.skip(!QUAL.length, 'fotos de dentro só com FOTOS_DENTRO');
+test.describe.configure({ mode: 'parallel' });
+
+type V3 = [number, number, number];
+type Lugar = 'vovo' | 'loja' | 'castelo';
+const PASTAS: Record<Lugar, string> = {
+  vovo: 'capturas-027/parte2/t26',
+  loja: 'capturas-027/parte2/t27',
+  castelo: 'capturas-027/parte2/t28',
+};
+const DIA = 0.42;
+const NOITE = 0.96;
+const LUGARES = (['vovo', 'loja', 'castelo'] as Lugar[]).filter((l) => !QUAL.some((q) => ['vovo', 'loja', 'castelo'].includes(q)) || QUAL.includes(l));
+const TELAS = (['empe', 'deitado', 'pc'] as Tamanho[]).filter((t) => QUAL.includes(t));
+
+interface Sala {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y: number;
+  teto: number;
+  porta: [number, number];
+  fundo: [number, number];
+}
+
+async function abrir(browser: Browser, tamanho: Tamanho): Promise<Page> {
+  const page = await (await browser.newContext(TAMANHOS[tamanho])).newPage();
+  page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('terrario:config', JSON.stringify({ distancia: 5, mostrarFps: false, mostrarAtalhos: false, qualidade: 'alta' }));
+    } catch {
+      // sem armazenamento
+    }
+  });
+  await criarMundo(page, 'dentro-027b', 'noite-das-fantasias', {}, 1337);
+  await page.goto(`/?mundo=dentro-027b${tamanho === 'pc' ? '&escala=1' : ''}`);
+  await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+  await page.evaluate((h) => {
+    document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
+    const e = window.__brumaluz!;
+    e.pausarDia = true;
+    e.hora = h;
+    e.definirClima?.('limpo');
+    (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar();
+    const w = window as unknown as { __camFoto: { p: V3; a: V3; fov: number } | null };
+    w.__camFoto = null;
+    const scene = e.cenaBabylon!();
+    scene.onBeforeCameraRenderObservable.add((cam) => {
+      const f = w.__camFoto;
+      if (!f) return;
+      const c = cam as unknown as {
+        fov: number;
+        position: { set(x: number, y: number, z: number): void; clone(): { set(x: number, y: number, z: number): unknown } };
+        setTarget(v: unknown): void;
+        getViewMatrix(f: boolean): unknown;
+      };
+      c.fov = f.fov;
+      c.position.set(f.p[0], f.p[1], f.p[2]);
+      const alvo = c.position.clone();
+      alvo.set(f.a[0], f.a[1], f.a[2]);
+      c.setTarget(alvo);
+      c.getViewMatrix(true);
+      scene.updateTransformMatrix(true);
+    });
+  }, DIA);
+  await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
+  return page;
+}
+
+async function camera(page: Page, p: V3 | null, a: V3 = [0, 0, 0], fov = 1.0) {
+  await page.evaluate(({ p, a, fov }) => {
+    (window as unknown as { __camFoto: unknown }).__camFoto = p ? { p, a, fov } : null;
+  }, { p, a, fov });
+}
+async function foto(page: Page, pasta: string, nome: string, espera = 1000) {
+  mkdirSync(pasta, { recursive: true });
+  await page.waitForTimeout(espera);
+  await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+  console.log(`FOTO ${pasta}/${nome}`);
+}
+const hora = (page: Page, h: number) =>
+  page.evaluate((h) => {
+    window.__brumaluz!.hora = h;
+  }, h);
+
+/** Põe a criança em (x, z) olhando para `yaw` (a câmera do jogo vai atrás dela). */
+async function criancaEm(page: Page, x: number, y: number, z: number, yaw: number, pitch = 0.5) {
+  await page.evaluate(
+    ({ x, y, z, yaw, pitch }) => {
+      const e = window.__brumaluz!;
+      e.teleportar!(x, z, y);
+      e.apontar!(yaw, pitch);
+    },
+    { x, y, z, yaw, pitch },
+  );
+}
+
+/** A sala do plano (e espera o pedaço chegar). */
+async function sala(page: Page, l: Lugar): Promise<Sala> {
+  const s = (await page.evaluate((l) => (window.__brumaluz!.baile!() as unknown as { dentro: { salas: Record<string, unknown> } }).dentro.salas[l], l)) as Sala;
+  // perto da porta, do lado de fora, e espera a sala montar
+  const [px, pz] = s.porta;
+  const [fx, fz] = s.fundo;
+  await criancaEm(page, px + 0.5 - fx * 4, s.y, pz + 0.5 - fz * 4, Math.atan2(fx, fz));
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(1000);
+    const pronta = await page.evaluate(
+      (l) => ((window.__brumaluz as unknown as { salaBaile?: () => { malhas?: { salas: string[] } } }).salaBaile?.()?.malhas?.salas ?? []).includes(l),
+      l,
+    );
+    if (pronta) break;
+  }
+  await page.waitForTimeout(2500);
+  return s;
+}
+
+async function lugar(page: Page, l: Lugar, tela: Tamanho) {
+  const s = await sala(page, l);
+  const pasta = `${PASTAS[l]}/${tela === 'pc' ? 'computador' : tela}`;
+  const [px, pz] = s.porta;
+  const [fx, fz] = s.fundo;
+  const mx = (s.x0 + s.x1 + 1) / 2;
+  const mz = (s.z0 + s.z1 + 1) / 2;
+  const yawFundo = Math.atan2(fx, fz);
+  for (const [h, n] of [
+    [DIA, 'dia'],
+    [NOITE, 'noite'],
+  ] as const) {
+    await hora(page, h);
+    // por fora: a porta aberta, a criança no vão (a câmera de foto, na frente e um pouco de cima)
+    await criancaEm(page, px + 0.5 - fx * 1.5, s.y, pz + 0.5 - fz * 1.5, yawFundo + Math.PI, 0.3);
+    await camera(page, [px + 0.5 - fx * 9, s.y + 4.5, pz + 0.5 - fz * 9], [px + 0.5, s.y + 1.5, pz + 0.5], tela === 'empe' ? 1.25 : 0.95);
+    await foto(page, pasta, `${l}-fora-${n}`, 1500);
+    await camera(page, null);
+    // entrando: na porta, olhando para o fundo (o telhado começa a sumir)
+    await criancaEm(page, px + 0.5 + fx * 1.2, s.y, pz + 0.5 + fz * 1.2, yawFundo);
+    await foto(page, pasta, `${l}-entrando-${n}`, 2600);
+    // lá dentro, no meio, com a câmera do jogo olhando o fundo, e depois de lado
+    await criancaEm(page, mx - fx * 0.5, s.y, mz - fz * 0.5, yawFundo);
+    await foto(page, pasta, `${l}-dentro-${n}`, 2600);
+    console.log(
+      `CAMERA ${l} ${tela} ${JSON.stringify(
+        await page.evaluate(() => {
+          const e = (window.__brumaluz as unknown as { salaBaile: () => { camOlho: number[]; camDist: number; k: number; paredes: number[] } }).salaBaile();
+          return { olho: e.camOlho.map((v) => +v.toFixed(2)), dist: +e.camDist.toFixed(2), k: e.k, paredes: e.paredes, pitch: (window.__brumaluz as unknown as { cenaBabylon: () => { activeCamera: { rotation: { x: number } } } }).cenaBabylon().activeCamera.rotation.x };
+        }),
+      )}`,
+    );
+    await criancaEm(page, mx, s.y, mz, yawFundo + Math.PI / 2);
+    await foto(page, pasta, `${l}-dentro-lado-${n}`, 2600);
+    await criancaEm(page, mx, s.y, mz, yawFundo - Math.PI / 2);
+    await foto(page, pasta, `${l}-dentro-outro-lado-${n}`, 2600);
+  }
+  // o custo da sala (as chamadas de desenho da cena e o que a sala soma), de dentro, de dia
+  await hora(page, DIA);
+  await criancaEm(page, mx, s.y, mz, yawFundo);
+  await page.waitForTimeout(2000);
+  const custo = await page.evaluate(async () => {
+    const e = window.__brumaluz!;
+    // (o contador de chamadas soma sempre: a diferença dividida pelos quadros)
+    const d0 = e.desenho?.();
+    let n = 0;
+    await new Promise<void>((ok) => {
+      const t0 = performance.now();
+      const f = () => {
+        n++;
+        if (performance.now() - t0 < 1500) requestAnimationFrame(f);
+        else ok();
+      };
+      requestAnimationFrame(f);
+    });
+    const d1 = e.desenho?.();
+    const sb = (e as unknown as { salaBaile?: () => unknown }).salaBaile?.();
+    const pecas = (e as unknown as { bailePecas?: () => unknown }).bailePecas?.();
+    return { chamadas: d0 && d1 ? Math.round((d1.chamadas - d0.chamadas) / n) : -1, sala: sb, pecas };
+  });
+  console.log(`CUSTO ${l} ${tela} ${JSON.stringify(custo)}`);
+  mkdirSync(PASTAS[l], { recursive: true });
+  writeFileSync(`${PASTAS[l]}/custo-${l}-${tela}.json`, JSON.stringify(custo, null, 1));
+}
+
+for (const tela of TELAS)
+  test(`fotos de dentro (${tela})`, async ({ browser }) => {
+    test.setTimeout(900_000);
+    const page = await abrir(browser, tela);
+    for (const l of LUGARES) await lugar(page, l, tela);
+    await page.context().close();
+  });

@@ -447,6 +447,10 @@ export function criarOutrosJogadores(scene: Scene) {
       for (const o of outros.values()) if (o.chaveAparencia.includes('"skate":true')) n++;
       return n;
     },
+    /** Spec 027 (parte 2): onde cada amigo está sentado (ou deitado) agora, como o núcleo mandou. */
+    assentos() {
+      return [...outros.values()].map((o) => o.alvo.sentado);
+    },
     /** Para o minimapa e a seta que aponta para os amigos. */
     get lista() {
       return [...outros.values()].map((o) => ({

@@ -329,6 +329,8 @@
       ],
       "suites": [
         "abraco-027.spec.ts",
+        "dentro-027b-fotos.spec.ts",
+        "dentro-027b.spec.ts",
         "esboco-027b.spec.ts",
         "bento-pelo-027.spec.ts",
         "bichos-027.spec.ts",

@@ -23,6 +23,7 @@ import { bicho, DIAGONAL } from '../../temas/rancho-alegre/criaturas';
 import { COR_BAILE } from '../../temas/noite-das-fantasias/criaturas';
 import type { PecaCriatura } from '../../temas/tipos';
 import type { PlanoBaile } from '../../world/noiteFantasias';
+import type { DentroDoPlano } from './dentroPecas';
 
 type V3 = [number, number, number];
 
@@ -251,11 +252,45 @@ export function criarBichosBaile(
     t: number,
     dt: number,
   ) => { x: number; y: number; z: number; yaw: number; anda: number; brinca: boolean } | null,
+  /**
+   * Parte 2: alguém sentou no assento do Tufinho ou deitou no sofá (`tufinhoNoBraco` de
+   * `jogo/baile.ts`, com quem está sentado no quadro): ele pula para o braço e volta depois.
+   */
+  noBraco?: () => boolean,
 ): BichosBaile {
+  /** O braço do sofá (o Tufinho pula para lá); null fora da parte 2. */
+  let braco: V3 | null = null;
+  /** O pulo: 0 no assento, 1 no braço (anda devagar, num arquinho). */
+  let pulo = 0;
   let ultimo = -1;
   const enfeites: Enfeite[] = [];
   const banco = plano.pecas.find((p) => p.tipo === 'banquinho');
-  if (banco)
+  // parte 2 (dono, 28 nov): o Tufinho mora no sofá da Vovó, no assento do fundo, olhando para o
+  // meio da sala; o braço do sofá é para onde ele pula quando alguém senta ou deita
+  const dentro = (plano as { dentro?: DentroDoPlano }).dentro;
+  const casa = dentro?.tufinho && dentro.salas?.vovo ? { assento: dentro.tufinho, sala: dentro.salas.vovo, sofa: dentro.sofa } : null;
+  if (casa) {
+    const [x, y, z] = casa.assento;
+    const s = casa.sala;
+    const yaw = Math.atan2((s.x0 + s.x1 + 1) / 2 - x, (s.z0 + s.z1 + 1) / 2 - z);
+    // (o assento a 0,64 do chão da sala; o braço do lado de lá, no alto do rolo)
+    const chao = s.y;
+    const ladoX = casa.sofa ? Math.sign(x - (casa.sofa.x + 0.5)) : 0;
+    const ladoZ = casa.sofa ? Math.sign(z - (casa.sofa.z + 1)) : -1;
+    braco = [x + ladoX * 0.42, chao + 1.0, z + ladoZ * 0.42];
+    enfeites.push({
+      nome: 'tufinho',
+      lugar: [x, chao + 0.64, z],
+      yaw,
+      cx: Math.floor(x / 16),
+      cz: Math.floor(z / 16),
+      vivo: null,
+      emPe: null,
+      fase: 0,
+      amp: 0,
+    });
+    void y;
+  } else if (banco)
     // sentado no assento do banquinho (a almofadinha a 0,475 do chão), virado para a rua
     enfeites.push({
       nome: 'tufinho',
@@ -298,9 +333,10 @@ export function criarBichosBaile(
           if (fora) {
             e.cx = Math.floor(fora.x / 16);
             e.cz = Math.floor(fora.z / 16);
-          } else if (banco) {
-            e.cx = Math.floor(banco.x / 16);
-            e.cz = Math.floor(banco.z / 16);
+          } else {
+            // (em casa: o sofá na parte 2, o banquinho antes)
+            e.cx = Math.floor(e.lugar[0] / 16);
+            e.cz = Math.floor(e.lugar[2] / 16);
           }
         }
         const pode = temMalha(e.cx, e.cz);
@@ -367,7 +403,18 @@ export function criarBichosBaile(
             }
             continue;
           }
-          sentado.raiz.position.set(...e.lugar);
+          // parte 2: o pulinho do assento para o braço do sofá (e a volta), num arquinho de 0,4 s
+          const alvo = braco && noBraco?.() ? 1 : 0;
+          pulo += Math.sign(alvo - pulo) * Math.min(Math.abs(alvo - pulo), dt / 0.4);
+          if (braco && pulo > 0) {
+            const k = pulo * pulo * (3 - 2 * pulo);
+            const arco = Math.sin(k * Math.PI) * 0.35;
+            sentado.raiz.position.set(
+              e.lugar[0] + (braco[0] - e.lugar[0]) * k,
+              e.lugar[1] + (braco[1] - e.lugar[1]) * k + arco,
+              e.lugar[2] + (braco[2] - e.lugar[2]) * k,
+            );
+          } else sentado.raiz.position.set(...e.lugar);
           sentado.raiz.rotation.y = e.yaw;
           sentado.raiz.rotation.x = 0;
           // respira, abana a pontinha do rabo e vira a cabecinha de vez em quando

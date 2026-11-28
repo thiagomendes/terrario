@@ -18,7 +18,7 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Bloco } from '../../world/blocks';
 import { Pecas, mover, type V3 } from '../solidos';
-import { Ref, type Desenho } from '../vila/ref';
+import { perfilEstrela, Ref, type Desenho } from '../vila/ref';
 import type { PecaVila } from '../../world/vilaNeon';
 
 /** A paleta da casinha (madeira de mel, creme, coral, menta, azul e manteiga). */
@@ -190,7 +190,7 @@ const juntar = (p: Pecas): VertexData | null => (p.partes.length ? p.juntar() : 
  * Monta o modelo do móvel `bloco` (a curtinha: a cama numa célula só). Puro de cena: só a
  * geometria, montada uma vez por quem desenha.
  */
-export function montarModeloMovel(bloco: number, curtinha = false): ModeloMovel {
+export function montarModeloMovel(bloco: number, curtinha = false, pele: PeleSofa = 'coral'): ModeloMovel {
   const E = ESCALA_MOVEL[bloco] ?? [1, 1, 1];
   const d = desenho();
   /** As partes de repouso no lugar delas (entram só no corpo parado). */
@@ -217,7 +217,7 @@ export function montarModeloMovel(bloco: number, curtinha = false): ModeloMovel 
       }
     },
   };
-  desenhar(o, bloco, curtinha);
+  desenhar(o, bloco, curtinha, pele);
   // (o `juntar` das peças muda a primeira: o corpo parado sai de cópias)
   const com = (base: Pecas, extra: VertexData[]): VertexData | null => {
     const p = new Pecas();
@@ -233,11 +233,11 @@ export function montarModeloMovel(bloco: number, curtinha = false): ModeloMovel 
   };
 }
 
-function desenhar(o: Oficina, bloco: number, curtinha: boolean): void {
+function desenhar(o: Oficina, bloco: number, curtinha: boolean, pele: PeleSofa): void {
   switch (bloco) {
     case Bloco.SOFA:
-      sofa(o.r);
-      almofadaDoSofa(o);
+      sofa(o.r, pele);
+      almofadaDoSofa(o, PELES_SOFA[pele].almofada);
       return mantaDoSofa(o);
     case Bloco.CADEIRA:
       return cadeira(o.r);
@@ -504,38 +504,62 @@ function som(o: Oficina): void {
 
 // ================================================================== a sala
 
-/** O sofá gordinho coral: almofadas fofas, os rolos nos braços e os botõezinhos. */
-function sofa(r: Ref): void {
+/**
+ * A pele do sofá: a de sempre (coral) ou a de um mundo. Spec 027 (parte 2): na Noite das
+ * Fantasias, todo sofá é roxo de estrelinhas douradas, com a almofadinha laranja (as cores ficam
+ * no modelo; o tile da lã vermelha não muda).
+ */
+export type PeleSofa = 'coral' | 'festa';
+const PELES_SOFA: Record<PeleSofa, { cor: string; escuro: string; almofada: string; estrela?: string }> = {
+  coral: { cor: M.coral, escuro: M.coralEscuro, almofada: M.manteiga },
+  festa: { cor: '#8a5cc4', escuro: '#6a4596', almofada: '#f08a2c', estrela: '#e8b23a' },
+};
+
+/** O sofá gordinho: almofadas fofas, os rolos nos braços e os botõezinhos. */
+function sofa(r: Ref, pele: PeleSofa): void {
+  const P = PELES_SOFA[pele];
   for (const x of [-0.84, 0.84])
     for (const z of [-0.32, 0.32]) r.caixa(0.1, 0.1, 0.1, x, 0, z, M.melEscuro, 0.02);
-  r.caixa(1.96, 0.2, 0.9, 0, 0.09, 0, M.coralEscuro, 0.06);
+  r.caixa(1.96, 0.2, 0.9, 0, 0.09, 0, P.escuro, 0.06);
   // o encosto: a armação atrás e as duas almofadas em pé, com três botões cada
-  r.caixa(1.96, 0.95, 0.24, 0, 0.09, -0.33, M.coralEscuro, 0.1);
+  r.caixa(1.96, 0.95, 0.24, 0, 0.09, -0.33, P.escuro, 0.1);
   for (const x of [-0.42, 0.42]) {
-    r.caixa(0.8, 0.22, 0.7, x, 0.27, 0.08, M.coral, 0.1);
-    r.caixa(0.8, 0.58, 0.22, x, 0.45, -0.18, M.coral, 0.11);
+    r.caixa(0.8, 0.22, 0.7, x, 0.27, 0.08, P.cor, 0.1);
+    r.caixa(0.8, 0.58, 0.22, x, 0.45, -0.18, P.cor, 0.11);
     for (const dx of [-0.22, 0, 0.22]) r.caixa(0.05, 0.05, 0.03, x + dx, 0.76, -0.07, M.creme, 0.02);
     // o vivo creme na frente do assento
     r.caixa(0.7, 0.03, 0.02, x, 0.38, 0.43, M.creme, 0);
+    // a estampa: as estrelinhas no encosto (entre os botões) e na frente do assento
+    if (P.estrela)
+      for (const [dx, y, z] of [
+        [-0.25, 0.92, -0.065],
+        [0.12, 0.98, -0.065],
+        [0.3, 0.62, -0.065],
+        [-0.08, 0.58, -0.065],
+        [-0.2, 0.36, 0.435],
+        [0.2, 0.36, 0.435],
+      ] as const)
+        r.placa(perfilEstrela(0.055), 0.02, x + dx, y, z, P.estrela);
   }
   // os braços: o bloco e o rolo redondo em cima
   for (const s of [-1, 1]) {
-    r.caixa(0.2, 0.52, 0.88, s * 0.87, 0.09, 0, M.coral, 0.08);
-    r.prisma(10, 0.13, 0.9, s * 0.87, 0.64, 0, M.coral, 'z');
-    r.prisma(10, 0.08, 0.92, s * 0.87, 0.64, 0, M.coralEscuro, 'z');
+    r.caixa(0.2, 0.52, 0.88, s * 0.87, 0.09, 0, P.cor, 0.08);
+    r.prisma(10, 0.13, 0.9, s * 0.87, 0.64, 0, P.cor, 'z');
+    r.prisma(10, 0.08, 0.92, s * 0.87, 0.64, 0, P.escuro, 'z');
+    if (P.estrela) r.placa(perfilEstrela(0.06), 0.02, s * 0.87, 0.35, 0.445, P.estrela);
   }
 }
 
 /**
- * A almofadinha manteiga em pé no canto do sofá (uma parte parada no lugar dela): com alguém
- * deitado, ela sai do canto e vira o travesseiro debaixo da cabeça (`almofadaDeitada`).
+ * A almofadinha em pé no canto do sofá (uma parte parada no lugar dela): com alguém deitado, ela
+ * sai do canto e vira o travesseiro debaixo da cabeça (`almofadaDeitada`).
  */
-function almofadaDoSofa(o: Oficina): void {
+function almofadaDoSofa(o: Oficina, cor: string): void {
   o.parte(
     'almofada',
     [-0.6, 0.64, -0.05],
     (p) => {
-      p.caixa(0.34, 0.32, 0.12, 0, -0.16, 0, M.manteiga, 0.07);
+      p.caixa(0.34, 0.32, 0.12, 0, -0.16, 0, cor, 0.07);
       p.caixa(0.06, 0.06, 0.02, 0, -0.02, 0.065, M.creme, 0.02);
     },
     { repouso: true },
@@ -546,10 +570,10 @@ function almofadaDoSofa(o: Oficina): void {
  * A almofadinha do sofá deitada debaixo da cabeça de quem dorme ali (na origem: o meio dela no
  * chão; `w` em x, `d` em z, `h` de alto), com o botão creme em cima. Já na escala do mundo.
  */
-export function almofadaDeitada(w: number, h: number, d: number): VertexData {
+export function almofadaDeitada(w: number, h: number, d: number, pele: PeleSofa = 'coral'): VertexData {
   const dd = desenho();
   const r = new RefEscala(dd, NA_ORIGEM, [1, 1, 1]);
-  r.caixa(w, h, d, 0, 0, 0, M.manteiga, Math.min(0.07, h * 0.45));
+  r.caixa(w, h, d, 0, 0, 0, PELES_SOFA[pele].almofada, Math.min(0.07, h * 0.45));
   r.caixa(0.07, 0.015, 0.07, 0, h - 0.004, 0, M.creme, 0.006);
   return dd.corpo.juntar();
 }

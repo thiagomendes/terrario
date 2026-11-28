@@ -136,6 +136,7 @@ import { criarSomRua, type SomRua } from '../audio/somRua';
 import { criarSomCasa, type SomCasa } from '../audio/somCasa';
 import { criarSomMoveis, maisPertos, type SomLigado } from '../audio/somMoveis';
 import { ligarCasaNaCena, JUNTAS_SOFA } from './vila/casaNaCena';
+import { ligarDentroDoBaile } from './baile/dentroNaCena';
 import { criarMissoesParque } from './vila/missoesParque';
 import { criarMissoesCasa } from './vila/missoesCasa';
 import { FALAS_DO_ORELHAO, N_BALOES, lugarDoBalao } from '../jogo/missoesParque';
@@ -150,7 +151,7 @@ import { criarAbracoNaTela, type AbracoNaTela } from './baile/abraco';
 import { camadaDaVarinha, criarFloresDaVarinha, type FloresDaVarinha } from './baile/flor';
 import { temVarinha } from '../personagem/fantasias';
 import { VARINHA, pontosDasMissoes } from '../jogo/baile';
-import { N_BAILE, POVOADO_BAILE } from '../jogo/baile';
+import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
 import { criarLampioes, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
 import { criarPoseMovel, type AssentoNaTela } from './poseMovel';
@@ -575,6 +576,8 @@ export interface EstadoDepuracao {
   baile?: () => PlanoBaile | null;
   /** Spec 027 (T11): o abraço do Bento na tela agora (testes de tela), ou null. */
   abracoBaile?: () => ReturnType<AbracoNaTela['estado']>;
+  /** Spec 027 (parte 2): o corte de dentro (o telhado, as paredes), a sala e o custo das salas. */
+  salaBaile?: () => unknown;
   /** Spec 027: as peças da festa vivas, as sem chão (sempre 0), os sósias e o que anima. */
   bailePecas?: () => {
     chunks: number;
@@ -2194,6 +2197,16 @@ export function criarCena(
         tapaOGlow,
         brilha: brilhaNaVila,
         porQuadro: toqueGrosso ? 1 : 2,
+        // parte 2: as janelas das salas (a cortina e a vista) e o que fica fora do brilho
+        bloco: (x, y, z) => blocoEm(x, y, z) & 255,
+        semBrilho: (m) => glow.addExcludedMesh(m),
+        // parte 2: alguém no assento do Tufinho (ou deitado no sofá): ele pula para o braço
+        tufinhoNoBraco: () => {
+          const meu = meuAssento
+            ? { movel: (blocoEm(meuAssento.x, meuAssento.y, meuAssento.z) & 255) === Bloco.SOFA ? 'sofa' : 'outro', x: meuAssento.x, y: meuAssento.y, z: meuAssento.z, deitado: meuAssento.deitado }
+            : null;
+          return tufinhoNoBraco(planoBaile, [meu, ...outrosJogadores.assentos()]);
+        },
         // T19: as lanternas do bosque acendem pela n2 (o mundo, ou a previsão do toque)
         lanternaAcesa: (i) => cliente.baile.acesa(i, performance.now() / 1000),
         missoes: {
@@ -2257,6 +2270,10 @@ export function criarCena(
     } else if (q.a === 'tufinho') {
       const g = renderBaile?.bichos.lista().find((b) => b.nome === 'tufinho');
       if (g) somBaile?.tocar(++carinhosNoTufinho % 3 === 0 ? 'miau' : 'ronrono', { x: g.x, z: g.z }, ouvinteFesta());
+    } else if (q.a === 'espelho') {
+      // parte 2 (T27): o espelho mágico: a câmera vira para a criança (só nesta tela)
+      const e = planoBaile.dentro.espelho;
+      salaBaile?.espelho(e.x + 0.5 * Math.sin((e.dir * Math.PI) / 2), e.z + 0.5 * Math.cos((e.dir * Math.PI) / 2));
     }
   };
   estado.bailePortas = () => renderBaile?.portas() ?? [];
@@ -2284,6 +2301,8 @@ export function criarCena(
     aoCriar: (m) => glow.addExcludedMesh(m),
     // spec 039b (T03): o que mexe nos móveis ligados (a TV, o som, o fogão e a geladeira)
     ligados: () => cliente.ligados,
+    // spec 027 (parte 2): na Noite das Fantasias, todo sofá é roxo de estrelinhas
+    peleSofa: temaAtual.id === 'noite-das-fantasias' ? 'festa' : 'coral',
   });
   estado.moveis = moveis;
   // spec 039 (T05): sentada e deitada (a criança e os amigos); o assento da criança chega pelo
@@ -2876,6 +2895,40 @@ export function criarCena(
         telefone: () => estado.vilaMissoes?.rua('orelhao'),
       })
     : null;
+  // spec 027 (parte 2): a casa da Vovó, a loja e o castelinho por dentro (o telhado que some e a
+  // câmera de cima, como na Casa anos 80)
+  const salaBaile = planoBaile
+    ? ligarDentroDoBaile({
+        plano: planoBaile,
+        plugins: [mundoSolido, mundoPlanta],
+        jogador: controle.jogador,
+        camera: {
+          yaw: () => camera.rotation.y,
+          pitch: () => camera.rotation.x,
+          apontar: (y, p) => controle.apontar(y, p, true),
+          mexeuEm: () => controle.mexeuEm,
+          zoom: () => orbita.zoom(),
+          definirZoom: (d) => void orbita.definirZoom(d),
+        },
+        corte: (l, k, p) => renderBaile?.dentro.corte(l, k, p),
+        // (o espelho passa a 1ª pessoa para a 3ª enquanto está virado)
+        primeiraPessoa: { ligada: () => primeiraPessoa.ligada(), ligar: (s) => primeiraPessoa.ligar(s) },
+      })
+    : null;
+  estado.salaBaile = salaBaile
+    ? () => ({
+        ...salaBaile.estado(),
+        dentroDe: salaBaile.dentro(),
+        malhas: renderBaile?.dentro.contagem(),
+        // a câmera nunca dentro de um bloco (nem de parede, nem de telhado que não sumiu) e a
+        // distância dela até os olhos da criança
+        camLivre: !bloqueiaCamera(Math.floor(cameraVisao.position.x), Math.floor(cameraVisao.position.y), Math.floor(cameraVisao.position.z)),
+        camOlho: [cameraVisao.position.x, cameraVisao.position.y, cameraVisao.position.z],
+        camDist: Math.hypot(cameraVisao.position.x - camera.position.x, cameraVisao.position.y - camera.position.y, cameraVisao.position.z - camera.position.z),
+        tufinho: renderBaile?.bichos.lista().find((b) => b.nome === 'tufinho') ?? null,
+        naParede: renderBaile?.naParede().filter((q) => Math.hypot(q.x - controle.jogador.x, q.z - controle.jogador.z) < 12),
+      })
+    : undefined;
   // (spec 039, T06: e o assento do móvel, em todos os mundos)
   controle.definirAssento(() => passeio?.lugar() ?? casaCena?.lugar() ?? lugarNoMovel());
   if (casaCena)
@@ -3644,7 +3697,8 @@ export function criarCena(
     }
     // parte 3: com a criança dentro da Casa anos 80, a câmera fica dentro dela (por cima, sem
     // telhado): o telhado e as paredes que sumiram não seguram, e o lado de fora segura
-    const naCasa = casaCena?.seguraCamera(x, y, z);
+    // (spec 027, parte 2: e nos três lugares da Noite das Fantasias)
+    const naCasa = casaCena?.seguraCamera(x, y, z) ?? salaBaile?.seguraCamera(x, y, z);
     if (naCasa !== undefined) return naCasa;
     const k = ((x + 131072) * 1024 + (y + 512)) * 262144 + (z + 131072);
     const ja = celulasCamera.get(k);
@@ -3762,7 +3816,7 @@ export function criarCena(
       olhos,
       toque ? ALCANCE_TOQUE : ALCANCE_MIRA,
       // (o telhado cortado da Casa anos 80 não é alvo: o dedo passa por ele)
-      (x, y, z) => !casaCena?.cortado(x, y, z) && ehAlvo(blocoEm(x, y, z)),
+      (x, y, z) => !casaCena?.cortado(x, y, z) && !salaBaile?.cortado(x, y, z) && ehAlvo(blocoEm(x, y, z)),
     );
     if (a && toque && !clienteAlcanca(olhos, a.x, a.y, a.z)) return null;
     return a;
@@ -3778,7 +3832,7 @@ export function criarCena(
       r.direcao,
       olhos,
       ALCANCE_VER_LONGE,
-      (x, y, z) => !casaCena?.cortado(x, y, z) && ehAlvo(blocoEm(x, y, z)),
+      (x, y, z) => !casaCena?.cortado(x, y, z) && !salaBaile?.cortado(x, y, z) && ehAlvo(blocoEm(x, y, z)),
     );
   }
 
@@ -4955,7 +5009,7 @@ export function criarCena(
     });
     cameraVisao.position.set(r.posicao.x, r.posicao.y, r.posicao.z);
     // spec 026 (parte 3): dentro da Casa anos 80 o campo de visão abre (a sala inteira na tela)
-    cameraVisao.fov = camera.fov * (casaCena ? casaCena.abertura() : 1);
+    cameraVisao.fov = camera.fov * (casaCena ? casaCena.abertura() : salaBaile ? salaBaile.abertura() : 1);
     // spec 032: na Vila Neon a criança nunca fica transparente; com a câmera espremida contra
     // uma parede (a barraca das camisetas logo atrás de quem compra na da Bia), ela sobe devagar e
     // olha de cima, por cima do que tapava (só quando a criança não está mexendo na câmera, e
@@ -5056,6 +5110,10 @@ export function criarCena(
     // spec 027 (T11): no abraço do Bento, o corpo fica de frente para ele
     const yawAbraco = abracoBaile?.yawDe(voce) ?? null;
     if (yawAbraco !== null) animador.definirYaw(yawAbraco);
+    // spec 027 (parte 2): no espelho mágico, o corpo fica de frente para ele (a câmera, o "reflexo",
+    // vê o rosto)
+    const yawEspelho = salaBaile?.rostoNoEspelho() ?? null;
+    if (yawEspelho !== null) animador.definirYaw(yawEspelho);
     let pose = animador.atualizar(dt, {
       velocidadeHoriz,
       correndo: corrida,
@@ -5114,7 +5172,7 @@ export function criarCena(
       }
     }
     // (parte 3: dentro da Casa anos 80 a sala tem a luz do dia, como lá fora)
-    const coberto = tetoCoberto && !casaCena?.dentro();
+    const coberto = tetoCoberto && !casaCena?.dentro() && !salaBaile?.dentro();
     jogadorCoberto = coberto && ey < 55;
     const alvoLuz = coberto ? (ey < 55 ? 0.22 : 0.55) : 1;
     luzJogador += (alvoLuz - luzJogador) * Math.min(1, dt * 3);
@@ -6764,6 +6822,8 @@ export function criarCena(
       noiteVila,
       planoBaile ? controle.jogador.y - (planoBaile.h + 1) : 0,
     );
+    // spec 027 (parte 2): dentro da casa da Vovó, da loja ou do castelinho (o telhado e a câmera)
+    salaBaile?.depois({ t: tempo, dt: Math.min(dtBruto, 0.1), noite: noiteVila });
     // spec 027 (T21): o ambiente do lugar da festa (cruza em ~1,5 s ao mudar de lugar)
     // (a noite dos bichos: o grilinho só canta de noite, nunca no entardecer)
     somBaile?.quadro(Math.min(dtBruto, 0.25), ouvinteFesta(), noiteDosBichos(hora));
@@ -8613,7 +8673,8 @@ export function criarCena(
         if (g) somBaile?.tocar('miau', { x: g.x, z: g.z }, ouvinte);
       }
       if (e.o === 'casa' && e.quem) {
-        const b = planoBaile.pontos.banquinho;
+        // (parte 2: a casa dele é o sofá da Vovó)
+        const b = planoBaile.dentro.tufinho;
         somBaile?.tocar('ronrono', { x: b[0], z: b[2] }, ouvinte);
       }
     }
