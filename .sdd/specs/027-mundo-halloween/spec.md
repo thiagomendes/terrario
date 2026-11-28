@@ -299,9 +299,9 @@ Planejador puro `src/world/noiteFantasias.ts`, no caminho de `vilaNeon.ts`: o ma
 | **1. Praça da Abóbora** | a abóbora gigante sorridente (malha de brinquedo arredondada, rosto que acende de noite), o palco de tábua roxa com bandeirinhas roxas e laranja, as barracas, mesinhas, bancos e lanternas; chão de pedrinha lilás | comprar e comer nas barracas; **tocar na abóbora gigante** (ela pisca os olhos e dá uma risadinha); subir no palco; dançar (gestos da 015) | a música da festa mais cheia; o burburinho alegre | 1 |
 | **2. Rua das Casinhas Tortas** | casinhas de tábua musgo e tijolo torto com telhado roxo torto, janelas tortas acesas de cortina, teias de barbante nas quinas, lampiões de abóbora nas portas, toldinhos listrados | **tocar a campainha** de cada porta (ding-dong; a porta abre e um morador acena); doces ou travessuras | campainhas, risadinhas de fantasminha, grilo de noite | 1 |
 | **3. Casa da Vovó Zuleica** | por fora (parte 1): a varanda com o caldeirão borbulhando, o porta-vassouras e o Tufinho no banquinho. Por dentro (parte 2): a sala com o sofá, o caldeirão grande, a vassoura na parede, prateleiras de potinhos, o relógio de lua | (parte 2) **mexer o caldeirão** (bolhas e o "blub"), pôr as frutas, sentar no sofá, fazer carinho no Tufinho (ronrona) | o borbulhar, o ronrom, a chaleira | 1 e 2 |
-| **4. Loja de Fantasias** | por fora (parte 1): a vitrine **só com cabides e chapéus nos suportes** (sem manequim). Por dentro (parte 2): cabides por tipo (chapéu, capa, lençol, máscara de bichinho), o provador e o **espelho mágico** de moldura dourada | (parte 2) tocar no cabide veste a peça; tocar no espelho: a câmera vira para a criança, que se vê com brilhinho; tocar de novo volta | o "plim" de vestir, o brilho do espelho | 1 e 2 |
+| **4. Loja de Fantasias** | por fora (parte 1): a vitrine **só com cabides e chapéus nos suportes** (sem manequim). Por dentro (parte 2): cabides por tipo (chapéu, capa, lençol, máscara de bichinho), o provador e o **espelho mágico** de moldura dourada | (parte 2) cada arara veste uma fantasia do tema inteira; tocar no espelho: a câmera vira para a criança, que se vê com brilhinho; tocar de novo volta | o "plim" de vestir, o brilho do espelho | 1 e 2 |
 | **5. Bosque das Lanternas** | o caminho de pedrinha lilás entre árvores laranja e douradas, lanternas de poste, vaga-lumes, os morceguinhos dormindo de cabeça para baixo num galho, a corujinha | **acender cada lanterna com um toque** (fica acesa); tocar nos morceguinhos (eles se espreguiçam e voltam a dormir) | grilo, a corujinha de leve, o "plim" da lanterna acendendo | 1 |
-| **6. Castelinho do Vampirinho** | por fora (parte 1): castelinho de brinquedo de tábua roxa e tijolo torto, com a torre, bandeirinhas e janelas redondas acesas. Por dentro (parte 2): o **órgão** de canos, os **quadros** (retratos dos moradores sorrindo, feitos com `render/fotoBoneco.ts`), a escada da torre e o **escorregador em espiral** que desce por fora dela | (parte 2) encostar no órgão toca notas alegres (sempre afinadas, escala maior); **tocar no quadro, ele pisca um olho** (só ao toque); subir a escada e escorregar | as notas do órgão, o "uiii" do escorregador | 1 e 2 |
+| **6. Castelinho do Vampirinho** | por fora (parte 1): castelinho de brinquedo de tábua roxa e tijolo torto, com a torre, bandeirinhas e janelas redondas acesas. Por dentro (parte 2): o **órgão** de canos, os **quadros** (retratos dos moradores sorrindo, feitos com `render/fotoBoneco.ts`), a escada da torre e o **escorregador em espiral** que desce por fora dela | (parte 2) encostar no órgão toca notas alegres (sempre afinadas, escala maior); **tocar no quadro, ele pisca um olho** (só ao toque); um toque no pé da escada leva lá em cima, e a criança desce pelo escorregador | as notas do órgão, o "uiii" do escorregador | 1 e 2 |
 | **7. Horta do Seu Jerônimo** | a horta cercada com abóboras de brinquedo, as abóboras saltitantes, a bancada de abóboras com carinha, a parreirinha de uva e o canteiro de hortelã, o regador | plantar, regar, colher e escolher a carinha (n4); **colher uva na parreirinha a qualquer hora, desde a parte 1** (um toque, a uva vai para a mão; é a comida do sapinho); colher hortelã (n6) | o regador, as abóboras pulando ("pof") | 1 |
 
 **Cuidados com os lugares:**
@@ -450,7 +450,7 @@ De graça, como todas as fantasias dos temas, só na aba deste mundo (`NOMES_TEM
 - **Vampirinha / Vampirinho:** a `capa` de gola alta com forro laranja, colete e gravatinha; sem presas;
 - **Fantasminha:** o lençol de capuz com o rosto à mostra (peça nova), a barra ondulada;
 - **Monstrinho Peludo:** o macacão de tufos com chifrinhos e pezões (o pelo escolhido para o Bento).
-- **Máscaras de bichinho** (a `mascara`, de gatinho e de morceguinho, olhos grandes e sorriso) nos cabides da loja; nenhuma máscara de cara feia.
+- **Máscaras de bichinho:** duas fantasias de máscara, gatinho e morceguinho, com olhos grandes e sorriso. São de graça, só deste mundo, com o teste de encaixe da 017, e ficam nas araras da loja (parte 2). Nenhuma máscara tem cara feia.
 - O teste de encaixe da 017 (nada solto, nada atravessando) com todas as peças novas, em todos os modelos, corpos e cabelos.
 
 ### 15. Música e sons
@@ -480,7 +480,7 @@ De graça, como todas as fantasias dos temas, só na aba deste mundo (`NOMES_TEM
 ## Impacto no multijogador
 - **Servidor autoritativo:** tudo o que muda o mundo ou a alma passa pelo núcleo (`src/nucleo/`), igual no aparelho e na nuvem, com o estado novo em `extras.baile` (opcional nos mundos antigos):
   - parte 1: as portas de cada criança, as lanternas acesas, o passo da Lulu de cada criança, a planta de cada criança e o lampião da porta, o Tufinho (onde está, quem ele segue), as compras, o abraço (evento) e a varinha (evento);
-  - parte 2: o caldeirão, as peças vestidas na loja, os instrumentos e a banda, o órgão (as notas tocam para todos na sala), o escorregador (um trilho do núcleo, como a rampa de skate);
+  - parte 2: o caldeirão; o toque no cabide (comando `baile {a:'cabide'}`; a fantasia vai pela `aparencia`); os instrumentos e a banda; o órgão (as notas tocam para todos na sala); a subida da torre e o escorregador (trilho do núcleo, como a rampa de skate);
   - parte 3: as cadeiras do trem, do carrossel e do balanço, e onde estão.
 - **Comando `baile`** com saneamento em `saneamento.ts`, limite de toques por segundo e teste no modo nuvem (`confiar: false`), no caminho do comando `vila`. O que é generalizado (comprar, sentar no brinquedo) não muda o comando `vila` da Vila Neon.
 - **A previsão no cliente** usa a mesma função do núcleo, para nada piscar.
@@ -546,7 +546,7 @@ Medido no computador do dono, na placa de vídeo (`scripts/e2e-gpu.sh`), em cada
 - **A Loja** tem a vitrine só com cabides e chapéus, sem manequim.
 
 ### Parte 2: o que mudou desde a aprovação (28 nov 2026)
-Entre a parte 1 (22 nov) e a parte 2, foram publicadas a 036, a 037, a 038 e a 039, inteira. A parte 2 se apoia nelas:
+Entre a parte 1 (22 nov) e a parte 2, foram publicadas a 036, a 037, a 038 e a 039, inteira. A parte 2 se apoia nelas. **Onde esta seção e o texto de cima divergirem, vale esta.**
 Os pontos abaixo já trazem os ajustes da revisão de 28 nov (um `engenheiro-nucleo-rede` novo, que comparou com o código de hoje) e as duas decisões do dono que ela pediu.
 
 **Os lugares e o que se toca**
