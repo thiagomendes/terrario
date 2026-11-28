@@ -166,7 +166,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     // (fora do miolo, segura só embaixo, até 2 blocos do chão: a câmera não sai da sala pelo pé da
     // parede; mais alto, por cima da parede que sumiu, ela pode ir, e olha a sala de cima, como uma
     // casinha de bonecas: nas salas estreitas, presa na parede, ela ficava colada na criança)
-    if (!noMiolo) return y < s.y + 2;
+    // (portão da parte 2: a parede que sumiu não segura nem embaixo: na porta, o raio da câmera
+    // passava baixo por ela e prendia a câmera nas costas da criança, que tomava a tela)
+    if (!noMiolo) return cortado(x, y, z) ? false : y < s.y + 2;
     return cortado(x, y, z) ? false : undefined;
   }
 

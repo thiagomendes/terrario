@@ -192,7 +192,8 @@ export function modeloNaMao(
             [0.05, 0.09, 0.004, '#8a4ec8'],
           ] as const)
             add(bo(`fruta${x}${y}`, 0.03, cor, [1, 1.08, 1], 0.6), x, y, z);
-          add(ci('cabinho-uva', 0.05, 0.007, 0.009, '#6a4a2a'), 0, 0.14, 0);
+          // (portão da parte 2: o cabinho mais grosso e comprido; fino, ele sumia e o cacho lia solto)
+          add(ci('cabinho-uva', 0.075, 0.014, 0.016, '#6a4a2a'), 0, 0.15, 0);
           const folha = add(bo('folha-uva', 0.04, '#5f8a34', [1.4, 0.35, 1], 0.3), 0.035, 0.155, 0);
           folha.rotation.z = -0.4;
           break;
@@ -507,16 +508,24 @@ export function modeloNaMao(
       case 'pandeiro': {
         // o pandeiro da Vovó: o aro roxo de pé, a pele creme com a estrela dourada e as
         // platinelas douradas em volta
+        const partes: Mesh[] = [];
         const aro = add(ci('pandeiro-aro', 0.05, 0.12, 0.12, '#7a4cae'), 0, 0.14, 0);
         aro.rotation.x = Math.PI / 2;
         const pele = add(ci('pandeiro-pele', 0.052, 0.108, 0.108, '#f4ead8'), 0, 0.14, 0.002);
         pele.rotation.x = Math.PI / 2;
-        add(bo('pandeiro-estrela', 0.03, '#e8b23a', [1, 1, 0.3]), 0, 0.14, 0.03);
+        partes.push(aro, pele, add(bo('pandeiro-estrela', 0.03, '#e8b23a', [1, 1, 0.3]), 0, 0.14, 0.03));
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2;
           const p = add(ci(`pandeiro-plat${k}`, 0.012, 0.022, 0.022, '#e8b23a'), Math.cos(a) * 0.12, 0.14 + Math.sin(a) * 0.12, 0);
           p.rotation.x = Math.PI / 2;
+          partes.push(p);
         }
+        // (portão da parte 2: virado um oitavo de volta, mostra a pele creme com a estrela de
+        // qualquer lado; de lado, na barrinha e na mão, só se via o aro roxo, um borrão)
+        const giro = new TransformNode(`${prefixo}-pandeiro-giro`, scene);
+        giro.parent = no;
+        giro.rotation.y = Math.PI / 4;
+        for (const m of partes) m.parent = giro;
         break;
       }
       case 'chocalho_abobora': {

@@ -86,7 +86,15 @@ export function ligarDicaComer(e: EstadoDepuracao, scene: Scene): void {
       const ok = caldeirao !== 'calar' && pode && boaParaDica(caldeirao, innerWidth, innerHeight);
       if (ok) vista += dt;
       dica.mostrar(
-        ok ? { chave: 'caldeirao', t: caldeirao, figura: arte('caldeiraoVovo'), texto: 'Ponha no caldeirão' } : null,
+        ok
+          ? {
+              chave: 'caldeirao',
+              t: { x: caldeirao.x, y: caldeirao.y },
+              balaoEm: caldeirao.balaoEm,
+              figura: arte('caldeiraoVovo'),
+              texto: 'Ponha no caldeirão',
+            }
+          : null,
       );
       return;
     }

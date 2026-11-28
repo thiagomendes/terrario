@@ -343,13 +343,13 @@ for (const tela of TOQUE) {
     }
     const pl = p.pontos.palco;
     const [mx, mz] = [(pl.x0 + pl.x1 + 1) / 2, (pl.z0 + pl.z1 + 1) / 2];
-    await irOlhando(page, mx, mz, pl.y + 1, [mx, pl.y + 1, pl.z0]);
-    await page.waitForFunction(() => window.__brumaluz!.festaDoPalco?.()?.tipo === 'show', undefined, { timeout: 15_000 });
-    // (no palco, de lado para o Bento: a criança, o Bento e o bumbo na câmera do jogo; o cartão
-    // espera o show acabar)
+    // (ela chega ao palco do lado do Bento, e lá o show começa: a câmera da festa vira para o
+    // palco de frente sozinha. Mexer na criança depois de começar contava como mexer na câmera,
+    // e a câmera da festa parava; o cartão espera o show acabar)
     const [bx, by, bz] = p.pontos.postos.bento;
-    await irOlhando(page, bx - 2.6, Math.min(pl.z1 - 0.3, bz + 1.6), pl.y + 1, [bx, by + 1, bz + 0.5], 1200);
-    await foto(page, pasta, 'n8-4-show', 100);
+    await irOlhando(page, bx - 2.4, Math.min(pl.z1 - 0.3, bz + 1.4), pl.y + 1, [bx, by + 1, pl.z1 + 4], 300);
+    await page.waitForFunction(() => window.__brumaluz!.festaDoPalco?.()?.tipo === 'show', undefined, { timeout: 15_000 });
+    await foto(page, pasta, 'n8-4-show', 2200);
     await camera(page, [mx + 1.5, pl.y + 4.5, pl.z1 + 9], [mx, pl.y + 1.5, mz], fov);
     await foto(page, pasta, 'n8-5-show-de-longe', 400);
     await camera(page, [bx + 1.6, by + 2.0, bz + 4.2], [bx, by + 1.0, bz + 0.6], fov);

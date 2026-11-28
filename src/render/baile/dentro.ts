@@ -70,7 +70,9 @@ export interface DentroBaile {
 /** O papel de parede de cada lugar (a versão A da folha): o fundo, o desenho e a cor dele. */
 const PAPEL: Record<Lugar, { fundo: string; risco: string; desenho: 'luas' | 'listras' | 'losangos' }> = {
   vovo: { fundo: '#c9b6e4', risco: '#f3e6b8', desenho: 'luas' },
-  loja: { fundo: '#efe2c6', risco: '#b997dc', desenho: 'listras' },
+  // (portão da parte 2: o creme mais quente, puxado para o pêssego: de noite, o creme frio ficava
+  // cinza)
+  loja: { fundo: '#f6dcb2', risco: '#b997dc', desenho: 'listras' },
   // (um tom acima da folha: de noite, o roxo da folha deixava a sala escura)
   castelo: { fundo: '#6e539c', risco: '#efbf4c', desenho: 'losangos' },
 };

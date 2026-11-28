@@ -19,7 +19,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Plane } from '@babylonjs/core/Maths/math.plane';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { Material } from '@babylonjs/core/Materials/material';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { criarPlasticos } from '../formas';
 import { Pecas } from '../solidos';
@@ -136,6 +137,38 @@ interface ChunkVivo {
 }
 
 /**
+ * Portão da parte 2: o corte de altura da escada em caracol. Acima de `ate` (no mundo), o ponto
+ * some; o uniforme vai a cada desenho, mesmo com o plástico congelado. (O `clipPlane` da cena
+ * ligado só para a escada não pegava: o material escolhe o desenho antes do gancho da malha.)
+ */
+class PluginCorteDeAltura extends MaterialPluginBase {
+  ate = 1e9;
+  constructor(material: Material) {
+    super(material, 'CorteDeAltura', 230, { CORTE_ALTURA: false });
+    this._enable(true);
+  }
+  override getClassName(): string {
+    return 'PluginCorteDeAltura';
+  }
+  override isCompatible(): boolean {
+    return true;
+  }
+  override prepareDefines(defines: Record<string, unknown>): void {
+    defines['CORTE_ALTURA'] = true;
+  }
+  override getUniforms() {
+    return { ubo: [{ name: 'corteAltura', size: 1, type: 'float' }], fragment: 'uniform float corteAltura;' };
+  }
+  override bindForSubMesh(uniformBuffer: { updateFloat(nome: string, valor: number): void }): void {
+    uniformBuffer.updateFloat('corteAltura', this.ate);
+  }
+  override getCustomCode(tipo: string): Record<string, string> | null {
+    if (tipo !== 'fragment') return null;
+    return { CUSTOM_FRAGMENT_MAIN_BEGIN: '#ifdef CORTE_ALTURA\nif (vPositionW.y > corteAltura) discard;\n#endif\n' };
+  }
+}
+
+/**
  * Parte 2: as peças de parede de fora que somem com ela quando a criança está lá dentro, e as que
  * pendem do forro (a abóbora da Vovó, o lustre do castelinho), que somem com ele: de cima, sem o
  * forro, ficavam penduradas no ar, na frente da lente e do Tufinho.
@@ -177,6 +210,11 @@ export function criarRenderBaile(
   const salasDentro = (plano as { dentro?: { salas?: Record<string, SalaNoPlano> } }).dentro?.salas;
   const pl = criarPlasticos(scene, 'baile');
   const matCorpo = pl.corVertice(0.3) ?? pl.cor('#ffffff', 0.3);
+  // parte 2 (portão visual): a escada em caracol tem o plástico dela, com o corte de altura (na
+  // subida, o que fica acima dos pés da criança some: os degraus de cima cortavam o rosto)
+  const plEscada = criarPlasticos(scene, 'baile-escada');
+  const matEscada = plEscada.corVertice(0.3) ?? plEscada.cor('#ffffff', 0.3);
+  const corteEscada = new PluginCorteDeAltura(matEscada);
   const paleta = criarPaletaLuz(scene, 'baile-luz');
   const matLuz = paleta.material;
   const porChunk = new Map<string, PecaBaile[]>();
@@ -270,10 +308,7 @@ export function criarRenderBaile(
   let piscouEm = -1e9;
   /** Parte 2 (T28): a última nota do órgão (o relógio da tela). */
   let notaEm = -1e9;
-  /** Parte 2: na subida da torre, a escada some acima desta altura (null: inteira). */
-  let escadaAte: number | null = null;
   let espelhoEscondido = false;
-  const planoEscada = new Plane(0, 1, 0, 0);
   let relogio = 0;
 
   const novoDesenho = (ox: number, oz: number): DesenhoBaile => ({
@@ -354,24 +389,15 @@ export function criarRenderBaile(
         const s = novoDesenho(ox, oz);
         desenharPecaDentro(p, s, salasDentro);
         const nome = `baile-${p.tipo}-${cx},${cz}`;
-        const ms = [fazer(s.corpo, nome, matCorpo), fazer(s.dia, `${nome}-dia`, matCorpo), fazer(s.luz, `${nome}-luz`, matLuz)];
+        // (a escada no plástico dela, o do corte de altura)
+        const mc = escada ? matEscada : matCorpo;
+        const ms = [fazer(s.corpo, nome, mc), fazer(s.dia, `${nome}-dia`, mc), fazer(s.luz, `${nome}-luz`, matLuz)];
         for (const m of ms)
           if (m && !escada) {
             vivo.espelho.push(m);
             m.setEnabled(!espelhoEscondido);
           }
-        for (const m of ms)
-          if (m && escada) {
-            vivo.escada.push(m);
-            m.onBeforeRenderObservable.add(() => {
-              if (escadaAte === null) return;
-              planoEscada.d = -escadaAte;
-              scene.clipPlane = planoEscada;
-            });
-            m.onAfterRenderObservable.add(() => {
-              if (escadaAte !== null) scene.clipPlane = null;
-            });
-          }
+        for (const m of ms) if (m && escada) vivo.escada.push(m);
         if (ms[0]) {
           ms[0].receiveShadows = true;
           opcoes.tapaOGlow?.(ms[0]);
@@ -530,6 +556,7 @@ export function criarRenderBaile(
       if (Math.abs(luzPecas - luzAtual) > 0.01) {
         luzAtual = luzPecas;
         pl.definirLuz(luzPecas);
+        plEscada.definirLuz(luzPecas);
       }
       // o rosto da abóbora e as janelinhas acendem ao escurecer (com folga: sem pisca)
       const acender = acesoDeNoite ? noite > 0.3 : noite > 0.42;
@@ -620,7 +647,7 @@ export function criarRenderBaile(
       notaEm = relogio;
     },
     cortarEscada(y) {
-      escadaAte = y;
+      corteEscada.ate = y ?? 1e9;
     },
     esconderEspelho(sim) {
       if (sim === espelhoEscondido) return;

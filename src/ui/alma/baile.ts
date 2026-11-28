@@ -100,7 +100,11 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     if (!pes || Math.hypot(pes[0] - kx, pes[2] - kz) > ALCANCE_PARTE2.caldeirao + 1) return null;
     const usos = usosDe(M_POCAO);
     if (!USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) || usos.includes(USOS_POCAO[3])) return 'calar';
-    return tela(kx, ky + 0.8, kz) ?? 'calar';
+    // (a mãozinha no caldeirão; o balão sobe acima da beira dele, para não tapar o caldeirão)
+    const t = tela(kx, ky + 0.7, kz);
+    if (!t) return 'calar';
+    const beira = tela(kx, ky + 1.5, kz);
+    return { x: t.x, y: t.y, balaoEm: beira ? beira.y - 6 : undefined };
   };
   // T14: os lugares de comprar (a mesma lista do núcleo, na mesma ordem)
   const balcoes = balcoesDoBaile(plano);

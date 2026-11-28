@@ -552,7 +552,7 @@ export interface EstadoDepuracao {
    * Spec 027, parte 2: perto do caldeirão com a n6 aberta, a dica de comer cala ('calar'); com as
    * três frutas, a dica é a de pôr no caldeirão (o ponto dele na tela). null: longe, ou sem a n6.
    */
-  dicaCaldeirao?: () => { x: number; y: number } | 'calar' | null;
+  dicaCaldeirao?: () => { x: number; y: number; balaoEm?: number } | 'calar' | null;
   /** Spec 027 (T16): as florzinhas da varinha à vista (testes) e o toque da varinha num ponto. */
   floresVarinha?: () => { flores: number; malhas: number; tamanhos: number[] } | null;
   varinha?: (x: number, y: number, z: number) => void;

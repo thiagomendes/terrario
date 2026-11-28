@@ -35,6 +35,11 @@ export interface Dica {
   texto: string;
   /** Só o balãozinho, sem a mãozinha que toca (a dica não é de tocar: guiar, parar no tapete). */
   semMao?: boolean;
+  /**
+   * Spec 027, parte 2: onde fica o pé do balão (o y da tela), quando ele não pode ficar logo acima
+   * do dedo: o do caldeirão sobe acima da beira dele, para não tapar o caldeirão.
+   */
+  balaoEm?: number;
 }
 
 export interface DicaToque {
@@ -116,7 +121,7 @@ export function criarDicaToque(): DicaToque {
       const larg = typeof innerWidth === 'number' ? innerWidth : 1e4;
       const bx = Math.max(meia, Math.min(larg - meia, d.t.x));
       balao.style.setProperty('--x', `${bx.toFixed(1)}px`);
-      balao.style.setProperty('--y', `${(d.t.y - 34).toFixed(1)}px`);
+      balao.style.setProperty('--y', `${Math.min(d.t.y - 34, d.balaoEm ?? Infinity).toFixed(1)}px`);
       balao.classList.add('mostra');
       atual = d;
     },
