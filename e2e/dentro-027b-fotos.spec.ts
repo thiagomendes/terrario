@@ -170,6 +170,25 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await criancaEm(page, mx, s.y, mz, yawFundo - Math.PI / 2);
     await foto(page, pasta, `${l}-dentro-outro-lado-${n}`, 2600);
   }
+  if (l === 'castelo') {
+    // a torre por fora: o escorregador em espiral do lado livre (leste), de dia e de noite
+    const tr = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { torre: { eixo: [number, number]; centro: [number, number]; alto: number; pe: [number, number, number] } } }).dentro.torre);
+    // o vão da sala para a torre, com a escada em caracol (a câmera do jogo, no pé da escada)
+    await hora(page, DIA);
+    await criancaEm(page, tr.pe[0], s.y, tr.pe[2], Math.atan2(tr.centro[0] - tr.pe[0], tr.centro[1] - tr.pe[2]));
+    await foto(page, pasta, 'castelo-vao-escada-dia', 2600);
+    const [ex, ez] = tr.eixo;
+    await criancaEm(page, ex + 1.5, s.y, ez + 3.5, Math.PI);
+    for (const [h, n] of [
+      [DIA, 'dia'],
+      [NOITE, 'noite'],
+    ] as const) {
+      await hora(page, h);
+      await camera(page, [ex + 9, s.y + 7, ez + 8], [ex - 1, s.y + 5, ez - 1], tela === 'empe' ? 1.3 : 1.0);
+      await foto(page, pasta, `castelo-torre-escorregador-${n}`, 1800);
+    }
+    await camera(page, null);
+  }
   // o custo da sala (as chamadas de desenho da cena e o que a sala soma), de dentro, de dia
   await hora(page, DIA);
   await criancaEm(page, mx, s.y, mz, yawFundo);

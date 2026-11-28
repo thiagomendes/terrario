@@ -65,7 +65,7 @@ const ABRE = 1.25;
 const LUGARES_ABERTOS = new Set(['porta-vovo', 'porta-loja', 'porta-castelo']);
 
 /** O que se toca nas peças da festa (desenho só desta tela). */
-export type ToqueBaile = { a: 'abobora' } | { a: 'porta'; i: number } | { a: 'tufinho' } | { a: 'espelho' };
+export type ToqueBaile = { a: 'abobora' } | { a: 'porta'; i: number } | { a: 'tufinho' } | { a: 'espelho' } | { a: 'quadro'; i: number };
 
 export interface RenderBaile {
   /** Uma vez por quadro: nasce ou some o que mudou, e anima. */
@@ -113,11 +113,27 @@ interface ChunkVivo {
   /** T19: o vidro aceso de cada lanterna do bosque (o número dela na n2). */
   lanternas: { i: number; luz: Mesh }[];
   /** Parte 2: o que fica na parede de fora dos três lugares (some com a parede, lá dentro). */
-  naParede: { x: number; y: number; z: number; malha: Mesh }[];
+  naParede: { x: number; y: number; z: number; dir: number; malha: Mesh }[];
 }
 
-/** Parte 2: as peças de parede de fora que somem com ela quando a criança está lá dentro. */
-const NA_PAREDE = new Set(['vitrine', 'janelinha', 'janela-redonda', 'lua-estrelas', 'teia', 'campainha', 'porta-vovo', 'porta-loja', 'porta-castelo']);
+/**
+ * Parte 2: as peças de parede de fora que somem com ela quando a criança está lá dentro, e as que
+ * pendem do forro (a abóbora da Vovó, o lustre do castelinho), que somem com ele: de cima, sem o
+ * forro, ficavam penduradas no ar, na frente da lente e do Tufinho.
+ */
+const NA_PAREDE = new Set([
+  'vitrine',
+  'janelinha',
+  'janela-redonda',
+  'lua-estrelas',
+  'teia',
+  'campainha',
+  'porta-vovo',
+  'porta-loja',
+  'porta-castelo',
+  'luminaria',
+  'lustre',
+]);
 
 const chave = (cx: number, cz: number) => `${cx},${cz}`;
 /** Os tipos de porta fechada (balançam no toque). */
@@ -288,7 +304,7 @@ export function criarRenderBaile(
         }
         for (const m of [ms[1], ms[3]]) if (m) opcoes.brilha?.(m);
         if (ms[3]) vivo.noite.push(ms[3]);
-        for (const m of ms) if (m) vivo.naParede.push({ x: p.x, y: p.y, z: p.z, malha: m });
+        for (const m of ms) if (m) vivo.naParede.push({ x: p.x, y: p.y, z: p.z, dir: p.dir, malha: m });
         continue;
       }
       // parte 2: o escorregador da torre, sobre as amostras do trilho do núcleo (inteiro, sem o
@@ -472,7 +488,7 @@ export function criarRenderBaile(
         }
         // parte 2: o que fica na parede de fora some com ela (a criança lá dentro)
         for (const q of v.naParede) {
-          const ver = !dentroDasSalas.cortada(q.x, q.y, q.z);
+          const ver = !dentroDasSalas.cortada(q.x, q.y, q.z, q.dir);
           if (q.malha.isVisible !== ver) q.malha.isVisible = ver;
         }
         // T19: a lanterna acesa (do mundo, ou a previsão do toque) e a piscadinha dela
@@ -515,6 +531,8 @@ export function criarRenderBaile(
       if (q.a === 'abobora') piscouEm = relogio;
       else if (q.a === 'tufinho') bichos.carinho(relogio);
       else if (q.a === 'porta') balanco.set(q.i, relogio);
+      // parte 2 (T28): o quadro do morador pisca (só nesta tela)
+      else if (q.a === 'quadro') dentroDasSalas.piscarQuadro(q.i);
     },
     abrirPorta(i) {
       // (já aberta: fica aberta mais um pouco, sem fechar e abrir de novo)

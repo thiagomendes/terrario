@@ -1,5 +1,5 @@
 {
- "chamadas": 285,
+ "chamadas": 298,
  "sala": {
   "k": 1,
   "paredes": [
@@ -9,6 +9,9 @@
    0
   ],
   "dentro": true,
+  "yaw": 3.141592653589793,
+  "pitch": 0.7999998648322205,
+  "espelho": null,
   "dentroDe": {
    "x0": -48,
    "z0": -235,
@@ -36,10 +39,10 @@
   "camLivre": true,
   "camOlho": [
    -43.95,
-   79.49377290004227,
-   -230.34023866581865
+   81.71760713845039,
+   -228.18041775839316
   ],
-  "camDist": 2.8944937211121466,
+  "camDist": 5.970902360873498,
   "tufinho": {
    "nome": "tufinho",
    "x": -47.5,
@@ -65,13 +68,13 @@
    {
     "x": -39.5,
     "z": -229,
-    "ver": true,
+    "ver": false,
     "nome": "baile-janelinha--3,-15-parede"
    },
    {
     "x": -47.5,
     "z": -229,
-    "ver": true,
+    "ver": false,
     "nome": "baile-janelinha--3,-15-parede"
    },
    {
@@ -93,6 +96,18 @@
     "nome": "baile-lua-estrelas--3,-15-parede-luz"
    },
    {
+    "x": -43.5,
+    "z": -232.5,
+    "ver": false,
+    "nome": "baile-luminaria--3,-15-parede"
+   },
+   {
+    "x": -43.5,
+    "z": -232.5,
+    "ver": false,
+    "nome": "baile-luminaria--3,-15-parede-luz"
+   },
+   {
     "x": -48.5,
     "z": -228.5,
     "ver": false,
@@ -102,7 +117,7 @@
  },
  "pecas": {
   "chunks": 15,
-  "malhas": 44,
+  "malhas": 46,
   "triangulos": 145146,
   "sosias": 1,
   "semChao": 0,

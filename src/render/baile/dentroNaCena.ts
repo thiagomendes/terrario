@@ -16,6 +16,7 @@
 import { dentroDoBaile, type PlanoBaile, type SalaBaile } from '../../world/noiteFantasias';
 import type { PluginMundo } from '../materialMundo';
 import { ABERTURA_NA_CASA, ZOOM_NA_CASA } from '../vila/casaNaCena';
+import { tapaACamera, VULTO } from '../vila/casa';
 
 /**
  * A inclinação da câmera lá dentro, mais de cima que na Casa anos 80: as salas daqui são
@@ -44,6 +45,8 @@ export interface DepsDentroNaCena {
     mexeuEm(): number;
     zoom(): number;
     definirZoom(d: number): void;
+    /** Onde o olho da câmera está agora (mundo). */
+    olho?(): { x: number; y: number; z: number };
   };
   /** O corte nas malhas da sala (o forro e as paredes de `render/baile/dentro.ts`). */
   corte?(lugar: string | null, teto: number, paredes: readonly number[]): void;
@@ -73,6 +76,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
    */
   let espelho: { yaw: number; rosto: number; desde: number; volta: { yaw: number; pitch: number }; pes: [number, number]; primeira: boolean } | null = null;
   let agora = 0;
+  /** A opacidade de cada morador lá dentro (some devagar e volta devagar). */
+  const vultos = new Map<number, { a: number; em: number }>();
 
   /**
    * As quatro paredes da sala (sul, norte, oeste, leste): a fileira de blocos da parede e mais
@@ -156,6 +161,29 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     abertura: () => 1 + (ABERTURA_NA_CASA - 1) * k,
     /** Testes: quanto o telhado e cada parede já sumiram, e o espelho. */
     estado: () => ({ k, paredes: [...kParede], dentro: naSala, yaw: d.camera.yaw(), pitch: d.camera.pitch(), espelho: espelho ? { yaw: espelho.yaw, desde: espelho.desde } : null }),
+    /**
+     * A opacidade de um morador (a Vovó na sala, o Dudu no castelinho): lá dentro, quem fica
+     * colado na câmera ou entre ela e a criança vira um vulto (o chapéu da Vovó tomava um quarto
+     * da tela do celular); fora, sempre inteiro. Vai e volta devagar.
+     */
+    opacidadeDeMorador(id: number, x: number, y: number, z: number): number {
+      const v = vultos.get(id) ?? { a: 1, em: agora };
+      const dt = Math.min(0.1, Math.max(0, agora - v.em));
+      v.em = agora;
+      vultos.set(id, v);
+      const olho = d.camera.olho?.();
+      const j = d.jogador;
+      const caixa = { x0: x - 0.4, y0: y, z0: z - 0.4, x1: x + 0.4, y1: y + 1.9, z1: z + 0.4 };
+      // (nas salas pequenas, a câmera de cima fica a uns 2 blocos de quem está do lado da criança:
+      // até 2,6 blocos da lente, também vira vulto)
+      const perto = olho
+        ? Math.hypot(Math.max(caixa.x0 - olho.x, 0, olho.x - caixa.x1), Math.max(caixa.y0 - olho.y, 0, olho.y - caixa.y1), Math.max(caixa.z0 - olho.z, 0, olho.z - caixa.z1)) < 2.6
+        : false;
+      const some = naSala && k > 0.5 && !!olho && (perto || tapaACamera(caixa, olho, { x: j.x, y: j.y + 0.95, z: j.z }));
+      const alvo = some ? VULTO : 1;
+      v.a = Math.abs(alvo - v.a) < 0.01 ? alvo : v.a + (alvo - v.a) * Math.min(1, dt * 7);
+      return v.a;
+    },
     /** No espelho, o rumo do corpo (de frente para ele); null fora dele. */
     rostoNoEspelho: (): number | null => (espelho ? espelho.rosto : null),
     /**
@@ -236,8 +264,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       d.corte?.(lugar, k, kParede);
       for (const p of d.plugins) {
         p.casaY[2] = k;
-        // (de noite, a sala morna dos lampiões: nunca escura)
+        // (de noite, a sala morna dos lampiões: nunca escura, mas de noite, não clara como de dia)
         p.casaY[3] = k > 0 ? q.noite : 0;
+        p.casaNoite = 0.45 * q.noite;
         p.casaParedeK.set(kParede, 0);
         p.casaParedeK[4] = 0;
       }

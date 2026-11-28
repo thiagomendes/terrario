@@ -103,7 +103,9 @@ test.describe('027b: por dentro', () => {
         return soma / (d.length / 4) / 255;
       }, png.toString('base64'));
       console.log(`BRILHO DE NOITE ${l} ${brilho.toFixed(3)}`);
-      expect(brilho, `${l}: de noite, a sala não fica escura`).toBeGreaterThan(0.22);
+      // (de noite de verdade, morna: o brilho médio de uma sala acesa fica bem acima do escuro, que
+      // é perto de 0,05; e abaixo do de dia, para a noite parecer noite)
+      expect(brilho, `${l}: de noite, a sala não fica escura`).toBeGreaterThan(0.18);
       await page.evaluate(() => {
         window.__brumaluz!.hora = 0.42;
       });

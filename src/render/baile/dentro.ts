@@ -18,6 +18,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Bloco } from '../../world/blocks';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import type { PecaVila } from '../../world/vilaNeon';
@@ -58,7 +59,9 @@ export interface DentroBaile {
    * A peça de parede de fora em (x, y, z) está numa parede que sumiu (ou no telhado que sumiu) do
    * lugar onde a criança está? (a vitrine, as janelinhas, a teia: somem junto)
    */
-  cortada(x: number, y: number, z: number): boolean;
+  cortada(x: number, y: number, z: number, dir?: number): boolean;
+  /** O toque no quadro `i` do castelinho: um pulinho e um brilho, só na tela de quem tocou. */
+  piscarQuadro(i: number): void;
   /** Testes e medidas: as salas montadas e o custo delas. */
   contagem(): { salas: Lugar[]; malhas: number; triangulos: number };
   descartar(): void;
@@ -467,6 +470,11 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
         const m = retrato(viva, i, q);
         const lado = ladoDoPonto(s, q.x, q.z);
         if (m && lado >= 0) viva.lados[lado].push(m);
+        if (m) {
+          // (o pulinho do toque cresce em volta do meio do quadro)
+          m.setPivotPoint(new Vector3(q.x, q.y, q.z));
+          retratos.set(i, m);
+        }
       }
     return viva;
   }
@@ -536,6 +544,11 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
     return m;
   }
 
+  /** Os retratos do castelinho (o número do quadro) e quando cada um piscou (o toque). */
+  const retratos = new Map<number, Mesh>();
+  const piscou = new Map<number, number>();
+  let relogio = 0;
+
   /** O corte de agora (o lugar onde a criança está, o telhado e as paredes). */
   let corteAgora: { lugar: string | null; teto: number; paredes: number[] } = { lugar: null, teto: 0, paredes: [0, 0, 0, 0] };
   function aplicarCorte(): void {
@@ -552,6 +565,7 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
   function soltar(l: Lugar): void {
     const v = vivas.get(l);
     if (!v) return;
+    if (l === 'castelo') retratos.clear();
     for (const m of v.malhas) {
       const mat = m.material;
       m.dispose();
@@ -563,7 +577,30 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
   }
 
   return {
-    quadro(_t, x, z, noite) {
+    piscarQuadro(i) {
+      piscou.set(i, relogio);
+      retratos.get(i)?.unfreezeWorldMatrix();
+    },
+    quadro(t, x, z, noite) {
+      relogio = t;
+      // o quadro tocado dá um pulinho e um brilho (0,7 s), só nesta tela; o rosto não se mexe
+      for (const [i, t0] of piscou) {
+        const m = retratos.get(i);
+        const b = (t - t0) / 0.7;
+        if (!m || m.isDisposed() || b >= 1) {
+          if (m && !m.isDisposed()) {
+            m.scaling.set(1, 1, 1);
+            (m.material as StandardMaterial).emissiveColor.set(0.35, 0.3, 0.4);
+            m.freezeWorldMatrix();
+          }
+          piscou.delete(i);
+          continue;
+        }
+        const k = 1 + 0.12 * Math.sin(b * Math.PI) * (1 - 0.4 * b);
+        m.scaling.set(k, k, k);
+        const brilho = 0.35 + 0.4 * Math.sin(b * Math.PI);
+        (m.material as StandardMaterial).emissiveColor.set(brilho, brilho * 0.9, brilho * 0.8);
+      }
       // a vista da janela troca no anoitecer (com folga: sem pisca)
       const ehNoite = janelaNoite ? noite > 0.3 : noite > 0.42;
       if (ehNoite !== janelaNoite) {
@@ -573,12 +610,12 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
       }
       // a luz do papel e da vista: a mesma do plástico das peças (`index.ts`)
       // (de noite um tico acima do plástico: o papel é a maior parte da sala na tela)
-      const l = (1 - 0.3 * noite) * 0.94;
+      const l = (1 - 0.36 * noite) * 0.94;
       if (Math.abs(l - luz) > 0.005) {
         luz = l;
         texJanela.level = l;
         for (const p of papeis.values()) p.tex.level = l;
-        pl.definirLuz(1 - 0.22 * noite);
+        pl.definirLuz(1 - 0.3 * noite);
       }
       for (const lugar of LUGARES) {
         const s = salas[lugar];
@@ -597,15 +634,21 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
       corteAgora = { lugar, teto, paredes: [...kParedes] };
       aplicarCorte();
     },
-    cortada(x, y, z) {
+    cortada(x, y, z, dir) {
       const l = corteAgora.lugar as Lugar | null;
       const s = l ? salas[l] : undefined;
       if (!s || corteAgora.teto <= 0.5) return false;
       const perto = x >= s.x0 - 1.6 && x <= s.x1 + 2.6 && z >= s.z0 - 1.6 && z <= s.z1 + 2.6;
       if (!perto) return false;
       if (y >= s.teto - 0.2) return true;
-      const ds = [Math.abs(z - s.z0), Math.abs(z - (s.z1 + 1)), Math.abs(x - s.x0), Math.abs(x - (s.x1 + 1))];
-      const i = ds.indexOf(Math.min(...ds));
+      // (a parede é a do lado para onde a peça olha: na quina, a janelinha da frente ficava presa
+      // à parede do lado, a mais perto, e aparecia caída no gramado com a parede da frente sumida)
+      let i: number;
+      if (dir !== undefined) i = [1, 3, 0, 2][dir & 3];
+      else {
+        const ds = [Math.abs(z - s.z0), Math.abs(z - (s.z1 + 1)), Math.abs(x - s.x0), Math.abs(x - (s.x1 + 1))];
+        i = ds.indexOf(Math.min(...ds));
+      }
       return (corteAgora.paredes[i] ?? 0) > 0.5;
     },
     contagem() {

@@ -57,6 +57,12 @@ export class PluginMundo extends MaterialPluginBase {
    */
   readonly casaParede = new Float32Array(20).fill(0);
   readonly casaParedeK = new Float32Array(8);
+  /**
+   * Spec 027 (parte 2): quanto a luz do dia que entra na sala sem telhado baixa de noite (0 = nada,
+   * a Casa anos 80 de sempre). Nas salas da Noite das Fantasias, de noite a sala sem telhado
+   * ficava clara como de dia; com isto ela fica de noite, morna dos lampiões, nunca escura.
+   */
+  casaNoite = 0;
 
   /** Desenha as juntas entre blocos (quina macia e um friso), só no material sólido. */
   private readonly juntas: boolean;
@@ -114,11 +120,12 @@ export class PluginMundo extends MaterialPluginBase {
         { name: 'casaY', size: 4, type: 'vec4' },
         { name: 'casaParede', size: 4, type: 'vec4', arraySize: 5 },
         { name: 'casaParedeK', size: 4, type: 'vec4', arraySize: 2 },
+        { name: 'casaNoite', size: 1, type: 'float' },
       ],
       vertex:
         'uniform float ventoFolhas;\nuniform float tempoMundo;\nuniform vec4 blocosOcultos[8];',
       fragment:
-        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];',
+        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];\nuniform float casaNoite;',
     };
   }
 
@@ -157,6 +164,7 @@ export class PluginMundo extends MaterialPluginBase {
     uniformBuffer.updateFloat4('casaY', this.casaY[0], this.casaY[1], this.casaY[2], this.casaY[3]);
     uniformBuffer.updateFloatArray('casaParede', this.casaParede);
     uniformBuffer.updateFloatArray('casaParedeK', this.casaParedeK);
+    uniformBuffer.updateFloat('casaNoite', this.casaNoite);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -299,7 +307,7 @@ export class PluginMundo extends MaterialPluginBase {
           vec3 bcC = vBlocoMundo;
           float naCasa = step(casaDentro.x, bcC.x) * step(bcC.x, casaDentro.z) * step(casaDentro.y, bcC.z)
             * step(bcC.z, casaDentro.w) * step(casaY.x, bcC.y) * step(bcC.y, casaY.y);
-          fCeu = mix(fCeu, max(fCeu, 0.9), naCasa);
+          fCeu = mix(fCeu, max(fCeu, 0.9 - casaNoite), naCasa);
           float fBloco = blocoL > 0.001 ? pow(0.86, (1.0 - blocoL) * 15.0) * smoothstep(0.15, 0.55, blocoL) : 0.0;
           vec3 corTocha = vec3(1.0, 0.72, 0.42) * fBloco * 2.4 * luzBlocos;
           color.rgb = color.rgb * fCeu + baseColor.rgb * corTocha * (1.0 - fCeu * 0.6) + baseColor.rgb * 0.03;

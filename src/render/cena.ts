@@ -153,6 +153,7 @@ import { temVarinha } from '../personagem/fantasias';
 import { VARINHA, pontosDasMissoes } from '../jogo/baile';
 import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
 import { lugarNaTorreDe, type LugarTorre } from '../jogo/torreBaile';
+import { MELODIA_ORGAO } from '../jogo/baile';
 import { criarLampioes, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
 import { criarPoseMovel, type AssentoNaTela } from './poseMovel';
@@ -599,8 +600,12 @@ export interface EstadoDepuracao {
   baileDentro?: {
     cabide(i: number): void;
     torre(): void;
+    /** O órgão do castelinho: cada toque é a nota seguinte da musiquinha (`MELODIA_ORGAO`). */
+    orgao(): void;
     passeio(): import('../jogo/torreBaile').LugarTorre | null;
   };
+  /** Spec 027, parte 2 (T28, testes): as notas do órgão que chegaram (de todos na sala). */
+  eventosOrgao?: { quem: string; i: number; t: number }[];
   /** Spec 027: as portas fechadas da festa (o meio da frente), para o toque. */
   bailePortas?: () => { x: number; y: number; z: number }[];
   /** Spec 027 (T06): os lampiões e caldeirões postos desenhados como peça (malhas e instâncias). */
@@ -2814,8 +2819,17 @@ export function criarCena(
       enviarTelemetria(true);
       enviar({ t: 'baile', a: 'torre' } as Comando);
     },
+    orgao: () => {
+      if (!planoBaile) return;
+      const i = MELODIA_ORGAO[notaDoOrgao++ % MELODIA_ORGAO.length];
+      enviarTelemetria(true);
+      enviar({ t: 'baile', a: 'orgao', i } as Comando);
+    },
     passeio: () => naTorreAgora(),
   };
+  /** A próxima nota da musiquinha do órgão, nesta tela. */
+  let notaDoOrgao = 0;
+  estado.eventosOrgao = [];
   estado.eventosBaile = [];
   estado.baileMissao = (c) => {
     if (!planoBaile) return;
@@ -2956,6 +2970,7 @@ export function criarCena(
           mexeuEm: () => controle.mexeuEm,
           zoom: () => orbita.zoom(),
           definirZoom: (d) => void orbita.definirZoom(d),
+          olho: () => cameraVisao.position,
         },
         corte: (l, k, p) => renderBaile?.dentro.corte(l, k, p),
         // (o espelho passa a 1ª pessoa para a 3ª enquanto está virado)
@@ -7157,7 +7172,8 @@ export function criarCena(
   // spec 037 (o revisor: o cozinheiro cortado ao meio e o rosto enorme colado na câmera): de
   // dentro, o morador muito perto dos olhos some num instante, pela distância dos olhos até a
   // caixa dele (`SOME_COLADO`)
-  const opacidadeCasa = casaCena?.opacidadeDeMorador ?? null;
+  // (spec 027, parte 2: e nas salas da Noite das Fantasias)
+  const opacidadeCasa = casaCena?.opacidadeDeMorador ?? (salaBaile ? salaBaile.opacidadeDeMorador.bind(salaBaile) : null);
   /** A caixa da mão e do item na tela (px), uma vez por quadro, para todos os moradores. */
   const maoDoQuadro: { quadro: number; caixa: [number, number, number, number] | null } = { quadro: -1, caixa: null };
   /** O alfa de cada morador de dentro, que vai e volta com suavidade (sem piscar). */
@@ -8762,6 +8778,11 @@ export function criarCena(
           estado.personagem?.definir({ fantasia: e.f ?? undefined });
           tocarSomInterface('plim');
         }
+        break;
+      // (T28) uma nota no órgão do castelinho, de quem tocou: todos na sala ouvem (o som e os
+      // canos balançando são do desenho e do som da festa, que leem esta lista)
+      case 'baileOrgao':
+        estado.eventosOrgao = [...(estado.eventosOrgao ?? []).slice(-30), { quem: e.quem, i: e.i, t: performance.now() / 1000 }];
         break;
       // spec 027 (T16): a florzinha da varinha (a mão do amigo sobe; a daqui já subiu no toque)
       case 'baileFlor':

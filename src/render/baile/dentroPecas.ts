@@ -376,6 +376,35 @@ export function paredeDeChapeus(r: Ref, espelhado: boolean): void {
     }
   });
 }
+/**
+ * A mesa redonda do meio da loja: as capas dobradas em pilha (duas cores), os chapéus pequenos,
+ * a cestinha de abóbora com as tiaras de orelha e a placa de estrela (sem letra).
+ */
+export function mesaDeFantasias(r: Ref): void {
+  r.prisma(16, 0.15, 0.08, 0, 0.04, 0, C.madeiraEscura, 'y');
+  r.prisma(10, 0.1, 0.72, 0, 0.42, 0, C.madeira, 'y');
+  r.prisma(18, 0.85, 0.08, 0, 0.8, 0, C.madeira, 'y');
+  r.prisma(18, 0.88, 0.03, 0, 0.85, 0, C.roxo, 'y');
+  // as capas dobradas (as camadas em duas cores alternadas)
+  for (let i = 0; i < 4; i++) r.caixa(0.5, 0.07, 0.36, -0.35, 0.87 + i * 0.075, -0.15, i % 2 ? PALETA.roxo : PALETA.laranja, 0.02);
+  // os chapéus pequenos
+  chapeuDeBruxa(r, 0.35, 0.87, -0.3, PALETA.oliva, PALETA.laranja, 0.55);
+  chapeuDeBruxa(r, 0.4, 0.87, 0.3, PALETA.roxo, PALETA.dourado, 0.55);
+  // a cestinha de abóbora com as tiaras de orelha saindo
+  abobora(r, -0.15, 0.87, 0.35, 0.36, 8, false);
+  for (const [x, cor] of [
+    [-0.25, '#d8d4de'],
+    [-0.05, '#6a4a9a'],
+  ] as const) {
+    r.barra([x - 0.06, 1.22, 0.35], [x, 1.3, 0.35], 0.03, C.roxoEscuro);
+    r.barra([x, 1.3, 0.35], [x + 0.06, 1.22, 0.35], 0.03, C.roxoEscuro);
+    bolinha(r, x, 1.34, 0.35, 0.045, cor, [1, 1, 0.5], undefined, 0, 6);
+  }
+  // a estrela de pé no meio (a loja diz o que é pelo desenho)
+  r.barra([0.05, 0.87, 0], [0.05, 1.35, 0], 0.03, C.dourado);
+  r.placa(perfilEstrela(0.14), 0.04, 0.05, 1.42, 0, C.dourado);
+}
+
 /** O pufe redondo. */
 export function pufe(r: Ref): void {
   r.prisma(14, 0.42, 0.38, 0, 0.19, 0, C.roxo, 'y');
@@ -661,6 +690,9 @@ export function desenharPecaDentro(p: PecaBaile, d: Desenho, salas?: Readonly<Re
       return true;
     case 'parede-chapeus':
       paredeDeChapeus(r(), n === 1);
+      return true;
+    case 'mesa-fantasias':
+      mesaDeFantasias(r(1.2));
       return true;
     // o castelinho
     case 'orgao':
