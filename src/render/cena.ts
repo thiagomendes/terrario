@@ -152,6 +152,7 @@ import { camadaDaVarinha, criarFloresDaVarinha, type FloresDaVarinha } from './b
 import { temVarinha } from '../personagem/fantasias';
 import { VARINHA, pontosDasMissoes } from '../jogo/baile';
 import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
+import { lugarNaTorreDe, type LugarTorre } from '../jogo/torreBaile';
 import { criarLampioes, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
 import { criarPoseMovel, type AssentoNaTela } from './poseMovel';
@@ -591,6 +592,15 @@ export interface EstadoDepuracao {
   } | null;
   /** Spec 027: o toque nas peças da festa (a abóbora pisca e ri, a porta fechada balança). */
   baileToque?: (q: import('./baile').ToqueBaile) => void;
+  /**
+   * Spec 027, parte 2: o cabide da arara `i` da loja (o núcleo responde com a fantasia, e esta
+   * tela veste), o pé da escada da torre (o passeio) e onde o corpo vai no passeio agora.
+   */
+  baileDentro?: {
+    cabide(i: number): void;
+    torre(): void;
+    passeio(): import('../jogo/torreBaile').LugarTorre | null;
+  };
   /** Spec 027: as portas fechadas da festa (o meio da frente), para o toque. */
   bailePortas?: () => { x: number; y: number; z: number }[];
   /** Spec 027 (T06): os lampiões e caldeirões postos desenhados como peça (malhas e instâncias). */
@@ -2774,6 +2784,38 @@ export function criarCena(
           bichos: renderBaile.bichos.lista(),
         }
       : null;
+  // ---- spec 027, parte 2 (T27 e T28): o cabide da loja e a torre num toque, na tela
+  /** O lugar de `id` no passeio da torre agora (o trilho do núcleo), ou null. */
+  const naTorreDe = (id: string): LugarTorre | null => {
+    if (!planoBaile) return null;
+    const v = cliente.baile.estado;
+    if (!v?.tr) return null;
+    const tn = cliente.baile.tempo(performance.now() / 1000);
+    return tn === null ? null : lugarNaTorreDe(planoBaile, v.tr, id, tn);
+  };
+  /** O corpo desta criança no passeio da torre (a física para; o controle não mexe nele). */
+  function naTorreAgora(): LugarTorre | null {
+    return naTorreDe(voce);
+  }
+  if (planoBaile)
+    // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha)
+    outrosJogadores.definirAssento((id) => {
+      const l = naTorreDe(id);
+      return l ? { x: l.x, y: l.y, z: l.z, yaw: l.yaw, juntas: l.fase === 'desce' ? JUNTAS_SOFA : {} } : null;
+    });
+  estado.baileDentro = {
+    cabide: (i) => {
+      if (!planoBaile) return;
+      enviarTelemetria(true);
+      enviar({ t: 'baile', a: 'cabide', i } as Comando);
+    },
+    torre: () => {
+      if (!planoBaile || naTorreAgora()) return;
+      enviarTelemetria(true);
+      enviar({ t: 'baile', a: 'torre' } as Comando);
+    },
+    passeio: () => naTorreAgora(),
+  };
   estado.eventosBaile = [];
   estado.baileMissao = (c) => {
     if (!planoBaile) return;
@@ -2935,7 +2977,8 @@ export function criarCena(
       })
     : undefined;
   // (spec 039, T06: e o assento do móvel, em todos os mundos)
-  controle.definirAssento(() => passeio?.lugar() ?? casaCena?.lugar() ?? lugarNoMovel());
+  // (spec 027, parte 2: e o passeio da torre do Castelinho, o trilho do núcleo)
+  controle.definirAssento(() => passeio?.lugar() ?? casaCena?.lugar() ?? naTorreAgora() ?? lugarNoMovel());
   if (casaCena)
     estado.vilaCasa = {
       tocar: (qual) => casaCena.tocar(qual),
@@ -5110,6 +5153,9 @@ export function criarCena(
     // (parte 3B: sentada no sofá da casa, o corpo olha para a TV)
     const cadeira = passeio?.lugar() ?? casaCena?.noTrilho() ?? casaCena?.noSofa() ?? null;
     if (cadeira) animador.definirYaw(cadeira.yaw);
+    // (spec 027, parte 2: no passeio da torre, o corpo olha para onde o caminho vai)
+    const torre = naTorreAgora();
+    if (torre) animador.definirYaw(torre.yaw);
     // spec 032 (só fotos de teste): o corpo parado num rumo (a câmera livre dá a volta nele)
     if (yawTravado !== null) animador.definirYaw(yawTravado);
     // spec 027 (T11): no abraço do Bento, o corpo fica de frente para ele
@@ -5127,12 +5173,14 @@ export function criarCena(
       // movimento com vida (spec 015): o corpo vira para onde anda, solto da câmera
       vx: velX,
       vz: velZ,
-      alvoYaw: cadeira ? null : (yawAbraco ?? yawDaAcao()),
+      alvoYaw: cadeira || torre ? null : (yawAbraco ?? yawDaAcao()),
       // (no abraço a cabeça fica no rumo do corpo: virada para a câmera, entrava no Bento)
       olharYaw: yawAbraco ?? camera.rotation.y,
     });
     if (passeio) pose = passeio.pose(pose);
     if (casaCena) pose = casaCena.pose(pose);
+    // (spec 027, parte 2: no escorregador da torre, sentada na calha)
+    if (torre?.fase === 'desce') pose = aplicarJuntas(pose, JUNTAS_SOFA, 1);
     const foto = !!estado.modoFoto?.ativo();
     // no modo foto o corpo aparece quando a câmera livre se afasta dos olhos
     const longeDosOlhos = foto && Vector3.Distance(fotoPosRef(), camera.position) > 1.2;
@@ -6701,7 +6749,8 @@ export function criarCena(
     const j = controle.jogador;
     // spec 026 (parte 2): levado pela cadeira de um brinquedo do parque não é andar (sem passos,
     // sem o corpo virar, sem a câmera voltar sozinha para trás dele)
-    const levado = !!passeio?.lugar() || !!casaCena?.lugar();
+    // (spec 027, parte 2: na torre, subindo a escada ela anda; no escorregador, vai levada)
+    const levado = !!passeio?.lugar() || !!casaCena?.lugar() || naTorreAgora()?.fase === 'desce';
     const vel = !levado && dt > 0 ? Math.hypot(j.x - ultimoX, j.z - ultimoZ) / dt : 0;
     velocidadeHoriz = vel;
     velX = !levado && dt > 0 ? (j.x - ultimoX) / dt : 0;
@@ -8705,6 +8754,14 @@ export function criarCena(
         abracoBaile?.evento(e);
         // T21: o "fuf" de pelúcia e o "hum-hum" contente do abraço
         if (e.e === 'baileAbraco') somBaile?.tocar('abraco', { x: e.x, z: e.z }, ouvinteFesta());
+        break;
+      // spec 027, parte 2 (T27): o cabide da loja vestiu (ou tirou) a fantasia desta criança:
+      // esta tela veste pela aparência de sempre (e os amigos veem por ela)
+      case 'baileCabide':
+        if (e.quem === voce) {
+          estado.personagem?.definir({ fantasia: e.f ?? undefined });
+          tocarSomInterface('plim');
+        }
         break;
       // spec 027 (T16): a florzinha da varinha (a mão do amigo sobe; a daqui já subiu no toque)
       case 'baileFlor':

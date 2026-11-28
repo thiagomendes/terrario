@@ -22,7 +22,9 @@ import {
   passoDaLulu,
   passoEmOrdem,
   pontosDasMissoes,
+  ALCANCE_CABIDE,
 } from '../../jogo/baile';
+import { ALCANCE_TORRE } from '../../jogo/torreBaile';
 
 const RAIO_TOQUE = 60;
 /** Até onde (blocos) a dica de comprar aparece, e quanto a criança se afasta para ela voltar. */
@@ -182,6 +184,22 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // inclina a cabecinha e ronrona (desenho e som só desta tela)
       if (!naHorta && gato) conferir(gato.x, gato.y + 0.3, gato.z, 5, () => e.baileToque?.({ a: 'tufinho' }));
       conferir(...pm.parreira, MISSOES_BAILE.parreira - 0.5, () => e.baileMissao?.({ a: 'uva' }));
+      // parte 2 (T27): o cabide de cada arara da loja veste a fantasia inteira (o núcleo confere e
+      // responde; tocar de novo volta a de antes); o espelho mágico vira a câmera (só desenho)
+      const dentro = plano.dentro;
+      dentro.araras.forEach((a, i) =>
+        conferir(a.x, a.y + 1.3, a.z, ALCANCE_CABIDE - 0.5, () => e.baileDentro?.cabide(i)),
+      );
+      const es = dentro.espelho;
+      conferir(es.x, es.y + 1.9, es.z, 4, () => e.baileToque?.({ a: 'espelho' }));
+      // (T28) a escada no vão da sala do castelinho: um toque leva lá em cima e desce no
+      // escorregador (o dedo no meio da escada; o perto, do pé dela, como no núcleo)
+      if (!e.baileDentro?.passeio()) {
+        const [tx, ty, tz] = dentro.torre.pe;
+        const [cx, cz] = dentro.torre.centro;
+        if (perto(tx, tz, ALCANCE_TORRE - 0.5))
+          conferir((tx + cx) / 2, ty + 1.2, (tz + cz) / 2, ALCANCE_TORRE + 2, () => e.baileDentro?.torre());
+      }
       // T14: o docinho, a caneca ou a surpresa de uva no balcão: um toque e a entrega acontece
       // (com 3 do mesmo, ou no meio da entrega, quem vende só acena)
       balcoes.forEach((b, i) =>

@@ -11,19 +11,29 @@ const VALE_PREVISAO = 1.5;
 
 export function criarReplicaBaile() {
   let vista: BaileVista | null = null;
+  /** O relógio da tela quando a vista chegou (para contar o relógio do núcleo de agora). */
+  let recebidaEm = 0;
   /** A lanterna tocada e quando (a previsão: acesa na hora). */
   const lanternas = new Map<number, number>();
   /** A porta tocada e quando (a previsão: abre na hora). */
   const portas = new Map<number, number>();
   return {
-    receber(v: BaileVista): void {
+    receber(v: BaileVista, agora = performance.now() / 1000): void {
       vista = v;
+      recebidaEm = agora;
       // o que o núcleo já mostra acesa deixa de ser previsão
       for (const i of [...lanternas.keys()]) if (v.ln[i]) lanternas.delete(i);
     },
     /** O estado da festa desta criança (null antes do primeiro quadro, ou fora da festa). */
     get estado(): BaileVista | null {
       return vista;
+    },
+    /**
+     * Parte 2 (T28): o relógio do núcleo agora (s), pelo da última vista e o tempo que passou na
+     * tela desde ela (`agora`: o relógio da tela). Sem vista, null.
+     */
+    tempo(agora: number): number | null {
+      return vista ? vista.t + Math.max(0, agora - recebidaEm) : null;
     },
     /** A previsão de um toque (agora: o relógio local, s). */
     prever(c: { a: 'lanterna' | 'campainha'; i: number }, agora: number): void {

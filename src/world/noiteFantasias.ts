@@ -1459,23 +1459,30 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     arDentro(u0 + 1, v0 + 1, u1 - 1, v1 - 1, 1, 5);
     forro(u0 + 1, v0 + 1, u1 - 1, v1 - 1, 6, Bloco.TABUA_ROXA);
     anel(u0, v0, u1, v1, 6, Bloco.TABUA_MUSGO);
-    lampiao(u1 - 1, v1 - 1, 'o');
-    lampiao(u1 - 1, v0 + 1, 'o');
+    // (os lampiões: os dois cantos da frente e os dois lados da porta, virados para dentro; os
+    // cantos do fundo são das araras e do provador)
     lampiao(u0 + 1, v1 - 1, 'l');
     lampiao(u0 + 2, v0 + 1, 'l');
+    lampiao(u0 + 1, ((v0 + v1) >> 1) - 2, 'l');
+    lampiao(u0 + 1, ((v0 + v1) >> 1) + 2, 'l');
   }
-  /** As araras, uma por fantasia do tema (o desenho de cada uma pelo `n`). */
+  /**
+   * As araras, uma por fantasia do tema (o desenho de cada uma pelo `n`; 2,5 de comprido e 0,6 de
+   * fundo, com 0,8 de folga entre elas). Na parede norte, as capas, os lençóis e os chapéus (este
+   * na quina do fundo); na sul, as máscaras e os tufos (perto da quina do fundo, onde fica o
+   * provador). A parede do fundo é do espelho e das prateleiras de chapéus.
+   */
   const ARARAS: readonly [number, number, number, string][] = [
-    [103.95, 54.7, DIR.o, 'bruxinha-festa'],
+    [102.5, 52.2, DIR.s, 'bruxinha-festa'],
     [95.9, 52.2, DIR.s, 'vampirinho-festa'],
-    [99.7, 52.2, DIR.s, 'fantasminha-festa'],
-    [103.95, 60.3, DIR.o, 'monstrinho-peludo'],
-    [96.3, 63.94, DIR.n, 'gatinho-festa'],
-    [93.8, 63.94, DIR.n, 'morceguinho-festa'],
+    [99.2, 52.2, DIR.s, 'fantasminha-festa'],
+    [98.95, 62.8, DIR.n, 'monstrinho-peludo'],
+    [95.6, 63.94, DIR.n, 'gatinho-festa'],
+    [93.1, 63.94, DIR.n, 'morceguinho-festa'],
   ];
   ARARAS.forEach(([u, v, d], i) => peca('arara', u, v, d, i));
   peca('espelho', 103.7, 57.5, DIR.o);
-  peca('provador', 101.7, 63.0, DIR.n);
+  peca('provador', 102.2, 62.9, DIR.n);
   peca('estante-chapeus', 95.1, 60.3, DIR.o);
   peca('estante-chapeus', 99.7, 60.1, DIR.o);
   peca('balcao-loja', 92.6, 53.4, DIR.s);

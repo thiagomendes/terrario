@@ -87,6 +87,13 @@ describe('spec 027 (parte 2): o lado de dentro no plano', () => {
     const pecas = p.pecas.filter((q) => novas.has(q.tipo));
     // (a Vovó 7; a Loja: 6 araras e 13 de cenário; o Castelinho: 4 quadros e 5)
     expect(pecas.length).toBe(7 + 6 + 13 + 4 + 5);
+    // as araras de chão: 0,8 de folga entre as da mesma parede (2,5 de comprido), dentro da sala
+    const lojaSala = p.dentro.salas.loja;
+    const chao4 = p.dentro.araras.slice(0, 4);
+    for (const [i, a] of chao4.entries()) {
+      expect(a.x - 1.25 >= lojaSala.x0 && a.x + 1.25 <= lojaSala.x1 + 1, `arara ${i}`).toBe(true);
+      for (const b of chao4.slice(i + 1)) if (Math.abs(a.z - b.z) < 1) expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(2.5 + 0.8 - 1e-9);
+    }
     // na Loja, o caminho reto da porta ao espelho fica livre (nada que segure nele)
     const loja = p.dentro.salas.loja;
     const [, pz] = loja.porta;

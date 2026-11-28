@@ -60,6 +60,9 @@ function caixasLocais(tipo: TipoPecaBaile, n: number): readonly Local[] {
       return [B(-0.7, 0.7, 0, 1.0, -1.0, 1.0), B(-1.0, 1.0, 0, 1.0, -0.7, 0.7)];
     case 'pufe':
       return [B(-0.38, 0.38, 0, 0.45, -0.38, 0.38)];
+    // as araras de chão (2,5 de comprido e 0,6 de fundo); as de máscara (4 e 5) são de parede
+    case 'arara':
+      return n < 4 ? [B(-1.25, 1.25, 0, 1.8, -0.3, 0.3)] : [];
     case 'porta-vassouras':
       return [B(-0.5, 0.5, 0, 1.8, -0.52, -0.2)];
     case 'banquinho':
