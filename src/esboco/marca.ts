@@ -3,24 +3,23 @@
  * para a marca (fora do jogo). O `main.ts` importa este arquivo sob demanda e não abre o jogo: a
  * página vira um estúdio, com uma peça por vez (`&peca=`).
  *
- * A marca é "brinquedo" (pedido do dono, 28 nov: o toy e o que só o nosso jogo tem, e não um cubo,
- * para não lembrar o Minecraft): os bonecos de verdade com as fantasias, os brinquedos de andar,
- * o balão, a pipa, a casinha e os bichos, no acabamento de plástico macio de prateleira de loja de
- * brinquedo. Nada de terreno de blocos, de cubos soltos, de chão quadriculado, de pixel ou de letra
- * (o logo entra depois, por cima).
+ * A marca é "brinquedo" e "a turma toda" (o dono, 28 nov: o toy e o que só o nosso jogo tem, e
+ * não um cubo, para não lembrar o Minecraft; o símbolo é a turma, não um herói só): os bonecos de
+ * verdade com as fantasias, os brinquedos de andar, o balão, a pipa, a casinha e os bichos, no
+ * acabamento de plástico macio de prateleira. Nada de terreno de blocos, de cubos soltos, de chão
+ * quadriculado, de pixel ou de letra (o logo entra depois, por cima).
  *
- * - `simbolo-dragao`, `simbolo-caixa`, `simbolo-moto`: as opções do símbolo, fundo transparente
- *   (o boneco de dragãozinho colecionável na base redonda; a caixa de brinquedo aberta com a
- *   bruxinha saindo dela; o boneco na moto dourada);
- * - `icone` e `icone-chapado`: o ícone do app, o símbolo grande no quadro (o céu em degradê com o
- *   morrinho, e o céu chapado);
- * - `capa` e `capa-2`: a capa da loja, a brincadeira de playset com o céu limpo em cima;
- * - `abertura`: o fundo da tela de abertura, em pé.
+ * - `icone-2` e `icone-3`: o ícone do app, dois ou três bonecos de fantasia bem de perto, os
+ *   rostos grandes enchendo o quadro, encostados, no céu chapado;
+ * - `retrato-turma`: o retrato da turma (quatro bonecos) em fundo transparente, para a prancha;
+ * - `capa`: a capa da loja, a turma em dois planos com o herói perto da lente, o céu limpo em cima;
+ * - `abertura`: o fundo da tela de abertura, em pé, na mesma linha.
  *
  * Os materiais do jogo passam pelo "capricho" de cartaz: a mesma cor de plástico, com mais luz e
  * sombra (o jogo tem a difusa baixa e o piso de luz alto, para ler em qualquer hora), o brilho de
- * plástico, a sombra macia do sol de fim de tarde (de lado e rasante), a luz de recorte por trás,
- * a oclusão (SSAO), a névoa leve no fundo e o primeiro plano desfocado.
+ * plástico, a sombra macia do sol de fim de tarde (de lado e rasante), a borda iluminada por trás,
+ * a oclusão (SSAO), a névoa leve no fundo e o primeiro plano desfocado. Só aqui, as asas do
+ * dragãozinho ficam de uma cor só (o degradê de três cores puxava para o arco-íris).
  */
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
@@ -64,11 +63,10 @@ type V3 = [number, number, number];
 /** As cores da marca (as de apoio do orquestrador, mais as do jogo). */
 const COR = {
   mel: '#FFB423',
-  ouro: '#E8A21C',
   ceu: '#5BB6F0',
-  grama: '#4DBA4A',
   lilas: '#9A72DE',
-  creme: '#fff4dc',
+  /** As asas do dragãozinho na marca: um lilás claro só, com o brilho do plástico. */
+  asa: '#a68ae6',
 };
 
 // ------------------------------------------------------------------ o estúdio
@@ -115,11 +113,11 @@ function criarEstudio(canvas: HTMLCanvasElement, fundoTransparente: boolean): Es
   sol.intensity = 1.7;
   sol.diffuse = new Color3(1, 0.86, 0.66);
   sol.specular = new Color3(1, 0.9, 0.76);
-  // a luz de recorte, de trás: a borda iluminada que separa o boneco do fundo
-  const recorte = new DirectionalLight('marca-recorte', new Vector3(0.3, -0.35, 1), scene);
-  recorte.intensity = 0.85;
-  recorte.diffuse = new Color3(1, 0.93, 0.8);
-  recorte.specular = new Color3(0.9, 0.85, 0.75);
+  // a borda iluminada, de trás e de lado: o contorno morno que separa o boneco do fundo
+  const recorte = new DirectionalLight('marca-recorte', new Vector3(0.55, -0.3, 1), scene);
+  recorte.intensity = 1.35;
+  recorte.diffuse = new Color3(1, 0.9, 0.72);
+  recorte.specular = new Color3(1, 0.92, 0.8);
   const sombras = new ShadowGenerator(4096, sol);
   // (a sombra de contato: firme no pé e macia longe dele, como a de um estúdio)
   sombras.useContactHardeningShadow = true;
@@ -178,6 +176,22 @@ function caprichar(e: Estudio, raiz: TransformNode): void {
   }
 }
 
+/**
+ * Só na marca: a membrana das asas do dragãozinho de uma cor só (o lilás claro, com o brilho do
+ * plástico), em vez do degradê verde-água, violeta e rosa, que puxava para o arco-íris. Os ossos
+ * dourados ficam. A membrana é a malha pintada por vértice debaixo das juntas das asas.
+ */
+function asasDeUmaCor(e: Estudio, raiz: TransformNode): void {
+  for (const no of raiz.getChildTransformNodes(false)) {
+    if (!/-junta-asa[ED]$/.test(no.name)) continue;
+    for (const m of no.getChildMeshes(true)) {
+      if (!(m instanceof Mesh) || !m.isVerticesDataPresent(VertexBuffer.ColorKind)) continue;
+      m.removeVerticesData(VertexBuffer.ColorKind);
+      m.material = e.mat(COR.asa, 0.5, 0.1);
+    }
+  }
+}
+
 function sombrear(e: Estudio, raiz: TransformNode, recebe = true): void {
   for (const m of raiz.getChildMeshes()) {
     e.sombras.addShadowCaster(m, false);
@@ -186,13 +200,13 @@ function sombrear(e: Estudio, raiz: TransformNode, recebe = true): void {
 }
 
 /** O pós de cartaz: MSAA, o brilho leve, a vinheta, a oclusão e o primeiro plano desfocado. */
-function posDeCartaz(e: Estudio, op: { vinheta?: boolean; ssao?: boolean; foco?: number }): void {
+function posDeCartaz(e: Estudio, op: { vinheta?: boolean; ssao?: boolean; foco?: number; fStop?: number }): void {
   const p = new DefaultRenderingPipeline('marca-pos', true, e.scene, [e.camera]);
   p.samples = 4;
   p.fxaaEnabled = false;
   p.bloomEnabled = true;
-  p.bloomThreshold = 0.92;
-  p.bloomWeight = 0.15;
+  p.bloomThreshold = 0.9;
+  p.bloomWeight = 0.18;
   p.bloomKernel = 64;
   p.bloomScale = 0.5;
   p.imageProcessingEnabled = true;
@@ -207,11 +221,11 @@ function posDeCartaz(e: Estudio, op: { vinheta?: boolean; ssao?: boolean; foco?:
     p.imageProcessing.vignetteColor = new Color4(0.16, 0.12, 0.3, 0);
   }
   if (op.foco) {
-    // (o foco no boneco do meio: as flores bem perto da lente e os morros lá no fundo, macios)
+    // (o foco no herói: as flores bem perto da lente e os morros lá no fundo, macios)
     p.depthOfFieldEnabled = true;
     p.depthOfFieldBlurLevel = DepthOfFieldEffectBlurLevel.High;
-    p.depthOfField.focalLength = 60;
-    p.depthOfField.fStop = 2.2;
+    p.depthOfField.focalLength = 150;
+    p.depthOfField.fStop = op.fStop ?? 1.4;
     p.depthOfField.focusDistance = op.foco * 1000;
   }
   if (op.ssao) {
@@ -249,6 +263,7 @@ function boneco(
   b.posicionar(pos[0], pos[1], pos[2], yaw);
   b.aplicarPose(p);
   caprichar(e, b.raiz);
+  asasDeUmaCor(e, b.raiz);
   sombrear(e, b.raiz);
   return b.raiz;
 }
@@ -273,11 +288,16 @@ function bicho(e: Estudio, id: IdBichoPremium, pos: V3, yaw: number, escala: num
   return b.raiz;
 }
 
-/** O balão de brinquedo (a bola de plástico brilhante, o nozinho e o barbante até `mao`). */
+/** O balão de brinquedo (a bola de plástico brilhante, o brilho de cima, o nozinho e o barbante). */
 function balao(e: Estudio, pos: V3, mao: V3, cor: string, s = 1): void {
   const raiz = new TransformNode('marca-balao', e.scene);
-  const bola = esfera('marca-balao-bola', e.scene, 0.55 * s, e.mat(cor, 0.75, 0.08), [1, 1.15, 1], 32);
+  const bola = esfera('marca-balao-bola', e.scene, 0.55 * s, e.mat(cor, 0.85, 0.1), [1, 1.15, 1], 40);
   bola.parent = raiz;
+  // (o reflexo da janela de luz no plástico: o volume do balão)
+  const reflexo = esfera('marca-balao-reflexo', e.scene, 0.1 * s, e.mat('#ffffff', 0.2, 0.9), [0.7, 1.2, 0.3], 16);
+  reflexo.position.set(-0.22 * s, 0.26 * s, -0.43 * s);
+  reflexo.rotation.z = 0.5;
+  reflexo.parent = raiz;
   const no = cilindro('marca-balao-no', e.scene, 0.12 * s, 0.03 * s, 0.07 * s, e.mat(cor, 0.5, 0.06));
   no.position.y = -0.66 * s;
   no.parent = raiz;
@@ -296,25 +316,39 @@ function balao(e: Estudio, pos: V3, mao: V3, cor: string, s = 1): void {
   sombrear(e, raiz);
 }
 
-/** A pipa no céu (o losango de lacinhos, a rabiola de laços e a linha). */
+/** A pipa no céu, com volume: o losango estofado, a faixa mel em relevo, as varetas, os laços e a linha. */
 function pipa(e: Estudio, pos: V3, mao: V3 | null, s = 1): void {
   const raiz = new TransformNode('marca-pipa', e.scene);
-  const corpo = MeshBuilder.CreateDisc('marca-pipa-corpo', { radius: 0.7 * s, tessellation: 4, sideOrientation: Mesh.DOUBLESIDE }, e.scene);
-  corpo.scaling.set(0.78, 1.1, 1);
-  corpo.material = e.mat(COR.lilas, 0.4, 0.12);
+  const losango = (w: number, h: number): Array<[number, number]> => [
+    [0, h],
+    [w, 0.15 * h],
+    [0, -h],
+    [-w, 0.15 * h],
+  ];
+  const corpo = new Mesh('marca-pipa-corpo', e.scene);
+  dadosPlaca(losango(0.55 * s, 0.78 * s), 0.12 * s).applyToMesh(corpo);
+  corpo.material = e.mat('#8c62d6', 0.3, 0.02);
   corpo.parent = raiz;
-  const faixa = MeshBuilder.CreateDisc('marca-pipa-meio', { radius: 0.32 * s, tessellation: 4, sideOrientation: Mesh.DOUBLESIDE }, e.scene);
-  faixa.scaling.set(0.78, 1.1, 1);
-  faixa.position.z = -0.01;
-  faixa.material = e.mat(COR.mel, 0.4, 0.15);
-  faixa.parent = raiz;
+  const meio = new Mesh('marca-pipa-meio', e.scene);
+  dadosPlaca(losango(0.26 * s, 0.37 * s), 0.06 * s).applyToMesh(meio);
+  meio.position.z = -0.08 * s;
+  meio.material = e.mat(COR.mel, 0.6, 0.12);
+  meio.parent = raiz;
+  for (const [a, b] of [
+    [new Vector3(0, 0.78 * s, -0.08 * s), new Vector3(0, -0.78 * s, -0.08 * s)],
+    [new Vector3(-0.55 * s, 0.12 * s, -0.08 * s), new Vector3(0.55 * s, 0.12 * s, -0.08 * s)],
+  ] as const) {
+    const v = MeshBuilder.CreateTube('marca-pipa-vareta', { path: [a, b], radius: 0.022 * s, tessellation: 8, cap: Mesh.CAP_ALL }, e.scene);
+    v.material = e.mat('#f6e2b8', 0.4, 0.1);
+    v.parent = raiz;
+  }
   for (let i = 0; i < 4; i++) {
-    const laco = esfera('marca-pipa-laco', e.scene, 0.1 * s, e.mat(i % 2 ? COR.mel : '#ffffff', 0.3, 0.15), [1.6, 0.6, 0.4], 12);
-    laco.position.set(0.05 * Math.sin(i * 1.7) * s, (-0.95 - i * 0.32) * s, 0);
+    const laco = esfera('marca-pipa-laco', e.scene, 0.11 * s, e.mat(i % 2 ? COR.mel : '#ffffff', 0.4, 0.12), [1.6, 0.7, 0.6], 14);
+    laco.position.set(0.06 * Math.sin(i * 1.7) * s, (-0.98 - i * 0.32) * s, 0);
     laco.parent = raiz;
   }
   raiz.position.set(pos[0], pos[1], pos[2]);
-  raiz.rotation.z = 0.25;
+  raiz.rotation.set(0.15, -0.35, 0.25);
   if (mao) {
     const de = new Vector3(pos[0], pos[1] - 0.7 * s, pos[2]);
     const ate = new Vector3(mao[0], mao[1], mao[2]);
@@ -368,61 +402,6 @@ function casinha(e: Estudio, pos: V3, yaw: number, s = 1): void {
   raiz.rotation.y = yaw;
   raiz.scaling.setAll(s);
   sombrear(e, raiz);
-}
-
-/** A base redonda de boneco colecionável (o disco mel com a beirada dourada). */
-function baseColecionavel(e: Estudio, raio: number): TransformNode {
-  const raiz = new TransformNode('marca-base', e.scene);
-  const disco = MeshBuilder.CreateCylinder('marca-base-disco', { diameter: raio * 2, height: 0.22, tessellation: 64 }, e.scene);
-  disco.position.y = 0.11;
-  disco.material = e.mat(COR.lilas, 0.45, 0.06);
-  disco.parent = raiz;
-  const aro = MeshBuilder.CreateTorus('marca-base-aro', { diameter: raio * 2, thickness: 0.09, tessellation: 64 }, e.scene);
-  aro.position.y = 0.22;
-  aro.material = e.mat(COR.mel, 0.7, 0.1);
-  aro.parent = raiz;
-  const topo = MeshBuilder.CreateCylinder('marca-base-topo', { diameter: raio * 1.9, height: 0.02, tessellation: 64 }, e.scene);
-  topo.position.y = 0.225;
-  topo.material = e.mat('#b493ee', 0.35, 0.06);
-  topo.parent = raiz;
-  sombrear(e, raiz);
-  return raiz;
-}
-
-/** A caixa de brinquedo aberta (o baú lilás de cantos redondos, a tampa erguida e a estrela). */
-function caixaDeBrinquedo(e: Estudio): TransformNode {
-  const raiz = new TransformNode('marca-caixa', e.scene);
-  const corpo = caixaArredondada('marca-caixa-corpo', e.scene, 1.7, 0.95, 1.2, 0.2, e.mat(COR.lilas, 0.45, 0.06), 6);
-  corpo.position.y = 0.475;
-  corpo.parent = raiz;
-  // (a boca aberta: o fundo escuro em cima, para a caixa ler oca)
-  const boca = caixaArredondada('marca-caixa-boca', e.scene, 1.42, 0.04, 0.92, 0.02, e.mat('#4a2e7a', 0.1, 0.02), 3);
-  boca.position.y = 0.955;
-  boca.parent = raiz;
-  const faixa = caixaArredondada('marca-caixa-faixa', e.scene, 1.74, 0.14, 1.24, 0.06, e.mat(COR.mel, 0.6, 0.08), 4);
-  faixa.position.y = 0.82;
-  faixa.parent = raiz;
-  const dobradica = new TransformNode('marca-caixa-dobra', e.scene);
-  dobradica.position.set(0, 0.95, 0.6);
-  dobradica.parent = raiz;
-  const tampa = caixaArredondada('marca-caixa-tampa', e.scene, 1.76, 0.22, 1.26, 0.1, e.mat(COR.lilas, 0.45, 0.06), 6);
-  tampa.position.set(0, 0.11, -0.63);
-  tampa.parent = dobradica;
-  dobradica.rotation.x = -1.95;
-  // a estrela de adesivo na frente
-  const perfil: Array<[number, number]> = [];
-  for (let k = 0; k < 10; k++) {
-    const a = Math.PI / 2 + (k * Math.PI) / 5;
-    const r = k % 2 === 0 ? 0.26 : 0.11;
-    perfil.push([Math.cos(a) * r, Math.sin(a) * r]);
-  }
-  const est = new Mesh('marca-caixa-estrela', e.scene);
-  dadosPlaca(perfil, 0.04).applyToMesh(est);
-  est.position.set(0, 0.42, -0.62);
-  est.material = e.mat(COR.mel, 0.6, 0.12);
-  est.parent = raiz;
-  sombrear(e, raiz);
-  return raiz;
 }
 
 // ------------------------------------------------------------------ o cenário
@@ -577,7 +556,7 @@ function flores(e: Estudio, centro: V3, n: number, raio: number, semente: number
 }
 
 /** A sombra macia de contato, no fundo transparente (um disco em degradê). */
-function sombraDeContato(e: Estudio, pos: V3, raio: number): void {
+function sombraDeContato(e: Estudio, pos: V3, raio: number, raioZ = raio): void {
   const t = new DynamicTexture('marca-sombra-tex', { width: 256, height: 256 }, e.scene, true);
   const g = t.getContext() as unknown as CanvasRenderingContext2D;
   const rg = g.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -595,7 +574,7 @@ function sombraDeContato(e: Estudio, pos: V3, raio: number): void {
   m.disableLighting = true;
   m.emissiveColor = Color3.White();
   m.specularColor = Color3.Black();
-  const p = MeshBuilder.CreateGround('marca-sombra', { width: raio * 2, height: raio * 2 }, e.scene);
+  const p = MeshBuilder.CreateGround('marca-sombra', { width: raio * 2, height: raioZ * 2 }, e.scene);
   p.material = m;
   p.position.set(pos[0], pos[1], pos[2]);
 }
@@ -606,169 +585,137 @@ function mirar(e: Estudio, olho: V3, alvo: V3, fov: number): void {
   e.camera.fov = fov;
 }
 
-// ------------------------------------------------------------------ as peças
+// ------------------------------------------------------------------ a turma
 
-/** O boneco de dragãozinho acenando (a figura do símbolo e do ícone). */
-const DRAGAO = () => ap('andarilho', 'dragao', { roupaCor: 2 });
+/**
+ * A turma da marca, de cores bem diferentes entre si (a 48 px, cada um tem de se separar do outro):
+ * o dragãozinho verde-água, a bruxinha de chapéu roxo, a fantasminha branca e o monstrinho
+ * verde-musgo; e o boneco da moto dourada.
+ */
+const TURMA = {
+  dragao: () => ap('andarilho', 'dragao', { roupaCor: 2 }),
+  bruxinha: () => ap('herbolaria', 'bruxinha-festa'),
+  fantasminha: () => ap('tecela', 'fantasminha-festa'),
+  monstrinho: () => ap('ferreiro', 'monstrinho-peludo'),
+  moto: () => ap('exploradora', undefined, { montado: true }, { andar: 'motoquinha-dourada', chapeu: 'bone-helice' }),
+};
 const ACENA: Juntas = { bdZ: 2.5, cabZ: 0.08, cabY: 0.15 };
+const ACENA_E: Juntas = { beZ: -2.5, cabZ: -0.08, cabY: -0.15 };
+
+/** O ícone: o céu chapado da marca (sem morro e sem nuvem: o que mais lê a 48 px) e a sombra de baixo. */
+function ceuChapado(e: Estudio): void {
+  e.scene.clearColor = Color4.FromHexString('#5BB6F0FF');
+}
 
 const PECAS: Record<string, { transparente: boolean; montar(e: Estudio): void }> = {
-  'simbolo-dragao': {
-    transparente: true,
-    montar(e) {
-      // o boneco de dragãozinho de pé na base redonda, como um colecionável de prateleira
-      baseColecionavel(e, 0.95);
-      boneco(e, DRAGAO(), [0, 0.24, 0], Math.PI - 0.35, { juntas: ACENA });
-      sombraDeContato(e, [0, 0.001, 0], 1.4);
-      mirar(e, [1.1, 1.55, -4.6], [0.05, 1.05, 0], 0.52);
-    },
-  },
-  'simbolo-caixa': {
-    transparente: true,
-    montar(e) {
-      // a caixa de brinquedo aberta e a bruxinha saindo dela, os braços para o alto
-      const c = caixaDeBrinquedo(e);
-      c.rotation.y = 0.25;
-      boneco(e, ap('herbolaria', 'bruxinha-festa'), [0, 0.35, -0.05], Math.PI - 0.25, { juntas: { beZ: -2.6, bdZ: 2.6, cabZ: 0.06 } });
-      sombraDeContato(e, [0, 0.001, 0], 1.6);
-      mirar(e, [1.2, 1.9, -4.9], [0.05, 1.1, 0], 0.55);
-    },
-  },
-  'simbolo-moto': {
-    transparente: true,
-    montar(e) {
-      // o boneco na moto dourada, de três quartos, acenando
-      boneco(e, ap('exploradora', undefined, { montado: true }, { andar: 'motoquinha-dourada', chapeu: 'bone-helice' }), [0, 0, 0], Math.PI + 0.55, {
-        juntas: { bdZ: 2.4 },
-      });
-      sombraDeContato(e, [0, 0.001, 0], 1.6);
-      mirar(e, [0.5, 1.7, -7.4], [0, 1.15, 0], 0.5);
-    },
-  },
-  icone: {
+  'icone-2': {
     transparente: false,
     montar(e) {
-      // o dragãozinho bem grande no quadro (uns 75%), o morrinho e o céu em degradê simples
-      ceuDeFundo(e, '#2f93e6', '#bfe6ff', [0.85, 0.3], 60);
-      morro(e, [0, -7.2, 1], [8, 7.3, 6], VERDES, 3);
-      boneco(e, DRAGAO(), [0, 0.06, 0], Math.PI - 0.3, { juntas: ACENA });
-      mirar(e, [0.9, 1.45, -4.7], [0.05, 1.12, 0], 0.6);
+      // dois, bem de perto (cabeça e ombros), encostados: o dragãozinho na frente, acenando, e a
+      // bruxinha um pouco atrás, encostando a cabeça na dele
+      ceuChapado(e);
+      boneco(e, TURMA.dragao(), [-0.36, 0, -0.18], Math.PI - 0.32, { juntas: ACENA });
+      boneco(e, TURMA.bruxinha(), [0.42, 0, 0.12], Math.PI + 0.28, { juntas: { beZ: -0.5, cabZ: -0.12 } });
+      mirar(e, [0.1, 1.5, -3.3], [0.04, 1.42, 0], 0.5);
       posDeCartaz(e, { ssao: true });
     },
   },
-  'icone-chapado': {
+  'icone-3': {
     transparente: false,
     montar(e) {
-      // o mesmo, no céu chapado (sem morro e sem nuvem: o que mais lê a 48 px)
-      e.scene.clearColor = Color4.FromHexString('#5BB6F0FF');
-      boneco(e, DRAGAO(), [0, 0.06, 0], Math.PI - 0.3, { juntas: ACENA });
-      sombraDeContato(e, [0, 0.07, 0], 0.7);
-      mirar(e, [0.9, 1.45, -4.7], [0.05, 1.12, 0], 0.6);
+      // três: o dragãozinho no meio, à frente; a bruxinha à esquerda e a fantasminha à direita,
+      // um pouco atrás, as cabeças encostando
+      ceuChapado(e);
+      boneco(e, TURMA.dragao(), [0, 0, -0.25], Math.PI - 0.05, { juntas: ACENA });
+      boneco(e, TURMA.bruxinha(), [-0.78, 0, 0.22], Math.PI + 0.32, { juntas: { bdZ: 0.4, cabZ: 0.1 } });
+      boneco(e, TURMA.fantasminha(), [0.74, 0, 0.25], Math.PI - 0.38, { juntas: { beZ: -0.4, cabZ: -0.1 } });
+      mirar(e, [0, 1.55, -4.3], [0, 1.42, 0], 0.5);
       posDeCartaz(e, { ssao: true });
+    },
+  },
+  'retrato-turma': {
+    transparente: true,
+    montar(e) {
+      // o retrato da turma para a prancha: quatro, juntinhos, de corpo inteiro
+      // (o monstrinho pulando atrás: o rosto dele aparece por cima das cabeças)
+      boneco(e, TURMA.monstrinho(), [-0.3, 0.8, 0.85], Math.PI + 0.12, { pulo: true, juntas: { beZ: -2.6, bdZ: 2.6 } });
+      boneco(e, TURMA.bruxinha(), [-0.95, 0, 0.05], Math.PI + 0.35, { juntas: { bdZ: 0.45 } });
+      boneco(e, TURMA.fantasminha(), [0.95, 0, 0.1], Math.PI - 0.35, { juntas: { beZ: -0.45 } });
+      boneco(e, TURMA.dragao(), [0, 0, -0.45], Math.PI - 0.05, { juntas: ACENA });
+      sombraDeContato(e, [0, 0.001, 0.1], 2.2, 1.5);
+      mirar(e, [0, 1.6, -7.6], [0, 1.38, 0], 0.5);
     },
   },
   capa: {
     transparente: false,
     montar(e) {
-      // o playset: o dragãozinho na frente, no meio, recebendo a turma; a bruxinha e a
-      // fantasminha de mão dada; o monstrinho pulando; o boneco na moto dourada chegando; o
-      // unicórnio; a casinha lá atrás; o balão e a pipa no céu; o céu limpo em cima para o logo
-      ceuDeFundo(e, '#2f8fe6', '#cfeaff', [0.86, 0.62]);
-      nevoa(e, '#cfe6f6', 30, 120);
-      nuvem(e, [-34, 20, 90], 3.2);
-      nuvem(e, [28, 26, 100], 2.6);
-      morro(e, [0, -11.2, 6], [20, 11.4, 11], VERDES, 1);
+      // a turma em dois planos: o dragãozinho grande, perto da lente, acenando e com o balão; atrás,
+      // sobrepostos, a bruxinha e a fantasminha de mão dada, o monstrinho pulando, a moto chegando
+      // e o unicórnio; a casinha e as árvores no fundo; a pipa no céu; o céu limpo em cima
+      ceuDeFundo(e, '#2f8fe6', '#cfeaff', [0.86, 0.6]);
+      nevoa(e, '#cfe6f6', 24, 110);
+      nuvem(e, [-30, 18, 90], 3.0);
+      nuvem(e, [26, 24, 100], 2.6);
+      morro(e, [0, -11.2, 6], [22, 11.4, 12], VERDES, 1);
+      morro(e, [0, -40, -12], [46, 39.8, 24], VERDES, 14);
       morro(e, [-26, -15, 34], [26, 16.5, 14], VERDES_LONGE, 2);
       morro(e, [26, -16, 40], [28, 17.8, 16], VERDES_LONGE, 4);
       morro(e, [0, -30, 80], [70, 31.5, 22], VERDES_LONGE, 5);
-      casinha(e, [-6.5, 0.0, 12], 0.45, 1.25);
-      arvore(e, [-11, -0.6, 10], 1.2);
-      arvore(e, [9.5, -0.2, 9], 1.3);
-      arvore(e, [13, -1.0, 13], 1.05);
-      arvore(e, [4, 0.6, 18], 1.5);
-      // o dragãozinho, um pouco à frente, acenando para quem chega
-      boneco(e, DRAGAO(), [0, 0.2, -1.2], Math.PI - 0.1, { juntas: ACENA });
-      // de mão dada: a bruxinha e a fantasminha
-      boneco(e, ap('herbolaria', 'bruxinha-festa'), [2.3, 0.15, 0.6], Math.PI - 0.55, { juntas: { beZ: -0.75, bdZ: 0.2 } });
-      boneco(e, ap('tecela', 'fantasminha-festa'), [3.15, 0.05, 1.0], Math.PI - 0.6, { juntas: { bdZ: 0.75, beZ: -0.2 } });
-      // o monstrinho pulando de alegria
-      boneco(e, ap('ferreiro', 'monstrinho-peludo'), [-2.6, 0.95, 0.4], Math.PI + 0.35, { pulo: true, juntas: { beZ: -2.6, bdZ: 2.6 } });
-      // o boneco na moto dourada chegando pela esquerda
-      boneco(e, ap('exploradora', undefined, { montado: true }, { andar: 'motoquinha-dourada', chapeu: 'bone-helice' }), [-5.0, 0.0, 2.2], Math.PI / 2 + 0.5);
-      // o unicórnio, na direita, olhando para a turma
-      bicho(e, 'unicornio', [5.4, -0.25, 2.6], -Math.PI / 2 - 0.4, 1.5);
-      // o balão do dragãozinho e a pipa lá no alto
-      balao(e, [0.9, 3.6, -1.0], [0.42, 1.55, -1.15], COR.mel, 0.8);
-      pipa(e, [-6.2, 6.6, 8], null, 1.4);
-      flores(e, [0, 0.3, -1], 30, 7, 3);
+      casinha(e, [4.8, 0.0, 10.5], -0.5, 1.2);
+      arvore(e, [-8.5, -0.4, 9], 1.3);
+      arvore(e, [10.5, -0.6, 9.5], 1.2);
+      arvore(e, [-3.5, 0.6, 16], 1.5);
+      // o segundo plano, sobreposto
+      boneco(e, TURMA.bruxinha(), [0.65, 0.2, 1.0], Math.PI - 0.45, { juntas: { beZ: -0.75, bdZ: 0.2 } });
+      boneco(e, TURMA.fantasminha(), [1.5, 0.15, 1.35], Math.PI - 0.55, { juntas: { bdZ: 0.75, beZ: -0.2 } });
+      boneco(e, TURMA.monstrinho(), [-0.3, 1.05, 1.9], Math.PI + 0.15, { pulo: true, juntas: { beZ: -2.6, bdZ: 2.6 } });
+      boneco(e, TURMA.moto(), [3.4, 0.05, 2.4], -Math.PI / 2 - 0.65);
+      bicho(e, 'unicornio', [5.6, -0.2, 3.6], -Math.PI / 2 - 0.4, 1.45);
+      // o herói, perto da lente
+      boneco(e, TURMA.dragao(), [-2.3, 0.18, -3.4], Math.PI - 0.35, { juntas: ACENA });
+      balao(e, [-1.25, 3.3, -3.0], [-1.85, 1.55, -3.55], COR.mel, 0.75);
+      pipa(e, [5.2, 6.2, 8], null, 1.3);
+      flores(e, [0, 0.3, 0], 34, 7, 3);
       // (as flores bem na frente da lente, desfocadas)
-      flores(e, [-3.2, 0.7, -6.6], 6, 1.2, 9, 1.6);
-      flores(e, [4.0, 0.6, -6.2], 5, 1.0, 13, 1.6);
-      mirar(e, [0.2, 1.15, -9.2], [0.3, 2.6, 4], 0.62);
-      posDeCartaz(e, { vinheta: true, ssao: true, foco: 8.2 });
-    },
-  },
-  'capa-2': {
-    transparente: false,
-    montar(e) {
-      // a outra composição: a corrida para a casinha. O boneco na moto na frente, a turma
-      // correndo atrás, o dragãozinho segurando o balão, a pipa da fantasminha no alto
-      ceuDeFundo(e, '#3c98e8', '#ffe4b8', [0.12, 0.6]);
-      e.sol.direction = new Vector3(0.75, -0.42, 0.5);
-      nevoa(e, '#f4e2c8', 30, 120);
-      nuvem(e, [-26, 20, 90], 3);
-      nuvem(e, [30, 24, 100], 2.6);
-      morro(e, [2, -11.5, 7], [22, 11.8, 12], VERDES, 6);
-      morro(e, [-26, -15, 36], [26, 16.5, 15], VERDES_LONGE, 7);
-      morro(e, [24, -16, 40], [28, 17.8, 16], VERDES_LONGE, 8);
-      casinha(e, [6.5, 0.1, 13], -0.5, 1.25);
-      arvore(e, [-9, -0.2, 11], 1.4);
-      arvore(e, [12, -0.6, 10], 1.2);
-      boneco(e, ap('exploradora', undefined, { montado: true }, { andar: 'motoquinha-dourada', chapeu: 'bone-helice' }), [-1.6, 0.25, -1.4], Math.PI - 0.45);
-      boneco(e, DRAGAO(), [1.4, 0.2, -0.2], Math.PI - 0.6, { corre: 0.12 });
-      boneco(e, ap('herbolaria', 'bruxinha-festa'), [3.2, 0.1, 1.2], Math.PI - 0.7, { pulo: true, juntas: { beZ: -2.5, bdZ: 2.5 } });
-      boneco(e, ap('tecela', 'fantasminha-festa', {}, { mao: 'pipa-lacinhos' }), [-3.4, 0.1, 1.6], Math.PI + 0.3, { juntas: { beX: -2.4 } });
-      bicho(e, 'unicornio', [-5.8, -0.1, 3.0], Math.PI / 2 + 0.3, 1.4);
-      balao(e, [2.0, 3.5, -0.4], [1.75, 1.5, -0.45], COR.lilas, 0.8);
-      pipa(e, [-5.4, 6.9, 9], [-3.6, 1.6, 1.4], 1.3);
-      flores(e, [0, 0.3, 0], 30, 7, 11);
-      flores(e, [3.6, 0.7, -6.2], 6, 1.1, 17, 1.6);
-      mirar(e, [-0.4, 1.1, -9.0], [0.4, 2.5, 4], 0.62);
-      posDeCartaz(e, { vinheta: true, ssao: true, foco: 7.6 });
+      flores(e, [-0.8, 0.45, -6.4], 7, 1.2, 9, 1.6);
+      flores(e, [3.4, 0.5, -6.0], 6, 1.0, 13, 1.6);
+      mirar(e, [-0.6, 1.05, -9.4], [0.3, 2.3, 4], 0.6);
+      // (sem a oclusão na capa: com o passe dela, o desfocado do primeiro plano não aparecia)
+      posDeCartaz(e, { vinheta: true, foco: 6.7 });
     },
   },
   abertura: {
     transparente: false,
     montar(e) {
-      // em pé: muito céu em cima para o logo (o balão e a pipa subindo nele), a casinha atrás e
-      // a turma no morro: o dragãozinho acenando, a bruxinha de mão dada com a fantasminha
-      ceuDeFundo(e, '#2a86e0', '#cfeaff', [0.82, 0.6]);
-      nevoa(e, '#cfe6f6', 25, 110);
-      nuvem(e, [-12, 26, 80], 2.2);
-      nuvem(e, [14, 40, 90], 2.0);
-      morro(e, [0, -9.2, 4], [11, 9.4, 9], VERDES, 9);
-      // (o gramado da frente, até a câmera, que ficou mais longe para a turma caber inteira)
+      // em pé, na mesma linha da capa: o dragãozinho grande embaixo, perto da lente; atrás, a turma
+      // sobreposta no morro; a casinha; o balão e a pipa subindo no céu, que fica livre em cima
+      ceuDeFundo(e, '#2a86e0', '#cfeaff', [0.82, 0.62]);
+      nevoa(e, '#cfe6f6', 22, 100);
+      nuvem(e, [-11, 24, 80], 2.2);
+      nuvem(e, [12, 36, 90], 2.0);
+      morro(e, [0, -9.2, 4], [12, 9.4, 9], VERDES, 9);
       morro(e, [0, -40, -10], [46, 39.8, 22], VERDES, 14);
       morro(e, [-14, -12.5, 28], [16, 13.2, 12], VERDES_LONGE, 10);
       morro(e, [15, -13.5, 32], [17, 14.2, 12], VERDES_LONGE, 12);
-      casinha(e, [3.4, 0.0, 9], -0.4, 1.1);
-      arvore(e, [-4.8, -0.4, 7], 1.3);
-      boneco(e, DRAGAO(), [-0.3, 0.2, -0.8], Math.PI - 0.2, { juntas: ACENA });
-      boneco(e, ap('herbolaria', 'bruxinha-festa'), [1.4, 0.1, 0.4], Math.PI - 0.5, { juntas: { beZ: -0.75, bdZ: 0.2 } });
-      boneco(e, ap('tecela', 'fantasminha-festa'), [2.25, 0.0, 0.8], Math.PI - 0.55, { juntas: { bdZ: 0.75, beZ: -0.2 } });
-      boneco(e, ap('ferreiro', 'monstrinho-peludo'), [-2.1, 0.7, 0.6], Math.PI + 0.4, { pulo: true, juntas: { beZ: -2.6, bdZ: 2.6 } });
-      balao(e, [0.6, 4.4, -0.6], [0.12, 1.55, -0.75], COR.mel, 0.85);
-      pipa(e, [-3.5, 11, 6], null, 1.2);
-      flores(e, [0, 0.25, 0], 22, 4, 5);
-      flores(e, [-1.5, -0.1, -12], 8, 2.2, 21, 1.8);
-      mirar(e, [0, 2.0, -18.5], [0.2, 5.0, 4], 0.78);
-      posDeCartaz(e, { vinheta: true, ssao: true, foco: 18.6 });
+      casinha(e, [3.2, 0.0, 8.5], -0.4, 1.05);
+      arvore(e, [-4.4, -0.4, 7], 1.25);
+      boneco(e, TURMA.bruxinha(), [0.35, 0.18, 1.2], Math.PI - 0.4, { juntas: { beZ: -0.75, bdZ: 0.2 } });
+      boneco(e, TURMA.fantasminha(), [1.2, 0.1, 1.55], Math.PI - 0.5, { juntas: { bdZ: 0.75, beZ: -0.2 } });
+      boneco(e, TURMA.monstrinho(), [-1.2, 0.95, 1.9], Math.PI + 0.3, { pulo: true, juntas: { beZ: -2.6, bdZ: 2.6 } });
+      boneco(e, TURMA.dragao(), [-0.55, 0.1, -3.0], Math.PI - 0.15, { juntas: ACENA_E });
+      balao(e, [0.7, 4.6, -1.0], [-0.05, 1.5, -3.15], COR.mel, 0.8);
+      pipa(e, [-1.6, 8.4, 6], null, 1.2);
+      flores(e, [0, 0.25, 0.5], 24, 4.5, 5);
+      flores(e, [0.8, 0.3, -6.6], 6, 1.0, 21, 1.5);
+      // (a câmera um tico para a esquerda: a asa do dragãozinho cabe inteira na beira)
+      mirar(e, [-0.75, 1.15, -8.9], [-0.15, 4.0, 4], 0.78);
+      posDeCartaz(e, { vinheta: true, foco: 5.9 });
     },
   },
 };
 
 export async function prepararEsbocoMarca(app: HTMLElement): Promise<void> {
-  const peca = new URLSearchParams(location.search).get('peca') ?? 'simbolo-dragao';
+  const peca = new URLSearchParams(location.search).get('peca') ?? 'icone-3';
   window.__marca = { pronta: false, peca };
   const def = PECAS[peca];
   if (!def) {

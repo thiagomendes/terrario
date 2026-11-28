@@ -5,10 +5,10 @@ import { mkdirSync, readFileSync } from 'node:fs';
  * Esboço da spec 028: as imagens da marca, renderizadas no nosso motor (`?esboco=marca`), em PNG
  * em `capturas-028/marca/`. Só na placa, com a lista das peças:
  *
- *   E2E_ENV="-e FOTOS_MARCA=capa,capa-2,abertura,icone" scripts/e2e-gpu.sh e2e/marca-028.spec.ts --workers 1 --trace off
+ *   E2E_ENV="-e FOTOS_MARCA=icone-2,icone-3,retrato-turma,capa,abertura" scripts/e2e-gpu.sh e2e/marca-028.spec.ts --workers 1 --trace off
  *
- * O ícone sai também reduzido (48 e 96 px, como na loja e na tela do aparelho) para conferir se
- * lê pequenininho; os símbolos, os três juntos em 48 px.
+ * Os ícones e o retrato saem também reduzidos (48 e 96 px, como na loja e na tela do aparelho),
+ * para conferir se leem pequenininho.
  */
 declare const process: { env: Record<string, string | undefined> };
 const QUAIS = (process.env.FOTOS_MARCA ?? '').split(',').filter(Boolean);
@@ -16,16 +16,13 @@ test.skip(!QUAIS.length, 'imagens da marca só com FOTOS_MARCA');
 
 const PASTA = 'capturas-028/marca';
 const TAMANHO: Record<string, [number, number]> = {
-  'simbolo-dragao': [1024, 1024],
-  'simbolo-caixa': [1024, 1024],
-  'simbolo-moto': [1024, 1024],
-  icone: [1024, 1024],
-  'icone-chapado': [1024, 1024],
+  'icone-2': [1024, 1024],
+  'icone-3': [1024, 1024],
+  'retrato-turma': [1024, 1024],
   capa: [2048, 1000],
-  'capa-2': [2048, 1000],
   abertura: [1290, 2796],
 };
-const TRANSPARENTE = new Set(['simbolo-dragao', 'simbolo-caixa', 'simbolo-moto']);
+const TRANSPARENTE = new Set(['retrato-turma']);
 
 for (const peca of QUAIS)
   test(`marca: ${peca}`, async ({ browser }) => {
