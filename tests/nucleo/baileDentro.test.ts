@@ -10,6 +10,7 @@ import { sanear } from '../../src/nucleo/saneamento';
 import type { Comando, EventoNucleo } from '../../src/nucleo/protocolo';
 import { VERSAO_REDE } from '../../src/rede/protocolo';
 import { idDoBloco } from '../../src/jogo/itens';
+import { metaDoMovel } from '../../src/jogo/moveis';
 import { DESCIDA_TORRE, ESPACO_TORRE, SUBIDA_TORRE, celulasDoTubo, lugarNaTorreDe } from '../../src/jogo/torreBaile';
 import { VERSAO_DENTRO_BAILE } from '../../src/nucleo/baileDentro';
 
@@ -332,6 +333,29 @@ describe('spec 027 (parte 2): a conversão dos mundos da parte 1', () => {
     expect(m.estado.edicoes.obter(...a)).toBe(Bloco.PEDREGULHO);
     m.conectar('bia', { perfil: { apelido: 'bia', aparencia: {} } });
     expect(m.estado.jogadores.get('bia')!.inventario.contar(idDoBloco(Bloco.PEDREGULHO))).toBe(2);
+  });
+
+  it('o sofá da criança cruzando a beira do caminho sai inteiro e volta uma vez para o dono', () => {
+    const p = plano();
+    const tubo = new Set(celulasDoTubo(p).map((c) => c.join()));
+    // uma célula do tubo, no chão do gramado, com a da esquerda (-x) fora dele: a âncora fora e a
+    // segunda parte (à direita, +x, olhando para +z) dentro do caminho
+    const [x, y, z] = celulasDoTubo(p).find(([cx, cy, cz]) => cy === p.h + 1 && !tubo.has([cx - 1, cy, cz].join()) && cx - 1 > p.dentro.salas.castelo.x1 + 1)!;
+    const dados = {
+      versao: 1,
+      hora: 0.3,
+      edicoes: edicoesCom([
+        [x - 1, y, z, empacotar(Bloco.SOFA, metaDoMovel(0, 0), 1)],
+        [x, y, z, empacotar(Bloco.SOFA, metaDoMovel(0, 1), 1)],
+      ]),
+      extras: { donos: [['bia', 'bia']], camas: 2 },
+    };
+    const n = abrir({ confiar: false, quem: ['ana'], dados });
+    expect(n.estado.edicoes.obter(x - 1, y, z)).toBeUndefined();
+    expect(n.estado.edicoes.obter(x, y, z)).toBeUndefined();
+    expect((n.salvar().extras['baile'] as { dv: unknown }).dv).toEqual({ bia: [[idDoBloco(Bloco.SOFA), 1]] });
+    n.conectar('bia', { perfil: { apelido: 'bia', aparencia: {} } });
+    expect(n.estado.jogadores.get('bia')!.inventario.contar(idDoBloco(Bloco.SOFA))).toBe(1);
   });
 
   it('um salvamento mexido não cria item (só blocos, e com limite)', () => {

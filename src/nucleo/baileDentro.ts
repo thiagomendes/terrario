@@ -10,13 +10,15 @@
  * - **O quê:** toda edição nessas células sai (a geração da parte 2 volta: o sofá, o forro, o ar
  *   do caminho). O bloco que a criança tinha posto volta para a mochila do dono dele; quem não
  *   está na sala recebe quando entrar (a espera vai salva com o mundo).
- * - **O que não volta:** o ar (quebrar não põe nada na mochila), a peça de móvel que não é a
- *   âncora (o móvel inteiro volta uma vez só) e o que não vira item (a metade de cima da porta).
+ * - **O móvel** (a 039) com qualquer parte no caminho sai inteiro, também a parte de fora, e volta
+ *   uma vez só, para o dono.
+ * - **O que não volta:** o ar (quebrar não põe nada na mochila), a peça solta de móvel (a 039 já
+ *   a tira sem item) e o que não vira item (a metade de cima da porta).
  */
 import { obterBloco } from '../world/blocks';
-import { blocoDe, indiceDonoDe, metaDe, type Edicoes } from '../world/edicoes';
+import { blocoDe, indiceDonoDe, type Edicoes } from '../world/edicoes';
 import type { PlanoBaile } from '../world/noiteFantasias';
-import { ehAncora, ehMovel } from '../jogo/moveis';
+import { ehMovel, movelEm, type LeitorMoveis } from '../jogo/moveis';
 import { idDoBloco } from '../jogo/itens';
 import { celulasDoTubo } from '../jogo/torreBaile';
 
@@ -55,23 +57,45 @@ export function celulasDaParte2(p: PlanoBaile): [number, number, number][] {
   return out;
 }
 
-/** Tira as edições do caminho da parte 2 e diz o que volta para quem. */
+/**
+ * Tira as edições do caminho da parte 2 e diz o que volta para quem. O móvel com **qualquer
+ * parte** no caminho sai inteiro (todas as partes, também as de fora), pela conta das partes da
+ * 039 (`movelEm`), e volta uma vez só, para o dono dele. A peça solta (sem o móvel inteiro) só sai:
+ * ela não vira item (a regra da 039).
+ */
 export function converterDentroDoBaile(p: PlanoBaile, m: MundoDaConversaoBaile): TiradoDaConversao[] {
   const juntos = new Map<string, TiradoDaConversao>();
-  for (const [x, y, z] of celulasDaParte2(p)) {
-    const v = m.edicoes.obterValor(x, y, z);
-    if (v === undefined) continue;
-    const b = blocoDe(v);
-    m.remover(x, y, z);
-    const def = obterBloco(b);
-    if (!def || def.semItem) continue;
-    if (ehMovel(b) && !ehAncora(b, metaDe(v))) continue;
-    const dono = m.dono(indiceDonoDe(v));
+  const ed = m.edicoes;
+  // (os móveis que a criança pôs são edições: a geração da festa não põe móvel fora do sofá da
+  // Vovó, que nunca é edição)
+  const leitor: LeitorMoveis = {
+    bloco: (x, y, z) => ed.obter(x, y, z) ?? 0,
+    meta: (x, y, z) => (ed.obterValor(x, y, z) === undefined ? 0 : ed.obterMeta(x, y, z)),
+    dono: (x, y, z) => ed.indiceDono(x, y, z),
+  };
+  const devolver = (dono: string, b: number) => {
     const item = idDoBloco(b);
     const k = `${dono}\n${item}`;
     const t = juntos.get(k);
     if (t) t.qtd++;
     else juntos.set(k, { dono, item, qtd: 1 });
+  };
+  for (const [x, y, z] of celulasDaParte2(p)) {
+    const v = ed.obterValor(x, y, z);
+    if (v === undefined) continue;
+    const b = blocoDe(v);
+    if (ehMovel(b)) {
+      const mv = movelEm(leitor, x, y, z);
+      const dono = m.dono(indiceDonoDe(v));
+      // o móvel inteiro sai (e volta uma vez); a peça solta só sai
+      for (const c of mv?.celulas ?? [{ x, y, z }]) m.remover(c.x, c.y, c.z);
+      if (mv && !obterBloco(b)?.semItem) devolver(dono, b);
+      continue;
+    }
+    m.remover(x, y, z);
+    const def = obterBloco(b);
+    if (!def || def.semItem) continue;
+    devolver(m.dono(indiceDonoDe(v)), b);
   }
   return [...juntos.values()];
 }
