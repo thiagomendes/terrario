@@ -120,6 +120,28 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 - **T26 a T28, o plano, o núcleo e a rede (28 nov; `engenheiro-nucleo-rede`).** O desenho e a tela são do `artista-voxel`, no mesmo ramo.
   - **Fase A (c2aa2eeb): o lado de dentro no plano.** As três salas são de ar (PASSAGEM: ninguém constrói dentro das casas da festa; aprovado pelo orquestrador, porque na parte 1 elas estavam fechadas). O sofá é o `Bloco.SOFA` da 039, gerado e protegido. As portas da Vovó, da Loja e do Castelinho perderam a colisão. Os pontos de dentro ficam no campo novo `p.dentro`. A n5 entrega perto da Vovó na sala. O hash da parte 1 ficou igual: a leitura deixa o `dentro` de fora e confere que ele cai nos lotes.
   - **Desvio da spec, aprovado pelo orquestrador (28 nov): o escorregador desce só pelo leste.** Ao norte da torre sobra 1 bloco até a beira do lote; a leste do corpo do castelinho, uma faixa de 5. Ele sai por uma janela aberta na face sul do alto da torre e desce em espiral (raio de 1,8 e 1,25 volta) sobre essa faixa. O lote não cresceu. O teste puro (`tests/world/baileDentro.test.ts`) confere, em 3 sementes, que o corpo e a calha não tocam bloco do plano e ficam no lote.
+  - **Fase B (9a5817e6, 66778f35): o núcleo e a rede.**
+    - **O cabide:** a fantasia inteira pela arara, conferida no núcleo; tocar de novo volta a de antes, que vai salva com o mundo.
+    - **A torre num toque:** a vez de cada um, a queda que não machuca e quem sai no meio volta ao pé da escada.
+    - **O órgão:** a nota vai para todos na sala.
+    - **A conversão de uma vez dos mundos da parte 1:** o bloco volta ao dono, mesmo fora da sala, e o móvel que encosta no caminho sai inteiro.
+    - **`VERSAO_REDE` 21.**
+  - **Junto, na mesma 21 (e05e7bda):** o conserto do balão da Dona Flor (Vila), que se solta pela roda e a Dona Flor dá outro.
+  - **A fantasia do cabide gravada no aparelho (364e7667):** recarregar não tira a roupa. A aparência guardada agora vai ao núcleo na entrada; no servidor local, ninguém mandava, e a varinha e o cabide não sabiam da fantasia depois de recarregar.
+- **T29 (96eff05e, 3a5bf756): as n6 a n8 no núcleo e na alma, 15 moedinhas (o mundo fica com 37).**
+  - **n6 (de lugares):** as três frutas, em qualquer ordem, e o caldeirão, que aceita sem item e dá o copo de poção.
+  - **n7 (de ação, volta no bis):**
+    - os passos são o cabide (vestir pela aba não conta), o espelho e a ponta do palco;
+    - quem já chega fantasiada faz o vestir e o espelho de uma vez;
+    - o palco conta para todos os fantasiados no palco no último passo;
+    - sozinha, a Lulu, o Dudu e o Bento desfilam como cópias só na tela dela.
+  - **n8 (de lugares):** o instrumento é uma cópia de cada uma e vai para a mão, como a f10; com os três no palco, o show, com os moradores à vista dançando no lugar deles.
+  - **Uma festa por vez no palco:** quem termina durante a outra entra nela.
+  - **Para a tela:** o guia das três, o passo da n7 na vista (`dp`) e a festa de agora (`fs`).
+  - **Os testes:**
+    - `tests/nucleo/baileFesta.test.ts`, no aparelho e na nuvem, com dois e três jogadores;
+    - `alma.test.ts` e `guiaBaile.test.ts`;
+    - `e2e/festa-027b.spec.ts`, de ponta a ponta pela cola.
 
 ### Parte 1, passo a passo
 - **T00 (21 nov): feita.** Medidas na placa de vídeo (`MEDIR_027=1`, `e2e/partida-027.spec.ts`), em `capturas-027/partida/`:
