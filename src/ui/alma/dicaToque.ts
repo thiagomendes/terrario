@@ -40,6 +40,11 @@ export interface Dica {
    * do dedo: o do caldeirão sobe acima da beira dele, para não tapar o caldeirão.
    */
   balaoEm?: number;
+  /**
+   * Spec 027, parte 2 (t34): o balão ao lado da coisa (do lado com mais tela), na altura dela, e
+   * não em cima: em cima do caldeirão, ele tapava o caldeirão.
+   */
+  balaoAoLado?: boolean;
 }
 
 export interface DicaToque {
@@ -119,9 +124,15 @@ export function criarDicaToque(): DicaToque {
       // a TV no canto da sala cortava o "Toque para pôr a fita" na beira)
       const meia = (balao.offsetWidth || 220) / 2 + 8;
       const larg = typeof innerWidth === 'number' ? innerWidth : 1e4;
-      const bx = Math.max(meia, Math.min(larg - meia, d.t.x));
+      // (t34: ao lado, do lado de fora, na beira da tela, se o balão couber inteiro ali, e na altura
+      // da coisa; senão, acima da beira dela: do lado de dentro, ele tapava a criança)
+      const fora = d.t.x < larg / 2 ? -1 : 1;
+      const cabeFora = fora < 0 ? d.t.x - 34 - 2 * meia >= 0 : d.t.x + 34 + 2 * meia <= larg;
+      const aoLado = !!d.balaoAoLado && cabeFora;
+      const bx = Math.max(meia, Math.min(larg - meia, d.t.x + (aoLado ? fora * (meia + 34) : 0)));
+      const by = aoLado ? d.t.y + 24 : Math.min(d.t.y - 34, d.balaoEm ?? Infinity);
       balao.style.setProperty('--x', `${bx.toFixed(1)}px`);
-      balao.style.setProperty('--y', `${Math.min(d.t.y - 34, d.balaoEm ?? Infinity).toFixed(1)}px`);
+      balao.style.setProperty('--y', `${by.toFixed(1)}px`);
       balao.classList.add('mostra');
       atual = d;
     },

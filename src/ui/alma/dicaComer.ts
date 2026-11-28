@@ -91,6 +91,8 @@ export function ligarDicaComer(e: EstadoDepuracao, scene: Scene): void {
               chave: 'caldeirao',
               t: { x: caldeirao.x, y: caldeirao.y },
               balaoEm: caldeirao.balaoEm,
+              // (t34: o balão ao lado do caldeirão, e a mãozinha nele)
+              balaoAoLado: true,
               figura: arte('caldeiraoVovo'),
               texto: 'Ponha no caldeirão',
             }
