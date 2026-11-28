@@ -261,6 +261,11 @@ export function sanear(c: unknown): Comando | null {
       // (e a nota 0 a 7 do órgão do castelinho)
       if (o.a === 'orgao' && inteiro(o.i, 0, 7))
         return { t: 'baile', a: 'orgao', i: o.i } as unknown as Comando;
+      // (T29: as n6 a n8: a hortelã, a maçã, o caldeirão, o espelho e o instrumento 0 a 2)
+      if (o.a === 'hortela' || o.a === 'maca' || o.a === 'caldeirao' || o.a === 'espelho')
+        return { t: 'baile', a: o.a } as unknown as Comando;
+      if (o.a === 'instrumento' && inteiro(o.i, 0, 2))
+        return { t: 'baile', a: 'instrumento', i: o.i } as unknown as Comando;
       return null;
     case 'pularPerto':
       // spec 021: só o id de um amigo (texto curto)

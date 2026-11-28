@@ -25,8 +25,8 @@ import type { Profissao } from '../world/povoado';
 import type { Criatura, TipoSer } from '../jogo/criaturas';
 import {
   ABRACO,
-  CHAVE_CABIDE,
   DURACAO_ABRACO,
+  M_DESFILE,
   N_BAILE,
   POVOADO_BAILE,
   VARINHA,
@@ -71,6 +71,7 @@ import {
   type EventoMissoesBaile,
   type JogadorMissoesBaile,
 } from './baileMissoes';
+import { criarFestaDoBaile, type ComandoFesta, type EventoFesta, type JogadorFesta } from './baileFesta';
 
 export { POVOADO_BAILE };
 
@@ -151,7 +152,9 @@ export type EventoBaile =
    * Parte 2 (T28): `quem` tocou a nota `i` (grau da escala maior, 0 a 7) no órgão do castelinho:
    * todos na sala ouvem, e os canos balançam.
    */
-  | { e: 'baileOrgao'; quem: string; i: number };
+  | { e: 'baileOrgao'; quem: string; i: number }
+  /** T29: as n6 a n8 (as frutas, o caldeirão, os instrumentos e a festa do palco). */
+  | EventoFesta;
 
 /**
  * O comando `baile`: comprar o lanche `i` de `balcoesDoBaile` (T14); a varinha no ponto x, y, z
@@ -165,6 +168,8 @@ export type ComandoBaile =
   | { a: 'torre' }
   /** Parte 2 (T28): a nota `i` (0 a 7) no órgão do castelinho. */
   | { a: 'orgao'; i: number }
+  /** T29: as n6 a n8 (a hortelã, a maçã, o caldeirão, o espelho e o instrumento `i`). */
+  | ComandoFesta
   | ComandoMissoesBaile;
 
 /** O abraço de agora (um por vez). */
@@ -328,7 +333,8 @@ export function criarBaile(ctx: CtxBaile) {
     if (!antesDoCabide.has(j.id) || !daArara(atual)) antesDoCabide.set(j.id, atual);
     if (antesDoCabide.size > 256) antesDoCabide.delete(antesDoCabide.keys().next().value as string);
     ctx.espalhar({ e: 'baileCabide', quem: j.id, i, f: { id: a.fantasia, cor: 0 } });
-    ctx.evento?.(j.id, CHAVE_CABIDE);
+    // (o passo "vestir" da n7 vem só daqui: vestir pela aparência não conta)
+    festa.vestiu(j.id);
   }
 
   // ------------------------------------------------------------------ a torre num toque (T28)
@@ -402,6 +408,25 @@ export function criarBaile(ctx: CtxBaile) {
     sujar: ctx.sujar,
   });
 
+  // ------------------------------------------------------------------ as missões n6 a n8 (T29)
+  const comConta = (j: JogadorMissoesBaile): JogadorFesta => ({
+    ...j,
+    progresso: (m: string) => j.progresso?.(m) ?? 0,
+  });
+  const festa = criarFestaDoBaile({
+    plano: ctx.plano,
+    agora: ctx.agora,
+    jogadores: () => (ctx.jogadoresMissoes?.() ?? []).map(comConta),
+    jogador: (id) => {
+      const j = ctx.jogadorMissoes?.(id);
+      return j ? comConta(j) : undefined;
+    },
+    aparencia: (id) => ctx.aparencia?.(id),
+    evento: (id, chave) => ctx.evento?.(id, chave),
+    espalhar: ctx.espalhar,
+    sujar: ctx.sujar,
+  });
+
   const toques = new Map<string, number[]>();
   function podeTocar(id: string): boolean {
     const t = ctx.agora();
@@ -423,6 +448,7 @@ export function criarBaile(ctx: CtxBaile) {
       cuidarDoAbraco();
       compras.passo();
       missoes.passo(n);
+      festa.passo(n);
       cuidarDaTorre();
     },
     /**
@@ -441,14 +467,30 @@ export function criarBaile(ctx: CtxBaile) {
         if (Number.isInteger(c.i) && c.i >= 0 && c.i < NOTAS_ORGAO && pertoNoChao(ctx.plano.dentro.orgao, j.x, j.y, j.z, ALCANCE_ORGAO))
           ctx.espalhar({ e: 'baileOrgao', quem: j.id, i: c.i });
       }
-      else missoes.comando(id, c);
+      // (T29: as frutas, o caldeirão, o espelho e os instrumentos das n6 a n8)
+      else if (c.a === 'hortela' || c.a === 'maca' || c.a === 'caldeirao' || c.a === 'espelho') festa.comando(id, { a: c.a });
+      else if (c.a === 'instrumento') festa.comando(id, { a: 'instrumento', i: c.i });
+      else {
+        missoes.comando(id, c as ComandoMissoesBaile);
+        // (a uva da parreirinha vai para a mão como sempre; com a n6, acende a bolinha dela)
+        if (c.a === 'uva') festa.uva(id);
+      }
     },
     /** T18: a missão foi escolhida (ou escolhida de novo): o que é dela volta ao lugar. */
     preparar: (id: string, missao: string | null) => missoes.preparar(id, missao),
     /** T18: o que a tela desta criança sabe da festa (o quadro); T28: quem está na torre. */
     vistaDe: (id: string): BaileVista => {
       const v = missoes.vistaDe(id);
-      return naTorre.size ? { ...v, tr: Object.fromEntries(naTorre) } : v;
+      const fs = festa.vista();
+      // (T29: o passo da n7 desta criança, para o guia e o cartão)
+      const jm = ctx.jogadorMissoes?.(id);
+      const dp = jm?.aberta(M_DESFILE) ? (jm.progresso?.(M_DESFILE) ?? 0) : undefined;
+      return {
+        ...v,
+        ...(naTorre.size ? { tr: Object.fromEntries(naTorre) } : {}),
+        ...(fs ? { fs } : {}),
+        ...(dp !== undefined ? { dp } : {}),
+      };
     },
     /**
      * T18: o que vai salvo com o mundo (`extras.baile`): as missões; T26: a marca da conversão

@@ -1008,6 +1008,8 @@ export function criarNucleo(op: OpcoesNucleo) {
   /** T18: a criança como as missões da festa a veem (a da Vila, e trocar no mesmo espaço). */
   const jogadorDoBaile = (o: Jogador) => ({
     ...jogadorDaVila(o),
+    // (parte 2, T29: o passo da n7, que é de ação, vem da conta da alma)
+    progresso: (m: string) => (mundoAlma ? (almaDe(o.id).progresso[m] ?? 0) : 0),
     /**
      * T18/T19: um docinho entra na sacola de doces (a cheia ganha um; a vazia vira a cheia no
      * mesmo espaço; sem sacola, uma nova na mão). O aviso da tela é o docinho que entrou ("+1
@@ -3768,6 +3770,7 @@ export function criarNucleo(op: OpcoesNucleo) {
         // (parte 2: o cabide da arara da Loja e o pé da escada da torre)
         else if (c.a === 'cabide') baile?.comando(j.id, { a: 'cabide', i: c.i });
         else if (c.a === 'orgao') baile?.comando(j.id, { a: 'orgao', i: c.i });
+        else if (c.a === 'instrumento') baile?.comando(j.id, { a: 'instrumento', i: c.i });
         else baile?.comando(j.id, { a: c.a });
         break;
       case 'salvar':

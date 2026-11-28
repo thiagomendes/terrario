@@ -270,6 +270,13 @@ type ComandoSemSeq =
   /** Spec 027, parte 2 (T28): a nota `i` (0 a 7, grau da escala maior) no órgão do castelinho. */
   | { t: 'baile'; a: 'orgao'; i: number }
   /**
+   * Spec 027, parte 2 (T29): as missões n6 a n8. A hortelã e a maçã (a uva é o toque de sempre),
+   * o caldeirão da sala da Vovó, o espelho mágico da Loja e o instrumento `i` (0 o pandeiro, 1 o
+   * chocalho, 2 o xilofone). O núcleo confere a missão aberta, o passo, o alcance e o limite.
+   */
+  | { t: 'baile'; a: 'hortela' | 'maca' | 'caldeirao' | 'espelho' }
+  | { t: 'baile'; a: 'instrumento'; i: number }
+  /**
    * Spec 026 (parte 3): na Casa anos 80, trocar o canal da TV, pôr a fita da locadora no
    * videocassete, ligar e desligar o disco e pegar um brinquedo do baú; na pista de skate, pedir
    * o trilho da rampa para o lado `l` (1 a curva do leste, -1 a do oeste). O núcleo confere o

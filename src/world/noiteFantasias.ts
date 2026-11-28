@@ -182,6 +182,12 @@ export interface DentroBaile {
   /** Os quadros do castelinho (o meio do quadro) e o morador de cada um. */
   quadros: (PontoComFrente & { quem: PostoBaile })[];
   /**
+   * T29 (n8): os três instrumentos da banda, um em cada lugar de dentro (o pandeiro na Casa da
+   * Vovó, o chocalho de abóbora no balcão da Loja, o xilofone no Castelinho). São cópias na tela
+   * de cada criança: só aparecem para quem ainda não pegou aquele (o y é onde ele fica).
+   */
+  instrumentos: (PontoComFrente & { qual: 'pandeiro' | 'chocalho' | 'xilofone' })[];
+  /**
    * A torre num toque (decisão do dono, 28 nov): o pé da escada (o toque que leva lá em cima), o
    * meio do poço e a altura dos pés no piso dele e no alto, a janela do alto (a saída para o
    * escorregador) e o escorregador em espiral (o eixo, o raio, as voltas e onde se desce, no chão).
@@ -1543,6 +1549,13 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     espelho: comFrente(103.7, 57.5, DIR.o),
     orgao: comFrente(14.5, 103.3, DIR.n),
     quadros: QUADROS.map(([u, v, d, quem]) => ({ ...comFrente(u, v, d, 2.1), quem })),
+    instrumentos: [
+      // (o pandeiro no banquinho perto da porta da sala; o chocalho no balcão; o xilofone no chão,
+      // do lado do órgão)
+      { ...comFrente(50.5, 4.9, DIR.s, 0.45), qual: 'pandeiro' },
+      { ...comFrente(92.6, 53.4, DIR.s, 1.0), qual: 'chocalho' },
+      { ...comFrente(11.6, 102.6, DIR.n, 0), qual: 'xilofone' },
+    ],
     torre: {
       pe: p3(18.6, 0, 93.0),
       centro: [X(21.5), Z(92.5)],

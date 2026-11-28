@@ -602,8 +602,13 @@ export interface EstadoDepuracao {
     torre(): void;
     /** O órgão do castelinho: cada toque é a nota seguinte da musiquinha (`MELODIA_ORGAO`). */
     orgao(): void;
+    /** T29: os toques das n6 a n8 (a hortelã, a maçã, o caldeirão, o espelho) e o instrumento `i`. */
+    tocar(a: 'hortela' | 'maca' | 'caldeirao' | 'espelho'): void;
+    instrumento(i: number): void;
     passeio(): import('../jogo/torreBaile').LugarTorre | null;
   };
+  /** Spec 027, parte 2 (T29, testes): os eventos das n6 a n8 que chegaram. */
+  eventosFesta?: (import('../nucleo/baileFesta').EventoFesta & { recebido: number })[];
   /** Spec 027, parte 2 (T28, testes): as notas do órgão que chegaram (de todos na sala). */
   eventosOrgao?: { quem: string; i: number; t: number }[];
   /** Spec 027, parte 2 (T27, testes): o que o cabide respondeu a esta criança. */
@@ -2826,6 +2831,16 @@ export function criarCena(
       const i = MELODIA_ORGAO[notaDoOrgao++ % MELODIA_ORGAO.length];
       enviarTelemetria(true);
       enviar({ t: 'baile', a: 'orgao', i } as Comando);
+    },
+    tocar: (a) => {
+      if (!planoBaile) return;
+      enviarTelemetria(true);
+      enviar({ t: 'baile', a } as Comando);
+    },
+    instrumento: (i) => {
+      if (!planoBaile) return;
+      enviarTelemetria(true);
+      enviar({ t: 'baile', a: 'instrumento', i } as Comando);
     },
     passeio: () => naTorreAgora(),
   };
@@ -8792,6 +8807,14 @@ export function criarCena(
         break;
       // (T28) uma nota no órgão do castelinho, de quem tocou: todos na sala ouvem (o som e os
       // canos balançando são do desenho e do som da festa, que leem esta lista)
+      // (T29) as n6 a n8: a fruta, as bolhas do caldeirão, o instrumento pego e a festa do palco
+      // (o desenho da festa liga aqui; os testes leem a lista)
+      case 'baileFruta':
+      case 'baileCaldeirao':
+      case 'baileInstrumento':
+      case 'baileFesta':
+        estado.eventosFesta = [...(estado.eventosFesta ?? []).slice(-30), { ...e, recebido: performance.now() / 1000 }];
+        break;
       case 'baileOrgao':
         estado.eventosOrgao = [...(estado.eventosOrgao ?? []).slice(-30), { quem: e.quem, i: e.i, t: performance.now() / 1000 }];
         // (os canos dão um pulinho, na tela de todos)

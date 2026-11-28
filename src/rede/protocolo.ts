@@ -105,7 +105,10 @@ import type { ObraSalva } from '../nucleo/saneamento';
  * dentro (as salas de ar, o `Bloco.SOFA` da Vovó, o vão e a janela da torre, as portas da Vovó,
  * da Loja e do Castelinho sem colisão); o comando `baile` ganhou o `cabide` (a arara 0 a 5), a
  * `torre` (o pé da escada) e o `orgao` (a nota 0 a 7); os eventos ganharam o `baileCabide` e o
- * `baileOrgao`; a vista da festa ganhou o `tr`
+ * `baileOrgao`; na T29 (as missões n6 a n8), o `baile` ganhou a `hortela`, a `maca`, o
+ * `caldeirao`, o `espelho` e o `instrumento` (0 a 2), os eventos o `baileFruta`, o
+ * `baileCaldeirao`, o `baileInstrumento` e o `baileFesta`, e a vista o `fs` (a festa do palco) e o
+ * `dp` (o passo da n7); a vista da festa ganhou o `tr`
  * (quem está no passeio da torre); a n5 entrega na sala; e os mundos da parte 1 passam pela
  * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
  * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20

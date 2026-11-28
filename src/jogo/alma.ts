@@ -654,6 +654,70 @@ export const MISSOES: readonly Missao[] = [
     habilidade: 'bichos',
     minutos: [2, 3],
   },
+  // ------------------------------------------------------------ Noite das Fantasias (parte 2)
+  // spec 027 (T29): n6 a n8, 5 + 5 + 5 = 15 moedinhas (o mundo fica com 37; a parte 3 traz 8).
+  // De lugares: n6 e n8; de ação (volta no bis): n7. A regra de cada criança está no núcleo
+  // (`nucleo/baileFesta.ts`)
+  {
+    // a uva, a hortelã e a maçã (em qualquer ordem) e, com as três, o caldeirão da sala da Vovó
+    id: 'n6',
+    mundo: 'noite-das-fantasias',
+    nome: 'A poção da Vovó',
+    desenho: {
+      tipo: 'arte',
+      principal: 'caldeiraoVovo',
+      selo: 'frutasPocao',
+      resultado: 'item:pocao_uva',
+      bolinha: 'frutasPocao',
+      bolinhas: ['item:frutinhas', 'hortela', 'item:maca', 'item:pocao_uva'],
+      placa: 'caldeiraoVovo',
+    },
+    conta: { tipo: 'lugares', usos: ['pocao:uva', 'pocao:hortela', 'pocao:maca', 'pocao:caldeirao'] },
+    moedas: 5,
+    // (as frutas da horta e do quintal: o fazendeiro, que a festa já alimenta)
+    habilidade: 'fazendeiro',
+    minutos: [2, 3],
+  },
+  {
+    // vestir no cabide da loja (ou já chegar fantasiada), o espelho mágico e a ponta do palco:
+    // com amigos, todos os fantasiados no palco no último passo desfilam juntos
+    id: 'n7',
+    mundo: 'noite-das-fantasias',
+    nome: 'O desfile',
+    desenho: {
+      tipo: 'arte',
+      principal: 'espelhoMagico',
+      selo: 'cabideFantasia',
+      resultado: 'desfile',
+      bolinha: 'desfile',
+      bolinhas: ['cabideFantasia', 'espelhoMagico', 'desfile'],
+      placa: 'desfile',
+    },
+    conta: { tipo: 'evento', chave: 'desfile:passo', meta: 3 },
+    moedas: 5,
+    habilidade: 'explorador',
+    minutos: [2, 3],
+  },
+  {
+    // o pandeiro da Vovó, o chocalho da Loja e o xilofone do Castelinho; com os três, o show no
+    // palco (o Bento no bumbo e os moradores dançando)
+    id: 'n8',
+    mundo: 'noite-das-fantasias',
+    nome: 'A banda da festa',
+    desenho: {
+      tipo: 'arte',
+      principal: 'item:pandeiro',
+      selo: 'bumbo',
+      resultado: 'bandaShow',
+      bolinha: 'bumbo',
+      bolinhas: ['item:pandeiro', 'item:chocalho_abobora', 'item:xilofone', 'bandaShow'],
+      placa: 'bandaShow',
+    },
+    conta: { tipo: 'lugares', usos: ['banda:pandeiro', 'banda:chocalho', 'banda:xilofone', 'banda:show'] },
+    moedas: 5,
+    habilidade: 'explorador',
+    minutos: [2, 3],
+  },
 ];
 
 const POR_ID: ReadonlyMap<string, Missao> = new Map(MISSOES.map((m) => [m.id, m]));

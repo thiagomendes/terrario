@@ -132,6 +132,10 @@ export const TEXTOS_FANTASIAS: TextosTema = {
     lampiao_sorriso: 'Lampião sorridente',
     lampiao_lingua: 'Lampião de língua de fora',
     lampiao_piscadinha: 'Lampião piscando',
+    // (parte 2, T29: os instrumentos da banda da n8)
+    pandeiro: 'Pandeiro',
+    chocalho_abobora: 'Chocalho de abóbora',
+    xilofone: 'Xilofone',
     carne_assada: 'Espetinho',
     peixe_cru: 'Peixe fresco',
     peixe_assado: 'Peixe assado',

@@ -9,6 +9,7 @@ import {
   SACOLA_VAZIA,
   SACOLA_DOCES,
   LAMPIOES_CARINHA,
+  INSTRUMENTOS_BANDA,
   CACHORRO_QUENTE,
   COLHER_PEDREIRO,
   CUBO_CORES,
@@ -944,6 +945,75 @@ function registrarCoisasDasMissoesDaFesta(): void {
   rostos.forEach(([nome, olhos, boca], i) => {
     registrarItem({ id: LAMPIOES_CARINHA[i], nome, tipo: 'material', pilha: 1 });
     registrarDesenho(LAMPIOES_CARINHA[i], { paleta, linhas: lampiao(olhos, boca) });
+  });
+  // parte 2 (T29): os instrumentos da banda da n8 (a paleta do mundo: roxo, laranja, musgo e
+  // dourado; nunca na ordem do arco-íris)
+  const [PANDEIRO, CHOCALHO, XILOFONE] = INSTRUMENTOS_BANDA;
+  registrarItem({ id: PANDEIRO, nome: 'Pandeiro', tipo: 'material', pilha: 1 });
+  registrarDesenho(PANDEIRO, {
+    paleta: { k: '#4a2a14', m: '#c8863a', p: '#f4ead8', d: '#ffd45a', r: '#8a4fc8' },
+    linhas: [
+      '................',
+      '.....kkkkkk.....',
+      '...kkmmmmmmkk...',
+      '..kmdppppppdmk..',
+      '..kmppppppppmk..',
+      '.kmdpppppppppmk.',
+      '.kmppprrrppppmk.',
+      '.kmppprrrppppmk.',
+      '.kmdpppppppppmk.',
+      '..kmppppppppmk..',
+      '..kmdppppppdmk..',
+      '...kkmmmmmmkk...',
+      '.....kkkkkk.....',
+      '................',
+      '................',
+      '................',
+    ],
+  });
+  registrarItem({ id: CHOCALHO, nome: 'Chocalho de abóbora', tipo: 'material', pilha: 1 });
+  registrarDesenho(CHOCALHO, {
+    paleta: { k: '#7a3a10', o: '#ff9a3a', O: '#ffb86a', y: '#ffd84a', g: '#5f8a34', m: '#8a5a2a' },
+    linhas: [
+      '.......g........',
+      '......gg........',
+      '....kkkkkk......',
+      '...kOooooOk.....',
+      '..kOoyoyooOk....',
+      '..koooooooook...',
+      '..kooyyyyoook...',
+      '..kOoooooooOk...',
+      '...kOooooOkk....',
+      '....kkkkkkm.....',
+      '..........mm....',
+      '...........mm...',
+      '............mm..',
+      '.............m..',
+      '................',
+      '................',
+    ],
+  });
+  registrarItem({ id: XILOFONE, nome: 'Xilofone', tipo: 'material', pilha: 1 });
+  registrarDesenho(XILOFONE, {
+    paleta: { k: '#3a2416', r: '#8a4fc8', o: '#ff9a3a', g: '#6b7444', d: '#e8b83a', m: '#8a5a2a', w: '#f4ead8' },
+    linhas: [
+      '................',
+      '................',
+      '..rr............',
+      '..rr.oo.........',
+      '..rr.oo.gg......',
+      '..rr.oo.gg.dd...',
+      '..rr.oo.gg.dd.rr',
+      '..rr.oo.gg.dd.rr',
+      '..rr.oo.gg.dd.rr',
+      '.mmmmmmmmmmmmmmm',
+      '.m.............m',
+      '.m.....w.......m',
+      '......w.........',
+      '.....w..........',
+      '................',
+      '................',
+    ],
   });
 }
 

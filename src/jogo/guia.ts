@@ -36,8 +36,13 @@ import {
   M_LANTERNAS,
   M_LULU,
   M_TUFINHO,
+  M_BANDA,
+  M_DESFILE,
+  M_POCAO,
   USOS_ABOBORA,
+  USOS_BANDA,
   USOS_LULU,
+  USOS_POCAO,
   USOS_TUFINHO,
   passoEmOrdem,
   type BaileVista,
@@ -565,6 +570,56 @@ function alvoNoBaile(
     const [gx, , gz] = pt.portaoHorta;
     const dh = Math.hypot(gx - hx, gz - hz) || 1;
     return alvo('tufinho', hx + ((gx - hx) / dh) * 1.6, hz + ((gz - hz) / dh) * 1.6, 1.8, [hx, chao + 1.6, hz], bolinhas[0] ?? 'tufinho');
+  }
+  // ---- parte 2 (T29): n6 a n8
+  const dn = p.dentro;
+  /** Na frente de um ponto com frente (a criança fica a `k` blocos dele, do lado da frente). */
+  const naFrente = (q: { x: number; z: number; dir: number }, chave: string, k: number, altura: number, fig = figura): AlvoGuia => {
+    const [fx, fz] = FRENTE_DIR[q.dir & 3];
+    return alvo(chave, q.x + fx * k, q.z + fz * k, 1.3, [q.x, chao + altura, q.z], fig);
+  };
+  /** O palco: na ponta (o desfile) ou no meio do tablado (o show), com a altura do palco. */
+  const noPalcoAlvo = (chave: string, ponta: boolean, fig = figura): AlvoGuia => {
+    const pl = pt.palco;
+    const x = (pl.x0 + pl.x1 + 1) / 2;
+    const z = ponta ? pl.z1 + 0.2 : (pl.z0 + pl.z1 + 1) / 2;
+    return { ...alvo(chave, x, z, ponta ? 1.4 : 2.5, [x, pl.y + 3.2, z], fig), y: pl.y + 1 };
+  };
+  if (m.id === M_POCAO) {
+    // as frutas que faltam (a mais perto), e com as três o caldeirão da sala da Vovó
+    const onde: Record<string, [number, number]> = {
+      [USOS_POCAO[0]]: [pt.parreira[0], pt.parreira[2] + 1.6],
+      [USOS_POCAO[1]]: [pt.hortela[0], pt.hortela[2] + 1.4],
+      [USOS_POCAO[2]]: [dn.macieira[0] + 1.6, dn.macieira[2]],
+    };
+    const faltam = USOS_POCAO.slice(0, 3)
+      .map((u, k) => ({ chave: u, x: onde[u][0], z: onde[u][1], k }))
+      .filter((q) => !vistos.has(q.chave));
+    const f = lista(faltam);
+    if (f) return alvo(f.chave, f.x, f.z, 1.6, [f.x, chao + 2.2, f.z], bolinhas[f.k] ?? figura);
+    if (vistos.has(USOS_POCAO[3])) return null;
+    const [cx, , cz] = dn.caldeirao;
+    const [fx, fz] = dn.salas.vovo.fundo;
+    return alvo('caldeirao', cx - fx * 1.4, cz - fz * 1.4, 1.2, [cx, chao + 2, cz], bolinhas[3] ?? figura);
+  }
+  if (m.id === M_DESFILE) {
+    // o passo desta rodada (o núcleo manda): vestir na arara, o espelho, a ponta do palco
+    const passo = v?.dp ?? 0;
+    if (passo <= 0) {
+      const a = lista(dn.araras.slice(0, 4).map((q, i) => ({ chave: `arara:${i}`, x: q.x, z: q.z, q })));
+      return a ? naFrente(a.q, a.chave, 1.5, 2.4, bolinhas[0] ?? figura) : null;
+    }
+    if (passo === 1) return naFrente(dn.espelho, 'espelho', 1.7, 2.8, bolinhas[1] ?? figura);
+    return noPalcoAlvo('palco', true, bolinhas[2] ?? figura);
+  }
+  if (m.id === M_BANDA) {
+    // os instrumentos que faltam (o mais perto), e com os três o palco
+    const faltam = dn.instrumentos
+      .map((q, i) => ({ chave: USOS_BANDA[i], x: q.x, z: q.z, q, i }))
+      .filter((q) => !vistos.has(q.chave));
+    const f = lista(faltam);
+    if (f) return naFrente(f.q, f.chave, 1.4, 1.8, bolinhas[f.i] ?? figura);
+    return vistos.has(USOS_BANDA[3]) ? null : noPalcoAlvo('palco', false, bolinhas[3] ?? figura);
   }
   return null;
 }

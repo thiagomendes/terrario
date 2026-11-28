@@ -85,6 +85,36 @@ export const USOS_ABOBORA = ['abobora:horta', 'abobora:carinha', 'abobora:porta'
 /** n5: achar o Tufinho na horta; entregá-lo à Vovó. */
 export const USOS_TUFINHO = ['tufinho:achou', 'tufinho:vovo'] as const;
 
+// ------------------------------------------------------------------ parte 2: n6 a n8 (T29)
+export const M_POCAO = 'n6';
+export const M_DESFILE = 'n7';
+export const M_BANDA = 'n8';
+/** n6: as três frutas (qualquer ordem) e o caldeirão no fim (as bolinhas, nesta ordem). */
+export const FRUTAS_POCAO = ['uva', 'hortela', 'maca'] as const;
+export type FrutaPocao = (typeof FRUTAS_POCAO)[number];
+export const USOS_POCAO = ['pocao:uva', 'pocao:hortela', 'pocao:maca', 'pocao:caldeirao'] as const;
+/** n7 (de ação, volta no bis): cada passo do desfile (vestir, o espelho, o palco) é esta chave. */
+export const CHAVE_DESFILE = 'desfile:passo';
+/** n8: os três instrumentos (o pandeiro da Vovó, o chocalho da Loja, o xilofone do Castelinho) e o show. */
+export const USOS_BANDA = ['banda:pandeiro', 'banda:chocalho', 'banda:xilofone', 'banda:show'] as const;
+/** As festas do palco (uma por vez): quanto duram (s). */
+export const DURA_FESTA = { desfile: 8, show: 12 } as const;
+export type TipoFesta = keyof typeof DURA_FESTA;
+/** n6 a n8: os alcances (blocos, dos pés) das frutas, do caldeirão, do espelho e dos instrumentos. */
+export const ALCANCE_PARTE2 = { fruta: 4.5, caldeirao: 3.5, espelho: 4, instrumento: 3.5 } as const;
+
+/** No piso do palco (os pés no tablado, um bloco acima do chão da praça: `palco.y` é o bloco)? */
+export function noPalco(p: PlanoBaile, x: number, y: number, z: number): boolean {
+  const pl = p.pontos.palco;
+  return x >= pl.x0 && x <= pl.x1 + 1 && z >= pl.z0 && z <= pl.z1 + 1 && Math.abs(y - (pl.y + 1)) < 0.8;
+}
+/** Na ponta do palco (a beira da frente, a da praça, perto do meio): o fim do desfile da n7. */
+export function naPontaDoPalco(p: PlanoBaile, x: number, y: number, z: number): boolean {
+  const pl = p.pontos.palco;
+  const meio = (pl.x0 + pl.x1 + 1) / 2;
+  return noPalco(p, x, y, z) && z >= pl.z1 + 1 - 2 && Math.abs(x - meio) <= 3.5;
+}
+
 /** As três carinhas da bancada (todas de olhos redondos). */
 export const CARINHAS = ['sorriso', 'lingua', 'piscadinha'] as const;
 export type Carinha = (typeof CARINHAS)[number];
@@ -259,4 +289,11 @@ export interface BaileVista {
    * um pouco no futuro: ela espera no pé da escada). De todos, para os amigos verem.
    */
   tr?: Record<string, number>;
+  /**
+   * Parte 2 (T29): a festa do palco de agora (uma por vez): o desfile da n7 ou o show da n8, quem
+   * faz a missão nela e desde quando (o relógio do núcleo). Ausente: nenhuma.
+   */
+  fs?: { tipo: TipoFesta; quem: string[]; desde: number };
+  /** Parte 2 (T29): o passo da n7 desta criança nesta rodada (0 vestir, 1 o espelho, 2 o palco). */
+  dp?: number;
 }

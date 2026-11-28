@@ -85,6 +85,8 @@ export interface JogadorMissoesBaile {
   porNaSacola(doce: string): void;
   visitar(uso: string): void;
   visitou(uso: string): boolean;
+  /** Parte 2 (T29): quanto a missão de ação já andou nesta rodada (a conta da alma). */
+  progresso?(missao: string): number;
 }
 
 export type EventoMissoesBaile =

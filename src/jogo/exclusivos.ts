@@ -153,6 +153,11 @@ export const SACOLA_VAZIA = 'sacola_vazia';
 export const SACOLA_DOCES = 'sacola_doces';
 /** Spec 027 (T18): o lampião de carinha da n4, na mão de quem escolheu a carinha na bancada. */
 export const LAMPIOES_CARINHA = ['lampiao_sorriso', 'lampiao_lingua', 'lampiao_piscadinha'] as const;
+/**
+ * Spec 027, parte 2 (T29): os três instrumentos da banda da n8 (o pandeiro da Vovó, o chocalho de
+ * abóbora da Loja e o xilofone do Castelinho), na mão de quem pegou a cópia dele (como a f10).
+ */
+export const INSTRUMENTOS_BANDA = ['pandeiro', 'chocalho_abobora', 'xilofone'] as const;
 export const EXCLUSIVOS_BAILE: Exclusivos = {
   blocos: BLOCOS_SO_DO_BAILE,
   itens: [
@@ -165,6 +170,7 @@ export const EXCLUSIVOS_BAILE: Exclusivos = {
     SACOLA_VAZIA,
     SACOLA_DOCES,
     ...LAMPIOES_CARINHA,
+    ...INSTRUMENTOS_BANDA,
   ],
 };
 

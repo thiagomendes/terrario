@@ -24,6 +24,9 @@ import {
   pontosDasMissoes,
   ALCANCE_CABIDE,
   ALCANCE_ORGAO,
+  ALCANCE_PARTE2,
+  M_BANDA,
+  USOS_BANDA,
 } from '../../jogo/baile';
 import { ALCANCE_TORRE } from '../../jogo/torreBaile';
 
@@ -192,7 +195,25 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
         conferir(a.x, a.y + 1.3, a.z, ALCANCE_CABIDE - 0.5, () => e.baileDentro?.cabide(i)),
       );
       const es = dentro.espelho;
-      conferir(es.x, es.y + 1.9, es.z, 4, () => e.baileToque?.({ a: 'espelho' }));
+      // (T29: o espelho também é o passo da n7: o núcleo confere)
+      conferir(es.x, es.y + 1.9, es.z, 4, () => {
+        e.baileToque?.({ a: 'espelho' });
+        e.baileDentro?.tocar('espelho');
+      });
+      // (T29) a n6: a hortelã do canteiro, a maçã da macieira e o caldeirão da sala (mexer
+      // sempre faz as bolhas; com as três frutas, sai o copo); a n8: os instrumentos (a cópia de
+      // cada criança: some quando ela pega)
+      const [hx, hy, hz] = plano.pontos.hortela;
+      conferir(hx, hy + 0.4, hz, ALCANCE_PARTE2.fruta - 0.5, () => e.baileDentro?.tocar('hortela'));
+      const [mx, my, mz] = dentro.macieira;
+      conferir(mx, my + 3.2, mz, ALCANCE_PARTE2.fruta + 1, () => e.baileDentro?.tocar('maca'));
+      const [kx, ky, kz] = dentro.caldeirao;
+      conferir(kx, ky + 0.8, kz, ALCANCE_PARTE2.caldeirao - 0.5, () => e.baileDentro?.tocar('caldeirao'));
+      const pegos = new Set(usosDe(M_BANDA));
+      dentro.instrumentos.forEach((q, i) => {
+        if (!pegos.has(USOS_BANDA[i]))
+          conferir(q.x, q.y + 0.3, q.z, ALCANCE_PARTE2.instrumento - 0.5, () => e.baileDentro?.instrumento(i));
+      });
       // (T28) o órgão: cada toque, a nota seguinte da musiquinha (todos na sala ouvem); os quadros
       // dos moradores: o pulinho e o brilho, só nesta tela (o rosto não segue a criança)
       const og = dentro.orgao;

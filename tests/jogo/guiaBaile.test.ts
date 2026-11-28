@@ -131,8 +131,47 @@ describe('spec 027 (T19): o guia das missões da festa', () => {
     expect(a.chave).toBe('tufinho');
   });
 
+  it('parte 2 (T29): n6 as frutas e o caldeirão, n7 pelo passo do núcleo, n8 os instrumentos e o palco', () => {
+    const p = plano();
+    const d = p.dentro;
+    const v = vazia();
+    const de = { x: p.nascimento.x, z: p.nascimento.z };
+    // n6: uma fruta de cada vez (a que falta, a mais perto), e no fim o caldeirão, na sala da Vovó
+    const vistos = new Set<string>();
+    for (let k = 0; k < 3; k++) {
+      const a = alvoDaMissao(m('n6'), mundo(v), vistos, de)!;
+      expect(a.chave).toMatch(/^pocao:(uva|hortela|maca)$/);
+      expect(vistos.has(a.chave)).toBe(false);
+      vistos.add(a.chave);
+    }
+    let a = alvoDaMissao(m('n6'), mundo(v), vistos, de)!;
+    expect(a.chave).toBe('caldeirao');
+    expect(dentroDoBaile(p, a.x, p.h + 1, a.z)?.lugar).toBe('vovo');
+    expect(Math.hypot(a.x - d.caldeirao[0], a.z - d.caldeirao[2]) + (a.raio ?? 0)).toBeLessThan(3.5);
+    vistos.add('pocao:caldeirao');
+    expect(alvoDaMissao(m('n6'), mundo(v), vistos, de)).toBeNull();
+    // n7: a arara, o espelho e a ponta do palco, pelo passo que o núcleo manda
+    a = alvoDaMissao(m('n7'), mundo({ ...v, dp: 0 }), new Set(), de)!;
+    expect(a.chave).toMatch(/^arara:[0-3]$/);
+    expect(dentroDoBaile(p, a.x, p.h + 1, a.z)?.lugar).toBe('loja');
+    a = alvoDaMissao(m('n7'), mundo({ ...v, dp: 1 }), new Set(), de)!;
+    expect(a.chave).toBe('espelho');
+    expect(Math.hypot(a.x - d.espelho.x, a.z - d.espelho.z)).toBeLessThan(4);
+    a = alvoDaMissao(m('n7'), mundo({ ...v, dp: 2 }), new Set(), de)!;
+    expect(a.chave).toBe('palco');
+    expect(a.y).toBe(p.pontos.palco.y + 1);
+    // n8: os instrumentos que faltam, e com os três o palco
+    const banda = new Set<string>();
+    for (let k = 0; k < 3; k++) {
+      a = alvoDaMissao(m('n8'), mundo(v), banda, de)!;
+      expect(a.chave).toMatch(/^banda:(pandeiro|chocalho|xilofone)$/);
+      banda.add(a.chave);
+    }
+    expect(alvoDaMissao(m('n8'), mundo(v), banda, de)!.chave).toBe('palco');
+  });
+
   it('o desenho de cada placa e de cada missão existe (o Dudu no cartão da n2)', () => {
-    for (const id of ['n1', 'n2', 'n3', 'n4', 'n5']) {
+    for (const id of ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8']) {
       const d = m(id).desenho;
       if (d.tipo !== 'arte') continue;
       for (const nome of [d.principal, d.selo, d.resultado, d.placa, ...(d.bolinhas ?? [])])
