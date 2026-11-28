@@ -606,6 +606,8 @@ export interface EstadoDepuracao {
   };
   /** Spec 027, parte 2 (T28, testes): as notas do órgão que chegaram (de todos na sala). */
   eventosOrgao?: { quem: string; i: number; t: number }[];
+  /** Spec 027, parte 2 (T27, testes): o que o cabide respondeu a esta criança. */
+  eventosCabide?: { i: number; f: string | null; tirou: boolean }[];
   /** Spec 027: as portas fechadas da festa (o meio da frente), para o toque. */
   bailePortas?: () => { x: number; y: number; z: number }[];
   /** Spec 027 (T06): os lampiões e caldeirões postos desenhados como peça (malhas e instâncias). */
@@ -5397,6 +5399,10 @@ export function criarCena(
     estado.chunksCarregados = malhas.size;
     if (!estado.ready && pedidos.size === 0 && fila.tamanho === 0 && malhas.size > 0) {
       estado.ready = true;
+      // spec 027 (parte 2): o núcleo fica sabendo da aparência guardada no aparelho já na entrada
+      // (no servidor local ninguém mandava até a criança mudar algo: recarregada de Bruxinha, a
+      // varinha e o cabide não sabiam da fantasia)
+      enviarAparenciaDeAgora();
       // o mundo já abriu: só agora a música e as vozes do tema começam a baixar (nunca o
       // mundo espera)
       trilha.baixar();
@@ -8778,7 +8784,10 @@ export function criarCena(
       case 'baileCabide':
         if (e.quem === voce) {
           estado.personagem?.definir({ fantasia: e.f ?? undefined });
+          // (e grava no aparelho, como uma escolha da aba: recarregar não tira a roupa)
+          window.dispatchEvent(new CustomEvent('brumaluz:vestirDoMundo', { detail: { f: e.f } }));
           tocarSomInterface('plim');
+          estado.eventosCabide = [...(estado.eventosCabide ?? []).slice(-10), { i: e.i, f: e.f?.id ?? null, tirou: !!e.tirou }];
         }
         break;
       // (T28) uma nota no órgão do castelinho, de quem tocou: todos na sala ouvem (o som e os

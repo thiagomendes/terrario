@@ -776,6 +776,12 @@ export function criarInterface(
     notificar(GANHOU[id], 'trofeu');
     tocarSomInterface('conquista');
   });
+  // spec 027 (parte 2): o cabide da Loja de Fantasias (o núcleo confirmou): veste e grava como
+  // uma escolha da aba (recarregar não tira a roupa)
+  window.addEventListener('brumaluz:vestirDoMundo', (e) => {
+    const f = (e as CustomEvent<{ f?: { id: string; cor: number; sem?: string[] } | null }>).detail?.f;
+    painel.vestirDoMundo(f ?? null);
+  });
   // spec 023: "vestir agora" na festa da missão (só a que já foi ganha; grava com a aparência)
   window.addEventListener('brumaluz:vestirFantasia', (e) => {
     const id = (e as CustomEvent<{ id?: unknown }>).detail?.id;

@@ -298,8 +298,19 @@ export function criarBaile(ctx: CtxBaile) {
   }
 
   // ------------------------------------------------------------------ o cabide da Loja (T27)
-  /** A fantasia que cada criança vestia antes do primeiro cabide (tocar de novo volta ela). */
+  /**
+   * A fantasia que cada criança vestia antes do primeiro cabide (tocar de novo volta ela). Vai
+   * salva com o mundo (`ac`): recarregar não esquece o que ela vestia antes.
+   */
   const antesDoCabide = new Map<string, FantasiaVestida | null>();
+  {
+    const ac = (ctx.salvo as { ac?: unknown } | undefined)?.ac;
+    if (ac && typeof ac === 'object')
+      for (const [id, f] of Object.entries(ac as Record<string, unknown>).slice(0, 256)) {
+        if (id.length > 64) continue;
+        antesDoCabide.set(id, f === null ? null : fantasiaVestida({ fantasia: f }));
+      }
+  }
   const daArara = (f: FantasiaVestida | null) =>
     !!f && ctx.plano.dentro.araras.some((a) => a.fantasia === f.id);
   function cabide(j: JogadorBaile, i: number): void {
@@ -448,6 +459,7 @@ export function criarBaile(ctx: CtxBaile) {
       return {
         ...(Object.keys(m).length ? { m } : {}),
         ...(convertido ? { v: VERSAO_DENTRO_BAILE } : {}),
+        ...(antesDoCabide.size ? { ac: Object.fromEntries(antesDoCabide) } : {}),
         ...(devolver.size
           ? { dv: Object.fromEntries([...devolver].map(([d, l]) => [d, [...l]])) }
           : {}),
@@ -497,10 +509,9 @@ export function criarBaile(ctx: CtxBaile) {
       if (y < pe[1] + 0.75) return null;
       return tubo.has(`${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`) ? pe : null;
     },
-    /** T28: quem sai do mundo deixa o passeio. */
+    /** T28: quem sai do mundo deixa o passeio (o "antes" do cabide fica, salvo com o mundo). */
     saiu(id: string): void {
       naTorre.delete(id);
-      antesDoCabide.delete(id);
     },
     /** Testes: quem está na torre. */
     torre: () => new Map(naTorre),

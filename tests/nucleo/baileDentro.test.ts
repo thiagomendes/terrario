@@ -171,6 +171,23 @@ describe('spec 027 (parte 2): o cabide da Loja', () => {
       expect(cabides(de(evs, 'ana'))[0]).toMatchObject({ f: null, tirou: true });
     });
 
+  it('o "antes" do cabide vai salvo com o mundo: recarregado, tocar de novo volta a fantasia de antes', () => {
+    const n = abrir({ confiar: false, quem: ['ana'] });
+    const a0 = plano().dentro.araras[0];
+    vestir(n, 'ana', { id: 'astronauta', cor: 2 });
+    ir(n, 'ana', a0.x, a0.z + 1.5);
+    passos(n, 2);
+    expect(cabides(de(tocar(n, 'ana', 'cabide', { i: 0 }), 'ana'))[0]).toMatchObject({ f: { id: 'bruxinha-festa' } });
+    const salvo = n.salvar();
+    expect((salvo.extras['baile'] as { ac: unknown }).ac).toEqual({ ana: { id: 'astronauta', cor: 2 } });
+    // a página recarregou (o aparelho gravou a Bruxinha): o mesmo mundo, outro núcleo
+    const m = abrir({ confiar: false, quem: ['ana'], dados: { versao: 1, hora: 0.3, edicoes: salvo.edicoes, extras: salvo.extras } });
+    vestir(m, 'ana', { id: 'bruxinha-festa', cor: 0 });
+    ir(m, 'ana', a0.x, a0.z + 1.5);
+    passos(m, 2);
+    expect(cabides(de(tocar(m, 'ana', 'cabide', { i: 0 }), 'ana'))[0]).toMatchObject({ f: { id: 'astronauta', cor: 2 }, tirou: true });
+  });
+
   it('as seis araras são as fantasias do tema que existem (a Gatinha e o Morceguinho também)', () => {
     const n = abrir();
     const araras = plano().dentro.araras;

@@ -51,11 +51,27 @@ test.describe('027b: o cabide e a torre na tela', () => {
     await expect
       .poll(() => page.evaluate(() => window.__brumaluz!.personagem!.aparencia().fantasia?.id ?? null), { timeout: 10_000 })
       .toBe(a.fantasia);
-    await page.waitForTimeout(800);
+    // gravada no aparelho, como uma escolha da aba: recarregar não tira a roupa
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+    await page.evaluate(() => document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', ''));
+    await expect
+      .poll(() => page.evaluate(() => window.__brumaluz!.personagem!.aparencia().fantasia?.id ?? null), { timeout: 20_000 })
+      .toBe(a.fantasia);
+    await page.evaluate(([x, z, y]) => window.__brumaluz!.teleportar!(x, z, y), [a.x, a.z + 1.5, a.y + 0.2]);
+    await page.waitForTimeout(1500);
     await page.evaluate(() => window.__brumaluz!.baileDentro!.cabide(0));
+    const diag = () =>
+      page.evaluate(() =>
+        JSON.stringify({ cabide: window.__brumaluz!.eventosCabide ?? [], pes: window.__brumaluz!.jogadorPes!() }),
+      );
     await expect
       .poll(() => page.evaluate(() => window.__brumaluz!.personagem!.aparencia().fantasia?.id ?? null), { timeout: 10_000 })
-      .toBeNull();
+      .toBeNull()
+      .catch(async (e) => {
+        throw new Error(`${String(e)}\n${await diag()}`);
+      });
   });
 
   test('do pé da escada, sobe sozinha, desce o escorregador e acaba no chão, na saída', async ({ page }) => {
