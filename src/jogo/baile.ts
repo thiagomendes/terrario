@@ -188,6 +188,15 @@ export const prontaParaColher = (f: FaseHorta | null, desde: number) =>
 
 /** Parte 2 (T27): o cabide da arara, a até tantos blocos dos pés (o toque generoso da Vila). */
 export const ALCANCE_CABIDE = 3.5;
+/** Parte 2 (T28): o órgão do castelinho, a até tantos blocos dos pés. */
+export const ALCANCE_ORGAO = 4;
+/** Parte 2 (T28): as notas do órgão (graus da escala maior, de 0 a 7: sempre afinadas). */
+export const NOTAS_ORGAO = 8;
+/**
+ * Parte 2 (T28): a musiquinha que os toques seguidos no órgão tocam, nota a nota (graus da escala
+ * maior: sobe e desce, alegre). A criança de 3 anos não mira tecla: cada toque é a nota seguinte.
+ */
+export const MELODIA_ORGAO: readonly number[] = [0, 2, 4, 5, 7, 5, 4, 2, 0, 4, 7, 4];
 /** Parte 2 (T27): a chave da alma de quem vestiu uma fantasia no cabide (o passo "vestir" da n7). */
 export const CHAVE_CABIDE = 'vestiu:cabide';
 

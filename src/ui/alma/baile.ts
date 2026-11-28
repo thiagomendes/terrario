@@ -23,6 +23,7 @@ import {
   passoEmOrdem,
   pontosDasMissoes,
   ALCANCE_CABIDE,
+  ALCANCE_ORGAO,
 } from '../../jogo/baile';
 import { ALCANCE_TORRE } from '../../jogo/torreBaile';
 
@@ -192,6 +193,11 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       );
       const es = dentro.espelho;
       conferir(es.x, es.y + 1.9, es.z, 4, () => e.baileToque?.({ a: 'espelho' }));
+      // (T28) o órgão: cada toque, a nota seguinte da musiquinha (todos na sala ouvem); os quadros
+      // dos moradores: o pulinho e o brilho, só nesta tela (o rosto não segue a criança)
+      const og = dentro.orgao;
+      conferir(og.x, og.y + 1.1, og.z, ALCANCE_ORGAO - 0.5, () => e.baileDentro?.orgao());
+      dentro.quadros.forEach((q, i) => conferir(q.x, q.y, q.z, 4, () => e.baileToque?.({ a: 'quadro', i })));
       // (T28) a escada no vão da sala do castelinho: um toque leva lá em cima e desce no
       // escorregador (o dedo no meio da escada; o perto, do pé dela, como no núcleo)
       if (!e.baileDentro?.passeio()) {

@@ -103,8 +103,9 @@ import type { ObraSalva } from '../nucleo/saneamento';
  *
  * 21: spec 027, parte 2 (a Noite das Fantasias por dentro). O plano da festa ganhou o lado de
  * dentro (as salas de ar, o `Bloco.SOFA` da Vovó, o vão e a janela da torre, as portas da Vovó,
- * da Loja e do Castelinho sem colisão); o comando `baile` ganhou o `cabide` (a arara 0 a 5) e a
- * `torre` (o pé da escada); os eventos ganharam o `baileCabide`; a vista da festa ganhou o `tr`
+ * da Loja e do Castelinho sem colisão); o comando `baile` ganhou o `cabide` (a arara 0 a 5), a
+ * `torre` (o pé da escada) e o `orgao` (a nota 0 a 7); os eventos ganharam o `baileCabide` e o
+ * `baileOrgao`; a vista da festa ganhou o `tr`
  * (quem está no passeio da torre); a n5 entrega na sala; e os mundos da parte 1 passam pela
  * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
  * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20

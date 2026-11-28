@@ -258,6 +258,9 @@ export function sanear(c: unknown): Comando | null {
       if (o.a === 'cabide' && inteiro(o.i, 0, 5))
         return { t: 'baile', a: 'cabide', i: o.i } as unknown as Comando;
       if (o.a === 'torre') return { t: 'baile', a: 'torre' } as unknown as Comando;
+      // (e a nota 0 a 7 do órgão do castelinho)
+      if (o.a === 'orgao' && inteiro(o.i, 0, 7))
+        return { t: 'baile', a: 'orgao', i: o.i } as unknown as Comando;
       return null;
     case 'pularPerto':
       // spec 021: só o id de um amigo (texto curto)

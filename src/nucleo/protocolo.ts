@@ -267,6 +267,8 @@ type ComandoSemSeq =
    */
   | { t: 'baile'; a: 'cabide'; i: number }
   | { t: 'baile'; a: 'torre' }
+  /** Spec 027, parte 2 (T28): a nota `i` (0 a 7, grau da escala maior) no órgão do castelinho. */
+  | { t: 'baile'; a: 'orgao'; i: number }
   /**
    * Spec 026 (parte 3): na Casa anos 80, trocar o canal da TV, pôr a fita da locadora no
    * videocassete, ligar e desligar o disco e pegar um brinquedo do baú; na pista de skate, pedir

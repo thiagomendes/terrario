@@ -110,6 +110,27 @@ describe('spec 027 (parte 2): o protocolo', () => {
   });
 });
 
+describe('spec 027 (parte 2): o órgão do castelinho', () => {
+  for (const confiar of [true, false])
+    it(`a nota de perto toca para todos; de longe, nada (${confiar ? 'aparelho' : 'nuvem'})`, () => {
+      expect(sanear({ t: 'baile', a: 'orgao', i: 7, x: 1 })).toEqual({ t: 'baile', a: 'orgao', i: 7 });
+      expect(sanear({ t: 'baile', a: 'orgao', i: 8 })).toBeNull();
+      expect(sanear({ t: 'baile', a: 'orgao', i: -1 })).toBeNull();
+      const n = abrir({ confiar });
+      const o = plano().dentro.orgao;
+      // de longe (da porta do castelinho) não toca
+      ir(n, 'ana', o.x, o.z - 9);
+      passos(n, 2);
+      expect(de(tocar(n, 'ana', 'orgao', { i: 2 }), 'ana').some((e) => e.e === 'baileOrgao')).toBe(false);
+      // de perto: a Ana toca e a Bia (longe dali) também recebe a nota
+      ir(n, 'ana', o.x, o.z - 1.5);
+      passos(n, 2);
+      const evs = tocar(n, 'ana', 'orgao', { i: 4 });
+      for (const q of ['ana', 'bia'])
+        expect(de(evs, q).filter((e) => e.e === 'baileOrgao')).toEqual([{ e: 'baileOrgao', quem: 'ana', i: 4 }]);
+    });
+});
+
 describe('spec 027 (parte 2): o cabide da Loja', () => {
   for (const confiar of [true, false])
     it(`cada arara veste a fantasia inteira, e tocar de novo volta a de antes (${confiar ? 'aparelho' : 'nuvem'})`, () => {

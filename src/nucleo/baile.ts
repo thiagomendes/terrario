@@ -33,6 +33,8 @@ import {
   VIZINHOS_DA_RUA,
   pertoNoChao,
   ALCANCE_CABIDE,
+  ALCANCE_ORGAO,
+  NOTAS_ORGAO,
 } from '../jogo/baile';
 import { temVarinha, type FantasiaVestida } from '../personagem/fantasias';
 import {
@@ -144,7 +146,12 @@ export type EventoBaile =
    * fantasia que o aparelho dela veste agora (null: sem fantasia, como estava antes); o aparelho
    * veste e manda a aparência como sempre. Só a dona aplica; os amigos veem pela aparência dela.
    */
-  | { e: 'baileCabide'; quem: string; i: number; f: FantasiaVestida | null; tirou?: true };
+  | { e: 'baileCabide'; quem: string; i: number; f: FantasiaVestida | null; tirou?: true }
+  /**
+   * Parte 2 (T28): `quem` tocou a nota `i` (grau da escala maior, 0 a 7) no órgão do castelinho:
+   * todos na sala ouvem, e os canos balançam.
+   */
+  | { e: 'baileOrgao'; quem: string; i: number };
 
 /**
  * O comando `baile`: comprar o lanche `i` de `balcoesDoBaile` (T14); a varinha no ponto x, y, z
@@ -156,6 +163,8 @@ export type ComandoBaile =
   | { a: 'varinha'; x: number; y: number; z: number }
   | { a: 'cabide'; i: number }
   | { a: 'torre' }
+  /** Parte 2 (T28): a nota `i` (0 a 7) no órgão do castelinho. */
+  | { a: 'orgao'; i: number }
   | ComandoMissoesBaile;
 
 /** O abraço de agora (um por vez). */
@@ -416,6 +425,11 @@ export function criarBaile(ctx: CtxBaile) {
       else if (c.a === 'varinha') varinha(j, c);
       else if (c.a === 'cabide') cabide(j, c.i);
       else if (c.a === 'torre') subirNaTorre(j);
+      else if (c.a === 'orgao') {
+        // (de perto do órgão; o limite de toques por segundo já passou)
+        if (Number.isInteger(c.i) && c.i >= 0 && c.i < NOTAS_ORGAO && pertoNoChao(ctx.plano.dentro.orgao, j.x, j.y, j.z, ALCANCE_ORGAO))
+          ctx.espalhar({ e: 'baileOrgao', quem: j.id, i: c.i });
+      }
       else missoes.comando(id, c);
     },
     /** T18: a missão foi escolhida (ou escolhida de novo): o que é dela volta ao lugar. */

@@ -3767,6 +3767,7 @@ export function criarNucleo(op: OpcoesNucleo) {
         else if (c.a === 'carinha') baile?.comando(j.id, { a: 'carinha', c: c.c });
         // (parte 2: o cabide da arara da Loja e o pé da escada da torre)
         else if (c.a === 'cabide') baile?.comando(j.id, { a: 'cabide', i: c.i });
+        else if (c.a === 'orgao') baile?.comando(j.id, { a: 'orgao', i: c.i });
         else baile?.comando(j.id, { a: c.a });
         break;
       case 'salvar':
