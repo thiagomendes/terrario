@@ -16,7 +16,7 @@
 import { dentroDoBaile, type PlanoBaile, type SalaBaile } from '../../world/noiteFantasias';
 import type { PluginMundo } from '../materialMundo';
 import { ABERTURA_NA_CASA, ZOOM_NA_CASA } from '../vila/casaNaCena';
-import { tapaACamera, VULTO } from '../vila/casa';
+import { tapaACamera } from '../vila/casa';
 
 /**
  * A inclinação da câmera lá dentro, mais de cima que na Casa anos 80: as salas daqui são
@@ -50,6 +50,8 @@ export interface DepsDentroNaCena {
   };
   /** O corte nas malhas da sala (o forro e as paredes de `render/baile/dentro.ts`). */
   corte?(lugar: string | null, teto: number, paredes: readonly number[]): void;
+  /** O passeio da torre agora (a criança subindo ou descendo), ou null. */
+  naTorre?(): unknown;
   /** A 1ª pessoa da 037 (o espelho passa para a 3ª enquanto está virado e volta depois). */
   primeiraPessoa?: { ligada(): boolean; ligar(sim: boolean): void };
 }
@@ -59,7 +61,12 @@ export const DURA_ESPELHO = 3.5;
 /** Mais perto do espelho que isto (blocos), a câmera não cabe entre os dois: fica de lado. */
 export const PERTO_DO_ESPELHO = 2;
 /** A inclinação da câmera no espelho: baixa, de frente para o rosto. */
-const PITCH_ESPELHO = 0.22;
+const PITCH_ESPELHO = 0.1;
+/** O passeio da torre: a câmera de fora, mais longe e mais baixa (3/4). */
+const ZOOM_TORRE = 8;
+const PITCH_TORRE = 0.35;
+/** A distância da câmera à criança no espelho (blocos). */
+const ZOOM_ESPELHO = 2.3;
 
 export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   /** A sala de agora (a de dentro, ou a última, enquanto o corte volta). */
@@ -74,8 +81,10 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
    * O espelho: a câmera vira para a criança (o "reflexo"), passa da 1ª para a 3ª pessoa e volta
    * depois de `DURA_ESPELHO` (ou quando ela anda).
    */
-  let espelho: { yaw: number; rosto: number; desde: number; volta: { yaw: number; pitch: number }; pes: [number, number]; primeira: boolean } | null = null;
+  let espelho: { yaw: number; rosto: number; desde: number; volta: { yaw: number; pitch: number; zoom: number }; pes: [number, number]; primeira: boolean } | null = null;
   let agora = 0;
+  let naTorreAntes = false;
+  let voltaTorre: { yaw: number; pitch: number; zoom: number } | null = null;
   /** A opacidade de cada morador lá dentro (some devagar e volta devagar). */
   const vultos = new Map<number, { a: number; em: number }>();
 
@@ -128,6 +137,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
    * undefined a conta de sempre.
    */
   function seguraCamera(x: number, y: number, z: number): boolean | undefined {
+    // (no passeio da torre, a câmera fica de fora, solta: a parede da torre não a puxa para o poço)
+    if (naTorreAntes) return false;
     const s = sala;
     if (!s || k <= 0.5) return undefined;
     // (até um bloco além do beiral: mais longe, a câmera via o avesso do telhado da varanda)
@@ -180,8 +191,10 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         ? Math.hypot(Math.max(caixa.x0 - olho.x, 0, olho.x - caixa.x1), Math.max(caixa.y0 - olho.y, 0, olho.y - caixa.y1), Math.max(caixa.z0 - olho.z, 0, olho.z - caixa.z1)) < 2.6
         : false;
       const some = naSala && k > 0.5 && !!olho && (perto || tapaACamera(caixa, olho, { x: j.x, y: j.y + 0.95, z: j.z }));
-      const alvo = some ? VULTO : 1;
-      v.a = Math.abs(alvo - v.a) < 0.01 ? alvo : v.a + (alvo - v.a) * Math.min(1, dt * 7);
+      // (some de vez, num fade rápido: o vulto meio transparente, com o contorno, lia como sujeira
+      // na tela do celular)
+      const alvo = some ? 0 : 1;
+      v.a = Math.abs(alvo - v.a) < 0.02 ? alvo : v.a + (alvo - v.a) * Math.min(1, dt * 12);
       return v.a;
     },
     /** No espelho, o rumo do corpo (de frente para ele); null fora dele. */
@@ -206,7 +219,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         yaw,
         rosto: Math.atan2(ex - j.x, ez - j.z),
         desde: agora,
-        volta: espelho?.volta ?? { yaw: d.camera.yaw(), pitch: d.camera.pitch() },
+        volta: espelho?.volta ?? { yaw: d.camera.yaw(), pitch: d.camera.pitch(), zoom: d.camera.zoom() },
         pes: [j.x, j.z],
         primeira: espelho?.primeira ?? primeira,
       };
@@ -216,11 +229,35 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     depois(q: { t: number; dt: number; noite: number }): void {
       agora = q.t;
       const j = d.jogador;
+      // o passeio da torre: a câmera de fora, em 3/4, do lado do escorregador (sem o corte de
+      // dentro: o poço da torre conta como castelinho, e a câmera de cima ficava colada nela)
+      const torre = !!d.naTorre?.();
+      if (torre !== naTorreAntes) {
+        naTorreAntes = torre;
+        if (torre) voltaTorre = { yaw: d.camera.yaw(), pitch: d.camera.pitch(), zoom: d.camera.zoom() };
+        else if (voltaTorre) {
+          d.camera.definirZoom(voltaTorre.zoom);
+          d.camera.apontar(d.camera.yaw(), voltaTorre.pitch);
+          voltaTorre = null;
+        }
+      }
+      if (torre) {
+        const tr = d.plano.dentro.torre;
+        const yaw = Math.atan2(tr.centro[0] - tr.eixo[0], tr.centro[1] - tr.eixo[1]) + 0.6;
+        const y = d.camera.yaw();
+        let gira = Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y));
+        const k = Math.min(1, q.dt * 3);
+        gira *= k;
+        const p = d.camera.pitch();
+        d.camera.apontar(y + gira, p + (PITCH_TORRE - p) * k);
+        if (Math.abs(d.camera.zoom() - ZOOM_TORRE) > 0.05) d.camera.definirZoom(ZOOM_TORRE);
+      }
       // o espelho: vira devagar (meio segundo) e volta quando o tempo acaba ou a criança anda
       if (espelho) {
         const andou = Math.hypot(j.x - espelho.pes[0], j.z - espelho.pes[1]) > 0.6;
         if (andou || q.t - espelho.desde > DURA_ESPELHO) {
           if (!andou) d.camera.apontar(espelho.volta.yaw, espelho.volta.pitch);
+          d.camera.definirZoom(espelho.volta.zoom);
           if (espelho.primeira) d.primeiraPessoa?.ligar(true);
           espelho = null;
         } else {
@@ -230,9 +267,11 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
           const k = Math.min(1, q.dt * 9);
           const p = d.camera.pitch();
           d.camera.apontar(y + gira * k, p + (PITCH_ESPELHO - p) * k);
+          // (mais perto da criança: encostada no espelho, a câmera via o tablado dourado enorme)
+          if (Math.abs(d.camera.zoom() - ZOOM_ESPELHO) > 0.05) d.camera.definirZoom(ZOOM_ESPELHO);
         }
       }
-      const onde = dentroDoBaile(d.plano, j.x, j.y, j.z);
+      const onde = torre ? null : dentroDoBaile(d.plano, j.x, j.y, j.z);
       const dentroAgora = !!onde;
       if (onde && onde.sala !== sala && k < 0.02) {
         sala = onde.sala;

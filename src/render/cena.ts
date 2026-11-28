@@ -2975,6 +2975,8 @@ export function criarCena(
         corte: (l, k, p) => renderBaile?.dentro.corte(l, k, p),
         // (o espelho passa a 1ª pessoa para a 3ª enquanto está virado)
         primeiraPessoa: { ligada: () => primeiraPessoa.ligada(), ligar: (s) => primeiraPessoa.ligar(s) },
+        // (T28: no passeio da torre, a câmera de fora, em 3/4)
+        naTorre: () => naTorreAgora(),
       })
     : null;
   estado.salaBaile = salaBaile
@@ -8783,6 +8785,8 @@ export function criarCena(
       // canos balançando são do desenho e do som da festa, que leem esta lista)
       case 'baileOrgao':
         estado.eventosOrgao = [...(estado.eventosOrgao ?? []).slice(-30), { quem: e.quem, i: e.i, t: performance.now() / 1000 }];
+        // (os canos dão um pulinho, na tela de todos)
+        renderBaile?.notaNoOrgao();
         break;
       // spec 027 (T16): a florzinha da varinha (a mão do amigo sobe; a daqui já subiu no toque)
       case 'baileFlor':

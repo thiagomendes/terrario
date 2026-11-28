@@ -170,6 +170,42 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await criancaEm(page, mx, s.y, mz, yawFundo - Math.PI / 2);
     await foto(page, pasta, `${l}-dentro-outro-lado-${n}`, 2600);
   }
+  if (l === 'loja') {
+    // vestir a fantasia da arara (a Gatinha) e o espelho mágico virando a câmera para a criança
+    await hora(page, DIA);
+    const d = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { araras: { x: number; z: number; dir: number; fantasia: string }[]; espelho: { x: number; z: number; dir: number } } }).dentro);
+    for (const [i, nome] of [
+      [4, 'gatinha'],
+      [5, 'morceguinho'],
+    ] as const) {
+      const a = d.araras[i];
+      if (!a) continue;
+      const g = (a.dir * Math.PI) / 2;
+      await criancaEm(page, a.x + Math.sin(g) * 1.6, s.y, a.z + Math.cos(g) * 1.6, g + Math.PI);
+      await page.waitForTimeout(600);
+      await page.evaluate((i) => (window.__brumaluz as unknown as { baileDentro: { cabide(i: number): void } }).baileDentro.cabide(i), i);
+      await page.waitForTimeout(1500);
+      await foto(page, pasta, `loja-vestiu-${nome}`, 600);
+      const e = d.espelho;
+      const ge = (e.dir * Math.PI) / 2;
+      await criancaEm(page, e.x + Math.sin(ge) * 3.2, s.y, e.z + Math.cos(ge) * 3.2, ge + Math.PI);
+      await page.waitForTimeout(900);
+      await page.evaluate(() => (window.__brumaluz as unknown as { baileToque: (q: { a: string }) => void }).baileToque({ a: 'espelho' }));
+      await foto(page, pasta, `loja-espelho-${nome}`, 900);
+      await page.waitForTimeout(3200);
+    }
+  }
+  if (l === 'castelo') {
+    // a torre num toque: subindo (2 s) e descendo pelo escorregador (5,5 s), a câmera do jogo
+    const tp = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { torre: { pe: [number, number, number] } } }).dentro.torre.pe);
+    await hora(page, DIA);
+    await criancaEm(page, tp[0], s.y, tp[2], 0);
+    await page.waitForTimeout(800);
+    await page.evaluate(() => (window.__brumaluz as unknown as { baileDentro: { torre(): void } }).baileDentro.torre());
+    await foto(page, pasta, 'castelo-torre-subindo', 2000);
+    await foto(page, pasta, 'castelo-torre-descendo', 3500);
+    await page.waitForTimeout(3500);
+  }
   if (l === 'castelo') {
     // a torre por fora: o escorregador em espiral do lado livre (leste), de dia e de noite
     const tr = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { torre: { eixo: [number, number]; centro: [number, number]; alto: number; pe: [number, number, number] } } }).dentro.torre);

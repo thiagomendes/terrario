@@ -87,6 +87,8 @@ export interface RenderBaile {
   abrirPorta(i: number): void;
   /** T19: a lanterna `i` do bosque pisca (a já acesa que contou de novo). */
   piscarLanterna(i: number): void;
+  /** Parte 2 (T28): uma nota no órgão do castelinho (os canos dão um pulinho). */
+  notaNoOrgao(): void;
   /** T19: a porta da tela (índice de `portas()`) em (x, z), ou -1. */
   portaDaRua(x: number, z: number): number;
   /** T19 (testes): as portas abertas, as luzes de dentro e as lanternas piscando. */
@@ -110,6 +112,8 @@ interface ChunkVivo {
   portas: { i: number; malha: Mesh }[];
   /** A abóbora gigante (o rosto que pisca: a malha do dia e a da noite). */
   abobora: Mesh[];
+  /** Parte 2 (T28): o órgão do castelinho (o pulinho dos canos a cada nota). */
+  orgao: Mesh[];
   /** T19: o vidro aceso de cada lanterna do bosque (o número dela na n2). */
   lanternas: { i: number; luz: Mesh }[];
   /** Parte 2: o que fica na parede de fora dos três lugares (some com a parede, lá dentro). */
@@ -249,6 +253,8 @@ export function criarRenderBaile(
     }
   }
   let piscouEm = -1e9;
+  /** Parte 2 (T28): a última nota do órgão (o relógio da tela). */
+  let notaEm = -1e9;
   let relogio = 0;
 
   const novoDesenho = (ox: number, oz: number): DesenhoBaile => ({
@@ -268,7 +274,7 @@ export function criarRenderBaile(
     const ox = cx * 16;
     const oz = cz * 16;
     const d = novoDesenho(ox, oz);
-    const vivo: ChunkVivo = { cx, cz, malhas: [], dia: [], noite: [], portas: [], abobora: [], lanternas: [], naParede: [] };
+    const vivo: ChunkVivo = { cx, cz, malhas: [], dia: [], noite: [], portas: [], abobora: [], lanternas: [], naParede: [], orgao: [] };
     const fazer = (pecas: Pecas, nome: string, mat: StandardMaterial, x = ox, z = oz) => {
       if (!pecas.partes.length) return null;
       const m = new Mesh(nome, scene);
@@ -288,7 +294,9 @@ export function criarRenderBaile(
       // para girar em volta do próprio eixo
       const lanterna = p.tipo === 'lanterna-bosque';
       // (parte 2: as portas dos três lugares ficam abertas, paradas: só o batente, com o chunk)
-      const sozinha = (PORTAS.has(p.tipo) && !LUGARES_ABERTOS.has(p.tipo)) || p.tipo === 'abobora-gigante' || lanterna;
+      // (parte 2, T28: o órgão numa malha à parte também: os canos dão um pulinho a cada nota)
+      const orgao = p.tipo === ('orgao' as PecaBaile['tipo']);
+      const sozinha = (PORTAS.has(p.tipo) && !LUGARES_ABERTOS.has(p.tipo)) || p.tipo === 'abobora-gigante' || lanterna || orgao;
       // parte 2: o que fica na parede de fora de um dos três lugares (a vitrine, as janelinhas, a
       // teia, o batente da porta...) vai numa malha à parte: com a criança lá dentro, some junto
       // com a parede dele, que sai da frente da câmera
@@ -328,7 +336,7 @@ export function criarRenderBaile(
       // (o batente da porta fica parado quando a folha abre)
       if (PORTAS.has(p.tipo)) s.fixo = new Pecas();
       // (desenhada na origem da peça: a malha fica em p.x, p.z)
-      desenharPecaBaile({ ...p }, { ...s, ox: p.x, oz: p.z });
+      if (!desenharPecaDentro({ ...p }, { ...s, ox: p.x, oz: p.z }, salasDentro)) desenharPecaBaile({ ...p }, { ...s, ox: p.x, oz: p.z });
       const nome = `baile-${p.tipo}-${cx},${cz}`;
       const mc = fazer(s.corpo, nome, matCorpo, p.x, p.z);
       const ml = fazer(s.luz, `${nome}-luz`, matLuz, p.x, p.z);
@@ -360,7 +368,8 @@ export function criarRenderBaile(
             m.setPivotPoint(piv);
             vivo.portas.push({ i, malha: m });
           }
-      } else vivo.abobora.push(...[mc, md, mn, ml].filter((m): m is Mesh => !!m));
+      } else if (orgao) vivo.orgao.push(...[mc, ml].filter((m): m is Mesh => !!m));
+      else vivo.abobora.push(...[mc, md, mn, ml].filter((m): m is Mesh => !!m));
     }
     const mc = fazer(d.corpo, `baile-pecas-${cx},${cz}`, matCorpo);
     if (mc) {
@@ -382,7 +391,7 @@ export function criarRenderBaile(
     for (const m of vivo.dia) m.setEnabled(!acesoDeNoite);
     for (const m of vivo.noite) m.setEnabled(acesoDeNoite);
     for (const m of vivo.malhas)
-      if (!vivo.portas.some((q) => q.malha === m) && !vivo.abobora.includes(m) && !vivo.lanternas.some((q) => q.luz === m))
+      if (!vivo.portas.some((q) => q.malha === m) && !vivo.abobora.includes(m) && !vivo.orgao.includes(m) && !vivo.lanternas.some((q) => q.luz === m))
         m.freezeWorldMatrix();
     return vivo;
   }
@@ -475,11 +484,15 @@ export function criarRenderBaile(
       const dt = t - piscouEm;
       const pisca = dt >= 0 && dt < 0.35 ? Math.sin((dt / 0.35) * Math.PI) : 0;
       const ri = dt >= 0.2 && dt < 1.4 ? Math.sin(((dt - 0.2) / 1.2) * Math.PI * 3) * (1 - (dt - 0.2) / 1.2) : 0;
+      // parte 2 (T28): a nota do órgão: os canos esticam um tico e voltam (0,35 s), para todos
+      const dn = t - notaEm;
+      const nota = dn >= 0 && dn < 0.35 ? Math.sin((dn / 0.35) * Math.PI) : 0;
       for (const v of vivos.values()) {
         for (const m of v.abobora) {
           m.scaling.set(1 + 0.04 * ri, 1 - 0.06 * pisca + 0.05 * Math.abs(ri), 1 + 0.04 * ri);
           m.rotation.z = 0.03 * ri;
         }
+        for (const m of v.orgao) m.scaling.set(1 - 0.02 * nota, 1 + 0.07 * nota, 1 - 0.02 * nota);
         for (const q of v.portas) {
           const t0 = balanco.get(q.i);
           const b = t0 === undefined ? 0 : t - t0;
@@ -542,6 +555,9 @@ export function criarRenderBaile(
     },
     piscarLanterna(i) {
       piscadas.set(i, relogio);
+    },
+    notaNoOrgao() {
+      notaEm = relogio;
     },
     portaDaRua: (x, z) => listaPortas.findIndex((q) => Math.hypot(q.x - x, q.z - z) < 1.6),
     estadoPortas: () => ({ abertas: [...abertas.keys()], dentro: dentro.size, piscando: [...piscadas.keys()] }),
