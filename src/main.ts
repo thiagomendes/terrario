@@ -99,7 +99,8 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (new URLSearchParams(location.search).get('medir') === 'webgpu')
     return (await import('./medida/webgpu')).medirWebGPU(app);
   // esboço da spec 028 (só com ?esboco=marca): o estúdio da marca, pedaço à parte, sem o jogo
-  if (new URLSearchParams(location.search).get('esboco') === 'marca')
+  // (com &mundo=, a capa no cenário de verdade: o jogo abre e o esboço entra depois)
+  if (new URLSearchParams(location.search).get('esboco') === 'marca' && !new URLSearchParams(location.search).has('mundo'))
     return (await import('./esboco/marca')).prepararEsbocoMarca(app);
   const repo = criarRepositorioMundos(armazemIndexedDB());
   // spec 016 (decisão do dono, 11 nov 2026): os mundos de antes não abrem mais; apagados uma
@@ -260,6 +261,8 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (esboco === 'amigos') (await import('./esboco/amigos')).prepararEsbocoAmigos();
   // esboço 014d (só com ?esboco=estetica): a estética firme dos veículos ao lado da de hoje
   if (esboco === 'estetica') (await import('./esboco/veiculosEstetica')).prepararEsbocoEstetica();
+  // esboço da spec 028 (só com ?esboco=marca&mundo=): a capa da marca no cenário do jogo
+  if (esboco === 'marca') void (await import('./esboco/marcaCena')).prepararCapaNoJogo();
   // spec 023 (T14): a lojinha premium na roda do menu, de qualquer mundo (a roda é montada
   // com a cena; a alma, que abre a lojinha, vem depois e ouve o pedido)
   // spec 030: o quadro de missões (só onde há missões) e o baú moram na roda do menu

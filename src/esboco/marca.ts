@@ -22,6 +22,7 @@
  * dragãozinho ficam de uma cor só (o degradê de três cores puxava para o arco-íris).
  */
 import { Engine } from '@babylonjs/core/Engines/engine';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -61,7 +62,7 @@ declare global {
 type V3 = [number, number, number];
 
 /** As cores da marca (as de apoio do orquestrador, mais as do jogo). */
-const COR = {
+export const COR = {
   mel: '#FFB423',
   ceu: '#5BB6F0',
   lilas: '#9A72DE',
@@ -71,8 +72,8 @@ const COR = {
 
 // ------------------------------------------------------------------ o estúdio
 
-interface Estudio {
-  engine: Engine;
+export interface Estudio {
+  engine: AbstractEngine;
   scene: Scene;
   camera: FreeCamera;
   sol: DirectionalLight;
@@ -82,6 +83,10 @@ interface Estudio {
   mat(hex: string, brilho?: number, luz?: number): StandardMaterial;
   /** O que só se faz com a câmera no lugar (o céu de frente para ela). */
   depois: Array<() => void>;
+  /** No cenário do jogo: o teto da cor dos bonecos (o branco sem estourar), o piso de luz e o brilho. */
+  tetoCor?: number;
+  pisoCor?: number;
+  tetoBrilho?: number;
 }
 
 function criarEstudio(canvas: HTMLCanvasElement, fundoTransparente: boolean): Estudio {
@@ -127,8 +132,13 @@ function criarEstudio(canvas: HTMLCanvasElement, fundoTransparente: boolean): Es
   sombras.normalBias = 0.012;
   // (sombra macia, nunca preta: o céu clareia o lado de dentro)
   sombras.darkness = 0.4;
+  return { engine, scene, camera, sol, ceu, sombras, mat: materialDeMarca(scene), depois: [] };
+}
+
+/** Os materiais da marca (por cor, brilho e piso de luz), guardados por chave. */
+export function materialDeMarca(scene: Scene): Estudio['mat'] {
   const cache = new Map<string, StandardMaterial>();
-  const mat = (hex: string, brilho = 0.35, luz = 0.05) => {
+  return (hex: string, brilho = 0.35, luz = 0.05) => {
     const k = `${hex}|${brilho}|${luz}`;
     const ja = cache.get(k);
     if (ja) return ja;
@@ -141,7 +151,6 @@ function criarEstudio(canvas: HTMLCanvasElement, fundoTransparente: boolean): Es
     cache.set(k, m);
     return m;
   };
-  return { engine, scene, camera, sol, ceu, sombras, mat, depois: [] };
 }
 
 /**
@@ -158,10 +167,14 @@ function caprichar(e: Estudio, raiz: TransformNode): void {
     if (!novo) {
       novo = new StandardMaterial(`marca-capricho-${old.name}`, e.scene);
       const em = old.emissiveColor;
-      const base = em.r + em.g + em.b > 0.01 ? em.scale(1 / 0.32) : old.diffuseColor.scale(1 / 0.2);
+      let base = em.r + em.g + em.b > 0.01 ? em.scale(1 / 0.32) : old.diffuseColor.scale(1 / 0.2);
+      // (no cenário do jogo, o branco nunca chega ao branco puro: o lençol e a crina guardam o
+      // volume e a sombra, sem estourar)
+      const topo = Math.max(base.r, base.g, base.b);
+      if (e.tetoCor && topo > e.tetoCor) base = base.scale(e.tetoCor / topo);
       novo.diffuseColor = base.scale(0.92);
-      novo.emissiveColor = base.scale(0.07);
-      const s = Math.min(0.55, old.specularColor.r * 0.6 + 0.14);
+      novo.emissiveColor = base.scale(e.pisoCor ?? 0.07);
+      const s = Math.min(e.tetoBrilho ?? 0.55, old.specularColor.r * 0.6 + 0.14);
       novo.specularColor = new Color3(s, s, s);
       novo.specularPower = 44;
       novo.alpha = old.alpha;
@@ -249,7 +262,7 @@ function nevoa(e: Estudio, cor: string, de: number, ate: number): void {
 // ------------------------------------------------------------------ os bonecos e os brinquedos
 
 /** Um boneco nosso, de verdade, numa pose e com o capricho. */
-function boneco(
+export function boneco(
   e: Estudio,
   ap: Aparencia,
   pos: V3,
@@ -278,7 +291,7 @@ function ap(modelo: ModeloId, fantasia?: string, extra: Partial<Aparencia> = {},
 }
 
 /** Um bicho da lojinha (o unicórnio, o pinguim), com o capricho. */
-function bicho(e: Estudio, id: IdBichoPremium, pos: V3, yaw: number, escala: number): TransformNode {
+export function bicho(e: Estudio, id: IdBichoPremium, pos: V3, yaw: number, escala: number): TransformNode {
   const b = montarBichoPremium(e.scene, id);
   b.raiz.position.set(pos[0], pos[1], pos[2]);
   b.raiz.rotation.y = yaw;
@@ -289,7 +302,7 @@ function bicho(e: Estudio, id: IdBichoPremium, pos: V3, yaw: number, escala: num
 }
 
 /** O balão de brinquedo (a bola de plástico brilhante, o brilho de cima, o nozinho e o barbante). */
-function balao(e: Estudio, pos: V3, mao: V3, cor: string, s = 1): void {
+export function balao(e: Estudio, pos: V3, mao: V3, cor: string, s = 1, giro = 0): void {
   const raiz = new TransformNode('marca-balao', e.scene);
   const bola = esfera('marca-balao-bola', e.scene, 0.55 * s, e.mat(cor, 0.85, 0.1), [1, 1.15, 1], 40);
   bola.parent = raiz;
@@ -302,6 +315,8 @@ function balao(e: Estudio, pos: V3, mao: V3, cor: string, s = 1): void {
   no.position.y = -0.66 * s;
   no.parent = raiz;
   raiz.position.set(pos[0], pos[1], pos[2]);
+  // (o reflexo sempre do lado de quem olha)
+  raiz.rotation.y = giro;
   const pts: Vector3[] = [];
   const de = new Vector3(pos[0], pos[1] - 0.72 * s, pos[2]);
   const ate = new Vector3(mao[0], mao[1], mao[2]);
@@ -317,7 +332,7 @@ function balao(e: Estudio, pos: V3, mao: V3, cor: string, s = 1): void {
 }
 
 /** A pipa no céu, com volume: o losango estofado, a faixa mel em relevo, as varetas, os laços e a linha. */
-function pipa(e: Estudio, pos: V3, mao: V3 | null, s = 1): void {
+export function pipa(e: Estudio, pos: V3, mao: V3 | null, s = 1, giro = 0): void {
   const raiz = new TransformNode('marca-pipa', e.scene);
   const losango = (w: number, h: number): Array<[number, number]> => [
     [0, h],
@@ -348,7 +363,7 @@ function pipa(e: Estudio, pos: V3, mao: V3 | null, s = 1): void {
     laco.parent = raiz;
   }
   raiz.position.set(pos[0], pos[1], pos[2]);
-  raiz.rotation.set(0.15, -0.35, 0.25);
+  raiz.rotation.set(0.15, -0.35 + giro, 0.25);
   if (mao) {
     const de = new Vector3(pos[0], pos[1] - 0.7 * s, pos[2]);
     const ate = new Vector3(mao[0], mao[1], mao[2]);
@@ -592,15 +607,15 @@ function mirar(e: Estudio, olho: V3, alvo: V3, fov: number): void {
  * o dragãozinho verde-água, a bruxinha de chapéu roxo, a fantasminha branca e o monstrinho
  * verde-musgo; e o boneco da moto dourada.
  */
-const TURMA = {
+export const TURMA = {
   dragao: () => ap('andarilho', 'dragao', { roupaCor: 2 }),
   bruxinha: () => ap('herbolaria', 'bruxinha-festa'),
   fantasminha: () => ap('tecela', 'fantasminha-festa'),
   monstrinho: () => ap('ferreiro', 'monstrinho-peludo'),
   moto: () => ap('exploradora', undefined, { montado: true }, { andar: 'motoquinha-dourada', chapeu: 'bone-helice' }),
 };
-const ACENA: Juntas = { bdZ: 2.5, cabZ: 0.08, cabY: 0.15 };
-const ACENA_E: Juntas = { beZ: -2.5, cabZ: -0.08, cabY: -0.15 };
+export const ACENA: Juntas = { bdZ: 2.5, cabZ: 0.08, cabY: 0.15 };
+export const ACENA_E: Juntas = { beZ: -2.5, cabZ: -0.08, cabY: -0.15 };
 
 /** O ícone: o céu chapado da marca (sem morro e sem nuvem: o que mais lê a 48 px) e a sombra de baixo. */
 function ceuChapado(e: Estudio): void {

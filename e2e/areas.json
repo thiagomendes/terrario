@@ -11,8 +11,8 @@
   ],
   "areas": {
     "esboco-marca": {
-      "nome": "Esboço da marca (spec 028): as imagens do estúdio, só com FOTOS_MARCA",
-      "gatilhos": ["src/esboco/marca.ts"],
+      "nome": "Esboço da marca (spec 028): as imagens do estúdio e a capa no cenário do jogo, só com FOTOS_MARCA",
+      "gatilhos": ["src/esboco/marca.ts", "src/esboco/marcaCena.ts"],
       "suites": ["marca-028.spec.ts"]
     },
     "nucleo-rede": {

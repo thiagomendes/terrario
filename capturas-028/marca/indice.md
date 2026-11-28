@@ -1,23 +1,31 @@
 # 028: a marca do Kubitoy, renderizada no nosso motor
 
-Esboço `?esboco=marca` (`src/esboco/marca.ts`); fotos pelo `e2e/marca-028.spec.ts` na placa
-(`FOTOS_MARCA=<peças>`). Sem texto em nenhuma imagem (o logo entra por cima). A linha é "brinquedo", pedida pelo
-dono em 28 nov: os bonecos de verdade com as fantasias, os brinquedos de andar, o balão, a pipa, a casinha e os
-bichos, no acabamento de plástico macio de prateleira. Nada de cubo, de terreno de blocos ou de chão quadriculado.
+Esboço `?esboco=marca` (`src/esboco/marca.ts`, o estúdio) e `?esboco=marca&mundo=<id>`
+(`src/esboco/marcaCena.ts`, a capa e a abertura no cenário de verdade do jogo). Fotos pelo
+`e2e/marca-028.spec.ts` na placa (`FOTOS_MARCA=<peças>`). Sem texto em nenhuma imagem (o logo entra
+por cima). A linha é "brinquedo" e "a turma toda" (dono, 28 nov): os bonecos de verdade com as
+fantasias, a moto dourada, o unicórnio, o balão e a pipa.
 
 | Arquivo | Tamanho | O que é |
 |---|---|---|
-| `simbolo-dragao.png` | 1024 × 1024, fundo transparente | o boneco de dragãozinho acenando, de pé na base redonda de colecionável (lilás com a beirada mel) |
-| `simbolo-moto.png` | 1024 × 1024, fundo transparente | o boneco na moto dourada, de boné de hélice, em três quartos |
-| `simbolo-caixa.png` | 1024 × 1024, fundo transparente | a caixa de brinquedo aberta com a bruxinha saindo dela |
-| `simbolo-*-pequeno.png` | | cada símbolo a 48 e 96 px, no claro e no escuro |
-| `icone.png` | 1024 × 1024 | o dragãozinho grande no quadro, no morrinho, com o céu em degradê e o sol num canto |
-| `icone-chapado.png` | 1024 × 1024 | o mesmo no céu chapado (o que mais lê a 48 px) |
-| `icone-*-pequeno.png` | | o ícone a 48 e 96 px, com o canto arredondado da loja |
-| `capa.png` | 2048 × 1000 | o playset: o dragãozinho no meio, à frente, com o balão; a bruxinha e a fantasminha de mão dada; o monstrinho pulando; o boneco na moto chegando; o unicórnio; a casinha, as árvores e a pipa; o céu limpo em cima para o logo |
-| `capa-2.png` | 2048 × 1000 | a corrida para a casinha: a moto na frente, o dragãozinho correndo, a bruxinha pulando, a fantasminha com a pipa e o unicórnio; o fim de tarde mais dourado |
-| `abertura.png` | 1290 × 2796, em pé | a turma no morro com a casinha atrás, o balão e a pipa subindo no céu; o terço de cima livre para o logo |
+| `capa.png` | 2048 × 1000 | a capa da loja no parque da Vila Neon, no fim de tarde: o dragãozinho grande à frente, acenando, com o balão; atrás, sobrepostos no passeio, o monstrinho pulando, a bruxinha e a fantasminha de mão dada e o menino na moto dourada; o unicórnio à direita; a barraca de argolas, as árvores, a roda-gigante e a pipa; a faixa do alto, no meio, só de céu para o logo |
+| `abertura.png` | 1290 × 2796, em pé | o fundo da tela de abertura, no mesmo passeio olhando para o carrossel: a turma em fileiras (a câmera um pouco acima das cabeças, todos os rostos à vista), o balão e a pipa; o terço de cima só de céu, para o logo |
+| `icone-2.png` | 1024 × 1024 | o ícone com dois bonecos de perto (o dragãozinho e a bruxinha), no céu chapado |
+| `icone-3.png` | 1024 × 1024 | o ícone com três (a bruxinha, o dragãozinho e a fantasminha) |
+| `retrato-turma.png` | 1024 × 1024, fundo transparente | o retrato da turma (quatro bonecos) para a prancha |
+| `*-pequeno.png` | | o ícone e o retrato a 48 e 96 px, no claro e no escuro |
 
-Os materiais do jogo passam pelo capricho de cartaz: a cor do plástico com a sombra de verdade, o brilho de
-plástico macio, o sol de fim de tarde de lado (a luz rasante nos morros), a luz de recorte por trás, a sombra de
-contato, a oclusão, a névoa leve no fundo, o tom neutro do jogo e o dobro dos pixels por dentro.
+## A capa e a abertura (4ª volta, 28 nov)
+O dono pediu a imagem nítida, sem estouro, e o cenário igual ao do jogo:
+- **O cenário é o do jogo:** um mundo da Vila Neon (semente 1337) aberto de verdade; o chão, a
+  barraca, as árvores, a roda-gigante, o carrossel, os bancos e o céu são os que o jogo gera.
+  Nada de morro liso, árvore de bolinha ou casinha inventada. Os moradores e a criança somem
+  do quadro; o resto fica como o jogo desenha.
+- **A luz de capa por cima da do jogo:** o fim de tarde do tema (hora 0,62), o sol morno de lado
+  e por trás do ombro esquerdo de quem olha, o céu azul de preenchimento um pouco mais alto e a
+  sombra macia (a da roda e das árvores cai para longe da turma).
+- **Sem estouro:** a exposição a 0,94, o brilho (bloom) só acima de 1,15 e com peso 0,08, o
+  brilho do neon a 0,25, e o branco dos bonecos com teto de 86% (o lençol da fantasminha e a
+  crina guardam o volume). Sem desfoque nenhum: os bonecos e o fundo nítidos.
+- **Bordas limpas:** desenhado no dobro dos pixels (4096 × 2000 na capa) com MSAA por cima, e
+  reduzido pelo navegador na foto.
