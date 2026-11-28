@@ -230,9 +230,7 @@ class PluginPertoDaLente extends MaterialPluginBase {
 }
 
 /** Portão da parte 2 (t33): lá dentro, até onde da lente as peças somem (blocos). */
-// (1,5 não pegava a mesa da loja: a câmera de dentro fica alta, e o tampo no pé da tela fica a uns
-// 3 blocos da lente)
-const RAIO_PERTO_DA_LENTE = 3;
+const RAIO_PERTO_DA_LENTE = 1.5;
 
 /**
  * Parte 2: as peças de parede de fora que somem com ela quando a criança está lá dentro, e as que
