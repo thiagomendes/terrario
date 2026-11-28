@@ -153,7 +153,7 @@ import { temVarinha } from '../personagem/fantasias';
 import { VARINHA, pontosDasMissoes } from '../jogo/baile';
 import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
 import { lugarNaTorreDe, type LugarTorre } from '../jogo/torreBaile';
-import { DURA_FESTA, MELODIA_ORGAO, type TipoFesta } from '../jogo/baile';
+import { DURA_FESTA, MELODIA_ORGAO, M_BANDA, USOS_BANDA, type TipoFesta } from '../jogo/baile';
 import { criarLampioes, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
 import { criarPoseMovel, type AssentoNaTela } from './poseMovel';
@@ -2860,6 +2860,10 @@ export function criarCena(
   let festaNaTela: { tipo: TipoFesta; quem: string[]; desde: number } | null = null;
   const copiasDoDesfile: { boneco: Personagem; animador: ReturnType<typeof criarAnimador>; lado: number; atras: number }[] = [];
   let dancouEm = -Infinity;
+  /** Os instrumentos da n8 que esta tela mostra como pegos (a cópia de cada criança). */
+  const instrumentosPegos = [false, false, false];
+  /** Quando esta tela viu o evento do instrumento pego (a alma chega um tico depois: não pisca). */
+  const instrumentoPegoEm = [-Infinity, -Infinity, -Infinity];
   /** Começa (ou continua) a festa do palco nesta tela. `desde`: o relógio da tela. */
   function festaDoPalco(tipo: TipoFesta, quem: readonly string[], desde: number): void {
     if (!planoBaile) return;
@@ -2869,6 +2873,8 @@ export function criarCena(
     }
     festaNaTela = { tipo, quem: [...quem], desde };
     dancouEm = -Infinity;
+    // o confete do palco e o bumbo do Bento (o desenho da T30)
+    renderBaile?.festa.festa(tipo, desde);
     // desfilando sozinha: as três cópias atrás dela (o Bento no meio, a Lulu e o Dudu dos lados)
     if (tipo === 'desfile' && quem.length === 1 && quem[0] === voce) {
       const quais: [number, Profissao, number, number][] = [
@@ -2894,6 +2900,18 @@ export function criarCena(
     // quem entra no meio de uma festa (a vista traz a de agora)
     const v = cliente.baile.estado;
     const tn = cliente.baile.tempo(agora);
+    // os instrumentos que esta criança já pegou (a cópia some só na tela dela; se a n8 recomeça,
+    // eles voltam): a alma diz, a cada quadro, sem custo (o desenho só muda quando muda)
+    const av = almaVista() as { abertas: { id: string; usos?: string[] }[]; feitas?: string[] } | null;
+    const banda = av?.abertas.find((a) => a.id === M_BANDA)?.usos;
+    const bandaFeita = !banda && !!av?.feitas?.includes(M_BANDA);
+    for (let i = 0; i < 3; i++) {
+      const pego = bandaFeita || !!banda?.includes(USOS_BANDA[i]);
+      if (pego !== instrumentosPegos[i] && (pego || agora - instrumentoPegoEm[i] > 3)) {
+        instrumentosPegos[i] = pego;
+        renderBaile?.festa.instrumentoPego(i, pego);
+      }
+    }
     // (só se ela ainda está no ar: a vista velha de uma festa que já acabou não recomeça nada)
     if (!festaNaTela && v?.fs && tn !== null && tn - v.fs.desde < DURA_FESTA[v.fs.tipo] - 0.2)
       festaDoPalco(v.fs.tipo, v.fs.quem, agora - (tn - v.fs.desde));
@@ -8901,6 +8919,15 @@ export function criarCena(
       case 'baileInstrumento':
       case 'baileFesta':
         estado.eventosFesta = [...(estado.eventosFesta ?? []).slice(-30), { ...e, recebido: performance.now() / 1000 }];
+        // (o caldeirão borbulha para todos; com `fim`, as estrelinhas da poção que saiu)
+        if (e.e === 'baileCaldeirao') renderBaile?.festa.caldeirao(!!e.fim);
+        // (o instrumento pego some da tela de quem pegou: o quadro da festa vê pela alma, e aqui na
+        // hora, sem esperar a alma)
+        if (e.e === 'baileInstrumento' && e.quem === voce && !instrumentosPegos[e.i]) {
+          instrumentosPegos[e.i] = true;
+          instrumentoPegoEm[e.i] = performance.now() / 1000;
+          renderBaile?.festa.instrumentoPego(e.i, true);
+        }
         // (a festa do palco: as cópias do desfile e a dança dos moradores; o começo dela no relógio
         // da tela é o agora menos o quanto ela já andou no núcleo)
         if (e.e === 'baileFesta') {
