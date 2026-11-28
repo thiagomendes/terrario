@@ -255,6 +255,14 @@ type ComandoSemSeq =
   | { t: 'baile'; a: 'carinha'; c: number }
   | { t: 'baile'; a: 'lulu' | 'horta' | 'lampiao' | 'tufinho' | 'uva' }
   /**
+   * Spec 027, parte 2: o cabide da arara `i` da Loja de Fantasias (0 a 5; T27) e o pé da escada
+   * da torre do Castelinho (T28). O núcleo confere o alcance e o limite por segundo; o cabide
+   * responde à dona com a fantasia que o aparelho veste (`baileCabide`), e a torre põe a criança
+   * no passeio (a vista `tr` do quadro da festa).
+   */
+  | { t: 'baile'; a: 'cabide'; i: number }
+  | { t: 'baile'; a: 'torre' }
+  /**
    * Spec 026 (parte 3): na Casa anos 80, trocar o canal da TV, pôr a fita da locadora no
    * videocassete, ligar e desligar o disco e pegar um brinquedo do baú; na pista de skate, pedir
    * o trilho da rampa para o lado `l` (1 a curva do leste, -1 a do oeste). O núcleo confere o

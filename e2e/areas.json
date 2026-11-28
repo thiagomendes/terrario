@@ -315,6 +315,7 @@
         "src/render/lampioes.ts",
         "src/nucleo/baile.ts",
         "src/nucleo/baileMissoes.ts",
+        "src/nucleo/baileDentro.ts",
         "src/jogo/baile.ts",
         "src/jogo/torreBaile.ts",
         "src/cliente/baile.ts",

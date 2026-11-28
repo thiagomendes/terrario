@@ -256,8 +256,9 @@ for (const modo of ['local', 'nuvem'] as const)
   });
 
 describe('o saneamento dos extras', () => {
-  it('a rede é a 20 (a 039 levou a 19; a 039b, os contêineres novos, levou a 20)', () => {
-    expect(VERSAO_REDE).toBe(20);
+  it('a rede é a 20 ou depois (a 039 levou a 19; a 039b, os contêineres novos, levou a 20)', () => {
+    // (a 027, parte 2, subiu para a 21: `tests/nucleo/baileDentro.test.ts` confere o número)
+    expect(VERSAO_REDE).toBeGreaterThanOrEqual(20);
   });
 
   it('aceita até 5 (o tapete) e recusa 6', () => {

@@ -95,6 +95,7 @@ import { corpoNaRua, criarTransito, type PessoaNaRua } from '../jogo/transito';
 import { arred } from '../jogo/veiculos';
 import { criarVila, FENO, type VilaNucleo, type VilaVista } from './vila';
 import { criarBaile, type BaileNucleo } from './baile';
+import { converterDentroDoBaile } from './baileDentro';
 import {
   ATRASO_RESPOSTA,
   INTERVALO_GESTO_NUCLEO,
@@ -1159,7 +1160,10 @@ export function criarNucleo(op: OpcoesNucleo) {
   function conectar(id: string, oc?: OpcoesConexao): void {
     if (jogadores.has(id)) return;
     const legado = !oc;
-    const pos = legado ? posSalva : oc.salvo?.pos;
+    const salva = legado ? posSalva : oc.salvo?.pos;
+    // spec 027 (parte 2): quem saiu no meio do passeio da torre (no ar) volta ao pé da escada
+    const pe = salva ? baile?.noTuboDaTorre(salva.x, salva.y, salva.z) : null;
+    const pos = salva && pe ? { ...salva, x: pe[0], y: pe[1], z: pe[2] } : salva;
     // o nascimento já é o centro de um bloco
     const x = pos?.x ?? nascimento.x;
     const z = pos?.z ?? nascimento.z;
@@ -1251,6 +1255,13 @@ export function criarNucleo(op: OpcoesNucleo) {
     if (id === donoDoMundo) apelidoDoMundo = j.perfil.apelido;
     jogadores.set(id, j);
     perfisSujos = true;
+    // spec 027 (parte 2, T26): os blocos que a conversão tirou do caminho da parte 2 voltam para a
+    // mochila de quem os pôs (o que não couber cai do lado dela)
+    for (const t of baile?.entregar(id, id === donoDoMundo || (donoDoMundo === null && confiar)) ?? []) {
+      const sobra = j.inventario.adicionar(t.item, t.qtd);
+      if (sobra > 0) mundoItens.soltar(t.item, sobra, x, y0 + 0.5, z, rngDrops);
+      if (t.qtd > sobra) j.eventos.push({ e: 'coletou', item: t.item, qtd: t.qtd - sobra });
+    }
     // spec 023: o quadro de missões vai no primeiro quadro; a obra feita enquanto ele estava
     // fora dá o prêmio a quem ajudou (ou passa a missão, para quem não ajudou)
     if (mundoAlma) {
@@ -1272,8 +1283,15 @@ export function criarNucleo(op: OpcoesNucleo) {
       inventario: inv.salvar(),
       sobrevivencia: { ...j.sobrevivencia.estado },
       spawn: { ...j.spawn },
-      pos: { x: j.tel.x, y: j.tel.y, z: j.tel.z, yaw: j.tel.yaw, pitch: j.tel.pitch },
+      pos: posDeSalvar(j),
     };
+  }
+
+  /** Onde o jogador fica salvo: no meio do passeio da torre (no ar), no pé da escada (spec 027). */
+  function posDeSalvar(j: Jogador): NonNullable<DadosJogador['pos']> {
+    const pe = baile?.voltaDaTorre(j.id);
+    const [x, y, z] = pe ?? [j.tel.x, j.tel.y, j.tel.z];
+    return { x, y, z, yaw: j.tel.yaw, pitch: j.tel.pitch };
   }
 
   /** Tira o jogador do mundo e devolve os dados dele para salvar. */
@@ -1283,6 +1301,8 @@ export function criarNucleo(op: OpcoesNucleo) {
     if (!j) return d;
     // spec 039 (T04): quem sai deixa o assento livre
     levantar(j);
+    // spec 027 (parte 2): e o passeio da torre
+    baile?.saiu(id);
     jogadores.delete(id);
     almaPendente.delete(id);
     perfisSujos = true;
@@ -3480,7 +3500,8 @@ export function criarNucleo(op: OpcoesNucleo) {
     if (golpes > 0) j.acoes[0] += Math.min(golpes, 20);
     for (let i = 0; i < golpes; i++) j.sobrevivencia.acao();
     if (modo !== 'sobrevivencia' || j.sobrevivencia.estado.morto) return;
-    for (const q of quedas) if (q > 0) j.sobrevivencia.queda(q);
+    // spec 027 (parte 2): o passeio da torre (a subida e o escorregador) nunca machuca
+    if (!baile?.naTorre(j.id)) for (const q of quedas) if (q > 0) j.sobrevivencia.queda(q);
     for (let i = 0; i < pulos; i++) j.sobrevivencia.pulo(c.correndo);
   }
 
@@ -3742,6 +3763,8 @@ export function criarNucleo(op: OpcoesNucleo) {
         // sem número: a Lulu, a horta, o lampião da porta, o Tufinho e a uva da parreirinha)
         else if (c.a === 'campainha' || c.a === 'lanterna') baile?.comando(j.id, { a: c.a, i: c.i });
         else if (c.a === 'carinha') baile?.comando(j.id, { a: 'carinha', c: c.c });
+        // (parte 2: o cabide da arara da Loja e o pé da escada da torre)
+        else if (c.a === 'cabide') baile?.comando(j.id, { a: 'cabide', i: c.i });
         else baile?.comando(j.id, { a: c.a });
         break;
       case 'salvar':
@@ -4210,6 +4233,21 @@ export function criarNucleo(op: OpcoesNucleo) {
       },
     });
   }
+
+  // spec 027 (parte 2, T26): os mundos da festa salvos na parte 1 abrem com o lado de dentro:
+  // uma vez por mundo, as edições do caminho da parte 2 (as salas, o poço e o tubo da torre)
+  // saem, e o bloco volta para a mochila do dono quando ele entrar
+  if (baile && planoBaile && !baile.convertido())
+    baile.converteu(
+      converterDentroDoBaile(planoBaile, {
+        edicoes,
+        dono: (k) => (k > 0 ? edicoes.donos.id(k) : '') || (donoDoMundo ?? ''),
+        remover(x, y, z) {
+          if (!edicoes.remover?.(x, y, z)) return;
+          blocosMudados.push({ x, y, z, v: empacotar(mundo.bloco(x, y, z), metaGerada(x, y, z, semente)) });
+        },
+      }),
+    );
 
   // spec 039: ao abrir o mundo, a peça solta de um móvel (a parte sem o móvel inteiro em
   // volta, e o id do tapete numa célula) vira ar; quem entra recebe o ar no primeiro quadro

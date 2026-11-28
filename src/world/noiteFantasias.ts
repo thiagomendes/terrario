@@ -1451,9 +1451,9 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
   // ---------------------------------------------- a Loja de Fantasias (13 × 13, a porta a oeste)
   {
     const { u0, v0, u1, v1 } = LOJA;
+    // (as duas lanternas penduradas da parte 1 saem com o ar: com a criança lá dentro, a câmera de
+    // cima as via como duas caixas acesas tapando a sala; a luz de dentro são os lampiões dos cantos)
     arDentro(u0 + 1, v0 + 1, u1 - 1, v1 - 1, 1, 5);
-    // as luzes de dentro da parte 1 (a vitrine acesa de noite) voltam
-    for (const v of [v0 + 4, v1 - 4]) b(u0 + 3, 4, v, Bloco.LANTERNA);
     forro(u0 + 1, v0 + 1, u1 - 1, v1 - 1, 6, Bloco.TABUA_ROXA);
     anel(u0, v0, u1, v1, 6, Bloco.TABUA_MUSGO);
     lampiao(u1 - 1, v1 - 1, 'o');

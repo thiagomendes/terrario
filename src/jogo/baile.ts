@@ -186,6 +186,11 @@ export type FaseHorta = 'broto' | 'regada';
 export const prontaParaColher = (f: FaseHorta | null, desde: number) =>
   f === 'regada' && desde >= MISSOES_BAILE.cresce;
 
+/** Parte 2 (T27): o cabide da arara, a até tantos blocos dos pés (o toque generoso da Vila). */
+export const ALCANCE_CABIDE = 3.5;
+/** Parte 2 (T27): a chave da alma de quem vestiu uma fantasia no cabide (o passo "vestir" da n7). */
+export const CHAVE_CABIDE = 'vestiu:cabide';
+
 /**
  * Parte 2 (T26): o Tufinho em casa dorme no assento do fundo do sofá da Vovó. Quando alguém senta
  * nesse assento ou deita no sofá, ele pula para o braço do sofá, e volta quando o sofá fica livre.
@@ -240,4 +245,9 @@ export interface BaileVista {
   tf: TufinhoVista;
   /** n5: a cópia "fugida" do Tufinho, só na tela desta criança. */
   tc?: 'horta' | 'segue';
+  /**
+   * Parte 2 (T28): quem está no passeio da torre e desde quando (o relógio do núcleo, s; pode ser
+   * um pouco no futuro: ela espera no pé da escada). De todos, para os amigos verem.
+   */
+  tr?: Record<string, number>;
 }

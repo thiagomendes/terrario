@@ -27,6 +27,10 @@ export const VOLTAS_ESCADA = 1.75;
 export const FIM_CALHA = 0.35;
 /** Alcance do toque no pé da escada (blocos, dos pés). */
 export const ALCANCE_TORRE = 3;
+/** Longe do caminho por mais que isto (blocos), a criança foi para outro lugar e solta o passeio. */
+export const LONGE_DA_TORRE = 5;
+/** Depois de descer, a queda não machuca por tanto tempo (s): o passeio acaba no gramado. */
+export const FOLGA_QUEDA_TORRE = 1.5;
 
 export type FaseTorre = 'sobe' | 'desce';
 
@@ -147,6 +151,24 @@ export function lugarNaTorre(c: CaminhoTorre, f: number): LugarTorre {
     yaw: Math.atan2(dx, dz),
     fase: t < c.fimSubida ? 'sobe' : 'desce',
   };
+}
+
+/**
+ * Onde `id` está no passeio da torre agora, pela vista do núcleo (`tr`: id → desde) e o relógio
+ * do núcleo, ou null (fora do passeio, ou já acabou). Antes do `desde` (a vez de um amigo), ela
+ * espera no pé da escada. A tela de cada um faz a mesma conta, para a criança e para os amigos.
+ */
+export function lugarNaTorreDe(
+  p: PlanoBaile,
+  tr: Readonly<Record<string, number>> | undefined,
+  id: string,
+  agora: number,
+): LugarTorre | null {
+  const desde = tr?.[id];
+  if (desde === undefined) return null;
+  const c = caminhoDaTorre(p);
+  const f = agora - desde;
+  return f >= c.duracao ? null : lugarNaTorre(c, f);
 }
 
 /** Pode começar a torre daqui (os pés perto do pé da escada, no chão da sala)? */

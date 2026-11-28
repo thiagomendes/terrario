@@ -41,7 +41,7 @@ export const MUDA_NA_PARTE_2: readonly { o_que: string; motivo: string }[] = [
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote da Loja de Fantasias',
-    motivo: 'T27: a sala de ar, o forro e a fresta, os lampiões, as seis araras (uma fantasia inteira cada), o espelho, o provador e o cenário; a porta aberta sem colisão',
+    motivo: 'T27: a sala de ar, o forro e a fresta, os lampiões dos cantos (as duas lanternas penduradas da parte 1 saíram: de cima, a câmera as via tapando a sala), as seis araras (uma fantasia inteira cada), o espelho, o provador e o cenário; a porta aberta sem colisão',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote do Castelinho',

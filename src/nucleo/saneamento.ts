@@ -252,6 +252,10 @@ export function sanear(c: unknown): Comando | null {
         return { t: 'baile', a: 'carinha', c: o.c } as unknown as Comando;
       if (o.a === 'lulu' || o.a === 'horta' || o.a === 'lampiao' || o.a === 'tufinho' || o.a === 'uva')
         return { t: 'baile', a: o.a } as unknown as Comando;
+      // spec 027, parte 2: o cabide da arara 0 a 5 da Loja e o pé da escada da torre
+      if (o.a === 'cabide' && inteiro(o.i, 0, 5))
+        return { t: 'baile', a: 'cabide', i: o.i } as unknown as Comando;
+      if (o.a === 'torre') return { t: 'baile', a: 'torre' } as unknown as Comando;
       return null;
     case 'pularPerto':
       // spec 021: só o id de um amigo (texto curto)

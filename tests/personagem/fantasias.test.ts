@@ -108,13 +108,16 @@ describe('catálogo das fantasias', () => {
     expect(fantasiaDoTema('rancho-alegre')?.id).toBe('fazendeira');
   });
 
-  it('spec 027 (T13): as quatro da Noite das Fantasias, livres, e a Bruxinha é a sugestão', () => {
+  it('spec 027 (T13): as seis da Noite das Fantasias, livres, e a Bruxinha é a sugestão', () => {
     const festa = fantasiasDoGrupo('temas', 'noite-das-fantasias').filter((f) => f.tema === 'noite-das-fantasias');
+    // (parte 2, T27: a Gatinha e o Morceguinho das araras da Loja, com o rosto à mostra)
     expect(festa.map((f) => f.id)).toEqual([
       'bruxinha-festa',
       'vampirinho-festa',
       'fantasminha-festa',
       'monstrinho-peludo',
+      'gatinho-festa',
+      'morceguinho-festa',
     ]);
     expect(fantasiaDoTema('noite-das-fantasias')?.id).toBe('bruxinha-festa');
     for (const f of festa) expect(f.desbloqueio).toBeUndefined();

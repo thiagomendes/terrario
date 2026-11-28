@@ -100,8 +100,17 @@ import type { ObraSalva } from '../nucleo/saneamento';
  * publicação: um navegador 19 não conhece os ids novos nem o contêiner novo, e um servidor 19
  * recusaria a transação da geladeira. O servidor publica antes do site. A 027 (partes 2 e 3)
  * fica com a 21 e a 22.
+ *
+ * 21: spec 027, parte 2 (a Noite das Fantasias por dentro). O plano da festa ganhou o lado de
+ * dentro (as salas de ar, o `Bloco.SOFA` da Vovó, o vão e a janela da torre, as portas da Vovó,
+ * da Loja e do Castelinho sem colisão); o comando `baile` ganhou o `cabide` (a arara 0 a 5) e a
+ * `torre` (o pé da escada); os eventos ganharam o `baileCabide`; a vista da festa ganhou o `tr`
+ * (quem está no passeio da torre); a n5 entrega na sala; e os mundos da parte 1 passam pela
+ * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
+ * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20
+ * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 22.
  */
-export const VERSAO_REDE = 20;
+export const VERSAO_REDE = 21;
 /** Jogadores por mundo. */
 export const MAX_JOGADORES = 8;
 
