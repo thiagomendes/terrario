@@ -125,6 +125,29 @@ export function modeloCaldeirao(): VertexData {
   return juntarComBrilho(d.corpo, d.luz, U_POCAO);
 }
 
+/**
+ * Spec 027, parte 2 (desempenho): a pergunta "esta caixa fica escondida?" (no chão, de (x0, z0) a
+ * (x1, z1), e na altura de y0 a y1, quando se sabe), de `dentroNaCena.atrasDasParedes`.
+ */
+export type CaixaAtras = (x0: number, z0: number, x1: number, z1: number, y0?: number, y1?: number) => boolean;
+
+/**
+ * Esconde (pela máscara de camadas: a câmera não desenha, e nada mais muda na malha) as malhas que
+ * `atras` diz que ficam escondidas, pela caixa de cada uma no mundo; null mostra todas.
+ */
+export function esconderMalhas(malhas: Iterable<Mesh>, atras: CaixaAtras | null): void {
+  for (const m of malhas) {
+    let fora = false;
+    if (atras) {
+      const b = m.getBoundingInfo().boundingBox;
+      const [a, z] = [b.minimumWorld, b.maximumWorld];
+      fora = atras(a.x, a.z, z.x, z.z, a.y, z.y);
+    }
+    const mascara = fora ? 0 : 0x0fffffff;
+    if (m.layerMask !== mascara) m.layerMask = mascara;
+  }
+}
+
 export interface Lampioes {
   /**
    * Refaz as instâncias do chunk (depois que a malha dele mudou): `base` são os blocos gerados
@@ -135,6 +158,12 @@ export interface Lampioes {
   soltar(cx: number, cz: number): void;
   /** Quantas instâncias e malhas vivas (testes e medida). */
   contagem(): { malhas: number; lampioes: number; caldeiroes: number };
+  /**
+   * Spec 027, parte 2 (desempenho): as malhas cuja caixa `atras` diz que fica escondida (atrás das
+   * paredes da sala onde a criança está, ou da parede do fundo do palco na festa) não são
+   * desenhadas; null desenha todas.
+   */
+  esconder(atras: CaixaAtras | null): void;
   descartar(): void;
 }
 
@@ -232,6 +261,9 @@ export function criarLampioes(
       contas.set(k, [achados[Bloco.LAMPIAO_ABOBORA].length / 16, achados[Bloco.CALDEIRAO].length / 16]);
     },
     soltar,
+    esconder(atras) {
+      for (const malhas of vivos.values()) esconderMalhas(malhas, atras);
+    },
     contagem() {
       let malhas = 0;
       let lampioes = 0;

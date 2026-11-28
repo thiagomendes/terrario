@@ -23,10 +23,11 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { Material } from '@babylonjs/core/Materials/material';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { criarPlasticos } from '../formas';
+import { esconderMalhas, type CaixaAtras } from '../lampioes';
 import { Pecas } from '../solidos';
 import type { PecaBaile, PlanoBaile } from '../../world/noiteFantasias';
 import { desenharPecaBaile, type DesenhoBaile } from './pecas';
-import { desenharPecaDentro, escorregadorNaTorre, salaDe, type SalaNoPlano } from './dentroPecas';
+import { desenharPecaDentro, escadaDaTorre, escorregadorNaTorre, salaDe, type SalaNoPlano } from './dentroPecas';
 import { caminhoDaTorre } from '../../jogo/torreBaile';
 import { Ref } from '../vila/ref';
 import { criarDentroBaile, type DentroBaile } from './dentro';
@@ -99,6 +100,13 @@ export interface RenderBaile {
   cortarEscada(y: number | null): void;
   /** Portão da parte 2: o espelho mágico some (a câmera do espelho passa por ele). */
   esconderEspelho(sim: boolean): void;
+  /**
+   * Desempenho (T31): as peças dos chunks cuja caixa `atras` diz que fica escondida (atrás das
+   * paredes da sala onde a criança está) não são desenhadas; null desenha todas.
+   */
+  esconderAtras(atras: CaixaAtras | null): void;
+  /** Portão da parte 2 (t33): lá dentro, o pedaço das peças colado na lente some (false: nada some). */
+  sumirPertoDaLente(sim: boolean): void;
   /** T19: a porta da tela (índice de `portas()`) em (x, z), ou -1. */
   portaDaRua(x: number, z: number): number;
   /** T19 (testes): as portas abertas, as luzes de dentro e as lanternas piscando. */
@@ -134,7 +142,15 @@ interface ChunkVivo {
   lanternas: { i: number; luz: Mesh }[];
   /** Parte 2: o que fica na parede de fora dos três lugares (some com a parede, lá dentro). */
   naParede: { x: number; y: number; z: number; dir: number; malha: Mesh }[];
+  /** Desempenho (T31): as peças de dentro de cada sala (de longe, lá de fora, não são desenhadas). */
+  dentro: { sala: SalaNoPlano; malha: Mesh }[];
 }
+
+/**
+ * Desempenho (T31): com a câmera a mais que isto (blocos) da sala, lá de fora, as peças de dentro
+ * dela não são desenhadas: o telhado e as paredes tapam, e pela porta aberta, de longe, mal se vê.
+ */
+const LONGE_DE_DENTRO = 18;
 
 /**
  * Portão da parte 2: o corte de altura da escada em caracol. Acima de `ate` (no mundo), o ponto
@@ -167,6 +183,56 @@ class PluginCorteDeAltura extends MaterialPluginBase {
     return { CUSTOM_FRAGMENT_MAIN_BEGIN: '#ifdef CORTE_ALTURA\nif (vPositionW.y > corteAltura) discard;\n#endif\n' };
   }
 }
+
+/**
+ * Portão da parte 2 (t33): lá dentro, o pedaço das peças colado na lente some (a menos de `raio`
+ * do olho da câmera), aos pedacinhos na beirada, como a parede cortada: a mesa da loja, de perto,
+ * enchia o terço de baixo da tela. `raio` 0 desliga (lá fora, nada muda).
+ */
+class PluginPertoDaLente extends MaterialPluginBase {
+  raio = 0;
+  constructor(
+    material: Material,
+    private readonly olho: () => { x: number; y: number; z: number } | null,
+  ) {
+    super(material, 'PertoDaLente', 231, { PERTO_DA_LENTE: false });
+    this._enable(true);
+  }
+  override getClassName(): string {
+    return 'PluginPertoDaLente';
+  }
+  override isCompatible(): boolean {
+    return true;
+  }
+  override prepareDefines(defines: Record<string, unknown>): void {
+    defines['PERTO_DA_LENTE'] = true;
+  }
+  override getUniforms() {
+    return { ubo: [{ name: 'pertoLente', size: 4, type: 'vec4' }], fragment: 'uniform vec4 pertoLente;' };
+  }
+  override bindForSubMesh(uniformBuffer: { updateFloat4(nome: string, x: number, y: number, z: number, w: number): void }): void {
+    const o = this.raio > 0 ? this.olho() : null;
+    if (o) uniformBuffer.updateFloat4('pertoLente', o.x, o.y, o.z, this.raio);
+    else uniformBuffer.updateFloat4('pertoLente', 0, 0, 0, 0);
+  }
+  override getCustomCode(tipo: string): Record<string, string> | null {
+    if (tipo !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_MAIN_BEGIN:
+        '#ifdef PERTO_DA_LENTE\n' +
+        'if (pertoLente.w > 0.0) {\n' +
+        '  float hL = fract(sin(dot(floor(vPositionW * 6.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n' +
+        '  if (distance(vPositionW, pertoLente.xyz) < pertoLente.w * (0.72 + 0.28 * hL)) discard;\n' +
+        '}\n' +
+        '#endif\n',
+    };
+  }
+}
+
+/** Portão da parte 2 (t33): lá dentro, até onde da lente as peças somem (blocos). */
+// (1,5 não pegava a mesa da loja: a câmera de dentro fica alta, e o tampo no pé da tela fica a uns
+// 3 blocos da lente)
+const RAIO_PERTO_DA_LENTE = 3;
 
 /**
  * Parte 2: as peças de parede de fora que somem com ela quando a criança está lá dentro, e as que
@@ -217,6 +283,8 @@ export function criarRenderBaile(
   const corteEscada = new PluginCorteDeAltura(matEscada);
   const paleta = criarPaletaLuz(scene, 'baile-luz');
   const matLuz = paleta.material;
+  const olhoDaCena = () => scene.activeCamera?.globalPosition ?? null;
+  const pertoDaLente = [matCorpo, matEscada, matLuz].map((m) => new PluginPertoDaLente(m, olhoDaCena));
   const porChunk = new Map<string, PecaBaile[]>();
   /** O índice de cada porta fechada no plano (o toque e o balanço). */
   const indicePorta = new Map<PecaBaile, number>();
@@ -328,7 +396,22 @@ export function criarRenderBaile(
     const ox = cx * 16;
     const oz = cz * 16;
     const d = novoDesenho(ox, oz);
-    const vivo: ChunkVivo = { cx, cz, malhas: [], dia: [], noite: [], portas: [], abobora: [], lanternas: [], naParede: [], orgao: [], escada: [], espelho: [] };
+    const dentroDaSala = new Map<SalaNoPlano, ReturnType<typeof novoDesenho>>();
+    const vivo: ChunkVivo = {
+      cx,
+      cz,
+      malhas: [],
+      dia: [],
+      noite: [],
+      portas: [],
+      abobora: [],
+      lanternas: [],
+      naParede: [],
+      orgao: [],
+      escada: [],
+      espelho: [],
+      dentro: [],
+    };
     const fazer = (pecas: Pecas, nome: string, mat: StandardMaterial, x = ox, z = oz) => {
       if (!pecas.partes.length) return null;
       const m = new Mesh(nome, scene);
@@ -383,11 +466,17 @@ export function criarRenderBaile(
       }
       // parte 2: a escada em caracol numa malha à parte (na subida, ela some acima da criança); o
       // espelho mágico também (portão da parte 2: no espelho, a câmera passa por ele para ver a
-      // criança de frente, e ele some enquanto isso)
+      // criança de frente, e ele some inteiro enquanto isso; a moldura dourada desse momento é a
+      // da interface, em volta da tela)
       const escada = p.tipo === ('escada-caracol' as PecaBaile['tipo']);
       if (escada || p.tipo === ('espelho' as PecaBaile['tipo'])) {
-        const s = novoDesenho(ox, oz);
-        desenharPecaDentro(p, s, salasDentro);
+        const s = escada ? { ...novoDesenho(ox, oz), recorte: { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity } } : novoDesenho(ox, oz);
+        // (a escada sobre a conta do trilho da subida, na origem do mundo, como o escorregador)
+        if (escada) escadaDaTorre(new Ref(s, { tipo: 'banco', x: 0, y: 0, z: 0, dir: 0 }), plano.dentro.torre);
+        // (t33, decisão do orquestrador: a moldura some junto com o vidro enquanto a câmera do
+        // espelho passa por trás dele; de trás, ela tapava a tela de dourado. No lugar dela, a
+        // moldura dourada desenhada em volta da tela, `ui/molduraEspelho.ts`)
+        else desenharPecaDentro(p, s, salasDentro, 'tudo');
         const nome = `baile-${p.tipo}-${cx},${cz}`;
         // (a escada no plástico dela, o do corte de altura)
         const mc = escada ? matEscada : matCorpo;
@@ -410,8 +499,16 @@ export function criarRenderBaile(
         continue;
       }
       if (!sozinha) {
-        // (parte 2: as peças de dentro dos três lugares)
-        if (!desenharPecaDentro(p, d, salasDentro)) desenharPecaBaile(p, d);
+        // (parte 2: as peças de dentro dos três lugares, numa malha de cada sala: de longe, lá de
+        // fora, elas não são desenhadas; desempenho, T31)
+        const sala = salaDe(salasDentro, p.x, p.z);
+        let alvo = d;
+        if (sala) {
+          let ds = dentroDaSala.get(sala);
+          if (!ds) dentroDaSala.set(sala, (ds = novoDesenho(ox, oz)));
+          alvo = ds;
+        }
+        if (!desenharPecaDentro(p, alvo, salasDentro)) desenharPecaBaile(p, alvo);
         continue;
       }
       const s = novoDesenho(p.x, p.z);
@@ -453,23 +550,28 @@ export function criarRenderBaile(
       } else if (orgao) vivo.orgao.push(...[mc, ml].filter((m): m is Mesh => !!m));
       else vivo.abobora.push(...[mc, md, mn, ml].filter((m): m is Mesh => !!m));
     }
-    const mc = fazer(d.corpo, `baile-pecas-${cx},${cz}`, matCorpo);
-    if (mc) {
-      mc.receiveShadows = true;
-      opcoes.tapaOGlow?.(mc);
-    }
-    const ml = fazer(d.luz, `baile-luzes-${cx},${cz}`, matLuz);
-    if (ml) opcoes.brilha?.(ml);
-    const md = fazer(d.dia, `baile-dia-${cx},${cz}`, matCorpo);
-    if (md) {
-      opcoes.tapaOGlow?.(md);
-      vivo.dia.push(md);
-    }
-    const mn = fazer(d.noite, `baile-noite-${cx},${cz}`, matLuz);
-    if (mn) {
-      opcoes.brilha?.(mn);
-      vivo.noite.push(mn);
-    }
+    const juntar = (dd: typeof d, nome: string): Mesh[] => {
+      const mc = fazer(dd.corpo, `baile-${nome}-${cx},${cz}`, matCorpo);
+      if (mc) {
+        mc.receiveShadows = true;
+        opcoes.tapaOGlow?.(mc);
+      }
+      const ml = fazer(dd.luz, `baile-${nome}-luzes-${cx},${cz}`, matLuz);
+      if (ml) opcoes.brilha?.(ml);
+      const md = fazer(dd.dia, `baile-${nome}-dia-${cx},${cz}`, matCorpo);
+      if (md) {
+        opcoes.tapaOGlow?.(md);
+        vivo.dia.push(md);
+      }
+      const mn = fazer(dd.noite, `baile-${nome}-noite-${cx},${cz}`, matLuz);
+      if (mn) {
+        opcoes.brilha?.(mn);
+        vivo.noite.push(mn);
+      }
+      return [mc, ml, md, mn].filter((m): m is Mesh => !!m);
+    };
+    juntar(d, 'pecas');
+    for (const [sala, ds] of dentroDaSala) for (const m of juntar(ds, 'dentro-pecas')) vivo.dentro.push({ sala, malha: m });
     for (const m of vivo.dia) m.setEnabled(!acesoDeNoite);
     for (const m of vivo.noite) m.setEnabled(acesoDeNoite);
     for (const m of vivo.malhas)
@@ -648,6 +750,24 @@ export function criarRenderBaile(
     },
     cortarEscada(y) {
       corteEscada.ate = y ?? 1e9;
+    },
+    esconderAtras(atras) {
+      // (pela máscara de camadas e pela caixa de cada malha: o dia e a noite, a parede e o espelho
+      // continuam ligando e desligando as malhas como sempre)
+      // (e as peças de dentro de uma sala longe da câmera, lá de fora)
+      const olho = scene.activeCamera?.globalPosition;
+      for (const v of vivos.values()) {
+        esconderMalhas(v.malhas, atras);
+        if (olho)
+          for (const q of v.dentro) {
+            const s = q.sala;
+            const longe = Math.max(s.x0 - olho.x, olho.x - (s.x1 + 1), s.z0 - olho.z, olho.z - (s.z1 + 1));
+            if (longe > LONGE_DE_DENTRO) q.malha.layerMask = 0;
+          }
+      }
+    },
+    sumirPertoDaLente(sim) {
+      for (const p of pertoDaLente) p.raio = sim ? RAIO_PERTO_DA_LENTE : 0;
     },
     esconderEspelho(sim) {
       if (sim === espelhoEscondido) return;

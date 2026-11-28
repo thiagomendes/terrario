@@ -6,10 +6,12 @@
  *
  * Cada função desenha na origem do `Ref` (y = o chão da sala; +z local = a frente da peça).
  */
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { V3 } from '../solidos';
 import { dadosPlaca } from '../formas';
 import { perfilEstrela, type Desenho, type Ref } from '../vila/ref';
 import { perfilCrescente } from '../moveis/pecas';
+import { VOLTAS_ESCADA } from '../../jogo/torreBaile';
 import type { PecaBaile } from '../../world/noiteFantasias';
 import { abobora, bolinha, CORES, refDaPeca } from './pecas';
 
@@ -192,8 +194,33 @@ export function luminariaAbobora(r: Ref, alto: number): void {
 /** A superfície do espelho: lilás-prata clarinho (no plástico; o brilho são as estrelinhas). */
 export const ESPELHO = '#e4dbf6';
 
-/** O espelho mágico em arco, com a lua no alto, e o tablado redondo onde a criança para. */
-export function espelhoMagico(r: Ref): void {
+/**
+ * O espelho mágico em arco, com a lua no alto, e o tablado redondo onde a criança para. `parte`:
+ * só a moldura (com o tablado e a lua) ou só o vidro (com o brilho dele), para o vidro sumir
+ * sozinho na câmera do espelho (portão da parte 2: sem a moldura, o espelho virava um buraco).
+ */
+export function espelhoMagico(r: Ref, parte: 'tudo' | 'moldura' | 'vidro' = 'tudo'): void {
+  if (parte !== 'vidro') molduraDoEspelho(r);
+  if (parte !== 'moldura') vidroDoEspelho(r);
+}
+
+function vidroDoEspelho(r: Ref): void {
+  const meio = 1.5;
+  const arco = (raio: number, n = 14): Array<[number, number]> => {
+    const p: Array<[number, number]> = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI;
+      p.push([Math.cos(a) * raio, Math.sin(a) * raio]);
+    }
+    p.push([-raio, -1.1], [raio, -1.1]);
+    return p;
+  };
+  r.placa(arco(0.6), 0.02, 0, meio + 0.4, 0.06, ESPELHO);
+  r.barra([-0.35, meio + 0.55, 0.085], [-0.1, meio + 0.95, 0.085], 0.05, '#f7f3ff');
+  r.barra([-0.3, meio + 0.2, 0.085], [-0.18, meio + 0.4, 0.085], 0.035, '#f7f3ff');
+}
+
+function molduraDoEspelho(r: Ref): void {
   r.prisma(18, 0.9, 0.14, 0, 0, 1.0, C.roxo, 'y');
   r.prisma(18, 0.95, 0.04, 0, 0.12, 1.0, C.dourado, 'y');
   const meio = 1.5;
@@ -207,7 +234,6 @@ export function espelhoMagico(r: Ref): void {
     return p;
   };
   r.placa(arco(0.75), 0.1, 0, meio + 0.4, 0, C.dourado);
-  r.placa(arco(0.6), 0.02, 0, meio + 0.4, 0.06, ESPELHO);
   r.placa(perfilCrescente(0.22), 0.08, 0, meio + 1.38, 0.02, C.dourado);
   for (const [x, y] of [
     [-0.55, meio + 1.25],
@@ -223,8 +249,6 @@ export function espelhoMagico(r: Ref): void {
     [0.9, meio - 0.7],
   ] as const)
     r.placa(perfilEstrela(0.06), 0.02, x, y, 0.1, C.luz);
-  r.barra([-0.35, meio + 0.55, 0.085], [-0.1, meio + 0.95, 0.085], 0.05, '#f7f3ff');
-  r.barra([-0.3, meio + 0.2, 0.085], [-0.18, meio + 0.4, 0.085], 0.035, '#f7f3ff');
 }
 
 /** O provador: a caixa roxa, a cortina laranja franzida e a estrelinha em cima. */
@@ -493,53 +517,147 @@ export function moldura(r: Ref): void {
 }
 
 /**
- * A escada em caracol (cenário do vão da sala para a torre): o poste do meio, os degraus de tábua
- * em volta, em duas cores, e o corrimão dourado ligando os pilarzinhos.
+ * A escada em caracol dentro do poço da torre, desenhada sobre a mesma conta do trilho da subida
+ * (`caminhoDaTorre`: o raio, as voltas, o sentido e a altura de cada ponto): o poste do meio, os
+ * degraus de tábua em duas cores, cada um com o tampo na altura dos pés no meio dele, o patamar
+ * do alto, até a janela, e o corrimão dourado por fora. `r` na origem do mundo.
+ *
+ * (Portão da parte 2: a escada de antes tinha o passo, o sentido e o raio dela, e a criança subia
+ * flutuando no meio do poço.)
  */
-export function escadaCaracol(r: Ref, alto: number, raio = 1.15): void {
-  // o mastro do meio (grosso, uma cor só) e o pé redondo
-  // (fino: grosso, ele tapava a criança que sobe do outro lado)
-  r.prisma(12, 0.13, alto + 0.6, 0, (alto + 0.6) / 2, 0, C.madeiraEscura, 'y');
-  r.prisma(14, 0.34, 0.12, 0, 0.06, 0, C.madeiraEscura, 'y');
-  const passos = Math.round(alto / 0.34);
-  const PASSO = 0.62;
-  /** O ponto da volta: o ângulo `t` no raio `R` (do mesmo jeito que a cunha deitada). */
-  const em = (t: number, R: number, y: number): V3 => [Math.cos(t) * R, y, -Math.sin(t) * R];
-  let ant: V3 | null = null;
-  for (let i = 0; i < passos; i++) {
-    const a = i * PASSO;
-    const y = 0.34 + i * 0.34;
-    // o degrau: uma cunha inteira de uma cor só (duas madeiras, alternadas), do mastro até a ponta,
-    // com a beira de fora redonda
+export function escadaDaTorre(
+  r: Ref,
+  tr: { centro: readonly [number, number]; piso: number; alto: number; janela: readonly [number, number, number] },
+): void {
+  const [cx, cz] = tr.centro;
+  const de = tr.piso + 0.05;
+  const sobe = tr.alto - de;
+  const a0 = Math.PI;
+  const volta = VOLTAS_ESCADA * Math.PI * 2;
+  const passos = Math.max(8, Math.round(sobe / 0.25));
+  /** Por fora, até perto da parede do poço (3 × 3); por dentro, encostado no poste. */
+  const FORA = 1.2;
+  const DENTRO = 0.16;
+  const ESP = 0.09;
+  /** O ponto do ângulo `a` no raio `R` e na altura `y` (o mesmo sentido do trilho: cosseno em x, seno em z). */
+  const em = (a: number, R: number, y: number): V3 => [cx + Math.cos(a) * R, y, cz + Math.sin(a) * R];
+  // o poste do meio (fino: grosso, ele tapava a criança do outro lado) e o pé redondo
+  const altoPoste = tr.alto + 0.9 - tr.piso;
+  r.prisma(12, 0.13, altoPoste, cx, tr.piso + altoPoste / 2, cz, C.madeiraEscura, 'y');
+  r.prisma(14, 0.34, 0.12, cx, tr.piso + 0.06, cz, C.madeiraEscura, 'y');
+  /** A cunha deitada de `a` a `b`, com o tampo em `topo` (a placa gira de pé para deitada sem espelhar). */
+  const cunha = (a: number, b: number, topo: number, cor: string) => {
     const perfil: Array<[number, number]> = [];
     for (let k = 0; k <= 6; k++) {
-      const t = a + (k / 6) * (PASSO + 0.04);
-      perfil.push([Math.cos(t) * raio, Math.sin(t) * raio]);
+      const t = a + ((b - a) * k) / 6;
+      perfil.push([Math.cos(t) * FORA, Math.sin(t) * FORA]);
     }
-    for (const t of [a + PASSO + 0.04, a]) perfil.push([Math.cos(t) * 0.18, Math.sin(t) * 0.18]);
-    const vd = dadosPlaca(perfil, 0.09);
+    for (const t of [b, a]) perfil.push([Math.cos(t) * DENTRO, Math.sin(t) * DENTRO]);
+    const vd = dadosPlaca(perfil, ESP);
     const P = vd.positions as number[];
     const N = vd.normals as number[];
-    // (deita a cunha: o z da placa vira o y, e o y vira o -z)
+    // (x fica, o y da placa vira o z do mundo e o z dela vira o -y: uma rotação, sem espelho)
     for (let j = 0; j < P.length; j += 3) {
-      const [x, yy, z] = [P[j], P[j + 1], P[j + 2]];
-      P[j] = x;
-      P[j + 1] = y + z;
-      P[j + 2] = -yy;
+      const [x, y, z] = [P[j], P[j + 1], P[j + 2]];
+      P[j] = cx + x;
+      P[j + 1] = topo - ESP / 2 - z;
+      P[j + 2] = cz + y;
       const [nx, ny, nz] = [N[j], N[j + 1], N[j + 2]];
       N[j] = nx;
-      N[j + 1] = nz;
-      N[j + 2] = -ny;
+      N[j + 1] = -nz;
+      N[j + 2] = ny;
     }
     vd.uvs = null;
-    r.por(vd, false, i % 2 ? C.madeira : '#c08a54');
-    // o corrimão simples por fora: um pilarzinho por degrau e a barra dourada ligando os topos
-    const meio = a + PASSO / 2;
-    const topo = em(meio, raio - 0.06, y + 0.8);
-    r.barra(em(meio, raio - 0.06, y + 0.04), topo, 0.04, C.roxoEscuro);
-    if (ant) r.barra(ant, topo, 0.06, C.dourado);
-    ant = topo;
+    r.por(vd, false, cor);
+  };
+  let ant: V3 | null = null;
+  for (let i = 0; i < passos; i++) {
+    const a = a0 + (volta * i) / passos;
+    const b = a0 + (volta * (i + 1)) / passos;
+    // (o tampo na altura dos pés no meio do degrau: meio passo acima no começo, meio abaixo no fim)
+    const topo = de + (sobe * (i + 0.5)) / passos;
+    cunha(a, b + 0.03, topo, i % 2 ? C.madeira : '#c08a54');
+    // o corrimão por fora: um pilarzinho por degrau e a barra dourada ligando os topos
+    const meio = (a + b) / 2;
+    const alto = em(meio, FORA - 0.06, topo + 0.8);
+    r.barra(em(meio, FORA - 0.06, topo), alto, 0.04, C.roxoEscuro);
+    if (ant) r.barra(ant, alto, 0.06, C.dourado);
+    ant = alto;
   }
+  // o patamar do alto, do fim da escada até a janela (por onde ela sai para o escorregador); na
+  // subida, o corte de altura da escada o esconde até os pés da criança chegarem nele
+  const [jx, , jz] = tr.janela;
+  const x0 = Math.max(cx - 1.45, Math.min(cx - 0.6, jx - 0.6));
+  const x1 = Math.min(cx + 1.45, Math.max(cx + 0.6, jx + 0.6));
+  const z0 = cz + 0.35;
+  const z1 = Math.min(jz - 0.5, cz + 1.45);
+  r.caixa(x1 - x0, ESP, z1 - z0, (x0 + x1) / 2, tr.alto - ESP, (z0 + z1) / 2, C.madeira, 0.02);
+}
+
+/**
+ * Varre o corte fechado `corte` (lado, altura) pelos anéis (o meio `m` e o lado `l`, no chão): a
+ * fita lisa ao longo do caminho, com a quina viva em cada lado do corte (a normal de cada lado,
+ * como as peças de blocos) e as duas pontas tampadas.
+ */
+function varrerCorte(aneis: ReadonlyArray<{ m: V3; l: [number, number] }>, corte: ReadonlyArray<[number, number]>): VertexData {
+  const P: number[] = [];
+  const N: number[] = [];
+  const I: number[] = [];
+  const n = corte.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [corte[i], corte[(i + 1) % n]];
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  const fora = area >= 0 ? 1 : -1;
+  const ponto = (q: { m: V3; l: [number, number] }, [s, u]: [number, number]): V3 => [q.m[0] + q.l[0] * s, q.m[1] + u, q.m[2] + q.l[1] * s];
+  /** O triângulo (a, b, c) virado para a normal `nn`. */
+  const tri = (a: V3, b: V3, c: V3, nn: V3) => {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const g = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    // (o Babylon desenha a face no sentido horário: a normal da conta tem de apontar para dentro)
+    const ok = g[0] * nn[0] + g[1] * nn[1] + g[2] * nn[2] < 0;
+    const base = P.length / 3;
+    for (const v of ok ? [a, b, c] : [a, c, b]) {
+      P.push(v[0], v[1], v[2]);
+      N.push(nn[0], nn[1], nn[2]);
+    }
+    I.push(base, base + 1, base + 2);
+  };
+  for (let k = 0; k < aneis.length - 1; k++) {
+    const [q0, q1] = [aneis[k], aneis[k + 1]];
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [corte[i], corte[(i + 1) % n]];
+      // (a normal do lado, no corte, levada para o mundo pelo lado do anel: a média dos dois)
+      const ns = (b[1] - a[1]) * fora;
+      const nu = -(b[0] - a[0]) * fora;
+      const lx = (q0.l[0] + q1.l[0]) / 2;
+      const lz = (q0.l[1] + q1.l[1]) / 2;
+      const nl = Math.hypot(ns * lx, nu, ns * lz) || 1;
+      const nn: V3 = [(ns * lx) / nl, nu / nl, (ns * lz) / nl];
+      const [p00, p01, p10, p11] = [ponto(q0, a), ponto(q0, b), ponto(q1, a), ponto(q1, b)];
+      tri(p00, p01, p11, nn);
+      tri(p00, p11, p10, nn);
+    }
+  }
+  // as tampas das pontas (um leque do meio do corte, que vê todos os lados)
+  const [ms, mu] = [corte.reduce((s, c) => s + c[0], 0) / n, corte.reduce((s, c) => s + c[1], 0) / n];
+  for (const [q, outro] of [
+    [aneis[0], aneis[1]],
+    [aneis[aneis.length - 1], aneis[aneis.length - 2]],
+  ] as const) {
+    const t = [q.m[0] - outro.m[0], q.m[1] - outro.m[1], q.m[2] - outro.m[2]];
+    const L = Math.hypot(t[0], t[1], t[2]) || 1;
+    const nn: V3 = [t[0] / L, t[1] / L, t[2] / L];
+    const c = ponto(q, [ms, mu]);
+    for (let i = 0; i < n; i++) tri(c, ponto(q, corte[i]), ponto(q, corte[(i + 1) % n]), nn);
+  }
+  const vd = new VertexData();
+  vd.positions = P;
+  vd.normals = N;
+  vd.indices = I;
+  return vd;
 }
 
 /**
@@ -549,29 +667,45 @@ export function escadaCaracol(r: Ref, alto: number, raio = 1.15): void {
  */
 export function escorregadorNaTorre(r: Ref, pontos: ReadonlyArray<{ x: number; y: number; z: number; fase: string }>, chao: number): void {
   const ps = pontos.filter((q) => q.fase === 'desce');
-  let ant: { m: V3; e: V3; d: V3 } | null = null;
-  for (let i = 0; i < ps.length; i += 2) {
-    const q = ps[i];
+  if (ps.length < 2) return;
+  // (portão da parte 2: a calha lisa, uma fita só varrida pelo caminho, em vez das barras retas
+  // emendadas, que de perto viravam um serrote)
+  /** O meio do leito (0,2 abaixo dos pés) e o lado (perpendicular ao caminho, no chão) de cada amostra. */
+  const aneis = ps.map((q, i) => {
     const prox = ps[Math.min(ps.length - 1, i + 2)];
     const ante = ps[Math.max(0, i - 2)];
-    // o lado (perpendicular ao caminho, no chão)
     let tx = prox.x - ante.x;
     let tz = prox.z - ante.z;
     const L = Math.hypot(tx, tz) || 1;
     tx /= L;
     tz /= L;
-    const [lx, lz] = [-tz, tx];
-    const y = q.y - 0.3;
-    const m: V3 = [q.x, y, q.z];
-    const e: V3 = [q.x + lx * 0.45, y + 0.2, q.z + lz * 0.45];
-    const dd: V3 = [q.x - lx * 0.45, y + 0.2, q.z - lz * 0.45];
-    if (ant) {
-      for (const k of [-0.27, 0, 0.27]) r.barra([ant.m[0] + lx * k, ant.m[1], ant.m[2] + lz * k], [m[0] + lx * k, m[1], m[2] + lz * k], 0.2, (i >> 1) % 6 < 3 ? C.dourado : C.laranja);
-      r.barra(ant.e, e, 0.08, C.roxo);
-      r.barra(ant.d, dd, 0.08, C.roxo);
-    }
-    if ((i >> 1) % 5 === 0 && y - chao > 0.7) r.barra([q.x + lx * 0.55, chao, q.z + lz * 0.55], [q.x + lx * 0.55, y, q.z + lz * 0.55], 0.1, C.roxoEscuro);
-    ant = { m, e, d: dd };
+    return { m: [q.x, q.y - 0.2, q.z] as V3, l: [-tz, tx] as [number, number] };
+  });
+  /** O leito em U raso (as abas sobem até a borda) e cada borda roxa, no corte (lado, altura). */
+  const LEITO: Array<[number, number]> = [
+    [-0.36, 0.12],
+    [-0.27, 0],
+    [0.27, 0],
+    [0.36, 0.12],
+    [0.36, -0.1],
+    [-0.36, -0.1],
+  ];
+  const borda = (s: number): Array<[number, number]> => [
+    [s * 0.36, -0.1],
+    [s * 0.36, 0.3],
+    [s * 0.48, 0.3],
+    [s * 0.48, -0.1],
+  ];
+  // o leito em faixas de duas cores (seis amostras cada) e as bordas inteiras
+  const FAIXA = 6;
+  for (let a = 0, n = 0; a < aneis.length - 1; a += FAIXA, n++)
+    r.por(varrerCorte(aneis.slice(a, Math.min(aneis.length, a + FAIXA + 1)), LEITO), false, n % 2 ? C.laranja : C.dourado);
+  for (const s of [-1, 1]) r.por(varrerCorte(aneis, borda(s)), false, C.roxo);
+  // os postes até o chão, embaixo da borda de fora
+  for (let i = 0; i < aneis.length; i += 10) {
+    const { m, l } = aneis[i];
+    const y = m[1] - 0.1;
+    if (y - chao > 0.7) r.barra([m[0] + l[0] * 0.42, chao, m[2] + l[1] * 0.42], [m[0] + l[0] * 0.42, y, m[2] + l[1] * 0.42], 0.1, C.roxoEscuro);
   }
   // a saída: o tapetinho redondo de pousar no gramado
   const f = ps[ps.length - 1];
@@ -666,7 +800,13 @@ export function salaDe(salas: Readonly<Record<string, SalaNoPlano>> | undefined,
  * antes e depois de o plano ganhar os tipos. `salas`: as do plano, para a chaminé e a corrente da
  * luminária chegarem ao forro.
  */
-export function desenharPecaDentro(p: PecaBaile, d: Desenho, salas?: Readonly<Record<string, SalaNoPlano>>): boolean {
+export function desenharPecaDentro(
+  p: PecaBaile,
+  d: Desenho,
+  salas?: Readonly<Record<string, SalaNoPlano>>,
+  /** Do espelho mágico, só uma parte (a moldura ou o vidro). */
+  parteDoEspelho: 'tudo' | 'moldura' | 'vidro' = 'tudo',
+): boolean {
   const tipo = p.tipo as string;
   const n = p.n ?? 0;
   const teto = () => {
@@ -720,7 +860,7 @@ export function desenharPecaDentro(p: PecaBaile, d: Desenho, salas?: Readonly<Re
       estanteDeChapeus(r(1.3));
       return true;
     case 'espelho':
-      espelhoMagico(r(1.3));
+      espelhoMagico(r(1.3), parteDoEspelho);
       return true;
     case 'provador':
       provador(r(1.2));
@@ -752,7 +892,7 @@ export function desenharPecaDentro(p: PecaBaile, d: Desenho, salas?: Readonly<Re
       passadeira(r(), (n || 80) / 10);
       return true;
     case 'escada-caracol':
-      escadaCaracol(r(), (n || 100) / 10);
+      // (desenhada à parte, sobre a conta do trilho da torre: `escadaDaTorre`, em `index.ts`)
       return true;
   }
   return false;

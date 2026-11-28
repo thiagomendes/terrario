@@ -63,6 +63,8 @@ export class PluginMundo extends MaterialPluginBase {
    * ficava clara como de dia; com isto ela fica de noite, morna dos lampiões, nunca escura.
    */
   casaNoite = 0;
+  /** Spec 027 (parte 2): lá dentro, quanto a rua de fora das paredes da sala escurece (0 = nada). */
+  casaFora = 0;
 
   /** Desenha as juntas entre blocos (quina macia e um friso), só no material sólido. */
   private readonly juntas: boolean;
@@ -121,11 +123,12 @@ export class PluginMundo extends MaterialPluginBase {
         { name: 'casaParede', size: 4, type: 'vec4', arraySize: 5 },
         { name: 'casaParedeK', size: 4, type: 'vec4', arraySize: 2 },
         { name: 'casaNoite', size: 1, type: 'float' },
+        { name: 'casaFora', size: 1, type: 'float' },
       ],
       vertex:
         'uniform float ventoFolhas;\nuniform float tempoMundo;\nuniform vec4 blocosOcultos[8];',
       fragment:
-        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];\nuniform float casaNoite;',
+        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];\nuniform float casaNoite;\nuniform float casaFora;',
     };
   }
 
@@ -165,6 +168,7 @@ export class PluginMundo extends MaterialPluginBase {
     uniformBuffer.updateFloatArray('casaParede', this.casaParede);
     uniformBuffer.updateFloatArray('casaParedeK', this.casaParedeK);
     uniformBuffer.updateFloat('casaNoite', this.casaNoite);
+    uniformBuffer.updateFloat('casaFora', this.casaFora);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -313,6 +317,14 @@ export class PluginMundo extends MaterialPluginBase {
           color.rgb = color.rgb * fCeu + baseColor.rgb * corTocha * (1.0 - fCeu * 0.6) + baseColor.rgb * 0.03;
           // e de noite o abajur deixa a sala morna (nunca o escuro da rua)
           color.rgb += baseColor.rgb * vec3(1.0, 0.8, 0.58) * 0.42 * casaY.w * naCasa;
+          // spec 027 (parte 2, portão visual): lá dentro, a rua de fora das paredes fica na
+          // penumbra, aos poucos (a sala se destaca como uma casinha de bonecas; pela parede
+          // cortada, a rua clara disputava com a sala)
+          if (casaFora > 0.0) {
+            float dxF = max(max(casaDentro.x - 1.0 - bcC.x, bcC.x - casaDentro.z - 1.0), 0.0);
+            float dzF = max(max(casaDentro.y - 1.0 - bcC.z, bcC.z - casaDentro.w - 1.0), 0.0);
+            color.rgb *= 1.0 - casaFora * smoothstep(0.0, 3.0, max(dxF, dzF));
+          }
           // spec 039: de noite, debaixo de teto (a luz do céu não chega direto: dentro de casa),
           // nunca o escuro total. Debaixo da copa das árvores (uma ou duas folhas) e ao ar livre, nada
           if (noiteDentro > 0.0)

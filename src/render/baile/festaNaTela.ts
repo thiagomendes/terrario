@@ -16,7 +16,8 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { caixaArredondada, cilindro, criarPlasticos, dadosPlaca, esfera } from '../formas';
 import { modeloNaMao } from '../itensBrinquedo';
 import type { PlanoBaile } from '../../world/noiteFantasias';
@@ -122,6 +123,20 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
     m.setEnabled(false);
     return { m, desde: -1e9, dx: 0, dz: 0, atraso: 0 };
   });
+  // (portão da parte 2: com a poção pronta, o caldo do caldeirão vira roxo de uva, com três
+  // bolinhas lilás boiando devagar: antes e depois, o caldeirão era igual)
+  const pocao = new TransformNode('festa-pocao', scene);
+  // (logo acima do caldo lilás e abaixo da borda: mais alto, virava uma tampa)
+  pocao.position.set(cxx, cyy + 1.355, czz + 0.05);
+  const caldo = preparar(cilindro('festa-pocao-caldo', scene, 0.024, 0.35, 0.35, mats.cor('#8a52cc', 0.45)));
+  caldo.parent = pocao;
+  const boiando = [0, 1, 2].map((i) => {
+    const m = preparar(esfera(`festa-pocao-bolinha-${i}`, scene, 0.055, mats.cor('#c9a6ee', 0.3), [1, 0.8, 1], 8));
+    m.parent = pocao;
+    return m;
+  });
+  pocao.setEnabled(false);
+  let pocaoPronta = false;
   const estrelas = Array.from({ length: 8 }, (_, i) => {
     const m = preparar(esfera(`festa-estrelinha-${i}`, scene, 0.06, mats.cor('#e8b23a', 0.6), [1, 1, 0.4], 6));
     m.setEnabled(false);
@@ -130,17 +145,39 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
 
   // ------------------------------------------------------------------ a festa no palco
   const palco = plano.pontos.palco;
-  const confete = Array.from({ length: CONFETE }, (_, i) => {
+  // (desempenho, T31: uma malha por cor da paleta, com os papeizinhos em instâncias finas; um por
+  // malha eram 48 chamadas de desenho a mais no show)
+  const porCor = Math.ceil(CONFETE / PALETA.length);
+  const malhasConfete = PALETA.map((cor, k) => {
     // (do tamanho de ver de longe: pequeno, virava pontinho)
-    const m = preparar(caixaArredondada(`festa-confete-${i}`, scene, 0.24, 0.03, 0.16, 0.01, mats.cor(PALETA[i % PALETA.length]), 1));
+    const m = preparar(caixaArredondada(`festa-confete-${k}`, scene, 0.24, 0.03, 0.16, 0.01, mats.cor(cor), 1));
+    const buf = new Float32Array(porCor * 16);
+    m.thinInstanceSetBuffer('matrix', buf, 16, false);
+    // (as instâncias andam por cima do palco todo: a caixa da malha não diz onde elas estão)
+    m.alwaysSelectAsActiveMesh = true;
     m.setEnabled(false);
+    return { m, buf };
+  });
+  const confete = Array.from({ length: CONFETE }, (_, i) => {
     // (cada pedacinho com o seu lugar e a sua fase, sorteados de um jeito fixo)
     const h = (k: number) => {
       const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
       return s - Math.floor(s);
     };
-    return { m, x: palco.x0 + h(1) * (palco.x1 - palco.x0 + 1), z: palco.z0 + h(2) * (palco.z1 - palco.z0 + 1), fase: h(3), giro: h(4) * 6 };
+    return {
+      cor: i % PALETA.length,
+      slot: Math.floor(i / PALETA.length),
+      ver: false,
+      x: palco.x0 + h(1) * (palco.x1 - palco.x0 + 1),
+      z: palco.z0 + h(2) * (palco.z1 - palco.z0 + 1),
+      fase: h(3),
+      giro: h(4) * 6,
+    };
   });
+  const posConfete = new Vector3();
+  const escalaConfete = new Vector3();
+  const giroConfete = new Quaternion();
+  const matrizConfete = new Matrix();
   let festaAgora: { tipo: TipoFesta; desde: number } | null = null;
   // o bumbo do Bento (no show): de pé na frente dele, roxo com a pele creme e os aros dourados
   const bento = plano.pontos.postos.bento;
@@ -187,7 +224,8 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
   // punho, sobe e desce no compasso, uma de cada vez, e bate no alto do bumbo
   const baquetas = [-1, 1].map((s) => {
     const punho = new TransformNode(`festa-baqueta-punho${s}`, scene);
-    punho.position.set(bento[0] + s * 0.3, bento[1] + 1.2, bento[2] + 0.5);
+    // (portão da parte 2: na altura da barriga, e não do rosto)
+    punho.position.set(bento[0] + s * 0.3, bento[1] + 1.02, bento[2] + 0.5);
     const cabo = preparar(cilindro(`festa-baqueta${s}`, scene, 0.55, 0.025, 0.03, mats.cor('#c8a070')));
     cabo.rotation.x = Math.PI / 2;
     cabo.position.z = 0.27;
@@ -222,6 +260,14 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
         b.m.position.set(cxx + b.dx, cyy + 1.45 + u * 1.1, czz + b.dz);
         b.m.scaling.set(k, k, k);
       }
+      // a poção pronta no caldeirão (com o chão dele desenhado)
+      const verPocao = pocaoPronta && op.temMalha(Math.floor(cxx / 16), Math.floor(czz / 16));
+      if (pocao.isEnabled() !== verPocao) pocao.setEnabled(verPocao);
+      if (verPocao)
+        boiando.forEach((m, i) => {
+          const a = t * 0.5 + (i * Math.PI * 2) / 3;
+          m.position.set(Math.cos(a) * 0.2, 0.03 + 0.015 * Math.sin(t * 2 + i), Math.sin(a) * 0.2);
+        });
       for (const e of estrelas) {
         const u = (t - e.desde) / 1.2;
         const ver = u >= 0 && u < 1;
@@ -240,16 +286,20 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       // (portão da parte 2: o papelzinho que passa perto da lente some, em vez de virar um borrão
       // colado na tela)
       const olho = scene.activeCamera?.globalPosition;
-      for (const c of confete) {
-        let ver = viva;
-        if (viva) {
+      for (const q of malhasConfete) if (q.m.isEnabled() !== viva) q.m.setEnabled(viva);
+      if (viva) {
+        for (const c of confete) {
           const u = ((t - festaAgora!.desde) * 0.32 + c.fase) % 1;
-          c.m.position.set(c.x + Math.sin(t * 1.3 + c.giro) * 0.3, palco.y + 5.5 - u * 5.2, c.z + Math.cos(t * 1.1 + c.giro) * 0.3);
-          c.m.rotation.set(t * 2 + c.giro, t * 1.5, t + c.giro);
-          if (olho && Vector3.DistanceSquared(olho, c.m.position) < PERTO_DA_LENTE * PERTO_DA_LENTE) ver = false;
+          posConfete.set(c.x + Math.sin(t * 1.3 + c.giro) * 0.3, palco.y + 5.5 - u * 5.2, c.z + Math.cos(t * 1.1 + c.giro) * 0.3);
+          c.ver = !(olho && Vector3.DistanceSquared(olho, posConfete) < PERTO_DA_LENTE * PERTO_DA_LENTE);
+          // (o que passa perto da lente fica do tamanho zero)
+          escalaConfete.setAll(c.ver ? 1 : 0);
+          Quaternion.RotationYawPitchRollToRef(t * 1.5, t * 2 + c.giro, t + c.giro, giroConfete);
+          Matrix.ComposeToRef(escalaConfete, giroConfete, posConfete, matrizConfete);
+          matrizConfete.copyToArray(malhasConfete[c.cor].buf, c.slot * 16);
         }
-        if (c.m.isEnabled() !== ver) c.m.setEnabled(ver);
-      }
+        for (const q of malhasConfete) q.m.thinInstanceBufferUpdated('matrix');
+      } else for (const c of confete) c.ver = false;
       const show = viva && festaAgora!.tipo === 'show';
       if (bumbo.isEnabled() !== show) bumbo.setEnabled(show);
       for (const q of baquetas) if (q.punho.isEnabled() !== show) q.punho.setEnabled(show);
@@ -264,7 +314,9 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
           // (a da vez: no alto no meio da batida e embaixo, no bumbo, no começo dela)
           const desce = q.s === mao ? Math.max(0, 1 - b * 3) : 0;
           // (embaixo, a bolinha bate no aro de cima do bumbo, que ficou mais baixo)
-          q.punho.rotation.x = -0.9 + 1.6 * desce;
+          // (portão da parte 2: no alto, quase deitada na linha do punho, na altura da barriga;
+          // nunca perto do rosto. Embaixo, a bolinha na mesma altura de antes, no aro)
+          q.punho.rotation.x = -0.1 + 0.41 * desce;
         }
       }
     },
@@ -277,7 +329,7 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
         const mao = Math.floor(fase) % 2 === 0 ? -1 : 1;
         // os braços à frente; o da vez desce com a baqueta no começo da batida
         const desce = (s: number) => (s === mao ? Math.max(0, 1 - b * 3) : 0);
-        return aplicarJuntas(base, { beX: -1.55 + 0.45 * desce(-1), bdX: -1.55 + 0.45 * desce(1), beZ: -0.15, bdZ: 0.15 }, 1);
+        return aplicarJuntas(base, { beX: -1.3 + 0.35 * desce(-1), bdX: -1.3 + 0.35 * desce(1), beZ: -0.15, bdZ: 0.15 }, 1);
       };
     },
     instrumentoPego(i, pego) {
@@ -291,7 +343,10 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
         b.dx = Math.sin(i * 2.4) * 0.22;
         b.dz = Math.cos(i * 2.4) * 0.22;
       });
-      if (fim) for (const e of estrelas) e.desde = relogio;
+      if (fim) {
+        for (const e of estrelas) e.desde = relogio;
+        pocaoPronta = true;
+      }
     },
     festa(tipo, desde) {
       festaAgora = { tipo, desde };
@@ -299,14 +354,15 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
     estado: () => ({
       instrumentos: instrumentos.map((q) => q.raiz.isEnabled()),
       bolhas: bolhas.filter((b) => b.m.isEnabled()).length,
-      confete: confete.filter((c) => c.m.isEnabled()).length,
+      confete: confete.filter((c) => c.ver).length,
       bumbo: bumbo.isEnabled(),
     }),
     descartar() {
       for (const q of instrumentos) q.raiz.dispose();
       for (const b of bolhas) b.m.dispose();
+      pocao.dispose();
       for (const e of estrelas) e.m.dispose();
-      for (const c of confete) c.m.dispose();
+      for (const q of malhasConfete) q.m.dispose();
       bumbo.dispose();
       for (const q of baquetas) q.punho.dispose();
       mats.descartar();

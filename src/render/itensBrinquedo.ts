@@ -511,20 +511,24 @@ export function modeloNaMao(
         const partes: Mesh[] = [];
         const aro = add(ci('pandeiro-aro', 0.05, 0.12, 0.12, '#7a4cae'), 0, 0.14, 0);
         aro.rotation.x = Math.PI / 2;
-        const pele = add(ci('pandeiro-pele', 0.052, 0.108, 0.108, '#f4ead8'), 0, 0.14, 0.002);
+        // (portão da parte 2: a pele passa do aro dos dois lados, com a estrela na frente e atrás:
+        // a miniatura da barrinha via o pandeiro por trás, um disco roxo)
+        const pele = add(ci('pandeiro-pele', 0.06, 0.108, 0.108, '#f4ead8'), 0, 0.14, 0);
         pele.rotation.x = Math.PI / 2;
-        partes.push(aro, pele, add(bo('pandeiro-estrela', 0.03, '#e8b23a', [1, 1, 0.3]), 0, 0.14, 0.03));
+        partes.push(aro, pele);
+        for (const z of [0.032, -0.032]) partes.push(add(bo('pandeiro-estrela', 0.03, '#e8b23a', [1, 1, 0.3]), 0, 0.14, z));
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2;
           const p = add(ci(`pandeiro-plat${k}`, 0.012, 0.022, 0.022, '#e8b23a'), Math.cos(a) * 0.12, 0.14 + Math.sin(a) * 0.12, 0);
           p.rotation.x = Math.PI / 2;
           partes.push(p);
         }
-        // (portão da parte 2: virado um oitavo de volta, mostra a pele creme com a estrela de
-        // qualquer lado; de lado, na barrinha e na mão, só se via o aro roxo, um borrão)
+        // (portão da parte 2: virado de leve contra o giro da miniatura, a pele creme com a estrela
+        // fica de frente na barrinha e na mão; um oitavo de volta, somado ao giro da miniatura,
+        // deixava o pandeiro de lado, só o aro roxo)
         const giro = new TransformNode(`${prefixo}-pandeiro-giro`, scene);
         giro.parent = no;
-        giro.rotation.y = Math.PI / 4;
+        giro.rotation.y = -0.5;
         for (const m of partes) m.parent = giro;
         break;
       }

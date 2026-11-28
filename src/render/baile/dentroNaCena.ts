@@ -17,9 +17,12 @@ import { dentroDoBaile, type PlanoBaile, type SalaBaile } from '../../world/noit
 import type { PluginMundo } from '../materialMundo';
 import { ABERTURA_NA_CASA } from '../vila/casaNaCena';
 import { tapaACamera } from '../vila/casa';
+import { pertoDoPeDaTorre } from '../../jogo/torreBaile';
 
 /** A distância da câmera à criança lá dentro (blocos). */
 const ZOOM_NA_SALA = 4.6;
+/** Até onde ela recua quando a lente fecha (deitado e no computador; o máximo da pinça). */
+const ZOOM_MAXIMO_NA_SALA = 7;
 
 /**
  * A inclinação da câmera lá dentro, mais de cima que na Casa anos 80: as salas daqui são
@@ -39,6 +42,40 @@ const VIRA = 2.4;
 const BEIRAL = 2;
 /** A parede do lado da câmera também sai quando a câmera chega a esta distância dela. */
 const PERTO = 2.6;
+/**
+ * Desempenho (T31): lá dentro, o que fica fora da sala e além desta beirada (blocos), atrás das
+ * paredes de pé, não é desenhado; e o leque da porta (o cosseno: uns 60° para cada lado) fica.
+ */
+const MARGEM_DE_FORA = 3;
+/** Do lado da parede cortada (a da câmera), a beirada de fora que ainda aparece (blocos). */
+const BEIRADA_DO_CORTE = 6;
+/** O leque da porta (o cosseno: uns 40° para cada lado) e até onde se vê por ela, de cima. */
+const LEQUE_DA_PORTA = 0.76;
+const ALCANCE_DA_PORTA = 22;
+/** Na festa do palco, até onde (acima do piso dele) o que fica atrás da parede do fundo pode subir. */
+const ALTO_ATRAS_DO_PALCO = 14;
+
+/**
+ * Portão da parte 2 (t32): a varanda coberta da Vovó (o toldinho listrado, 3 fileiras fora da
+ * parede da porta) some junto com a parede da porta: de cima, a câmera de dentro ficava logo acima
+ * dele, e o toldo enorme e borrado tomava o pé da tela em pé. Só na Vovó: no castelinho, a torre
+ * fica do lado da porta e não pode sumir.
+ */
+const ALEM_DA_PORTA: Record<string, number> = { vovo: 2 };
+/**
+ * Portão da parte 2 (t32): a lente lá dentro nunca abre mais que isto na horizontal (rad, uns
+ * 92°). Deitado (e no computador), a lente de sempre já passava de 110°, e as paredes tombavam em
+ * funil e as janelas entortavam; a câmera recua na mesma conta e a sala continua inteira.
+ */
+const LARGURA_MAXIMA = 1.6;
+/** A torre do castelinho: perto do pé da escada, a câmera baixa e olha pelo vão (a escada à vista). */
+const PITCH_ESCADA = 0.42;
+/** Provar a fantasia da arara: a criança vira de frente para a câmera, que chega perto e baixa. */
+export const DURA_PROVA = 3;
+const PITCH_PROVA = 0.22;
+const ZOOM_PROVA = 2.9;
+/** Depois de chegar no chão pelo escorregador, a criança fica enquadrada por mais este tempo (s). */
+const ENQUADRA_CHEGADA = 2.5;
 
 export interface DepsDentroNaCena {
   plano: PlanoBaile;
@@ -53,7 +90,22 @@ export interface DepsDentroNaCena {
     definirZoom(d: number): void;
     /** Onde o olho da câmera está agora (mundo). */
     olho?(): { x: number; y: number; z: number };
+    /** O campo de visão de sempre (vertical, rad), antes da abertura de dentro. */
+    fov?(): number;
+    /**
+     * Inclina só a lente (rad, positivo olha mais para baixo) sem mexer onde a câmera está: a
+     * criança sobe na tela. Baixar a câmera inteira a punha atrás do tablado do espelho.
+     */
+    inclinar?(rad: number, girar?: number): void;
   };
+  /**
+   * Portão da parte 2 (t32): onde os pés e o alto da cabeça da criança caem na tela (px), e a
+   * faixa da tela livre da interface no meio (o topo, abaixo do que fica em cima, e a base, acima
+   * dos botões, do controle de andar e da barra). No espelho, na prova da fantasia e na chegada do
+   * escorregador, a lente inclina até a criança inteira caber nessa faixa.
+   */
+  criancaNaTela?(): { pes: number; cabeca: number; x?: number } | null;
+  faixaLivre?(): { topo: number; base: number } | null;
   /** O corte nas malhas da sala (o forro e as paredes de `render/baile/dentro.ts`). */
   corte?(lugar: string | null, teto: number, paredes: readonly number[]): void;
   /** O passeio da torre agora (a criança subindo ou descendo), ou null. */
@@ -64,8 +116,13 @@ export interface DepsDentroNaCena {
 
 /** O espelho mágico: quanto tempo a câmera fica virada para a criança (s). */
 export const DURA_ESPELHO = 3.5;
-/** A inclinação da câmera no espelho: baixa, de frente para o rosto. */
-const PITCH_ESPELHO = 0.1;
+/**
+ * A inclinação da câmera no espelho: quase de frente para o rosto. (t33: um pouco de cima: a câmera
+ * fica atrás da parede do espelho, e a meia-parede da sala, que não some, tapava os pés deitado)
+ */
+const PITCH_ESPELHO = 0.3;
+/** Com a tela em pé (estreita), a câmera do espelho vai mais longe: a criança inteira, sem cortar o lado. */
+const LONGE_ESPELHO_EM_PE = 1.45;
 /** O passeio da torre: a câmera de fora, mais longe e mais baixa (3/4). */
 const ZOOM_TORRE = 8;
 const PITCH_TORRE = 0.45;
@@ -74,8 +131,16 @@ const ZOOM_SUBIDA = 4.2;
 const PITCH_SUBIDA = 0.4;
 /** A distância da câmera à criança no espelho (blocos). */
 const ZOOM_ESPELHO = 2.3;
-/** A festa do palco: a câmera de frente para o palco, longe o bastante para ele caber inteiro. */
-const ZOOM_FESTA = 7;
+/**
+ * A festa do palco: a câmera de frente para o palco. (Desempenho, T31, decisão do orquestrador: na
+ * tela deitada e no computador, na distância de sempre, 5, e não mais 7: de 7, olhando para a
+ * praça, ela pegava cinco moradores dançando inteiros. Em pé, a tela estreita só cabe a banda
+ * inteira de 7; de 5 o Bento ficava fora do quadro.) Pelo formato da área visível.
+ */
+const zoomDaFesta = (): number => {
+  const forma = typeof innerWidth === 'number' && innerHeight > 0 ? innerWidth / innerHeight : 0.5;
+  return 5 + 2 * Math.max(0, Math.min(1, (1.25 - forma) / 0.6));
+};
 const PITCH_FESTA = 0.3;
 
 export function ligarDentroDoBaile(d: DepsDentroNaCena) {
@@ -103,24 +168,54 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   let voltaFesta: { yaw: number; pitch: number; zoom: number; em: number } | null = null;
   /** A opacidade de cada morador lá dentro (some devagar e volta devagar). */
   const vultos = new Map<number, { a: number; em: number }>();
+  /**
+   * Provar a fantasia da arara (portão da parte 2, t32): a criança vira de frente para a câmera,
+   * que chega perto e baixa, como no espelho; volta depois de `DURA_PROVA` ou quando ela anda.
+   */
+  let prova: { desde: number; volta: { pitch: number; zoom: number }; pes: [number, number]; primeira: boolean } | null = null;
+  /** Quanto a lente está inclinada para enquadrar a criança acima da interface (rad; 0: nada). */
+  let vista = 0;
+  /** Quanto a lente gira de lado para a criança ficar no meio da largura (rad; só no espelho). */
+  let giro = 0;
+  /** Quando a criança chegou no chão pelo escorregador (a câmera ainda a enquadra um pouco). */
+  let chegouEm = -Infinity;
+  /** Desde quando ela está perto do pé da escada da torre (a câmera baixa e olha pelo vão). */
+  let escadaDesde: number | null = null;
 
   /**
    * As quatro paredes da sala (sul, norte, oeste, leste): a fileira de blocos da parede e mais
    * uma do lado de fora (o toldinho da vitrine da loja, colado na parede, virava uma caixa na
-   * frente da câmera).
+   * frente da câmera); do lado da porta da Vovó, também a varanda coberta (`ALEM_DA_PORTA`).
    */
-  const paredesDe = (s: SalaBaile) => [
-    { x0: s.x0 - 2, z0: s.z0 - 2, x1: s.x1 + 2, z1: s.z0 - 1 },
-    { x0: s.x0 - 2, z0: s.z1 + 1, x1: s.x1 + 2, z1: s.z1 + 2 },
-    { x0: s.x0 - 2, z0: s.z0 - 2, x1: s.x0 - 1, z1: s.z1 + 2 },
-    { x0: s.x1 + 1, z0: s.z0 - 2, x1: s.x1 + 2, z1: s.z1 + 2 },
-  ];
+  const paredesDe = (s: SalaBaile) => {
+    const a = alemDe(s);
+    return [
+      { x0: s.x0 - 2, z0: s.z0 - 2 - a[0], x1: s.x1 + 2, z1: s.z0 - 1 },
+      { x0: s.x0 - 2, z0: s.z1 + 1, x1: s.x1 + 2, z1: s.z1 + 2 + a[1] },
+      { x0: s.x0 - 2 - a[2], z0: s.z0 - 2, x1: s.x0 - 1, z1: s.z1 + 2 },
+      { x0: s.x1 + 1, z0: s.z0 - 2, x1: s.x1 + 2 + a[3], z1: s.z1 + 2 },
+    ];
+  };
+  /** Quantas fileiras a mais saem além de cada parede (sul, norte, oeste, leste): só a da porta. */
+  function alemDe(s: SalaBaile): [number, number, number, number] {
+    const n = s === sala && lugar ? (ALEM_DA_PORTA[lugar] ?? 0) : 0;
+    if (!n || !s.fundo) return [0, 0, 0, 0];
+    // (a porta fica do lado oposto ao fundo)
+    const [fx, fz] = s.fundo;
+    return [fz > 0 ? n : 0, fz < 0 ? n : 0, fx > 0 ? n : 0, fx < 0 ? n : 0];
+  }
+  /** A caixa do corte do telhado (com o beiral, e a varanda do lado da porta). */
+  function corteDe(s: SalaBaile): { x0: number; z0: number; x1: number; z1: number } {
+    const a = alemDe(s);
+    return { x0: s.x0 - BEIRAL - a[2], z0: s.z0 - BEIRAL - a[0], x1: s.x1 + BEIRAL + a[3], z1: s.z1 + BEIRAL + a[1] };
+  }
 
   /** Os uniformes do desenho dos blocos para a sala `s` (uma vez, quando ela muda). */
   function usar(s: SalaBaile): void {
+    const c = corteDe(s);
     for (const p of d.plugins) {
       p.casaDentro.set([s.x0 - 0.02, s.z0 - 0.02, s.x1 + 1.02, s.z1 + 1.02]);
-      p.casaCorte.set([s.x0 - BEIRAL, s.z0 - BEIRAL, s.x1 + 1 + BEIRAL, s.z1 + 1 + BEIRAL]);
+      p.casaCorte.set([c.x0, c.z0, c.x1 + 1, c.z1 + 1]);
       // (a parede sai inteira, desde a primeira fileira: a vitrine de vidro da loja, embaixo, virava
       // uma caixa acesa na frente da câmera; a planta da sala fica desenhada pela meia-parede, que
       // é peça da sala)
@@ -137,7 +232,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   function cortado(x: number, y: number, z: number): boolean {
     const s = sala;
     if (!s || k <= 0.5) return false;
-    if (y >= s.teto && x >= s.x0 - BEIRAL && x <= s.x1 + BEIRAL && z >= s.z0 - BEIRAL && z <= s.z1 + BEIRAL) return true;
+    const c = corteDe(s);
+    if (y >= s.teto && x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1) return true;
     if (y < s.y || y >= s.teto) return false;
     const ps = paredesDe(s);
     for (let i = 0; i < 4; i++) {
@@ -182,21 +278,185 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     return [cz < s.z0 + PERTO, cz > s.z1 + 1 - PERTO, cx < s.x0 + PERTO, cx > s.x1 + 1 - PERTO];
   }
 
+  /**
+   * Desempenho (T31): com a criança lá dentro, a caixa (x0, z0)-(x1, z1) fica atrás das paredes de
+   * pé da sala, onde a câmera de dentro não a vê? Fora da sala e da beirada (`MARGEM_DE_FORA`),
+   * longe do leque da porta (o vão, por onde se vê a rua) e do lado de uma parede que está de pé
+   * (do lado da parede cortada, a da câmera, a beirada de fora aparece). O que fica atrás não é
+   * desenhado: de cima, sem telhado, a câmera pegava a vila inteira em volta, que as paredes tapam.
+   */
+  function atrasDasParedes(x0: number, z0: number, x1: number, z1: number, y0?: number, y1?: number): boolean {
+    const s = sala;
+    if (!naSala && festa !== null && !noPasseio && !espelho) return atrasDoFundoDoPalco(x0, z0, x1, z1, y0, y1);
+    if (!naSala || !s || k < 0.5 || noPasseio || espelho) return false;
+    // (a distância da caixa até a sala, em x e em z)
+    const gx = Math.max(0, s.x0 - x1, x0 - (s.x1 + 1));
+    const gz = Math.max(0, s.z0 - z1, z0 - (s.z1 + 1));
+    const longe = Math.max(gx, gz);
+    if (longe <= MARGEM_DE_FORA) return false;
+    // (do lado de uma parede cortada, a da câmera, a beirada de fora aparece embaixo na tela; mais
+    // longe, fica atrás da câmera)
+    const lados = [z1 < s.z0, z0 > s.z1 + 1, x1 < s.x0, x0 > s.x1 + 1];
+    for (let i = 0; i < 4; i++) if (lados[i] && kParede[i] > 0.5 && longe <= BEIRADA_DO_CORTE) return false;
+    // (no leque da porta, fica: pelo vão se vê a rua, até onde a câmera de cima alcança)
+    if (s.porta && s.fundo) {
+      const px = s.porta[0] + 0.5;
+      const pz = s.porta[1] + 0.5;
+      // (do meio do vão ao ponto da caixa mais perto dele e aos quatro cantos, com o sinal: se um
+      // deles cai no leque e no alcance, a caixa aparece pelo vão)
+      const pontos: [number, number][] = [
+        [Math.min(Math.max(px, x0), x1), Math.min(Math.max(pz, z0), z1)],
+        [x0, z0],
+        [x1, z0],
+        [x0, z1],
+        [x1, z1],
+      ];
+      for (const [qx, qz] of pontos) {
+        const vx = qx - px;
+        const vz = qz - pz;
+        const len = Math.hypot(vx, vz);
+        if (len < 1e-3) return false;
+        if (len <= ALCANCE_DA_PORTA && (vx * -s.fundo[0] + vz * -s.fundo[1]) / len > LEQUE_DA_PORTA) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Desempenho (T31): na festa do palco, com a câmera de frente para ele, a caixa (x0, z0)-(x1, z1)
+   * fica inteira escondida pela parede do fundo do palco? Cada canto da caixa (na altura dela, de
+   * `y0` a `y1`; sem ela, do chão até bem acima dos telhados, `ALTO_ATRAS_DO_PALCO`), visto da
+   * câmera, cai dentro da parede. O que fica atrás dela não é desenhado: a câmera da festa pegava a
+   * vila inteira atrás do palco.
+   */
+  function atrasDoFundoDoPalco(x0: number, z0: number, x1: number, z1: number, y0?: number, y1?: number): boolean {
+    const pl = d.plano.pontos.palco;
+    const olho = d.camera.olho?.();
+    // (a parede do fundo é a fileira logo atrás do piso; a margem de dentro, um tico de folga)
+    const zf = pl.z0 - 1;
+    if (!olho || olho.z <= pl.z0 || z1 >= zf - 0.5) return false;
+    const fx0 = pl.x0 + 0.3;
+    const fx1 = pl.x1 + 0.7;
+    const fy0 = pl.y + 0.3;
+    const fy1 = pl.y + 6.2;
+    for (const x of [x0, x1])
+      for (const z of [z0, z1])
+        for (const y of [y0 ?? pl.y - 3, y1 ?? pl.y + ALTO_ATRAS_DO_PALCO]) {
+          // (onde a linha do olho até o canto passa pelo plano da parede)
+          const t = (zf - olho.z) / (z - olho.z);
+          const px = olho.x + (x - olho.x) * t;
+          const py = olho.y + (y - olho.y) * t;
+          if (px < fx0 || px > fx1 || py < fy0 || py > fy1) return false;
+        }
+    return true;
+  }
+
+  /**
+   * Quanto a lente muda lá dentro (vezes o campo de visão `fov`, vertical, rad): abre com a tela em
+   * pé (a sala inteira na largura estreita) e nunca passa de `LARGURA_MAXIMA` na horizontal (na
+   * tela deitada e no computador, fecha um pouco). Pelo formato da área visível.
+   */
+  function fatorDaLente(fov: number): number {
+    const forma = typeof innerWidth === 'number' && innerHeight > 0 ? innerWidth / innerHeight : 0.5;
+    const emPe = Math.max(0, Math.min(1, (1.25 - forma) / 0.6));
+    const v = fov * (1 + (ABERTURA_NA_CASA - 1) * emPe);
+    const vMax = 2 * Math.atan(Math.tan(LARGURA_MAXIMA / 2) / Math.max(0.1, forma));
+    return Math.min(v, vMax) / fov;
+  }
+  /** Com a lente de dentro mais fechada, quanto a câmera recua (1: nada) para ver o mesmo tanto. */
+  function recuo(): number {
+    const fov = d.camera.fov?.() ?? 1.22;
+    const f = fatorDaLente(fov);
+    return f < 1 ? Math.tan(fov / 2) / Math.tan((fov * f) / 2) : 1;
+  }
+  /** A distância da câmera lá dentro (recua com a lente mais fechada). */
+  const zoomNaSala = (): number => Math.min(ZOOM_MAXIMO_NA_SALA, ZOOM_NA_SALA * recuo());
+
+  /**
+   * Portão da parte 2 (t32): a criança inteira acima da interface (os botões, o controle de andar,
+   * a barra) e abaixo do que fica em cima: a lente inclina para baixo (ou volta) aos poucos até os
+   * pés e a cabeça caberem na faixa livre da tela. Fora desses momentos, ela volta devagar.
+   */
+  function enquadrar(ativo: boolean, dt: number, centrar = false): void {
+    if (!ativo || !centrar) {
+      if (giro !== 0) giro = Math.abs(giro) < 0.005 ? 0 : giro * (1 - Math.min(1, dt * 4));
+    }
+    if (!ativo) {
+      if (vista !== 0 || giro !== 0) {
+        vista = Math.abs(vista) < 0.005 ? 0 : vista * (1 - Math.min(1, dt * 4));
+        d.camera.inclinar?.(vista, giro);
+      }
+      return;
+    }
+    const t = d.criancaNaTela?.();
+    const f = d.faixaLivre?.();
+    const H = typeof innerHeight === 'number' ? innerHeight : 0;
+    const W = typeof innerWidth === 'number' ? innerWidth : 0;
+    if (!t || !f || H <= 0 || W <= 0) return;
+    // (t33: no espelho, a criança no meio da largura: a câmera mira um pouco ao lado dela, por cima
+    // do ombro, e na tela em pé, estreita, ela saía cortada na beira)
+    if (centrar && t.x !== undefined) {
+      const fov = d.camera.fov?.() ?? 1.22;
+      const campo = fov * (k > 0.5 ? fatorDaLente(fov) : 1);
+      const campoH = 2 * Math.atan((W / H) * Math.tan(campo / 2));
+      const erroX = t.x - W / 2;
+      giro = Math.max(-0.4, Math.min(0.4, giro + (erroX / W) * campoH * Math.min(1, dt * 5)));
+    }
+    const folga = Math.max(10, (f.base - f.topo) * 0.04);
+    // (sobe só até a cabeça encostar no topo, e desce só até os pés encostarem na base: se ela
+    // não cabe inteira, a vista fica parada, sem balançar)
+    const baixo = t.pes - (f.base - folga);
+    const cima = f.topo + folga - t.cabeca;
+    let erro = 0;
+    if (baixo > 0 && cima < 0) erro = Math.min(baixo, -cima);
+    else if (cima > 0 && baixo < 0) erro = -Math.min(cima, -baixo);
+    // (um px de tela vale uns `campo / H` rad de lente; aos poucos)
+    const fov = d.camera.fov?.() ?? 1.22;
+    const campo = fov * (k > 0.5 ? fatorDaLente(fov) : 1);
+    vista = Math.max(0, Math.min(0.5, vista + (erro / H) * campo * Math.min(1, dt * 5)));
+    d.camera.inclinar?.(vista, giro);
+  }
+
   return {
     cortado,
     seguraCamera,
+    atrasDasParedes,
     /** Está dentro de um dos três lugares agora? (o nome, ou null) */
     dentro: (): SalaBaile | null => (naSala ? sala : null),
     /** O campo de visão abre lá dentro (a sala inteira na tela). */
     // (portão da parte 2: só com a tela em pé; deitada, a lente aberta entortava as paredes em
     // funil e os quadros, e a sala já cabe na largura. Pelo formato da área visível)
-    abertura: () => {
-      const forma = typeof innerWidth === 'number' && innerHeight > 0 ? innerWidth / innerHeight : 0.5;
-      const emPe = Math.max(0, Math.min(1, (1.25 - forma) / 0.6));
-      return 1 + (ABERTURA_NA_CASA - 1) * k * emPe;
-    },
+    // (t32: e, na tela deitada e no computador, a lente lá dentro até fecha um pouco: nunca passa
+    // de `LARGURA_MAXIMA` na horizontal; a câmera recua na mesma conta, `zoomNaSala`)
+    abertura: (fov = d.camera.fov?.() ?? 1.22) => k * fatorDaLente(fov) + (1 - k),
     /** Testes: quanto o telhado e cada parede já sumiram, e o espelho. */
-    estado: () => ({ k, paredes: [...kParede], dentro: naSala, yaw: d.camera.yaw(), pitch: d.camera.pitch(), espelho: espelho ? { yaw: espelho.yaw, desde: espelho.desde } : null }),
+    estado: () => ({
+      k,
+      paredes: [...kParede],
+      dentro: naSala,
+      yaw: d.camera.yaw(),
+      pitch: d.camera.pitch(),
+      espelho: espelho ? { yaw: espelho.yaw, desde: espelho.desde } : null,
+      prova: prova ? { desde: prova.desde } : null,
+      vista,
+    }),
+    /**
+     * Portão da parte 2 (t32): a criança vestiu a fantasia da arara: ela vira de frente para a
+     * câmera, que chega perto e baixa (a fantasia de frente, como no espelho), e volta depois.
+     */
+    provar(): void {
+      const j = d.jogador;
+      const primeira = !!d.primeiraPessoa?.ligada();
+      if (primeira) d.primeiraPessoa!.ligar(false);
+      prova = {
+        desde: agora,
+        volta: prova?.volta ?? { pitch: d.camera.pitch(), zoom: d.camera.zoom() },
+        pes: [j.x, j.z],
+        primeira: prova?.primeira ?? primeira,
+      };
+    },
+    /** Na prova da fantasia, o rumo do corpo (de frente para a câmera); null fora dela. */
+    rostoNaProva: (): number | null => (prova && !espelho ? d.camera.yaw() + Math.PI : null),
     /**
      * A opacidade de um morador (a Vovó na sala, o Dudu no castelinho): lá dentro, quem fica
      * colado na câmera ou entre ela e a criança vira um vulto (o chapéu da Vovó tomava um quarto
@@ -207,6 +467,12 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       const dt = Math.min(0.1, Math.max(0, agora - v.em));
       v.em = agora;
       vultos.set(id, v);
+      // (desempenho, T31: quem fica atrás das paredes de pé da sala não é desenhado: de cima, a
+      // câmera de dentro pegava os moradores da vila inteira em volta, que as paredes tapam)
+      if (atrasDasParedes(x - 0.5, z - 0.5, x + 0.5, z + 0.5, y, y + 2.3)) {
+        v.a = 0;
+        return 0;
+      }
       const olho = d.camera.olho?.();
       const j = d.jogador;
       const caixa = { x0: x - 0.4, y0: y, z0: z - 0.4, x1: x + 0.4, y1: y + 1.9, z1: z + 0.4 };
@@ -249,7 +515,11 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       // passa pelo espelho (que some) e pela parede dele (cortada, como a parede da frente),
       // sempre na mesma distância: a criança de frente, inteira e no meio, nas três telas)
       const yaw = Math.atan2(dx, dz);
-      const zoom = ZOOM_ESPELHO;
+      // (t32: com a lente de dentro mais fechada, deitado e no computador, um pouco mais longe)
+      // (t33: e em pé mais longe, pelo formato da área visível)
+      const forma = typeof innerWidth === 'number' && innerHeight > 0 ? innerWidth / innerHeight : 1;
+      const emPe = Math.max(0, Math.min(1, (1.25 - forma) / 0.6));
+      const zoom = ZOOM_ESPELHO * recuo() * (1 + (LONGE_ESPELHO_EM_PE - 1) * emPe);
       const primeira = !!d.primeiraPessoa?.ligada();
       if (primeira) d.primeiraPessoa!.ligar(false);
       espelho = {
@@ -282,9 +552,14 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         if (passeio) voltaTorre = { yaw: d.camera.yaw(), pitch: d.camera.pitch(), zoom: d.camera.zoom() };
         else if (voltaTorre) {
           d.camera.definirZoom(voltaTorre.zoom);
-          d.camera.apontar(d.camera.yaw(), voltaTorre.pitch);
+          // (t32: a de antes era a de dentro da sala, bem de cima; no gramado, na chegada do
+          // escorregador, ela fica mais baixa, de frente)
+          const fora = !dentroDoBaile(d.plano, j.x, j.y, j.z);
+          d.camera.apontar(d.camera.yaw(), fora ? Math.min(voltaTorre.pitch, 0.45) : voltaTorre.pitch);
           voltaTorre = null;
         }
+        // (t32: chegou no chão pelo escorregador: a câmera ainda a enquadra acima da interface)
+        if (!passeio) chegouEm = q.t;
       }
       if (passeio) {
         // do sul, um tico para o leste, em 3/4: a torre no meio e o escorregador do lado (do lado
@@ -312,7 +587,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         const kk = Math.min(1, q.dt * 2.5);
         const p = d.camera.pitch();
         d.camera.apontar(y + gira * kk, p + (PITCH_FESTA - p) * kk);
-        if (Math.abs(d.camera.zoom() - ZOOM_FESTA) > 0.05) d.camera.definirZoom(ZOOM_FESTA);
+        const zf = zoomDaFesta();
+        if (Math.abs(d.camera.zoom() - zf) > 0.05) d.camera.definirZoom(zf);
       } else if (!naFesta && voltaFesta) {
         if (d.camera.mexeuEm() < voltaFesta.em) {
           d.camera.apontar(voltaFesta.yaw, voltaFesta.pitch);
@@ -339,6 +615,26 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
           if (Math.abs(d.camera.zoom() - espelho.zoom) > 0.05) d.camera.definirZoom(espelho.zoom);
         }
       }
+      // a prova da fantasia (t32): a criança vira de frente para a câmera (`rostoNaProva`), que
+      // chega perto e baixa; volta quando o tempo acaba ou a criança anda
+      if (prova) {
+        const andou = Math.hypot(j.x - prova.pes[0], j.z - prova.pes[1]) > 0.6;
+        if (espelho || andou || q.t - prova.desde > DURA_PROVA) {
+          if (!espelho) {
+            if (!andou) d.camera.apontar(d.camera.yaw(), prova.volta.pitch);
+            d.camera.definirZoom(prova.volta.zoom);
+          }
+          if (prova.primeira && !espelho) d.primeiraPessoa?.ligar(true);
+          prova = null;
+        } else {
+          const p = d.camera.pitch();
+          d.camera.apontar(d.camera.yaw(), p + (PITCH_PROVA - p) * Math.min(1, q.dt * 5));
+          const z = ZOOM_PROVA * recuo();
+          if (Math.abs(d.camera.zoom() - z) > 0.05) d.camera.definirZoom(z);
+        }
+      }
+      // (no espelho, na prova e na chegada do escorregador, a criança inteira acima da interface)
+      enquadrar(!!espelho || !!prova || naTorreAntes || q.t - chegouEm < ENQUADRA_CHEGADA, q.dt, !!espelho);
       // (na subida da torre, o corte do poço fica até a criança sair pela janela para o
       // escorregador: lá no alto ela passava do teto do poço, e o corte voltava no meio da subida)
       const onde = torre
@@ -360,14 +656,16 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
           entrouEm = q.t;
           // (mais perto que na Casa anos 80: de longe, na loja grande, a criança ficava pequenina
           // no fundo e as peças grandes do caminho, cortadas, tomavam a frente da tela)
-          d.camera.definirZoom(ZOOM_NA_SALA);
+          d.camera.definirZoom(zoomNaSala());
         } else if (antes) {
           d.camera.definirZoom(antes.zoom);
           d.camera.apontar(d.camera.yaw(), Math.min(d.camera.pitch(), Math.max(0.2, antes.pitch)));
           antes = null;
         }
       }
-      const alvo = naSala && onde?.sala === sala ? 1 : 0;
+      // (portão da parte 2: no espelho, o telhado volta: a câmera baixa, de frente, via o céu por
+      // cima das paredes, um vazio cor de pêssego no alto da tela)
+      const alvo = naSala && onde?.sala === sala && !espelho ? 1 : 0;
       const anda = (de: number, para: number) =>
         DURA_CORTE <= 0 ? para : de + Math.sign(para - de) * Math.min(Math.abs(para - de), q.dt / DURA_CORTE);
       k = anda(k, alvo);
@@ -379,16 +677,31 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       for (const p of d.plugins) {
         p.casaY[2] = k;
         // (de noite, a sala morna dos lampiões: nunca escura, mas de noite, não clara como de dia)
-        p.casaY[3] = k > 0 ? q.noite : 0;
+        p.casaY[3] = k > 0 || (naSala && espelho) ? q.noite : 0;
         p.casaNoite = 0.45 * q.noite;
+        // (portão da parte 2: a rua de fora das paredes na penumbra, mais de dia; de noite ela já
+        // é escura)
+        p.casaFora = k * (0.42 - 0.22 * q.noite);
         p.casaParedeK.set(kParede, 0);
         p.casaParedeK[4] = 0;
       }
-      if (naSala && !espelho && !subindo) {
+      // (t32: no pé da escada da torre, a câmera baixa e olha pelo vão: de cima, a parede da torre
+      // tapava a escada em caracol. Só se a criança não mexer na câmera)
+      // (só com a câmera olhando para o lado da torre: de costas para ela, a câmera ficaria na parede)
+      const tr = d.plano.dentro.torre;
+      const yc = d.camera.yaw();
+      const paraTorre = (Math.sin(yc) * (tr.centro[0] - j.x) + Math.cos(yc) * (tr.centro[1] - j.z)) / Math.max(0.01, Math.hypot(tr.centro[0] - j.x, tr.centro[1] - j.z));
+      const escada = naSala && lugar === 'castelo' && !subindo && paraTorre > 0.5 && pertoDoPeDaTorre(d.plano, j.x, j.y, j.z);
+      if (escada && escadaDesde === null) escadaDesde = q.t;
+      else if (!escada) escadaDesde = null;
+      const olhaEscada = escadaDesde !== null && d.camera.mexeuEm() < escadaDesde;
+      if (naSala && !espelho && !prova && !subindo) {
         const p = d.camera.pitch();
-        if (q.t - entrouEm < 1.6 && d.camera.mexeuEm() < entrouEm)
+        if (olhaEscada) d.camera.apontar(d.camera.yaw(), p + (PITCH_ESCADA - p) * Math.min(1, q.dt * VIRA));
+        else if (q.t - entrouEm < 1.6 && d.camera.mexeuEm() < entrouEm)
           d.camera.apontar(d.camera.yaw(), p + (PITCH_NA_SALA - p) * Math.min(1, q.dt * VIRA));
-        else if (p < PITCH_MINIMO_NA_SALA) d.camera.apontar(d.camera.yaw(), p + (PITCH_MINIMO_NA_SALA - p) * Math.min(1, q.dt * 4));
+        else if (p < PITCH_MINIMO_NA_SALA && escadaDesde === null)
+          d.camera.apontar(d.camera.yaw(), p + (PITCH_MINIMO_NA_SALA - p) * Math.min(1, q.dt * 4));
       }
     },
   };

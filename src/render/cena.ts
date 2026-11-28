@@ -137,6 +137,7 @@ import { criarSomCasa, type SomCasa } from '../audio/somCasa';
 import { criarSomMoveis, maisPertos, type SomLigado } from '../audio/somMoveis';
 import { ligarCasaNaCena, JUNTAS_SOFA } from './vila/casaNaCena';
 import { ligarDentroDoBaile } from './baile/dentroNaCena';
+import { criarMolduraEspelho } from './baile/molduraEspelho';
 import { criarMissoesParque } from './vila/missoesParque';
 import { criarMissoesCasa } from './vila/missoesCasa';
 import { FALAS_DO_ORELHAO, N_BALOES, lugarDoBalao } from '../jogo/missoesParque';
@@ -154,7 +155,7 @@ import { VARINHA, pontosDasMissoes } from '../jogo/baile';
 import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
 import { lugarNaTorreDe, type LugarTorre } from '../jogo/torreBaile';
 import { DURA_FESTA, MELODIA_ORGAO, M_BANDA, USOS_BANDA, type TipoFesta } from '../jogo/baile';
-import { criarLampioes, ROSTO_DO_LAMPIAO } from './lampioes';
+import { criarLampioes, esconderMalhas, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
 import { criarPoseMovel, type AssentoNaTela } from './poseMovel';
 import { metaGerada } from '../world/chunk';
@@ -427,7 +428,7 @@ import {
   type SituacaoMontar,
 } from '../personagem/montar';
 import { SOM_DO_BRINQUEDO, quadroSomItens, type RelogiosSomItens } from '../audio/somItens';
-import type { Pose } from '../personagem/poses';
+import type { CamadaPose, Pose } from '../personagem/poses';
 import { criarPersonagem } from './personagem';
 import { criarBracoPrimeiraPessoa, criarNaoNaMao, type BracoPrimeiraPessoa } from './bracoPrimeiraPessoa';
 import { criarPrimeiraPessoa, type ApiPrimeiraPessoa } from './primeiraPessoa';
@@ -549,10 +550,12 @@ export interface EstadoDepuracao {
   /** Spec 026 (parte 3): a chave da dica de toque à vista na Vila Neon, ou null. */
   dicaVila?: () => string | null;
   /**
-   * Spec 027, parte 2: perto do caldeirão com a n6 aberta, a dica de comer cala ('calar'); com as
-   * três frutas, a dica é a de pôr no caldeirão (o ponto dele na tela). null: longe, ou sem a n6.
+   * Spec 027, parte 2: com a n6 aberta, a dica de comer cala ('calar'); perto do caldeirão, com as
+   * três frutas, a dica é a de pôr no caldeirão (o ponto dele na tela). null: sem a n6.
    */
   dicaCaldeirao?: () => { x: number; y: number; balaoEm?: number } | 'calar' | null;
+  /** Spec 027, parte 2 (t33, testes): a moldura dourada do espelho está em volta da tela? */
+  molduraEspelho?: () => boolean;
   /** Spec 027 (T16): as florzinhas da varinha à vista (testes) e o toque da varinha num ponto. */
   floresVarinha?: () => { flores: number; malhas: number; tamanhos: number[] } | null;
   varinha?: (x: number, y: number, z: number) => void;
@@ -1426,6 +1429,14 @@ export function criarCena(
   const orbita = toqueCamera
     ? criarCameraOrbita(zoomComeco, ALTURA_PIVO_TOQUE)
     : criarCameraOrbita();
+  /**
+   * Spec 027, parte 2 (t32): quanto a lente inclina para baixo além do olhar (rad), sem mexer onde
+   * a câmera está: no espelho, na prova da fantasia e na chegada do escorregador, a criança sobe na
+   * tela até caber acima da interface.
+   */
+  let inclinacaoLente = 0;
+  /** E quanto ela gira de lado (rad; t33: no espelho, a criança no meio da largura). */
+  let giroLente = 0;
   if (toqueCamera) {
     // spec 033: celular deitado com a roleta do menu aberta: a vista baixa um pouco e o boneco
     // fica inteiro acima da bandeja (em pé sobra tela e nada muda)
@@ -2204,6 +2215,10 @@ export function criarCena(
   }
 
   const malhas = new Map<string, Mesh[]>();
+  /** Desempenho (spec 027, T31): algum chunk está escondido atrás das paredes da sala de dentro? */
+  let chunksEscondidos = false;
+  /** Desempenho (T31): a câmera e o "lá dentro" da última conta do que se esconde. */
+  let escondeuCom = { atras: false, t: -Infinity, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0 };
   // spec 026: as peças da Vila Neon (letreiros, parquinho, palco...) e os sósias de longe, só
   // em cima de chão desenhado
   const planoVila = vilaDoMundo(semente);
@@ -2872,7 +2887,24 @@ export function criarCena(
   // - o show: os moradores à vista do palco dançam no lugar deles (o gesto de dançar da 015).
   /** A festa do palco nesta tela (o relógio da tela no começo), ou null. */
   let festaNaTela: { tipo: TipoFesta; quem: string[]; desde: number } | null = null;
-  const copiasDoDesfile: { boneco: Personagem; animador: ReturnType<typeof criarAnimador>; lado: number; atras: number }[] = [];
+  const copiasDoDesfile: {
+    boneco: Personagem;
+    animador: ReturnType<typeof criarAnimador>;
+    lado: number;
+    atras: number;
+    acena?: boolean;
+  }[] = [];
+  /**
+   * Portão da parte 2: o aceno baixo das cópias do desfile (o braço para a frente, a mão perto do
+   * rosto, balançando): o aceno de antes esticava o braço para o alto.
+   */
+  const acenoBaixo = (): CamadaPose => {
+    const t0 = performance.now() / 1000;
+    return (base) => {
+      const f = performance.now() / 1000 - t0;
+      return aplicarJuntas(base, { bdX: -1.2, bdZ: 0.55 + 0.28 * Math.sin(f * 8), cabZ: 0.05 * Math.sin(f * 4) }, 1);
+    };
+  };
   let dancouEm = -Infinity;
   /** T30: o Bento que já está com a camada do bumbo neste show (o id; -1 fora do show). */
   let bumboNoBento = -1;
@@ -2953,7 +2985,12 @@ export function criarCena(
           voando: false,
         });
         c.boneco.aplicarPose(pose, { dt, olhar: 0, vista: c.animador.vista() });
-        if (u >= 1 && !gestoDoAnimador(c.animador)) c.animador.definirCamada(camadaDeGesto('acenar'));
+        // (portão da parte 2: o aceno baixo, o braço para a frente e a mão perto do rosto, nunca
+        // esticado para o alto)
+        if (u >= 1 && !c.acena) {
+          c.acena = true;
+          c.animador.definirCamada(acenoBaixo());
+        }
       }
     }
     // no show (e no desfile), os moradores à vista do palco dançam no lugar deles
@@ -2971,7 +3008,9 @@ export function criarCena(
             }
             continue;
           }
-          gestos?.evento({ e: 'gesto', gesto: festaNaTela.tipo === 'show' ? 'dancar' : 'aplaudir', criatura: q.id });
+          // (portão da parte 2: o gesto direto no boneco, sem o balão do gesto em cima da cabeça:
+          // de longe, os balões com o bonequinho dentro pareciam atravessar as paredes)
+          renderCriaturas.bonecoDoMorador(q.id)?.animador.definirCamada(camadaDeGesto(festaNaTela.tipo === 'show' ? 'dancar' : 'aplaudir'));
         }
     }
   }
@@ -3106,6 +3145,9 @@ export function criarCena(
     : null;
   // spec 027 (parte 2): a casa da Vovó, a loja e o castelinho por dentro (o telhado que some e a
   // câmera de cima, como na Casa anos 80)
+  // (t33: a moldura dourada em volta da tela, no espelho mágico)
+  const molduraEspelho = planoBaile ? criarMolduraEspelho(canvas) : null;
+  estado.molduraEspelho = () => !!molduraEspelho?.visivel();
   const salaBaile = planoBaile
     ? ligarDentroDoBaile({
         plano: planoBaile,
@@ -3119,7 +3161,21 @@ export function criarCena(
           zoom: () => orbita.zoom(),
           definirZoom: (d) => void orbita.definirZoom(d),
           olho: () => cameraVisao.position,
+          fov: () => camera.fov,
+          inclinar: (rad, girar = 0) => {
+            inclinacaoLente = rad;
+            giroLente = girar;
+          },
         },
+        // (t32: no espelho, na prova da fantasia e na chegada do escorregador, a criança inteira
+        // acima da interface; t33: no espelho, também no meio da largura)
+        criancaNaTela: () => {
+          const j = controle.jogador;
+          const pes = estado.telaDoPonto?.(j.x, j.y, j.z);
+          const cabeca = estado.telaDoPonto?.(j.x, j.y + 1.95, j.z);
+          return pes && cabeca ? { pes: pes.y, cabeca: cabeca.y, x: (pes.x + cabeca.x) / 2 } : null;
+        },
+        faixaLivre: () => faixaLivreDaTela(),
         corte: (l, k, p) => renderBaile?.dentro.corte(l, k, p),
         // (o espelho passa a 1ª pessoa para a 3ª enquanto está virado)
         primeiraPessoa: { ligada: () => primeiraPessoa.ligada(), ligar: (s) => primeiraPessoa.ligar(s) },
@@ -4951,6 +5007,34 @@ export function criarCena(
     alvoMemoQuadro = -1;
     return { fantasma: f ? { x: f.x, y: f.y, z: f.z } : null, alvo: a };
   };
+  /**
+   * Spec 027, parte 2 (t32): a faixa da tela livre da interface no meio, onde a criança fica (px):
+   * o topo, abaixo do que fica em cima (os botões do canto, a bússola), e a base, acima do que fica
+   * embaixo (o controle de andar, os botões de correr e pular, a barra). Pelo que está à vista, em
+   * qualquer tela; só conta o que cruza o meio da largura (onde a criança fica).
+   */
+  let faixaLivre: { topo: number; base: number; em: number } | null = null;
+  function faixaLivreDaTela(): { topo: number; base: number } {
+    const agora = performance.now();
+    if (faixaLivre && agora - faixaLivre.em < 250) return faixaLivre;
+    const W = innerWidth;
+    const H = innerHeight;
+    const a = W * 0.3;
+    const b = W * 0.7;
+    let topo = 0;
+    let base = H;
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '.toque .joystick, .toque .botoes button, .barra, .hud button, .hud-info, .bussola, .missao-hud, .chip-hud',
+    )) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.height > H * 0.4 || r.right < a || r.left > b) continue;
+      if (getComputedStyle(el).visibility === 'hidden') continue;
+      if ((r.top + r.bottom) / 2 > H / 2) base = Math.min(base, r.top);
+      else topo = Math.max(topo, r.bottom);
+    }
+    faixaLivre = { topo, base, em: agora };
+    return faixaLivre;
+  }
   estado.telaDoPonto = (x, y, z) => {
     const motor = scene.getEngine();
     const w = motor.getRenderWidth();
@@ -5187,6 +5271,9 @@ export function criarCena(
     const agora = performance.now();
     guardarFestival(agora);
     cameraVisao.rotation.copyFrom(camera.rotation);
+    // (spec 027, parte 2, t32: a lente inclinada do enquadrar acima da interface)
+    if (inclinacaoLente && !estado.modoFoto?.ativo()) cameraVisao.rotation.x += inclinacaoLente;
+    if (giroLente && !estado.modoFoto?.ativo()) cameraVisao.rotation.y += giroLente;
     if (estado.modoFoto?.ativo()) {
       cameraVisao.position.copyFrom(fotoPosRef());
       orbita.encaixar();
@@ -5336,7 +5423,8 @@ export function criarCena(
     if (yawEspelho !== null) animador.definirYaw(yawEspelho);
     // (portão da parte 2: na festa do palco, parada, ela vira devagar de frente para a câmera da
     // festa, que olha o palco de frente: de costas, só se via a nuca dela)
-    const yawFesta = velocidadeHoriz < 0.2 ? (salaBaile?.rostoNaFesta() ?? null) : null;
+    // (t32: e, ao provar a fantasia da arara, ela vira de frente para a câmera, que vem para perto)
+    const yawFesta = velocidadeHoriz < 0.2 ? (salaBaile?.rostoNaProva() ?? salaBaile?.rostoNaFesta() ?? null) : null;
     if (yawFesta !== null) {
       const y0 = animador.yaw();
       const gira = Math.atan2(Math.sin(yawFesta - y0), Math.cos(yawFesta - y0));
@@ -6407,6 +6495,19 @@ export function criarCena(
     cadeado.mostrar(px, py);
     estado.cadeado = { visivel: true, x: px, y: py };
   }
+  /**
+   * Spec 027, parte 2 (t32): dentro da casa da Vovó, da loja e do castelinho e no palco da festa
+   * não se constrói: lá, a mira não marca bloco (a casca clara ficava perto da mira, em cima da
+   * criança, no computador), só o que se usa (o sofá, o baú).
+   */
+  function semDestaqueAqui(a: { x: number; y: number; z: number }): boolean {
+    if (!planoBaile) return false;
+    const pl = planoBaile.pontos.palco;
+    const noPalco = a.x >= pl.x0 - 2 && a.x <= pl.x1 + 2 && a.z >= pl.z0 - 2 && a.z <= pl.z1 + 2 && a.y >= pl.y - 2;
+    if (!noPalco && !salaBaile?.dentro()) return false;
+    const b = blocoEm(a.x, a.y, a.z);
+    return !INTERATIVOS.has(b) && !ehConteiner(b);
+  }
   let alvoDestacado: { x: number; y: number; z: number } | null = null;
   const d0 = (a: { x: number; y: number; z: number } | null) =>
     a ? { x: a.x, y: a.y, z: a.z } : null;
@@ -6422,7 +6523,8 @@ export function criarCena(
     // contorno no meio fazia parecer que o toque ia para lá)
     const toqueAtivo = document.body.classList.contains('toque-ativo');
     const semMarca = !!estado.modoFoto?.ativo() || (pontoToque === null && toqueAtivo);
-    const alvo = semMarca ? null : alvoDoQuadro();
+    let alvo = semMarca ? null : alvoDoQuadro();
+    if (alvo && semDestaqueAqui(alvo)) alvo = null;
     alvoDestacado = d0(alvo);
     const d = estadoDestaque(alvo, alvo ? caixaVisual(alvo.x, alvo.y, alvo.z) : CUBO);
     if (d.chave !== chaveContorno) {
@@ -7085,6 +7187,38 @@ export function criarCena(
     }
     // spec 027 (parte 2): dentro da casa da Vovó, da loja ou do castelinho (o telhado e a câmera)
     salaBaile?.depois({ t: tempo, dt: Math.min(dtBruto, 0.1), noite: noiteVila });
+    // desempenho (spec 027, T31): lá dentro, os lampiões e as peças dos chunks que ficam atrás das
+    // paredes de pé da sala não são desenhados (de cima, sem telhado, a câmera pegava a vila inteira)
+    if (salaBaile) {
+      // (e, na festa do palco com a câmera de frente, o que fica atrás da parede do fundo dele)
+      const atras = salaBaile.dentro() || salaBaile.rostoNaFesta() !== null ? salaBaile.atrasDasParedes : null;
+      // (portão da parte 2, t33: lá dentro, o pedaço das peças colado na lente some)
+      renderBaile?.sumirPertoDaLente(!!salaBaile.dentro());
+      // (a conta passa por todas as malhas: só quando a câmera anda ou vira, quando o "lá dentro"
+      // muda e, de todo jeito, duas vezes por segundo, pelos chunks que chegam; com a CPU do
+      // celular, fazer a cada quadro custava mais que o que se escondia)
+      const c = scene.activeCamera;
+      const v = c?.getViewMatrix().m;
+      const p = c?.globalPosition;
+      const e = escondeuCom;
+      const mudou =
+        !p ||
+        !v ||
+        e.atras !== !!atras ||
+        tempo - e.t > 0.5 ||
+        Math.abs(p.x - e.x) + Math.abs(p.y - e.y) + Math.abs(p.z - e.z) > 0.25 ||
+        Math.abs(v[2] - e.fx) + Math.abs(v[6] - e.fy) + Math.abs(v[10] - e.fz) > 0.03;
+      if (mudou) {
+        escondeuCom = { atras: !!atras, t: tempo, x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? 0, fx: v?.[2] ?? 0, fy: v?.[6] ?? 0, fz: v?.[10] ?? 0 };
+        lampioes.esconder(atras);
+        renderBaile?.esconderAtras(atras);
+        // (e os chunks do mundo: o chão, as plantas e a água de trás das paredes)
+        if (atras || chunksEscondidos) {
+          for (const lista of malhas.values()) esconderMalhas(lista, atras);
+          chunksEscondidos = !!atras;
+        }
+      }
+    }
     // spec 027 (parte 2, T29): a festa do palco (as cópias do desfile e a dança do show)
     quadroDaFesta(tempo, Math.min(dtBruto, 0.1));
     // spec 027 (T21): o ambiente do lugar da festa (cruza em ~1,5 s ao mudar de lugar)
@@ -7103,6 +7237,8 @@ export function criarCena(
       renderBaile.cortarEscada(t?.fase === 'sobe' ? t.y + 0.3 : null);
       // (e o espelho mágico some enquanto a câmera dele passa por ele, de frente para a criança)
       renderBaile.esconderEspelho(salaBaile?.rostoNoEspelho() != null);
+      // (t33: e a tela inteira vira o espelho, com a moldura dourada em volta)
+      molduraEspelho?.mostrar(salaBaile?.rostoNoEspelho() != null);
     }
     // spec 026: o show é só de noite (a noite do show acende o palco)
     const noiteShow = noiteDeShow(hora);
@@ -8989,6 +9125,8 @@ export function criarCena(
           // (T31: o "plim" de vestir da arara, do pacote do tema; sem ele, o "plim" de antes)
           if (!somBaile) tocarSomInterface('plim');
           else somBaile.tocar('arara', null, null);
+          // (portão da parte 2, t32: vestiu, ela vira de frente e a câmera mostra a fantasia)
+          if (e.f && !e.tirou) salaBaile?.provar();
           estado.eventosCabide = [...(estado.eventosCabide ?? []).slice(-10), { i: e.i, f: e.f?.id ?? null, tirou: !!e.tirou }];
         }
         break;
