@@ -59,6 +59,16 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
 - **Letra:** Baloo 2 ExtraBold no nome; o dono gostou.
 - **Slogan (dono, 28 nov 2026):** "Vida em modo brinquedo" (em inglês, "Life in toy mode"). A ideia é do dono. O slogan aparece só na língua atual do jogo (hoje, português); o inglês fica guardado para quando o jogo tiver várias línguas. Não achei marca usando; a mais vizinha é "Live toyful", da Toys"R"Us Ásia.
 - **Prancha da marca:** https://claude.ai/artifact/3gmQxPTboFPsyoTRYLMqRC
+- **Identidade aprovada pelo dono em 28 nov 2026** ("Adorei como está a identidade, ficou muito bom"):
+  - a turma de fantasia como símbolo;
+  - o nome Kubitoy em Baloo 2, com o "toy" em mel;
+  - o slogan;
+  - o ícone em duas opções (três ou dois bonecos de perto), ainda por escolher;
+  - a capa e a abertura renderizadas no cenário de verdade da Vila Neon (o parque), commit 0b879b8d no `esboco/028-marca`.
+- **Pendências da arte, para quando a 028 for feita:**
+  - as nuvens do jogo em degrau na capa;
+  - as peças cortadas nas beiradas;
+  - o unicórnio e a moto meio escondidos na abertura.
 - **Esboço:** `?esboco=marca`, no ramo `esboco/028-marca` (mb-028-marca), com as imagens em `capturas-028/marca/`.
 - **A trocar junto:** o "Carregando o mundo…" do `index.html` usa um bloquinho de grama e terra, com cara de Minecraft.
 
