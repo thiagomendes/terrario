@@ -213,8 +213,10 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await criancaEm(page, tp[0], s.y, tp[2], 0);
     await page.waitForTimeout(800);
     await page.evaluate(() => (window.__brumaluz as unknown as { baileDentro: { torre(): void } }).baileDentro.torre());
-    await foto(page, pasta, 'castelo-torre-subindo', 2000);
-    await foto(page, pasta, 'castelo-torre-descendo', 3500);
+    await foto(page, pasta, 'castelo-torre-subindo', 1400);
+    await foto(page, pasta, 'castelo-torre-subindo-2', 1200);
+    await foto(page, pasta, 'castelo-torre-subindo-3', 1000);
+    await foto(page, pasta, 'castelo-torre-descendo', 1900);
     await page.waitForTimeout(3500);
   }
   if (l === 'castelo') {

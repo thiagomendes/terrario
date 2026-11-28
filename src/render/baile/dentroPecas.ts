@@ -7,6 +7,7 @@
  * Cada função desenha na origem do `Ref` (y = o chão da sala; +z local = a frente da peça).
  */
 import type { V3 } from '../solidos';
+import { dadosPlaca } from '../formas';
 import { perfilEstrela, type Desenho, type Ref } from '../vila/ref';
 import { perfilCrescente } from '../moveis/pecas';
 import type { PecaBaile } from '../../world/noiteFantasias';
@@ -466,18 +467,47 @@ export function moldura(r: Ref): void {
  * em volta, em duas cores, e o corrimão dourado ligando os pilarzinhos.
  */
 export function escadaCaracol(r: Ref, alto: number, raio = 1.15): void {
-  r.prisma(10, 0.14, alto + 0.6, 0, (alto + 0.6) / 2, 0, C.madeira, 'y');
+  // o mastro do meio (grosso, uma cor só) e o pé redondo
+  // (fino: grosso, ele tapava a criança que sobe do outro lado)
+  r.prisma(12, 0.13, alto + 0.6, 0, (alto + 0.6) / 2, 0, C.madeiraEscura, 'y');
+  r.prisma(14, 0.34, 0.12, 0, 0.06, 0, C.madeiraEscura, 'y');
   const passos = Math.round(alto / 0.34);
+  const PASSO = 0.62;
+  /** O ponto da volta: o ângulo `t` no raio `R` (do mesmo jeito que a cunha deitada). */
+  const em = (t: number, R: number, y: number): V3 => [Math.cos(t) * R, y, -Math.sin(t) * R];
   let ant: V3 | null = null;
   for (let i = 0; i < passos; i++) {
-    const a = i * 0.62;
+    const a = i * PASSO;
     const y = 0.34 + i * 0.34;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    // o degrau: um leque de quatro ripas (larga na ponta, estreita no poste)
-    for (const k of [-0.16, -0.055, 0.055, 0.16]) r.barra([-s * k * 0.4, y, c * k * 0.4], [c * raio - s * k, y, s * raio + c * k], 0.07, i % 2 ? C.roxo : C.madeira);
-    const topo: V3 = [c * (raio - 0.05), y + 0.75, s * (raio - 0.05)];
-    r.barra([c * (raio - 0.05), y, s * (raio - 0.05)], topo, 0.035, C.dourado);
-    if (ant) r.barra(ant, topo, 0.045, C.dourado);
+    // o degrau: uma cunha inteira de uma cor só (duas madeiras, alternadas), do mastro até a ponta,
+    // com a beira de fora redonda
+    const perfil: Array<[number, number]> = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = a + (k / 6) * (PASSO + 0.04);
+      perfil.push([Math.cos(t) * raio, Math.sin(t) * raio]);
+    }
+    for (const t of [a + PASSO + 0.04, a]) perfil.push([Math.cos(t) * 0.18, Math.sin(t) * 0.18]);
+    const vd = dadosPlaca(perfil, 0.09);
+    const P = vd.positions as number[];
+    const N = vd.normals as number[];
+    // (deita a cunha: o z da placa vira o y, e o y vira o -z)
+    for (let j = 0; j < P.length; j += 3) {
+      const [x, yy, z] = [P[j], P[j + 1], P[j + 2]];
+      P[j] = x;
+      P[j + 1] = y + z;
+      P[j + 2] = -yy;
+      const [nx, ny, nz] = [N[j], N[j + 1], N[j + 2]];
+      N[j] = nx;
+      N[j + 1] = nz;
+      N[j + 2] = -ny;
+    }
+    vd.uvs = null;
+    r.por(vd, false, i % 2 ? C.madeira : '#c08a54');
+    // o corrimão simples por fora: um pilarzinho por degrau e a barra dourada ligando os topos
+    const meio = a + PASSO / 2;
+    const topo = em(meio, raio - 0.06, y + 0.8);
+    r.barra(em(meio, raio - 0.06, y + 0.04), topo, 0.04, C.roxoEscuro);
+    if (ant) r.barra(ant, topo, 0.06, C.dourado);
     ant = topo;
   }
 }

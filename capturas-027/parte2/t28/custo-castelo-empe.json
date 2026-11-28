@@ -1,5 +1,5 @@
 {
- "chamadas": 236,
+ "chamadas": 235,
  "sala": {
   "k": 1,
   "paredes": [
@@ -10,7 +10,7 @@
   ],
   "dentro": true,
   "yaw": 0,
-  "pitch": 0.941422280727751,
+  "pitch": 0.9414201162792635,
   "espelho": null,
   "dentroDe": {
    "x0": -84,
@@ -38,10 +38,10 @@
   "camLivre": true,
   "camOlho": [
    -78.05,
-   80.98862218634515,
-   -140.7077387309749
+   80.98861632557545,
+   -140.70774677973475
   ],
-  "camDist": 4.345338245701753,
+  "camDist": 4.34533871776382,
   "tufinho": {
    "nome": "tufinho",
    "x": -47.5,
@@ -54,6 +54,12 @@
   "naParede": [
    {
     "x": -78.5,
+    "z": -145,
+    "ver": false,
+    "nome": "baile-porta-castelo--5,-10-parede"
+   },
+   {
+    "x": -78.5,
     "z": -138.5,
     "ver": false,
     "nome": "baile-lustre--5,-9-parede"
@@ -63,19 +69,13 @@
     "z": -138.5,
     "ver": false,
     "nome": "baile-lustre--5,-9-parede-luz"
-   },
-   {
-    "x": -78.5,
-    "z": -145,
-    "ver": false,
-    "nome": "baile-porta-castelo--5,-10-parede"
    }
   ]
  },
  "pecas": {
   "chunks": 19,
   "malhas": 41,
-  "triangulos": 203436,
+  "triangulos": 203084,
   "sosias": 0,
   "semChao": 0,
   "sosiasLista": [
