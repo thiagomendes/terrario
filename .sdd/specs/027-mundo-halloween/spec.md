@@ -164,6 +164,12 @@ Branch `esboco/027-noite-das-fantasias`, `?esboco=fantasias`, fotos e vídeos em
   5. a varinha faz brilho e uma florzinha que some sozinha em ~4 s, sem criar bloco;
   6. três partes, cada uma publicada inteira.
 
+- **28 nov 2026, a folha da parte 2 (T25, pergunta 3)**, pelas fotos em `capturas-027/parte2/t25/` (as recomendadas nas quatro):
+  - **Casa da Vovó:** versão A, com papel lilás de luas e estrelinhas, meia-parede de madeira, lareira de tijolinho com cornija e fogo manso de brinquedo, e o sofá roxo de estrelinhas;
+  - **Loja de Fantasias:** versão A, com papel creme de listras lilás e espelho em arco com a lua em cima. Ela ainda ganha mais cabides, capas, lençóis e máscaras, porque nas fotos parecia vazia;
+  - **Castelinho:** versão A, com papel roxo de losangos, órgão de canos roxos e dourados e quadros ovais;
+  - **o Tufinho muda para o sofá de dentro.** Fica um Tufinho só, e na varanda fica o banquinho com uma almofadinha.
+
 **Decisões do orquestrador na revisão (21 nov), para o boletim:**
 - este mundo não usa os blocos de rua da Cidade e da Vila: tem janela, toldinho e caminho próprios;
 - o lampião de abóbora posto vira a peça arredondada em todos os mundos, com o rosto de cada tema (o Rancho mantém a carinha de festa junina; os outros ganham o sorriso de olhos redondos); toca o Rancho: uma linha para o dono, sem tirar nada;
@@ -535,6 +541,17 @@ Medido no computador do dono, na placa de vídeo (`scripts/e2e-gpu.sh`), em cada
 - **Bichos:** o bicho de domar é o sapinho de chapeuzinho (não um gato), e a coruja tem modelo próprio.
 - **Moradores novos:** dois vendedores (Tia Filó e Seu Olavo) e os moradores das casinhas, porque barraca que vende precisa de alguém que entrega.
 - **A Loja** tem a vitrine só com cabides e chapéus, sem manequim.
+
+### Parte 2: o que mudou desde a aprovação (28 nov 2026)
+Entre a parte 1 (22 nov) e a parte 2, foram publicadas a 036, a 037, a 038 e a 039, inteira. A parte 2 se apoia nelas:
+- **Sentar e deitar são da 039.** O sofá da Vovó é o sofá geral da 039 (os mesmos assentos e o mesmo sentar, inclusive deitar à noite), com a pele do tema: roxo com estrelinhas douradas, só neste mundo (cada tema com o seu conteúdo; "os móveis do tema" da riqueza dos mundos começam aqui). A mesinha do chá, o relógio de lua, as prateleiras e a lareira são peças de cenário deste mundo, desenhadas como os móveis da 039, sem toque novo além dos já previstos (o caldeirão e o Tufinho).
+- **A luz de dentro** segue a luz mínima de dentro da 039 (`noiteDentro`): de noite, nunca escuro. Os lampiões de abóbora acendem; os móveis não brilham (o portão da T25 pegou o halo e ele já foi tirado no esboço). O teto do castelinho, que de noite quase sumia, tem que aparecer.
+- **As casas da parte 1 têm as paredes protegidas.** A parte 2 abre o que precisa, como o vão da sala do castelinho para a torre, onde fica a escada em caracol. Isso muda o mundo de propósito nesses lotes, e a lista dos blocos que mudam vai no hash da T31.
+- **O Tufinho muda para o sofá** (decisão do dono, 28 nov). A missão n5, "Tufinho já em casa", continua levando o Tufinho para casa, agora até o sofá de dentro.
+- **A Loja** ganha peças 20 a 30% maiores que o natural e mais araras, para a sala de 13 × 13 não parecer vazia. Tocar no cabide veste a peça pela aparência que já existe (como na T27). A troca de roupa do guarda-roupa da 039 não entra aqui: o cabide veste uma peça só, com um toque.
+- **O espelho mágico** é uma superfície clara com brilho. O "reflexo" é a câmera que vira para a criança (T27), e não um espelho de verdade.
+- **`VERSAO_REDE`:** a parte 2 sobe para 21 e a parte 3 para 22, porque a 039 usou o 19 e o 20.
+- **O esboço da T25** (`src/esboco/fantasiasDentro.ts`, `?esboco=027b`) é a referência visual das T26 a T28 e sai do código quando a parte 3 fechar, como diz a Ordem.
 
 ## Fora desta spec
 - Mudar os outros mundos, salvo a generalização de comprar e de sentar no brinquedo (que deixa a Vila igual) e o lampião arredondado (seção 13).

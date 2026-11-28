@@ -107,13 +107,13 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 
 **Ordem:** uma fase por vez, na ordem acima. O esboço sai de vez quando a parte 3 fecha (o branch `esboco/027-noite-das-fantasias` fica só como histórico).
 
-## Situação (23 nov 2026)
+## Situação (28 nov 2026)
 | Parte | Estado |
 |---|---|
 | Esboço | aprovado pelo dono em 20 nov (`esboco/027-noite-das-fantasias`; fotos, vídeos e sons em `capturas-027/esboco/`) |
 | Spec | aprovada pelo dono em 21 nov (APPROVED), com as recomendadas nas seis perguntas |
 | 1. A vila da festa (T00 a T24) | **publicada em 22 nov, 22h31, e conferida no ar** (ver "Parte 1, passo a passo"); falta a rodada em família |
-| 2. Por dentro (T25 a T31) | não começou |
+| 2. Por dentro (T25 a T31) | **começou em 28 nov** no ramo `feat/027-parte-2` (worktree `mb-027b`, saído da `main` com a 039 inteira). **T25 feita:** esboço no mundo de verdade (`?esboco=027b`), com fotos em `capturas-027/parte2/t25/`. Na 1ª volta, o orquestrador pediu papel de parede, lareira de tijolinho, a luz só nos lampiões e o sofá de perto. **O dono escolheu a versão A dos três lugares e o Tufinho no sofá** (28 nov). A spec ganhou "Parte 2: o que mudou desde a aprovação". Falta a revisão dela por um `engenheiro-nucleo-rede` novo |
 | 3. Os passeios (T32 a T37) | não começou |
 
 ### Parte 1, passo a passo
