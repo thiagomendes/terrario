@@ -50,6 +50,13 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - fazer uma busca simples no USPTO e no EUIPO antes de lançar fora do Brasil.
 - **Decisão do dono, 28 nov 2026:** Kubitoy, escolhido entre Kubitoy, Toykubi, Toycubi e Cubotoy.
 
+## Marca (28 nov 2026)
+- **Linha:** o dono pediu "usar mais o toy e as características do jogo do que focar num cubo, para não associar ao Minecraft". A marca usa os bonecos de fantasia, os brinquedos de andar, o balão e a pipa, com acabamento de brinquedo de plástico macio. Nada de cubo como símbolo nem de chão de blocos em primeiro plano.
+- **Símbolo:** a turma toda (dono, 28 nov), não um herói só. O ícone leva 2 ou 3 bonecos de fantasia de perto.
+- **Letra:** Baloo 2 ExtraBold no nome; o dono gostou.
+- **Esboço:** `?esboco=marca`, no ramo `esboco/028-marca` (mb-028-marca), com as imagens em `capturas-028/marca/`.
+- **A trocar junto:** o "Carregando o mundo…" do `index.html` usa um bloquinho de grama e terra, com cara de Minecraft.
+
 ## O que nós fazemos (quando a busca estiver limpa)
 - **Onde o nome muda:**
   - tela de abertura, logotipo e ícone;
