@@ -84,7 +84,9 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
     if (modelo) {
       modelo.no.parent = raiz;
       // (o xilofone, deitado no chão, maior: pequeno, sumia no assoalho)
-      const k = p.qual === 'xilofone' ? ESCALA_COPIA * 1.5 : ESCALA_COPIA;
+      // (3ª rodada do portão: o pandeiro e o chocalho também maiores, para ler como instrumento de
+      // longe e o pandeiro aparecer por cima da criança na frente do banquinho)
+      const k = ESCALA_COPIA * (p.qual === 'xilofone' ? 1.5 : p.qual === 'pandeiro' ? 1.4 : 1.25);
       modelo.no.scaling.set(k, k, k);
       for (const m of modelo.malhas) preparar(m);
     }
@@ -126,9 +128,11 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
   // (portão da parte 2: com a poção pronta, o caldo do caldeirão vira roxo de uva, com três
   // bolinhas lilás boiando devagar: antes e depois, o caldeirão era igual)
   const pocao = new TransformNode('festa-pocao', scene);
-  // (logo acima do caldo lilás e abaixo da borda: mais alto, virava uma tampa)
-  pocao.position.set(cxx, cyy + 1.355, czz + 0.05);
-  const caldo = preparar(cilindro('festa-pocao-caldo', scene, 0.024, 0.35, 0.35, mats.cor('#8a52cc', 0.45)));
+  // (3ª rodada do portão: no meio da boca do caldeirão, que fica 0,4 atrás do ponto do toque
+  // (`dentro.caldeirao`, na frente da lareira); colado no tampo escuro da boca e menor que ela, com
+  // a beira escura em volta. No ponto do toque, ele furava a parede da frente, uma tampa torta)
+  pocao.position.set(cxx, cyy + 1.402, czz - 0.4);
+  const caldo = preparar(cilindro('festa-pocao-caldo', scene, 0.02, 0.36, 0.36, mats.cor('#8a52cc', 0.45)));
   caldo.parent = pocao;
   const boiando = [0, 1, 2].map((i) => {
     const m = preparar(esfera(`festa-pocao-bolinha-${i}`, scene, 0.055, mats.cor('#c9a6ee', 0.3), [1, 0.8, 1], 8));

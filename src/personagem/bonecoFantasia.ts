@@ -1371,7 +1371,8 @@ export function vestirFantasia(
         rabinhoEBigodeDeGatinho(pecas, m, c, '#f4ead8');
         break;
       case 'orelhas-morceguinho':
-        orelhasDeBichinho(pecas, m, 'morceguinho', c, '#b9a0e0');
+        // (3ª rodada do portão da parte 2: o miolo rosa, que lê como orelha de qualquer lado)
+        orelhasDeBichinho(pecas, m, 'morceguinho', c, '#f2a9c6');
         break;
       case 'capinha-morcego':
         // portão da T24: a capinha de asa de morcego, presa nos ombros como a capa

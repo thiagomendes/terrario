@@ -116,8 +116,9 @@ const ESPERADO: Hashes = {
   // claro; nada mais do povoado mudou. Regravado de novo na rodada do revisor visual: o rosto
   // fixo, sem cílios, sardas nem barba, da Celeste, da Dalva, da Lulu e do Nestor, e a fantasia
   // do Nestor sem a faixa nos olhos, de orelhas pontudas e capinha de asa. E na 2ª rodada do
-  // portão da parte 2: o Conde Dudu de cabelo roxo de topete e rosto fixo, e o Bento de rosto fixo)
-  povoado: '64862152132bdc1a',
+  // portão da parte 2: o Conde Dudu de cabelo roxo de topete e rosto fixo, e o Bento de rosto fixo;
+  // na 3ª, a Vovó de rosto fixo, de sorriso)
+  povoado: '2d40b55a99e971ed',
   atlas: '6ed5a6453b4cacde',
   mapaEmissivo: '06cd38bd102431a9',
   emissivos: '98a32cdc9f6a5e29',
@@ -132,8 +133,8 @@ const ESPERADO: Hashes = {
   textos: '6e1454340067bc28',
   // (regravado no portão da T24, pela mesma roupa da Celeste, que o tema inteiro também leva; e
   // de novo na rodada do revisor visual, pelas mesmas mudanças do povoado e do sapinho; e na 2ª
-  // rodada do portão da parte 2, pelo Dudu e pelo Bento)
-  resto: '9b75125c695ed827',
+  // rodada do portão da parte 2, pelo Dudu e pelo Bento; na 3ª, pela Vovó)
+  resto: '5c77bccbab2cf621',
 };
 
 async function sha(partes: (Uint8Array | Uint8ClampedArray | string)[]): Promise<string> {

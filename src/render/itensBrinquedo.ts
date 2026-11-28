@@ -535,15 +535,24 @@ export function modeloNaMao(
       case 'chocalho_abobora': {
         // o chocalho de abóbora da Loja: a abobrinha laranja de gomos com o rostinho sorrindo, o
         // cabo de madeira e o lacinho roxo
-        add(ci('chocalho-cabo', 0.14, 0.02, 0.024, '#8a5530'), 0, 0.07, 0);
-        add(cx('chocalho-laco', 0.08, 0.03, 0.03, 0.012, '#7a4cae'), 0, 0.145, 0);
-        add(bo('chocalho-bola', 0.075, '#f08a2c', [1, 0.86, 1]), 0, 0.21, 0);
-        for (const a of [-0.9, -0.3, 0.3, 0.9]) add(bo(`chocalho-gomo${a}`, 0.03, '#e07a20', [0.5, 1.6, 0.5]), Math.sin(a) * 0.06, 0.21, Math.cos(a) * 0.04);
-        add(ci('chocalho-talo', 0.03, 0.012, 0.014, '#5e7d34'), 0, 0.28, 0);
-        for (const s of [-1, 1]) add(bo(`chocalho-olho${s}`, 0.011, '#3a2a4c'), s * 0.025, 0.225, 0.066);
+        // (3ª rodada do portão da parte 2: o cabo mais comprido, com a ponta redonda, e o anel de
+        // contas douradas em volta da abobrinha: de cabo curto, parecia um enfeite de abóbora)
+        const sobe = 0.08;
+        add(ci('chocalho-cabo', 0.14 + sobe, 0.02, 0.024, '#8a5530'), 0, 0.07 + sobe / 2, 0);
+        add(bo('chocalho-cabo-ponta', 0.03, '#8a5530'), 0, 0, 0);
+        add(cx('chocalho-laco', 0.08, 0.03, 0.03, 0.012, '#7a4cae'), 0, 0.145 + sobe, 0);
+        add(bo('chocalho-bola', 0.075, '#f08a2c', [1, 0.86, 1]), 0, 0.21 + sobe, 0);
+        for (const a of [-0.9, -0.3, 0.3, 0.9]) add(bo(`chocalho-gomo${a}`, 0.03, '#e07a20', [0.5, 1.6, 0.5]), Math.sin(a) * 0.06, 0.21 + sobe, Math.cos(a) * 0.04);
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          // (no pé da abobrinha, abaixo do sorriso)
+          add(bo(`chocalho-conta${k}`, 0.014, '#e8b23a'), Math.cos(a) * 0.058, 0.165 + sobe, Math.sin(a) * 0.058);
+        }
+        add(ci('chocalho-talo', 0.03, 0.012, 0.014, '#5e7d34'), 0, 0.28 + sobe, 0);
+        for (const s of [-1, 1]) add(bo(`chocalho-olho${s}`, 0.011, '#3a2a4c'), s * 0.025, 0.225 + sobe, 0.066);
         // (o sorriso: dois tracinhos subindo para os lados, nunca a boca reta)
         for (const s of [-1, 1]) {
-          const b = add(cx(`chocalho-boca${s}`, 0.026, 0.008, 0.006, 0.003, '#3a2a4c'), s * 0.011, 0.193, 0.07);
+          const b = add(cx(`chocalho-boca${s}`, 0.026, 0.008, 0.006, 0.003, '#3a2a4c'), s * 0.011, 0.193 + sobe, 0.07);
           b.rotation.z = s * 0.45;
         }
         break;

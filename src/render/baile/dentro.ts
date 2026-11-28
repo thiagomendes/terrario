@@ -609,12 +609,18 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
       }
       // a luz do papel e da vista: a mesma do plástico das peças (`index.ts`)
       // (de noite um tico acima do plástico: o papel é a maior parte da sala na tela)
-      const l = (1 - 0.36 * noite) * 0.94;
+      // (3ª rodada do portão da parte 2: com a criança lá dentro, a luz de lugar fechado, quase a
+      // do dia, um tico morna no papel: de noite, a loja e o castelinho ficavam cinzentos)
+      const aqui = LUGARES.some((lg) => {
+        const s = salas[lg];
+        return !!s && x >= s.x0 && x <= s.x1 + 1 && z >= s.z0 && z <= s.z1 + 1;
+      });
+      const l = (1 - (aqui ? 0.06 : 0.36) * noite) * 0.94;
       if (Math.abs(l - luz) > 0.005) {
         luz = l;
         texJanela.level = l;
         for (const p of papeis.values()) p.tex.level = l;
-        pl.definirLuz(1 - 0.3 * noite);
+        pl.definirLuz(1 - (aqui ? 0.06 : 0.3) * noite);
       }
       for (const lugar of LUGARES) {
         const s = salas[lugar];

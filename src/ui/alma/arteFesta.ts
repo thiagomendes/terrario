@@ -189,6 +189,21 @@ export const ARTE_FESTA: Record<string, string> = {
     <ellipse cx="32" cy="25" rx="22" ry="6" fill="#4a2f78" ${s()}/>
     <ellipse cx="32" cy="25" rx="16" ry="3.4" fill="#c9a2f0"/>
     <path d="M16 32 Q17 42 22 47" fill="none" stroke="#a585dc" stroke-width="3" stroke-linecap="round"/>`),
+  /**
+   * n6: a poção pronta (3ª rodada do portão da parte 2: desenhada, limpa como os cartões da n7 e
+   * da n8; a miniatura do item, ampliada no cartão, saía serrilhada e com halo): o vidrinho
+   * redondo de suco de uva, o anel dourado no gargalo, a rolha e as bolhinhas.
+   */
+  pocaoUva: svg(`
+    ${sombra(32, 60, 16)}
+    <rect x="26" y="8" width="12" height="9" rx="3" fill="#a9743f" ${s(2.5)}/>
+    <rect x="25" y="16" width="14" height="6" rx="2.5" fill="#ffc93d" ${s(2.5)}/>
+    <circle cx="32" cy="40" r="18" fill="#8a52cc" ${s()}/>
+    <path d="M16 42 Q32 50 48 42 Q46 55 32 57 Q18 55 16 42 Z" fill="#6a3aa8"/>
+    <path d="M22 32 Q24 26 30 25" fill="none" stroke="#e6d4ff" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="38" cy="36" r="2.6" fill="#c9a2f0"/>
+    <circle cx="27" cy="45" r="2" fill="#c9a2f0"/>
+    <circle cx="35" cy="49" r="1.6" fill="#c9a2f0"/>`),
   /** n6: a hortelã (o raminho de folhas verdes do canteiro). */
   hortela: svg(`
     ${sombra(32, 59, 12)}

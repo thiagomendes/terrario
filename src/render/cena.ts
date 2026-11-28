@@ -556,6 +556,8 @@ export interface EstadoDepuracao {
   dicaCaldeirao?: () => { x: number; y: number; balaoEm?: number } | 'calar' | null;
   /** Spec 027, parte 2 (t33, testes): a moldura dourada do espelho está em volta da tela? */
   molduraEspelho?: () => boolean;
+  /** Spec 027, parte 2 (t34): perto do caldeirão com as três frutas (a câmera mostra o caldeirão)? */
+  focoCaldeirao?: () => boolean;
   /** Spec 027 (T16): as florzinhas da varinha à vista (testes) e o toque da varinha num ponto. */
   floresVarinha?: () => { flores: number; malhas: number; tamanhos: number[] } | null;
   varinha?: (x: number, y: number, z: number) => void;
@@ -2976,8 +2978,18 @@ export function criarCena(
       // do fundo do palco até a ponta em 5 s, e lá acenam (a frente do palco olha para +z)
       const u = Math.min(1, f / 5);
       const z = pl.z0 + 1 + (pl.z1 - pl.z0 - 0.5) * u;
+      const jd = controle.jogador;
       for (const c of copiasDoDesfile) {
-        c.boneco.posicionar(meio + c.lado, pl.y + 1, z - c.atras * (1 - u * 0.5), 0);
+        const cx = meio + c.lado;
+        const cz = z - c.atras * (1 - u * 0.5);
+        // (3ª rodada do portão: ninguém dentro da criança. A cópia que cairia no lugar dela sai do
+        // desfile enquanto ela está ali: atrás dela, o Monstrinho largo ainda saía das costas e da
+        // cabeça dela na foto de frente)
+        // (com ela em cima do palco, o lugar do meio é dela: o Monstrinho do meio sai inteiro)
+        const elaNoPalco = jd.x > pl.x0 - 0.5 && jd.x < pl.x1 + 1.5 && jd.z > pl.z0 - 0.5 && jd.z < pl.z1 + 1.6;
+        const noLugar = (elaNoPalco && c.lado === 0) || (Math.abs(cx - jd.x) < 1.2 && Math.abs(cz - jd.z) < 2.6);
+        if (c.boneco.raiz.isEnabled(false) === noLugar) c.boneco.raiz.setEnabled(!noLugar);
+        c.boneco.posicionar(cx, pl.y + 1, cz, 0);
         const pose = c.animador.atualizar(dt, {
           velocidadeHoriz: u < 1 ? 1.6 : 0,
           correndo: false,
@@ -3181,6 +3193,8 @@ export function criarCena(
         primeiraPessoa: { ligada: () => primeiraPessoa.ligada(), ligar: (s) => primeiraPessoa.ligar(s) },
         // (T28: no passeio da torre, a câmera de fora, em 3/4)
         naTorre: () => naTorreAgora(),
+        // (t34: perto do caldeirão com as três frutas, a câmera mostra o caldeirão ao lado dela)
+        foco: () => (planoBaile && estado.focoCaldeirao?.() ? [planoBaile.dentro.caldeirao[0], planoBaile.dentro.caldeirao[2]] : null),
       })
     : null;
   estado.festaBaile = renderBaile?.festa;
@@ -7183,7 +7197,7 @@ export function criarCena(
       const j = controle.jogador;
       const naFesta =
         !!festaNaTela && festaNaTela.quem.includes(voce) && j.x > pl.x0 - 3 && j.x < pl.x1 + 4 && j.z > pl.z0 - 2 && j.z < pl.z1 + 8;
-      salaBaile.festaNoPalco(naFesta ? Math.PI : null);
+      salaBaile.festaNoPalco(naFesta ? Math.PI : null, festaNaTela?.tipo === 'desfile');
     }
     // spec 027 (parte 2): dentro da casa da Vovó, da loja ou do castelinho (o telhado e a câmera)
     salaBaile?.depois({ t: tempo, dt: Math.min(dtBruto, 0.1), noite: noiteVila });
@@ -7192,8 +7206,9 @@ export function criarCena(
     if (salaBaile) {
       // (e, na festa do palco com a câmera de frente, o que fica atrás da parede do fundo dele)
       const atras = salaBaile.dentro() || salaBaile.rostoNaFesta() !== null ? salaBaile.atrasDasParedes : null;
-      // (portão da parte 2, t33: lá dentro, o pedaço das peças colado na lente some)
-      renderBaile?.sumirPertoDaLente(!!salaBaile.dentro());
+      // (portão da parte 2, t33: o pedaço das peças colado na lente some; na 3ª rodada, também lá
+      // fora, entrando: o batente da porta, de perto, enchia a metade de baixo da tela)
+      renderBaile?.sumirPertoDaLente(true);
       // (a conta passa por todas as malhas: só quando a câmera anda ou vira, quando o "lá dentro"
       // muda e, de todo jeito, duas vezes por segundo, pelos chunks que chegam; com a CPU do
       // celular, fazer a cada quadro custava mais que o que se escondia)
@@ -7238,7 +7253,9 @@ export function criarCena(
       // (e o espelho mágico some enquanto a câmera dele passa por ele, de frente para a criança)
       renderBaile.esconderEspelho(salaBaile?.rostoNoEspelho() != null);
       // (t33: e a tela inteira vira o espelho, com a moldura dourada em volta)
-      molduraEspelho?.mostrar(salaBaile?.rostoNoEspelho() != null);
+      // (t34: na faixa da tela livre da interface: o arco abaixo dos botões de cima, a base acima da barra)
+      const noEspelho = salaBaile?.rostoNoEspelho() != null;
+      molduraEspelho?.mostrar(noEspelho, noEspelho ? faixaLivreDaTela() : null);
     }
     // spec 026: o show é só de noite (a noite do show acende o palco)
     const noiteShow = noiteDeShow(hora);

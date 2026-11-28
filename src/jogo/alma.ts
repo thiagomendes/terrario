@@ -667,7 +667,9 @@ export const MISSOES: readonly Missao[] = [
       tipo: 'arte',
       principal: 'caldeiraoVovo',
       selo: 'frutasPocao',
-      resultado: 'item:pocao_uva',
+      // (3ª rodada do portão da parte 2: a poção desenhada; a miniatura do item, ampliada no
+      // cartão, saía serrilhada)
+      resultado: 'pocaoUva',
       bolinha: 'frutasPocao',
       bolinhas: ['item:frutinhas', 'hortela', 'item:maca', 'item:pocao_uva'],
       placa: 'caldeiraoVovo',

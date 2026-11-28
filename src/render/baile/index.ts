@@ -23,7 +23,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { Material } from '@babylonjs/core/Materials/material';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { criarPlasticos } from '../formas';
-import { esconderMalhas, type CaixaAtras } from '../lampioes';
+import { esconderMalhas, PluginPertoDaLente, type CaixaAtras } from '../lampioes';
 import { Pecas } from '../solidos';
 import type { PecaBaile, PlanoBaile } from '../../world/noiteFantasias';
 import { desenharPecaBaile, type DesenhoBaile } from './pecas';
@@ -184,52 +184,10 @@ class PluginCorteDeAltura extends MaterialPluginBase {
   }
 }
 
-/**
- * Portão da parte 2 (t33): lá dentro, o pedaço das peças colado na lente some (a menos de `raio`
- * do olho da câmera), aos pedacinhos na beirada, como a parede cortada: a mesa da loja, de perto,
- * enchia o terço de baixo da tela. `raio` 0 desliga (lá fora, nada muda).
- */
-class PluginPertoDaLente extends MaterialPluginBase {
-  raio = 0;
-  constructor(
-    material: Material,
-    private readonly olho: () => { x: number; y: number; z: number } | null,
-  ) {
-    super(material, 'PertoDaLente', 231, { PERTO_DA_LENTE: false });
-    this._enable(true);
-  }
-  override getClassName(): string {
-    return 'PluginPertoDaLente';
-  }
-  override isCompatible(): boolean {
-    return true;
-  }
-  override prepareDefines(defines: Record<string, unknown>): void {
-    defines['PERTO_DA_LENTE'] = true;
-  }
-  override getUniforms() {
-    return { ubo: [{ name: 'pertoLente', size: 4, type: 'vec4' }], fragment: 'uniform vec4 pertoLente;' };
-  }
-  override bindForSubMesh(uniformBuffer: { updateFloat4(nome: string, x: number, y: number, z: number, w: number): void }): void {
-    const o = this.raio > 0 ? this.olho() : null;
-    if (o) uniformBuffer.updateFloat4('pertoLente', o.x, o.y, o.z, this.raio);
-    else uniformBuffer.updateFloat4('pertoLente', 0, 0, 0, 0);
-  }
-  override getCustomCode(tipo: string): Record<string, string> | null {
-    if (tipo !== 'fragment') return null;
-    return {
-      CUSTOM_FRAGMENT_MAIN_BEGIN:
-        '#ifdef PERTO_DA_LENTE\n' +
-        'if (pertoLente.w > 0.0) {\n' +
-        '  float hL = fract(sin(dot(floor(vPositionW * 6.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n' +
-        '  if (distance(vPositionW, pertoLente.xyz) < pertoLente.w * (0.72 + 0.28 * hL)) discard;\n' +
-        '}\n' +
-        '#endif\n',
-    };
-  }
-}
+// (o corte perto da lente, `PluginPertoDaLente`, mora em `../lampioes.ts`: as abóboras de lampião
+// também somem perto da lente)
 
-/** Portão da parte 2 (t33): lá dentro, até onde da lente as peças somem (blocos). */
+/** Portão da parte 2 (t33): até onde da lente as peças somem (blocos). */
 const RAIO_PERTO_DA_LENTE = 1.5;
 
 /**
@@ -652,7 +610,9 @@ export function criarRenderBaile(
       dentroDasSalas.quadro(t, x, z, noite);
       festa.quadro(t);
       // de noite o plástico escurece um pouco com o chão (nunca escuro: a noite é mansa aqui)
-      const luzPecas = 1 - 0.38 * noite;
+      // (3ª rodada do portão da parte 2: dentro de uma das salas, a luz de lugar fechado, quase a do
+      // dia: de noite, a loja e o castelinho ficavam cinzentos por dentro)
+      const luzPecas = 1 - (salaDe(salasDentro, x, z) ? 0.08 : 0.38) * noite;
       if (Math.abs(luzPecas - luzAtual) > 0.01) {
         luzAtual = luzPecas;
         pl.definirLuz(luzPecas);

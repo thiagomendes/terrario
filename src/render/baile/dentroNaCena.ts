@@ -29,8 +29,11 @@ const ZOOM_MAXIMO_NA_SALA = 7;
  * estreitas (a da Vovó tem 5 de fundo), e de lado a câmera saía da sala; de cima, ela fica em
  * cima da sala, como uma casinha de bonecas.
  */
-const PITCH_NA_SALA = 0.95;
-const PITCH_MINIMO_NA_SALA = 0.8;
+// (t34: menos de cima: de 0,95, só se via o alto da cabeça, o corpo sumia embaixo dela e a lente
+// aberta entortava a Vovó na beira da tela; de 0,6, o rosto e o corpo de três quartos, e a sala
+// ainda inteira, com as paredes do lado da câmera cortadas)
+const PITCH_NA_SALA = 0.6;
+const PITCH_MINIMO_NA_SALA = 0.45;
 
 /**
  * O telhado e as paredes somem (e voltam) de uma vez, num quadro: aos pedacinhos (o corte da Casa
@@ -74,6 +77,8 @@ const PITCH_ESCADA = 0.42;
 export const DURA_PROVA = 3;
 const PITCH_PROVA = 0.22;
 const ZOOM_PROVA = 2.9;
+/** O caldeirão ao lado: o quanto a câmera gira de lado da linha da criança até ele (rad, uns 43°). */
+const GIRO_DO_FOCO = 0.75;
 /** Depois de chegar no chão pelo escorregador, a criança fica enquadrada por mais este tempo (s). */
 const ENQUADRA_CHEGADA = 2.5;
 
@@ -110,6 +115,11 @@ export interface DepsDentroNaCena {
   corte?(lugar: string | null, teto: number, paredes: readonly number[]): void;
   /** O passeio da torre agora (a criança subindo ou descendo), ou null. */
   naTorre?(): unknown;
+  /**
+   * Portão da parte 2 (t34): a coisa que a câmera mostra ao lado da criança (o caldeirão, na hora de
+   * pôr as frutas), em (x, z), ou null.
+   */
+  foco?(): [number, number] | null;
   /** A 1ª pessoa da 037 (o espelho passa para a 3ª enquanto está virado e volta depois). */
   primeiraPessoa?: { ligada(): boolean; ligar(sim: boolean): void };
 }
@@ -124,7 +134,10 @@ const PITCH_ESPELHO = 0.3;
 /** Com a tela em pé (estreita), a câmera do espelho vai mais longe: a criança inteira, sem cortar o lado. */
 const LONGE_ESPELHO_EM_PE = 1.45;
 /** O passeio da torre: a câmera de fora, mais longe e mais baixa (3/4). */
-const ZOOM_TORRE = 8;
+// (t34: de fora da curva, mais perto: a criança escorregando inteira e grande)
+const ZOOM_TORRE = 6;
+/** Na descida, a câmera fica sempre deste tanto para o leste (o lado livre do escorregador). */
+const LESTE_MINIMO = 0.6;
 const PITCH_TORRE = 0.45;
 /** Na subida, por dentro do poço (com o corte): mais perto, a criança grande e a escada em volta. */
 const ZOOM_SUBIDA = 4.2;
@@ -164,6 +177,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   let voltaTorre: { yaw: number; pitch: number; zoom: number } | null = null;
   /** A festa do palco desta criança: o rumo da câmera (de frente para o palco), ou null. */
   let festa: number | null = null;
+  /** O desfile desta criança no palco (quem fica no lugar dela sai, com mais folga). */
+  let desfileDela = false;
   /** A câmera de antes da festa (volta no fim dela, se a criança não mexeu). */
   let voltaFesta: { yaw: number; pitch: number; zoom: number; em: number } | null = null;
   /** A opacidade de cada morador lá dentro (some devagar e volta devagar). */
@@ -181,6 +196,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   let chegouEm = -Infinity;
   /** Desde quando ela está perto do pé da escada da torre (a câmera baixa e olha pelo vão). */
   let escadaDesde: number | null = null;
+  /** Desde quando há uma coisa para mostrar ao lado dela (o caldeirão), ou null. */
+  let focoDesde: number | null = null;
 
   /**
    * As quatro paredes da sala (sul, norte, oeste, leste): a fileira de blocos da parede e mais
@@ -402,7 +419,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       const erroX = t.x - W / 2;
       giro = Math.max(-0.4, Math.min(0.4, giro + (erroX / W) * campoH * Math.min(1, dt * 5)));
     }
-    const folga = Math.max(10, (f.base - f.topo) * 0.04);
+    // (t34: a folga cobre a borda da moldura do espelho, que fica nessa mesma faixa)
+    const folga = Math.max(26, (f.base - f.topo) * 0.06);
     // (sobe só até a cabeça encostar no topo, e desce só até os pés encostarem na base: se ela
     // não cabe inteira, a vista fica parada, sem balançar)
     const baixo = t.pes - (f.base - folga);
@@ -481,7 +499,11 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       const perto = olho
         ? Math.hypot(Math.max(caixa.x0 - olho.x, 0, olho.x - caixa.x1), Math.max(caixa.y0 - olho.y, 0, olho.y - caixa.y1), Math.max(caixa.z0 - olho.z, 0, olho.z - caixa.z1)) < 2.6
         : false;
-      const some = naSala && k > 0.5 && !!olho && (perto || tapaACamera(caixa, olho, { x: j.x, y: j.y + 0.95, z: j.z }));
+      // (3ª rodada do portão: ninguém dentro da criança. Quem fica no lugar dela sai num fade; na
+      // festa do palco, com mais folga: o Monstrinho, largo, no lugar do meio do desfile, saía das
+      // costas e da cabeça dela)
+      const colado = Math.hypot(x - j.x, z - j.z) < (desfileDela ? 2.6 : 0.8) && Math.abs(y - j.y) < 1.5;
+      const some = colado || (naSala && k > 0.5 && !!olho && (perto || tapaACamera(caixa, olho, { x: j.x, y: j.y + 0.95, z: j.z })));
       // (some de vez, num fade rápido: o vulto meio transparente, com o contorno, lia como sujeira
       // na tela do celular)
       const alvo = some ? 0 : 1;
@@ -495,8 +517,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
      * o palco), ou null quando ela acaba ou a criança sai de perto. A câmera vira para o palco,
      * um pouco mais longe e mais baixa; no fim, volta a de antes.
      */
-    festaNoPalco(yaw: number | null): void {
+    festaNoPalco(yaw: number | null, desfile = false): void {
       festa = yaw;
+      desfileDela = yaw !== null && desfile;
     },
     /** Na festa do palco, o rumo do corpo parado (de frente para a câmera), ou null. */
     rostoNaFesta: (): number | null => (festa !== null && !espelho && !noPasseio ? festa + Math.PI : null),
@@ -566,7 +589,19 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         // do escorregador, a calha ficava entre a câmera e a criança). Na subida, mais perto, com o
         // corte de dentro (a parede da torre da frente some, e a escada fica em volta dela); na
         // descida, de fora, mais longe
-        const yaw = Math.atan2(-0.35, -1);
+        // (t34: na descida, a câmera fica do lado de fora da curva, na linha do eixo da espiral até a
+        // criança: de um rumo só, ela sumia entre a borda da calha e a muralha)
+        // (só do lado livre, o leste: do lado do corpo do castelinho, a câmera de fora ficava em cima
+        // da muralha)
+        const [ex, ez] = d.plano.dentro.torre.eixo;
+        const r = Math.hypot(j.x - ex, j.z - ez);
+        const naCurva = !subindo && r > 0.3;
+        let [ox, oz] = naCurva ? [(j.x - ex) / r, (j.z - ez) / r] : [0, 0];
+        if (naCurva && ox < LESTE_MINIMO) {
+          ox = LESTE_MINIMO;
+          oz = Math.sign(oz || 1) * Math.sqrt(1 - LESTE_MINIMO * LESTE_MINIMO);
+        }
+        const yaw = naCurva ? Math.atan2(-ox, -oz) : Math.atan2(-0.35, -1);
         const y = d.camera.yaw();
         let gira = Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y));
         const kk = Math.min(1, q.dt * 3);
@@ -702,6 +737,17 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
           d.camera.apontar(d.camera.yaw(), p + (PITCH_NA_SALA - p) * Math.min(1, q.dt * VIRA));
         else if (p < PITCH_MINIMO_NA_SALA && escadaDesde === null)
           d.camera.apontar(d.camera.yaw(), p + (PITCH_MINIMO_NA_SALA - p) * Math.min(1, q.dt * 4));
+      }
+      // (t34: perto do caldeirão com as três frutas, a câmera vira de lado, e o caldeirão fica ao lado
+      // da criança, à vista; de trás dela, ele ficava atrás da cabeça. Só se ela não mexer na câmera)
+      const f = naSala && !espelho && !prova ? (d.foco?.() ?? null) : null;
+      if (f && focoDesde === null) focoDesde = q.t;
+      else if (!f) focoDesde = null;
+      if (f && focoDesde !== null && d.camera.mexeuEm() < focoDesde) {
+        const alvo = Math.atan2(f[0] - j.x, f[1] - j.z) + GIRO_DO_FOCO;
+        const y = d.camera.yaw();
+        const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
+        d.camera.apontar(y + gira * Math.min(1, q.dt * 3), d.camera.pitch());
       }
     },
   };

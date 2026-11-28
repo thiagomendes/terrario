@@ -93,6 +93,9 @@ const POR_MORADOR: NonNullable<PovoadoTema['porMorador']> = {
     ],
     fantasia: { id: 'vovo-zuleica', cor: 0 },
     cabelo: 6,
+    // (3ª rodada do portão da parte 2: o rosto clássico, de sorriso; o sorteado, de boca de
+    // pontinho, com as sobrancelhas, lia como brava)
+    rosto: 0,
     semTrocas: true,
   },
   [`baile:${N_BAILE.dudu}`]: {

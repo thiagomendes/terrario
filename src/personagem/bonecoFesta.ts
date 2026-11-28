@@ -315,18 +315,21 @@ function perfilOrelhaGato(): P2[] {
  * redonda de antes parecia de rato ou de coelho).
  */
 function perfilOrelhaMorcego(): P2[] {
+  // (3ª rodada do portão da parte 2: a ponta arredondada e a orelha mais larga; a ponta fina, de
+  // costas, virava chifrinho)
   return [
-    [-0.08, -0.08],
-    [0.08, -0.08],
-    [0.078, -0.01],
-    [0.062, 0.06],
-    [0.04, 0.12],
-    [0.016, 0.17],
-    [0.0, 0.19],
-    [-0.016, 0.17],
-    [-0.04, 0.12],
-    [-0.062, 0.06],
-    [-0.078, -0.01],
+    [-0.088, -0.08],
+    [0.088, -0.08],
+    [0.092, 0.0],
+    [0.082, 0.06],
+    [0.064, 0.11],
+    [0.04, 0.148],
+    [0.014, 0.166],
+    [-0.014, 0.166],
+    [-0.04, 0.148],
+    [-0.064, 0.11],
+    [-0.082, 0.06],
+    [-0.092, 0.0],
   ];
 }
 
@@ -381,14 +384,19 @@ export function orelhasDeBichinho(pecas: Peca[], m: MedidasBoneco, tipo: 'gatinh
     // (bem nos cantos de cima da cabeça: o coque e o topete no meio ficam livres entre elas)
     // (maiores, ficam um tico mais para os cantos: o coque do meio continua livre entre elas)
     const x = s * (m.cab.w / 2 - 0.07);
-    por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, 0.05], [x, y, -0.02], cor, {
+    // (3ª rodada do portão da parte 2: a de morceguinho grossa, com o miolo dos dois lados: de
+    // lado, a placa fina virava um palito, e de costas, sem o miolo, chifrinhos)
+    const morcego = tipo === 'morceguinho';
+    const grossa = morcego ? 0.1 : 0.05;
+    por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, grossa], [x, y, -0.02], cor, {
       perfil,
-      rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.35)],
+      rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.3)],
     });
-    por(pecas, `orelha-${tipo}-dentro${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x, y - 0.005, 0.02], dentro, {
-      perfil: perfil.map(([px, py]) => [px * k, py * k] as P2),
-      rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.35)],
-    });
+    for (const lado of morcego ? [1, -1] : [1])
+      por(pecas, `orelha-${tipo}-dentro${lado < 0 ? '-costas' : ''}${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x, y - 0.005, morcego ? -0.02 + lado * 0.058 : 0.02], dentro, {
+        perfil: perfil.map(([px, py]) => [px * k, py * k] as P2),
+        rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.3)],
+      });
   }
 }
 
@@ -485,9 +493,11 @@ export function oculosRedondos(pecas: Peca[], m: MedidasBoneco, cor: string): vo
  */
 export function sobrancelhas(pecas: Peca[], m: MedidasBoneco, cor: string): void {
   for (const s of [-1, 1])
-    por(pecas, `sobrancelha${s}`, 'cabeca', 'cabeca', 'caixa', [0.12, 0.034, 0.03], [s * 0.15, 0.085, m.zRosto - 0.004], cor, {
+    // (3ª rodada do portão da parte 2: a ponta de fora mais baixa que a de dentro, e um tico mais
+    // alto na testa; o giro de antes subia a ponta de fora, e a Vovó lia como brava)
+    por(pecas, `sobrancelha${s}`, 'cabeca', 'cabeca', 'caixa', [0.12, 0.034, 0.03], [s * 0.15, 0.095, m.zRosto - 0.004], cor, {
       raio: 0.014,
-      rot: [0, 0, s * 0.16],
+      rot: [0, 0, -s * 0.14],
     });
 }
 
