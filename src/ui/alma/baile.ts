@@ -26,11 +26,37 @@ import {
   ALCANCE_ORGAO,
   ALCANCE_PARTE2,
   M_BANDA,
+  M_DESFILE,
+  M_POCAO,
   USOS_BANDA,
 } from '../../jogo/baile';
 import { ALCANCE_TORRE } from '../../jogo/torreBaile';
 
 const RAIO_TOQUE = 60;
+/**
+ * Parte 2: o cartão da n6 espera o "blub" e as estrelinhas da poção (ms); o da n7 e o da n8, a
+ * festa do palco acabar, no máximo `MAX_ESPERA_FESTA` (a missão já foi dada pelo núcleo: só a
+ * tela espera); se a festa não aparece em `FESTA_APARECE`, o cartão vem logo.
+ */
+export const ESPERA_POCAO = 1500;
+export const MAX_ESPERA_FESTA = 15_000;
+const FESTA_APARECE = 4000;
+
+/** Resolve quando a festa do palco desta tela acaba (ou não vem, ou passa do máximo). */
+function esperarFestaDoPalco(e: EstadoDepuracao): Promise<void> {
+  const t0 = performance.now();
+  let viu = false;
+  return new Promise((ok) => {
+    const olhar = () => {
+      const agora = performance.now() - t0;
+      const f = e.festaDoPalco?.() ?? null;
+      if (f) viu = true;
+      if ((viu && !f) || (!viu && agora > FESTA_APARECE) || agora > MAX_ESPERA_FESTA) ok();
+      else setTimeout(olhar, 150);
+    };
+    olhar();
+  });
+}
 /** Até onde (blocos) a dica de comprar aparece, e quanto a criança se afasta para ela voltar. */
 const PERTO_DA_DICA = 3.6;
 const LONGE_DA_DICA = 6;
@@ -52,6 +78,13 @@ function figuraDoItem(id: string): string {
 export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const plano = e.baile?.();
   if (!plano) return;
+  // parte 2: a festa do palco é a recompensa e o cartão vem depois, como fechamento (o caldeirão
+  // espera o "blub"; o desfile e o show, a festa acabar)
+  ui?.festas.definirEsperaDaMissao((id) => {
+    if (id === M_POCAO) return new Promise<void>((ok) => setTimeout(ok, ESPERA_POCAO));
+    if (id === M_DESFILE || id === M_BANDA) return esperarFestaDoPalco(e);
+    return null;
+  });
   // T18: as missões abertas e os lugares já vistos de cada uma (a vista da alma)
   const pontos = pontosDasMissoes(plano);
   const aberta = (id: string) => !!ui?.vista()?.abertas.some((a) => a.id === id);

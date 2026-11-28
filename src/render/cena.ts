@@ -5236,7 +5236,9 @@ export function criarCena(
     }
     // perto demais: o boneco fica meio transparente (só troca quando o degrau muda). Spec 032: na
     // Vila Neon a criança nunca fica transparente (a câmera é que se afasta, logo acima)
-    const op = estado.semTransparenciaDoBoneco
+    // (spec 027, parte 2: no espelho mágico a câmera chega perto de propósito, para o "reflexo":
+    // a criança fica inteira, nunca transparente)
+    const op = estado.semTransparenciaDoBoneco || salaBaile?.rostoNoEspelho() != null
       ? 1
       : Math.min(degrauOpacidade(r.opacidade), estado.limiteOpacidade ?? 1);
     if (op !== opacidadeAplicada) {

@@ -61,8 +61,14 @@ export interface DepsDentroNaCena {
 
 /** O espelho mágico: quanto tempo a câmera fica virada para a criança (s). */
 export const DURA_ESPELHO = 3.5;
-/** Mais perto do espelho que isto (blocos), a câmera não cabe entre os dois: fica de lado. */
-export const PERTO_DO_ESPELHO = 2;
+/**
+ * O quanto a câmera fica antes do espelho, no mínimo (blocos). Mais perto do espelho que o zoom e
+ * esta folga, ela não cabe entre os dois de frente: abre para o lado da sala só o tanto que precisa
+ * (o rosto continua à vista, de três quartos).
+ */
+const FOLGA_ESPELHO = 0.25;
+/** Colada no espelho, a câmera chega até tanto da criança (blocos) antes de abrir o ângulo. */
+const ZOOM_ESPELHO_PERTO = 1.3;
 /** A inclinação da câmera no espelho: baixa, de frente para o rosto. */
 const PITCH_ESPELHO = 0.1;
 /** O passeio da torre: a câmera de fora, mais longe e mais baixa (3/4). */
@@ -87,7 +93,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
    * O espelho: a câmera vira para a criança (o "reflexo"), passa da 1ª para a 3ª pessoa e volta
    * depois de `DURA_ESPELHO` (ou quando ela anda).
    */
-  let espelho: { yaw: number; rosto: number; desde: number; volta: { yaw: number; pitch: number; zoom: number }; pes: [number, number]; primeira: boolean } | null = null;
+  let espelho: { yaw: number; zoom: number; rosto: number; desde: number; volta: { yaw: number; pitch: number; zoom: number }; pes: [number, number]; primeira: boolean } | null = null;
   let agora = 0;
   let naTorreAntes = false;
   let subindo = false;
@@ -218,13 +224,25 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       const dist = Math.hypot(dx, dz);
       if (dist > 6) return false;
       // (a câmera fica atrás da criança, do lado do espelho: a frente dela aponta do espelho
-      // para a criança; colada no espelho, um quarto de volta, de lado)
+      // para a criança. Perto do espelho, a câmera não cabe de frente: primeiro chega mais perto
+      // da criança, e só o que faltar ela abre para o lado de dentro da sala; colada no espelho,
+      // a criança fica de três quartos, com o rosto à vista)
       let yaw = Math.atan2(dx, dz);
-      if (dist < PERTO_DO_ESPELHO) yaw += Math.PI / 2;
+      const zoom = Math.max(ZOOM_ESPELHO_PERTO, Math.min(ZOOM_ESPELHO, dist - FOLGA_ESPELHO));
+      if (dist < zoom + FOLGA_ESPELHO) {
+        const abre = Math.acos(Math.max(0.05, Math.min(1, (dist - FOLGA_ESPELHO) / zoom)));
+        // (o lado: o que deixa a câmera mais perto do meio da sala onde a criança está)
+        const s = dentroDoBaile(d.plano, j.x, j.y, j.z)?.sala;
+        const [mx, mz] = s ? [(s.x0 + s.x1 + 1) / 2, (s.z0 + s.z1 + 1) / 2] : [j.x, j.z];
+        // (a câmera fica do lado oposto ao do rumo do olhar: yaw é para onde ela olha)
+        const lugar = (y: number) => Math.hypot(j.x - Math.sin(y) * zoom - mx, j.z - Math.cos(y) * zoom - mz);
+        yaw = lugar(yaw + abre) <= lugar(yaw - abre) ? yaw + abre : yaw - abre;
+      }
       const primeira = !!d.primeiraPessoa?.ligada();
       if (primeira) d.primeiraPessoa!.ligar(false);
       espelho = {
         yaw,
+        zoom,
         rosto: Math.atan2(ex - j.x, ez - j.z),
         desde: agora,
         volta: espelho?.volta ?? { yaw: d.camera.yaw(), pitch: d.camera.pitch(), zoom: d.camera.zoom() },
@@ -287,7 +305,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
           const p = d.camera.pitch();
           d.camera.apontar(y + gira * k, p + (PITCH_ESPELHO - p) * k);
           // (mais perto da criança: encostada no espelho, a câmera via o tablado dourado enorme)
-          if (Math.abs(d.camera.zoom() - ZOOM_ESPELHO) > 0.05) d.camera.definirZoom(ZOOM_ESPELHO);
+          if (Math.abs(d.camera.zoom() - espelho.zoom) > 0.05) d.camera.definirZoom(espelho.zoom);
         }
       }
       const onde = torre ? null : dentroDoBaile(d.plano, j.x, j.y, j.z);

@@ -161,13 +161,14 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
     estrela.parent = bumbo;
     for (const s of [-1, 1]) {
       const pe = preparar(caixaArredondada(`festa-bumbo-pe${s}`, scene, 0.06, 0.3, 0.06, 0.02, mats.cor('#7a5232'), 2));
-      pe.position.set(s * 0.3, -0.4, 0);
+      pe.position.set(s * 0.3, -0.3, 0);
       pe.parent = bumbo;
     }
   }
-  // (na frente do Bento, virado para a praça, ao sul; 30% maior que o natural)
+  // (na frente do Bento, virado para a praça, ao sul; 30% maior que o natural; baixo, com pés
+  // curtos: o alto dele fica abaixo do queixo do Bento, e da plateia o rosto continua à vista)
   bumbo.scaling.set(ESCALA_BUMBO, ESCALA_BUMBO, ESCALA_BUMBO);
-  bumbo.position.set(bento[0], bento[1] + 0.55 * ESCALA_BUMBO, bento[2] + 1.05);
+  bumbo.position.set(bento[0], bento[1] + 0.44 * ESCALA_BUMBO, bento[2] + 1.05);
   bumbo.setEnabled(false);
   // as duas baquetas, nas mãos do Bento: o cabo de madeira e a bolinha creme; cada uma gira no
   // punho, sobe e desce no compasso, uma de cada vez, e bate no alto do bumbo
@@ -243,7 +244,8 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
         for (const q of baquetas) {
           // (a da vez: no alto no meio da batida e embaixo, no bumbo, no começo dela)
           const desce = q.s === mao ? Math.max(0, 1 - b * 3) : 0;
-          q.punho.rotation.x = -0.9 + 1.25 * desce;
+          // (embaixo, a bolinha bate no aro de cima do bumbo, que ficou mais baixo)
+          q.punho.rotation.x = -0.9 + 1.6 * desce;
         }
       }
     },

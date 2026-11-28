@@ -52,6 +52,12 @@ export function criarFestas(op: OpcoesFestas) {
     | { tipo: 'premium'; arte: HTMLElement; depois?: () => void };
   const fila: Item[] = [];
   let festando = false;
+  /**
+   * Spec 027, parte 2: o que o mundo mostra antes do cartão de uma missão (a festa do palco, o
+   * "blub" do caldeirão), ou null; e quantos lotes estão esperando por isso.
+   */
+  let esperaDaMissao: ((missao: string) => Promise<void> | null) | null = null;
+  let esperando = 0;
 
   /** Um lote vira festa se acabou missão (com prêmio) ou subiu de nível. */
   function temFesta(l: LoteFesta): boolean {
@@ -81,14 +87,17 @@ export function criarFestas(op: OpcoesFestas) {
       }
     } finally {
       festando = false;
-      hud.segurar(false);
+      // (com um cartão ainda esperando a festa do mundo, a carteira continua esperando)
+      hud.segurar(esperando > 0);
       if (document.body.dataset.overlay === OVERLAY_FESTA) {
         delete document.body.dataset.overlay;
         op.aoFechar();
       }
       // o que sobrar (um ganho pequeno que chegou durante a festa) aparece agora
-      await hud.mostrarGanho();
-      hud.renderHud();
+      if (!esperando) {
+        await hud.mostrarGanho();
+        hud.renderHud();
+      }
     }
   }
 
@@ -206,10 +215,31 @@ export function criarFestas(op: OpcoesFestas) {
     definirOrigemMoedas(f: (missao: string) => { x: number; y: number } | null) {
       origemMoedas = f;
     },
+    definirEsperaDaMissao(f: (missao: string) => Promise<void> | null) {
+      esperaDaMissao = f;
+    },
     /** O lote de um evento: vira festa (na fila) ou só a carteira subindo. */
     receber(l: LoteFesta): void {
-      if (temFesta(l)) enfileirar({ tipo: 'lote', lote: l });
-      else if (!festando) void hud.mostrarGanho();
+      if (!temFesta(l)) {
+        if (!festando && !esperando) void hud.mostrarGanho();
+        return;
+      }
+      const esperas = l.missoes
+        .filter((m) => m.concluiu)
+        .map((m) => esperaDaMissao?.(m.id) ?? null)
+        .filter((p): p is Promise<void> => !!p);
+      if (!esperas.length) {
+        enfileirar({ tipo: 'lote', lote: l });
+        return;
+      }
+      // (o cartão espera fora da fila: os controles ficam e a criança vê a festa; só a carteira
+      // espera, para subir junto com as moedinhas do cartão)
+      esperando++;
+      hud.segurar(true);
+      void Promise.all(esperas.map((p) => p.catch(() => undefined))).then(() => {
+        esperando--;
+        enfileirar({ tipo: 'lote', lote: l });
+      });
     },
     /** Fase D (lojinha): a festa da compra premium, na mesma fila. */
     premium(arte: HTMLElement, depois?: () => void): void {

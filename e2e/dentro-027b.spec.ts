@@ -145,4 +145,49 @@ test.describe('027b: por dentro', () => {
       await expect.poll(async () => (await lerEstado(page)).k, { timeout: 30_000 }).toBe(0);
     }
   });
+
+  test('o cartão da n7 espera a festa do palco acabar (a festa é a recompensa; o cartão fecha)', async ({ page }) => {
+    test.setTimeout(300_000);
+    await criarMundo(page, 'dentro-027b-cartao', 'noite-das-fantasias', { alma: { local: { feitas: ['n1', 'n2', 'n3', 'n4', 'n5'] } } }, 1337);
+    await page.goto('/?mundo=dentro-027b-cartao');
+    await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+    await page.waitForFunction(() => !!window.__brumaluz!.baileEstado?.(), undefined, { timeout: 60_000 });
+    await page.evaluate(() => document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', ''));
+    const p = await page.evaluate(
+      () =>
+        window.__brumaluz!.baile!() as unknown as {
+          h: number;
+          dentro: { araras: { x: number; z: number }[]; espelho: { x: number; z: number } };
+          pontos: { palco: { x0: number; x1: number; z0: number; z1: number; y: number } };
+        },
+    );
+    const ir = async (x: number, z: number, y: number) => {
+      await page.evaluate(([x, z, y]) => window.__brumaluz!.teleportar!(x, z, y), [x, z, y + 0.2]);
+      await page.waitForTimeout(900);
+    };
+    const Y = p.h + 1;
+    await ir(p.dentro.araras[0].x, p.dentro.araras[0].z + 1.5, Y);
+    await page.evaluate(() => window.__brumaluz!.baileDentro!.cabide(0));
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileEstado!()?.dp ?? 0), { timeout: 10_000 }).toBe(1);
+    await ir(p.dentro.espelho.x - 1.6, p.dentro.espelho.z, Y);
+    await page.evaluate(() => window.__brumaluz!.baileDentro!.tocar('espelho'));
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileEstado!()?.dp ?? 0), { timeout: 10_000 }).toBe(2);
+    const pl = p.pontos.palco;
+    await ir((pl.x0 + pl.x1 + 1) / 2, pl.z1 + 0.5, pl.y + 1);
+    await page.waitForFunction(() => window.__brumaluz!.festaDoPalco?.()?.tipo === 'desfile', undefined, { timeout: 15_000 });
+    const comeco = Date.now();
+    // durante a festa, nada de cartão por cima (a criança vê o desfile e continua com os controles)
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(500);
+      const f = await page.evaluate(() => ({
+        festa: !!window.__brumaluz!.festaDoPalco?.(),
+        cartao: document.body.dataset.overlay === 'alma-festa' || !!document.querySelector('[data-alma-oba]'),
+      }));
+      if (!f.festa) break;
+      expect(f.cartao, 'o cartão não cobre a festa').toBe(false);
+    }
+    // e quando ela acaba, o cartão vem (com o "Oba!")
+    await page.locator('[data-alma-oba]').waitFor({ state: 'visible', timeout: 15_000 });
+    expect(Date.now() - comeco, 'o cartão veio depois da festa').toBeGreaterThan(5000);
+  });
 });
