@@ -63,7 +63,7 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - a turma de fantasia como símbolo;
   - o nome Kubitoy em Baloo 2, com o "toy" em mel;
   - o slogan;
-  - o ícone em duas opções (três ou dois bonecos de perto), ainda por escolher;
+  - o ícone: a opção A, com três bonecos de perto (bruxinha, dragãozinho e fantasminha), `icone-3.png`, escolhida pelo dono em 28 nov;
   - a capa e a abertura renderizadas no cenário de verdade da Vila Neon (o parque), commit 0b879b8d no `esboco/028-marca`.
 - **Pendências da arte, para quando a 028 for feita:**
   - as nuvens do jogo em degrau na capa;
