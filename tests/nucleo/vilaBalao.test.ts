@@ -8,7 +8,7 @@ import { sanear } from '../../src/nucleo/saneamento';
 import type { Comando, EventoNucleo } from '../../src/nucleo/protocolo';
 import { almaMundoVazia } from '../../src/jogo/alma';
 import { F_BALOES } from '../../src/jogo/missoesParque';
-import { POVOADO_VILA, VENDEDORA_DE_BALOES } from '../../src/nucleo/vila';
+import { PERTO_DA_FLOR, POVOADO_VILA, VENDEDORA_DE_BALOES } from '../../src/nucleo/vila';
 
 /**
  * O balão de presente da Dona Flor (f6 da Vila Neon) que ficava na mão para sempre (achado pelo
@@ -128,8 +128,18 @@ describe('o balão de presente da Dona Flor: solta e pega outro', () => {
         n.comando(q, { t: 'falar', criatura: flor.id } as Comando);
         return passos(n, 22);
       };
-      // a Ana (f6 feita, sem balão) ganha um; a Cris (sem a f6) não
+      // de longe da Dona Flor, o toque não dá balão (a tela não pede de longe)
+      ir(n, 'ana', flor.x + PERTO_DA_FLOR + 3, y, flor.z);
+      passos(n, 2);
+      const ana = n.estado.jogadores.get('ana')!.tel;
+      expect(Math.hypot(ana.x - flor.x, ana.z - flor.z)).toBeGreaterThan(PERTO_DA_FLOR);
       let evs = falar('ana');
+      expect(de(evs, 'ana').some((e) => e.e === 'vilaBalaoNovo')).toBe(false);
+      expect(n.estado.vila!.vista().balao ?? []).toEqual([]);
+      ir(n, 'ana', x, y, z - 2);
+      passos(n, 2);
+      // a Ana (f6 feita, sem balão) ganha um; a Cris (sem a f6) não
+      evs = falar('ana');
       expect(de(evs, 'ana').find((e) => e.e === 'vilaBalaoNovo')).toEqual({ e: 'vilaBalaoNovo', quem: 'ana' });
       expect(moedas(de(evs, 'ana'))).toBe(0);
       evs = falar('cris');

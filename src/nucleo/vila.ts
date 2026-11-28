@@ -163,6 +163,11 @@ export const PERTO_DO_ESTOJO = 1.6;
 export const PERTO_DO_FESTIVAL = 6;
 /** Perto da lhama (blocos): o feno aparece na mão. */
 export const PERTO_DA_LHAMA = 4;
+/**
+ * Até onde o toque na Dona Flor dá o balão de presente de novo (blocos): o alcance de tocar num
+ * bicho no núcleo (`ALCANCE_CRIATURA`), mais que a mira da tela.
+ */
+export const PERTO_DA_FLOR = 7;
 /** O presente do vocalista: a parede de pôster (bloco 108) da banda inventada. */
 export const PRESENTE_VOCALISTA = { item: 'bloco:108', qtd: 4 } as const;
 /**
@@ -513,7 +518,10 @@ export function criarVila(ctx: CtxVila) {
    */
   function falou(id: string, c: Criatura): void {
     if (c.morador?.povoado === POVOADO_VILA && c.morador.n === VENDEDORA_DE_BALOES) {
-      missoes.balaoDaFlor(id);
+      // (de perto dela, e no limite de toques da Vila: a tela não pede balão de longe)
+      const j = ctx.jogador(id);
+      if (!j || Math.hypot(j.x - c.x, j.z - c.z) > PERTO_DA_FLOR || Math.abs(j.y - c.y) > 3) return;
+      if (podeTocar(id)) missoes.balaoDaFlor(id);
       return;
     }
     if (c.morador?.povoado !== POVOADO_VILA || c.morador.n !== VOCALISTA || poster.has(id)) return;

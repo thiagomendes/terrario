@@ -49,8 +49,11 @@ import {
 import type { BaileVista } from '../jogo/baile';
 import { VERSAO_DENTRO_BAILE } from './baileDentro';
 
-/** De cada bloco, no máximo tantos esperando o dono (um mundo salvo mexido não enche a mochila). */
-const MAX_DEVOLVER = 999;
+/**
+ * De cada item, no máximo tantos esperando o dono (um mundo salvo mexido não enche o chão); cabem
+ * alguns baús cheios do mesmo bloco (27 pilhas de 64 cada um).
+ */
+export const MAX_DEVOLVER = 10_000;
 
 /** A fantasia vestida da aparência como chega do perfil (só o id, a cor e as peças tiradas). */
 function fantasiaVestida(a: unknown): FantasiaVestida | null {
@@ -131,6 +134,11 @@ export interface CtxBaile {
   espalhar(e: EventoBaile | EventoCompras): void;
   /** O estado mudou: a tela precisa do quadro novo. */
   sujar(): void;
+  /**
+   * T26: o item existe e é deste tema (a devolução salva só aceita o que o mundo aceitaria). Sem
+   * ele, só blocos (`bloco:N`) passam.
+   */
+  itemValido?(item: string): boolean;
 }
 
 export type EventoBaile =
@@ -353,19 +361,47 @@ export function criarBaile(ctx: CtxBaile) {
     ctx.sujar();
   }
   function largarDaTorre(id: string): void {
-    if (!naTorre.delete(id)) return;
-    desceu.set(id, ctx.agora());
-    if (desceu.size > 256) desceu.delete(desceu.keys().next().value as string);
+    const desde = naTorre.get(id);
+    if (desde === undefined) return;
+    naTorre.delete(id);
+    // (só quem já tinha começado ganha a folga da queda; quem esperava a vez nem saiu do chão)
+    if (desde <= ctx.agora()) {
+      desceu.set(id, ctx.agora());
+      if (desceu.size > 256) desceu.delete(desceu.keys().next().value as string);
+    } else devolverAVez();
     ctx.sujar();
+  }
+  /**
+   * Quem esperava a vez saiu da fila: quem vinha depois anda para a frente (cada um pelo menos
+   * 1,5 s depois de quem já começou ou de quem está na frente).
+   */
+  function devolverAVez(): void {
+    const t = ctx.agora();
+    let antes = -Infinity;
+    const esperando: [string, number][] = [];
+    for (const [id, desde] of naTorre)
+      if (desde <= t) antes = Math.max(antes, desde);
+      else esperando.push([id, desde]);
+    esperando.sort((a, b) => a[1] - b[1]);
+    for (const [id] of esperando) {
+      antes = Math.round(Math.max(t, antes + ESPACO_TORRE) * 1000) / 1000;
+      naTorre.set(id, antes);
+    }
+    ultimaTorre = antes;
   }
   function cuidarDaTorre(): void {
     if (!naTorre.size) return;
     const t = ctx.agora();
     for (const [id, desde] of [...naTorre]) {
       const j = ctx.jogador(id);
-      const f = t - desde;
+      const f = t - (naTorre.get(id) ?? desde);
       if (!j || j.morto || f >= caminho.duracao) {
         largarDaTorre(id);
+        continue;
+      }
+      // esperando a vez, saiu de perto do pé da escada: sai da fila e devolve a vez
+      if (f < 0) {
+        if (!pertoDoPeDaTorre(ctx.plano, j.x, j.y, j.z)) largarDaTorre(id);
         continue;
       }
       // foi para longe por outro caminho (pulou para um amigo): solta
@@ -378,20 +414,29 @@ export function criarBaile(ctx: CtxBaile) {
 
   // ------------------------------------------------------------------ a devolução (T26)
   /**
-   * Os blocos que a conversão dos mundos de antes tirou do caminho da parte 2, esperando o dono
-   * voltar ao mundo (o id; '' é o dono do mundo). Vão salvos até ele entrar.
+   * O que a conversão dos mundos de antes tirou do caminho da parte 2 (os blocos e o que estava
+   * dentro dos baús, fornalhas, geladeiras e fogões), esperando o dono voltar ao mundo (o id; ''
+   * é o dono do mundo). Vai salvo até ele entrar: `[item, qtd]`, ou `[item, qtd, dur]` (a
+   * ferramenta gasta volta como estava). A chave junta o item e o desgaste.
    */
-  const devolver = new Map<string, Map<string, number>>();
+  const devolver = new Map<string, Map<string, { item: string; qtd: number; dur?: number }>>();
+  /** O item vale neste mundo (existe e é deste tema): um salvamento mexido não cria nada. */
+  const valido = (item: string) => ctx.itemValido?.(item) ?? /^bloco:\d{1,3}$/.test(item);
+  function porNaDevolucao(dono: string, item: string, qtd: number, dur?: number): void {
+    if (!(qtd > 0) || !valido(item)) return;
+    let m = devolver.get(dono);
+    if (!m) devolver.set(dono, (m = new Map()));
+    const k = dur === undefined ? item : `${item}#${dur}`;
+    const t = m.get(k);
+    m.set(k, { item, qtd: Math.min((t?.qtd ?? 0) + qtd, MAX_DEVOLVER), ...(dur !== undefined ? { dur } : {}) });
+  }
   const s0 = (ctx.salvo ?? {}) as { v?: unknown; dv?: unknown };
   if (s0.dv && typeof s0.dv === 'object')
-    for (const [dono, lista] of Object.entries(s0.dv as Record<string, unknown>)) {
+    for (const [dono, lista] of Object.entries(s0.dv as Record<string, unknown>).slice(0, 256)) {
       if (!Array.isArray(lista) || dono.length > 64) continue;
-      const m = new Map<string, number>();
-      // (só blocos: a conversão nunca devolve outra coisa, e um salvamento mexido não cria item)
-      for (const par of lista)
-        if (Array.isArray(par) && typeof par[0] === 'string' && /^bloco:\d{1,3}$/.test(par[0]) && Number.isInteger(par[1]) && par[1] > 0)
-          m.set(par[0], Math.min((m.get(par[0]) ?? 0) + par[1], MAX_DEVOLVER));
-      if (m.size) devolver.set(dono, m);
+      for (const t of lista.slice(0, 256))
+        if (Array.isArray(t) && typeof t[0] === 'string' && Number.isInteger(t[1]) && t[1] > 0)
+          porNaDevolucao(dono, t[0], Math.min(t[1], MAX_DEVOLVER), Number.isInteger(t[2]) && t[2] > 0 ? t[2] : undefined);
     }
   /** A conversão da parte 2 já rodou neste mundo? */
   let convertido = s0.v === VERSAO_DENTRO_BAILE;
@@ -503,40 +548,44 @@ export function criarBaile(ctx: CtxBaile) {
         ...(convertido ? { v: VERSAO_DENTRO_BAILE } : {}),
         ...(antesDoCabide.size ? { ac: Object.fromEntries(antesDoCabide) } : {}),
         ...(devolver.size
-          ? { dv: Object.fromEntries([...devolver].map(([d, l]) => [d, [...l]])) }
+          ? {
+              dv: Object.fromEntries(
+                [...devolver].map(([d, l]) => [d, [...l.values()].map((t) => (t.dur === undefined ? [t.item, t.qtd] : [t.item, t.qtd, t.dur]))]),
+              ),
+            }
           : {}),
       };
     },
     // ---------------------------------------------------------------- a parte 2 (T26 a T28)
     /** T26: a conversão dos mundos de antes já rodou? */
     convertido: () => convertido,
-    /** T26: a conversão rodou; os blocos tirados esperam o dono (`dono`: o id, '' o dono do mundo). */
-    converteu(tirados: readonly { dono: string; item: string; qtd: number }[]): void {
+    /**
+     * T26: a conversão rodou; o que ela tirou espera o dono (`dono`: o id, '' o dono do mundo):
+     * os blocos e o que estava dentro dos contêineres (com o desgaste das ferramentas).
+     */
+    converteu(tirados: readonly { dono: string; item: string; qtd: number; dur?: number }[]): void {
       convertido = true;
-      for (const t of tirados) {
-        if (t.qtd <= 0) continue;
-        let m = devolver.get(t.dono);
-        if (!m) devolver.set(t.dono, (m = new Map()));
-        m.set(t.item, Math.min((m.get(t.item) ?? 0) + t.qtd, MAX_DEVOLVER));
-      }
+      for (const t of tirados) porNaDevolucao(t.dono, t.item, t.qtd, t.dur);
     },
     /**
      * T26: o que espera por quem entrou (e sai da espera): o que é dele e, se ele é o dono do
      * mundo, o que é do dono do mundo.
      */
-    entregar(id: string, donoDoMundo: boolean): { item: string; qtd: number }[] {
-      const out: { item: string; qtd: number }[] = [];
+    entregar(id: string, donoDoMundo: boolean): { item: string; qtd: number; dur?: number }[] {
+      const out: { item: string; qtd: number; dur?: number }[] = [];
       for (const k of donoDoMundo ? [id, ''] : [id]) {
         const m = devolver.get(k);
         if (!m) continue;
         devolver.delete(k);
-        for (const [item, qtd] of m) out.push({ item, qtd });
+        out.push(...m.values());
       }
       return out;
     },
     /** T28: a criança está no passeio da torre (ou acabou de descer: a queda não machuca)? */
     naTorre(id: string): boolean {
-      if (naTorre.has(id)) return true;
+      // (quem ainda espera a vez está no chão, ao pé da escada: a queda machuca como sempre)
+      const desde = naTorre.get(id);
+      if (desde !== undefined) return ctx.agora() >= desde;
       const d = desceu.get(id);
       return d !== undefined && ctx.agora() - d < FOLGA_QUEDA_TORRE;
     },

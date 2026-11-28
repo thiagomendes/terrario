@@ -12,6 +12,8 @@
  *   está na sala recebe quando entrar (a espera vai salva com o mundo).
  * - **O móvel** (a 039) com qualquer parte no caminho sai inteiro, também a parte de fora, e volta
  *   uma vez só, para o dono.
+ * - **O que estava dentro** do baú, da fornalha, da geladeira e do fogão volta junto, para o dono
+ *   do contêiner (a ferramenta com o desgaste que tinha).
  * - **O que não volta:** o ar (quebrar não põe nada na mochila), a peça solta de móvel (a 039 já
  *   a tira sem item) e o que não vira item (a metade de cima da porta).
  */
@@ -20,6 +22,8 @@ import { blocoDe, indiceDonoDe, type Edicoes } from '../world/edicoes';
 import type { PlanoBaile } from '../world/noiteFantasias';
 import { ehMovel, movelEm, type LeitorMoveis } from '../jogo/moveis';
 import { idDoBloco } from '../jogo/itens';
+import type { Pilha } from '../jogo/inventario';
+import { ehConteiner } from '../jogo/permissao';
 import { celulasDoTubo } from '../jogo/torreBaile';
 
 /** A versão da conversão gravada em `extras.baile.v` (2: o lado de dentro da parte 2). */
@@ -31,12 +35,19 @@ export interface MundoDaConversaoBaile {
   dono(indice: number): string;
   /** Tira a edição da célula (volta o que a geração pôs) e avisa quem está na sala. */
   remover(x: number, y: number, z: number): void;
+  /**
+   * Esvazia o contêiner guardado em (x, y, z) (o baú, a fornalha; a geladeira e o fogão pela
+   * âncora) e devolve o que estava dentro.
+   */
+  esvaziar(x: number, y: number, z: number): readonly Pilha[];
 }
 
 export interface TiradoDaConversao {
   dono: string;
   item: string;
   qtd: number;
+  /** O desgaste da ferramenta que estava num baú (volta como estava). */
+  dur?: number;
 }
 
 /** As células da parte 2 que a conversão limpa (mundo), sem repetir. */
@@ -80,22 +91,32 @@ export function converterDentroDoBaile(p: PlanoBaile, m: MundoDaConversaoBaile):
     if (t) t.qtd++;
     else juntos.set(k, { dono, item, qtd: 1 });
   };
+  const tirados: TiradoDaConversao[] = [];
+  /** O que estava dentro do contêiner volta para o dono dele, com o desgaste de cada ferramenta. */
+  const esvaziar = (dono: string, x: number, y: number, z: number) => {
+    for (const s of m.esvaziar(x, y, z))
+      if (s.qtd > 0) tirados.push({ dono, item: s.item, qtd: s.qtd, ...(s.dur !== undefined ? { dur: s.dur } : {}) });
+  };
   for (const [x, y, z] of celulasDaParte2(p)) {
     const v = ed.obterValor(x, y, z);
     if (v === undefined) continue;
     const b = blocoDe(v);
+    const dono = m.dono(indiceDonoDe(v));
     if (ehMovel(b)) {
       const mv = movelEm(leitor, x, y, z);
-      const dono = m.dono(indiceDonoDe(v));
+      // a geladeira e o fogão guardam o que têm na âncora: sai antes do móvel
+      if (mv && ehConteiner(b)) esvaziar(dono, mv.ancora.x, mv.ancora.y, mv.ancora.z);
       // o móvel inteiro sai (e volta uma vez); a peça solta só sai
       for (const c of mv?.celulas ?? [{ x, y, z }]) m.remover(c.x, c.y, c.z);
       if (mv && !obterBloco(b)?.semItem) devolver(dono, b);
       continue;
     }
+    // o baú e a fornalha: o que estava dentro volta junto
+    if (ehConteiner(b)) esvaziar(dono, x, y, z);
     m.remover(x, y, z);
     const def = obterBloco(b);
     if (!def || def.semItem) continue;
-    devolver(m.dono(indiceDonoDe(v)), b);
+    devolver(dono, b);
   }
-  return [...juntos.values()];
+  return [...juntos.values(), ...tirados];
 }

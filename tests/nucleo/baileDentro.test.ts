@@ -13,6 +13,7 @@ import { idDoBloco } from '../../src/jogo/itens';
 import { metaDoMovel } from '../../src/jogo/moveis';
 import { DESCIDA_TORRE, ESPACO_TORRE, SUBIDA_TORRE, celulasDoTubo, lugarNaTorreDe } from '../../src/jogo/torreBaile';
 import { VERSAO_DENTRO_BAILE } from '../../src/nucleo/baileDentro';
+import { MAX_DEVOLVER } from '../../src/nucleo/baile';
 
 /**
  * Spec 027, parte 2 (T26 a T28) no núcleo: o cabide da Loja (a fantasia inteira pela arara, e
@@ -247,6 +248,46 @@ describe('spec 027 (parte 2): a torre num toque', () => {
       expect(n.estado.baile!.vistaDe('ana').tr).toBeUndefined();
     });
 
+  it('quem espera a vez não tem a folga da queda; saiu de perto do pé, sai da fila e devolve a vez', () => {
+    const n = abrir({ confiar: false, modo: 'sobrevivencia', quem: ['ana', 'bia', 'caio'] });
+    const p = plano();
+    const [px, , pz] = p.dentro.torre.pe;
+    for (const q of ['ana', 'bia', 'caio']) ir(n, q, px, pz);
+    passos(n, 2);
+    n.comando('ana', cmd('torre'));
+    n.comando('bia', cmd('torre'));
+    n.comando('caio', cmd('torre'));
+    passos(n, 1);
+    const fila = n.estado.baile!.torre();
+    const [ana, bia, caio] = [fila.get('ana')!, fila.get('bia')!, fila.get('caio')!];
+    expect(caio - ana).toBeCloseTo(2 * ESPACO_TORRE, 5);
+    // a Bia, esperando a vez, não está no passeio: uma queda ali machuca
+    expect(n.estado.baile!.naTorre('ana')).toBe(true);
+    expect(n.estado.baile!.naTorre('bia')).toBe(false);
+    // ela sai de perto do pé antes da vez: sai da fila (sem folga) e o Caio anda para a frente
+    const nas = p.nascimento;
+    const vidaBia = n.estado.jogadores.get('bia')!.sobrevivencia.estado.vida;
+    ir(n, 'bia', nas.x, nas.z);
+    passos(n, 2);
+    const depois = n.estado.baile!.torre();
+    expect(depois.has('bia')).toBe(false);
+    expect(n.estado.baile!.naTorre('bia')).toBe(false);
+    expect(depois.get('caio')).toBeCloseTo(Math.max(tempo(n), ana + ESPACO_TORRE), 1);
+    expect(depois.get('caio')!).toBeLessThan(caio);
+    expect(depois.get('caio')!).toBeLessThanOrEqual(Math.max(tempo(n), bia));
+    // longe, a queda de quem saiu da fila machuca como sempre
+    passos(n, Math.ceil(2 / 0.05));
+    n.comando('bia', tel(nas.x, p.h + 1, nas.z, [12]));
+    passos(n, 2);
+    expect(n.estado.jogadores.get('bia')!.sobrevivencia.estado.vida).toBeLessThan(vidaBia);
+    // quem chega agora entra depois do Caio
+    ir(n, 'bia', px, pz);
+    passos(n, 2);
+    tocar(n, 'bia', 'torre');
+    const fim = n.estado.baile!.torre();
+    expect(fim.get('bia')! - fim.get('caio')!).toBeCloseTo(ESPACO_TORRE, 5);
+  });
+
   it('quem vai para longe por outro caminho solta o passeio', () => {
     const n = abrir({ confiar: false });
     const [px, , pz] = plano().dentro.torre.pe;
@@ -313,6 +354,26 @@ describe('spec 027 (parte 2): a torre num toque', () => {
     const s = p.dentro.salas.castelo;
     const k = abrir({ confiar: false, quem: ['ana'], salvos: { ana: { pos: { x: s.x0 + 2.5, y: s.y, z: s.z0 + 2.5, yaw: 0, pitch: 0 } } } });
     expect(k.estado.jogadores.get('ana')!.tel.x).toBe(s.x0 + 2.5);
+  });
+
+  it('no aparelho, quem estava salva no ar da torre recebe no primeiro quadro a ida ao pé da escada', () => {
+    // (no aparelho a tela põe a criança onde estava gravada; sem o teleporte ela ficaria no ar e
+    // cairia, e o núcleo confia na posição que a tela manda)
+    const p = plano();
+    const pe = p.dentro.torre.pe;
+    const [tx, ty, tz] = celulasDoTubo(p).find(([, y]) => y > pe[1] + 4)!;
+    const salvos = { ana: { pos: { x: tx + 0.5, y: ty + 0.1, z: tz + 0.5, yaw: 0, pitch: 0 } } };
+    const m = abrir({ confiar: true, quem: ['ana'], salvos });
+    const primeiro = de(passos(m, 1), 'ana').filter((e) => e.e === 'teleporte');
+    expect(primeiro).toEqual([{ e: 'teleporte', x: pe[0], z: pe[2], y: pe[1] }]);
+    // a tela foi: a posição que ela manda dali em diante é a do pé da escada
+    m.comando('ana', tel(pe[0], pe[1], pe[2]));
+    passos(m, 2);
+    expect(m.estado.jogadores.get('ana')!.tel.y).toBeLessThan(pe[1] + 1.5);
+    // no chão da sala, nada de teleporte
+    const s = p.dentro.salas.castelo;
+    const k = abrir({ confiar: true, quem: ['ana'], salvos: { ana: { pos: { x: s.x0 + 2.5, y: s.y, z: s.z0 + 2.5, yaw: 0, pitch: 0 } } } });
+    expect(de(passos(k, 1), 'ana').filter((e) => e.e === 'teleporte')).toEqual([]);
   });
 });
 
@@ -396,15 +457,72 @@ describe('spec 027 (parte 2): a conversão dos mundos da parte 1', () => {
     expect(n.estado.jogadores.get('bia')!.inventario.contar(idDoBloco(Bloco.SOFA))).toBe(1);
   });
 
-  it('um salvamento mexido não cria item (só blocos, e com limite)', () => {
+  it('o baú cheio no tubo sai com tudo o que tinha dentro: nada some (também a ferramenta gasta)', () => {
+    const p = plano();
+    const tubo = celulasDoTubo(p).filter(([, y]) => y === p.h + 1);
+    const a = tubo[tubo.length - 2];
+    // 26 pilhas de pedra (1664, mais que um limite pequeno) e a picareta gasta
+    const cheio = [
+      { item: 'picareta_ferro', qtd: 1, dur: 37 },
+      ...Array.from({ length: 26 }, () => ({ item: idDoBloco(Bloco.PEDREGULHO), qtd: 64 })),
+    ];
+    const dados = {
+      versao: 1,
+      hora: 0.3,
+      edicoes: edicoesCom([[...a, empacotar(Bloco.BAU, 0, 1)]]),
+      extras: { donos: [['bia', 'bia']], camas: 2, conteineres: { baus: { [a.join(',')]: cheio } } },
+    };
+    // a Bia não está: o baú e o que tinha dentro esperam por ela, salvos com o mundo
+    const n = abrir({ confiar: false, quem: ['ana'], dados });
+    expect(n.estado.edicoes.obter(...a)).toBeUndefined();
+    const salvo = n.salvar();
+    const baus = (salvo.extras['conteineres'] as { baus?: Record<string, unknown> }).baus ?? {};
+    expect(baus[a.join(',')]).toBeUndefined();
+    // a sala da nuvem trocou antes de ela entrar: a espera reabre noutro núcleo
+    const m = abrir({ confiar: false, quem: ['ana'], dados: { ...dados, edicoes: {}, extras: salvo.extras } });
+    m.conectar('bia', { perfil: { apelido: 'bia', aparencia: {} } });
+    const inv = m.estado.jogadores.get('bia')!.inventario;
+    expect(inv.contar(idDoBloco(Bloco.BAU))).toBe(1);
+    expect(inv.contar(idDoBloco(Bloco.PEDREGULHO))).toBe(26 * 64);
+    expect(inv.slots.filter((s) => s?.item === 'picareta_ferro')).toEqual([{ item: 'picareta_ferro', qtd: 1, dur: 37 }]);
+    expect(m.salvar().extras['baile']).toEqual({ v: VERSAO_DENTRO_BAILE });
+  });
+
+  it('um salvamento mexido não cria item (só o que existe e é deste tema, e com limite)', () => {
     const n = abrir({
       confiar: false,
       quem: ['ana', 'bia'],
-      dados: { versao: 1, hora: 0.3, edicoes: {}, extras: { baile: { v: VERSAO_DENTRO_BAILE, dv: { bia: [['moedinha', 99], ['bloco:1', 1e9], ['bloco:x', 1]] } } } },
+      dados: {
+        versao: 1,
+        hora: 0.3,
+        edicoes: {},
+        extras: {
+          baile: {
+            v: VERSAO_DENTRO_BAILE,
+            dv: {
+              bia: [
+                // a ferramenta gasta do baú passa, com o desgaste (antes da pedra, que enche a mochila)
+                ['picareta_ferro', 1, 12],
+                ['moedinha', 99],
+                ['bloco:1', 1e9],
+                ['bloco:x', 1],
+                // o bloco que não vira item, o de outro tema e o que não existe
+                [idDoBloco(Bloco.ROCHA_MATRIZ), 3],
+                ['colher_pedreiro', 1],
+                [idDoBloco(250), 2],
+              ],
+            },
+          },
+        },
+      },
     });
     const inv = n.estado.jogadores.get('bia')!.inventario;
     expect(inv.contar('moedinha')).toBe(0);
     expect(inv.contar('bloco:1')).toBeGreaterThan(0);
-    expect(inv.contar('bloco:1')).toBeLessThanOrEqual(999);
+    expect(inv.contar('bloco:1')).toBeLessThanOrEqual(MAX_DEVOLVER);
+    expect(inv.contar(idDoBloco(Bloco.ROCHA_MATRIZ))).toBe(0);
+    expect(inv.contar('colher_pedreiro')).toBe(0);
+    expect(inv.contar(idDoBloco(250))).toBe(0);
+    expect(inv.slots.filter((s) => s?.item === 'picareta_ferro')).toEqual([{ item: 'picareta_ferro', qtd: 1, dur: 12 }]);
   });
 });

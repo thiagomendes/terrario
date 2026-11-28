@@ -115,7 +115,13 @@ import { DURACAO_REFEICAO } from '../jogo/refeicao';
 import { RECEITAS } from '../jogo/receitas';
 import { podeColetar } from '../jogo/ferramentas';
 import { TROCAS, fazerTroca, trocasDoMundo } from '../jogo/trocas';
-import { COLHER_PEDREIRO, SACOLA_DOCES, SACOLA_VAZIA, blocoNoMundo } from '../jogo/exclusivos';
+import {
+  COLHER_PEDREIRO,
+  SACOLA_DOCES,
+  SACOLA_VAZIA,
+  blocoNoMundo,
+  itemNoMundo,
+} from '../jogo/exclusivos';
 import {
   canteirosAbertos,
   celulasPlanejadas,
@@ -1068,6 +1074,8 @@ export function criarNucleo(op: OpcoesNucleo) {
         sujar: () => {
           baileSujo = true;
         },
+        // T26: a devolução salva só aceita item que existe (bloco sem item não) e é deste tema
+        itemValido: (item) => !!obterItem(item) && itemNoMundo(item, estiloMundo()),
       })
     : null;
 
@@ -1262,10 +1270,13 @@ export function criarNucleo(op: OpcoesNucleo) {
     // spec 027 (parte 2, T26): os blocos que a conversão tirou do caminho da parte 2 voltam para a
     // mochila de quem os pôs (o que não couber cai do lado dela)
     for (const t of baile?.entregar(id, id === donoDoMundo || (donoDoMundo === null && confiar)) ?? []) {
-      const sobra = j.inventario.adicionar(t.item, t.qtd);
-      if (sobra > 0) mundoItens.soltar(t.item, sobra, x, y0 + 0.5, z, rngDrops);
+      const sobra = j.inventario.adicionar(t.item, t.qtd, t.dur);
+      if (sobra > 0) mundoItens.soltar(t.item, sobra, x, y0 + 0.5, z, rngDrops, t.dur);
       if (t.qtd > sobra) j.eventos.push({ e: 'coletou', item: t.item, qtd: t.qtd - sobra });
     }
+    // spec 027 (parte 2): quem ficou salva no ar, no caminho da torre, volta ao pé da escada também
+    // na tela (no aparelho, a tela põe a criança onde estava gravada: sem isto ela cairia)
+    if (pe) j.eventos.push({ e: 'teleporte', x: pe[0], z: pe[2], y: pe[1] });
     // spec 023: o quadro de missões vai no primeiro quadro; a obra feita enquanto ele estava
     // fora dá o prêmio a quem ajudou (ou passa a missão, para quem não ajudou)
     if (mundoAlma) {
@@ -4252,6 +4263,8 @@ export function criarNucleo(op: OpcoesNucleo) {
           if (!edicoes.remover?.(x, y, z)) return;
           blocosMudados.push({ x, y, z, v: empacotar(mundo.bloco(x, y, z), metaGerada(x, y, z, semente)) });
         },
+        // o que estava dentro do baú, da fornalha, da geladeira ou do fogão (nada some)
+        esvaziar: (x, y, z) => conteineres.remover(x, y, z).filter((p) => !!p),
       }),
     );
 
