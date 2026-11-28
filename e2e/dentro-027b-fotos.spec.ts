@@ -154,17 +154,32 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await criancaEm(page, px + 0.5 - fx * 1.5, s.y, pz + 0.5 - fz * 1.5, yawFundo + Math.PI, 0.3);
     // (a câmera de foto no lugar livre mais longe, de 9 a 4 blocos: na frente do Castelinho há uma
     // moita alta, e a 9 a foto saía verde, de dentro dela)
+    // (t32: com a tela em pé, estreita, a câmera de foto vai mais longe e mais alto, com a lente mais
+    // aberta, e olha mais para cima: a fachada inteira e, no castelinho, a torre; de perto, só se
+    // via a porta, e o poste da frente tapava a criança)
+    const emPe = tela === 'empe';
+    const [d0, alto, olhar] = emPe ? [17, l === 'castelo' ? 13 : 6.5, l === 'castelo' ? 5 : 3] : [9, 4.5, 1.5];
+    // (no castelinho, a foto puxa para o lado da torre, que fica na quina, e vai mais alto, por cima
+    // da moita da frente)
+    let [lx, lz] = [0, 0];
+    if (emPe && l === 'castelo') {
+      const [tcx, tcz] = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { torre: { centro: [number, number] } } }).dentro.torre.centro);
+      const vx = tcx - (px + 0.5);
+      const vz = tcz - (pz + 0.5);
+      const ao = vx * fx + vz * fz;
+      [lx, lz] = [(vx - ao * fx) * 0.45, (vz - ao * fz) * 0.45];
+    }
     const longe = await page.evaluate(
-      ({ px, pz, fx, fz, y }) => {
+      ({ px, pz, fx, fz, y, d0 }) => {
         const e = window.__brumaluz as unknown as { bloco: (x: number, y: number, z: number) => number };
         const livre = (x: number, yy: number, z: number) =>
           [0, -1, 1].every((dy) => e.bloco(Math.floor(x), Math.floor(yy + dy), Math.floor(z)) === 0);
-        for (let dd = 9; dd >= 4; dd -= 0.5) if (livre(px + 0.5 - fx * dd, y + 4.5, pz + 0.5 - fz * dd)) return dd;
+        for (let dd = d0; dd >= 4; dd -= 0.5) if (livre(px + 0.5 - fx * dd, y, pz + 0.5 - fz * dd)) return dd;
         return 4;
       },
-      { px, pz, fx, fz, y: s.y },
+      { px: px + lx, pz: pz + lz, fx, fz, y: s.y + alto, d0 },
     );
-    await camera(page, [px + 0.5 - fx * longe, s.y + 4.5, pz + 0.5 - fz * longe], [px + 0.5, s.y + 1.5, pz + 0.5], tela === 'empe' ? 1.25 : 0.95);
+    await camera(page, [px + lx + 0.5 - fx * longe, s.y + alto, pz + lz + 0.5 - fz * longe], [px + lx + 0.5, s.y + olhar, pz + lz + 0.5], emPe ? 1.5 : 0.95);
     await foto(page, pasta, `${l}-fora-${n}`, 1500);
     await camera(page, null);
     // entrando: na porta, olhando para o fundo (o telhado começa a sumir)
@@ -238,7 +253,10 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await foto(page, pasta, 'castelo-torre-subindo-2', 1200);
     await foto(page, pasta, 'castelo-torre-subindo-3', 1000);
     await foto(page, pasta, 'castelo-torre-descendo', 1900);
-    await page.waitForTimeout(3500);
+    // (t32: a chegada no chão, com a câmera do jogo: a criança inteira acima da interface)
+    await page.waitForFunction(() => !(window.__brumaluz as unknown as { baileDentro: { passeio(): unknown } }).baileDentro.passeio(), undefined, { timeout: 15_000 });
+    await foto(page, pasta, 'castelo-torre-chegada', 900);
+    await page.waitForTimeout(2000);
   }
   if (l === 'castelo') {
     // a torre por fora: o escorregador em espiral do lado livre (leste), de dia e de noite
@@ -248,16 +266,25 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await criancaEm(page, tr.pe[0], s.y, tr.pe[2], Math.atan2(tr.centro[0] - tr.pe[0], tr.centro[1] - tr.pe[2]));
     await foto(page, pasta, 'castelo-vao-escada-dia', 2600);
     const [ex, ez] = tr.eixo;
-    await criancaEm(page, ex + 1.5, s.y, ez + 3.5, Math.PI);
+    // (t32: a criança na saída do escorregador, de frente para a câmera de foto, que fica mais longe
+    // e olha mais baixo: ela inteira acima dos botões e da barra, com a torre e a espiral em cima)
+    const [sx, , sz] = (await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { torre: { saida: [number, number, number] } } }).dentro.torre.saida));
+    await criancaEm(page, sx, s.y, sz, Math.atan2(9, 8));
+    await page.evaluate((y) => (window.__brumaluz as unknown as { travarYaw?: (y: number | null) => void }).travarYaw?.(y), Math.atan2(9, 8));
+    // (em pé, mais alto e não tão longe: por cima das árvores da frente)
+    const [cl, ch, ca, fovE] = tela === 'empe' ? [1.45, 11, 3.6, 1.45] : [1.35, 7, 3.2, 1.0];
     for (const [h, n] of [
       [DIA, 'dia'],
       [NOITE, 'noite'],
     ] as const) {
       await hora(page, h);
-      await camera(page, [ex + 9, s.y + 7, ez + 8], [ex - 1, s.y + 5, ez - 1], tela === 'empe' ? 1.3 : 1.0);
+      await camera(page, [ex + 9 * cl, s.y + ch, ez + 8 * cl], [(ex + sx) / 2, s.y + ca, (ez + sz) / 2], fovE);
       await foto(page, pasta, `castelo-torre-escorregador-${n}`, 1800);
+      const naTela = await page.evaluate(([x, y, z]) => window.__brumaluz!.telaDoPonto!(x, y, z), [sx, s.y, sz] as const);
+      console.log(`ESCORREGADOR ${tela} ${n} pés na tela: ${naTela ? Math.round(naTela.y) : 'fora'}`);
     }
     await camera(page, null);
+    await page.evaluate(() => (window.__brumaluz as unknown as { travarYaw?: (y: number | null) => void }).travarYaw?.(null));
   }
   // o custo da sala (as chamadas de desenho da cena e o que a sala soma), de dentro, de dia
   await hora(page, DIA);

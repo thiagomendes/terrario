@@ -93,11 +93,17 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const tela = (x: number, y: number, z: number) => e.telaDoPonto?.(x, y, z) ?? null;
   // parte 2 (portão visual): perto do caldeirão com a n6 aberta, a dica de comer cala; com as três
   // frutas, ela vira a de pôr no caldeirão (o mesmo ponto do toque dele)
+  // (t32: e continua calada depois que a poção sai, até a criança se afastar do caldeirão: a n6
+  // fechava no "blub" e a dica de comer a uva voltava em cima dela, no blub e na poção)
+  let n6Perto = false;
   e.dicaCaldeirao = () => {
-    if (!aberta(M_POCAO)) return null;
     const pes = e.jogadorPes?.();
     const [kx, ky, kz] = plano.dentro.caldeirao;
-    if (!pes || Math.hypot(pes[0] - kx, pes[2] - kz) > ALCANCE_PARTE2.caldeirao + 1) return null;
+    const perto = !!pes && Math.hypot(pes[0] - kx, pes[2] - kz) <= ALCANCE_PARTE2.caldeirao + 1;
+    if (!perto) n6Perto = false;
+    if (!aberta(M_POCAO)) return n6Perto ? 'calar' : null;
+    if (!perto) return null;
+    n6Perto = true;
     const usos = usosDe(M_POCAO);
     if (!USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) || usos.includes(USOS_POCAO[3])) return 'calar';
     // (a mãozinha no caldeirão; o balão sobe acima da beira dele, para não tapar o caldeirão)

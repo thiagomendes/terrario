@@ -41,7 +41,8 @@ test.describe('027b: as missões n6 a n8 na tela', () => {
     await page.evaluate(() => window.__brumaluz!.baileMissao!({ a: 'uva' }));
     await ir(page, p.pontos.hortela[0], p.pontos.hortela[2] + 1.4, Y);
     await page.evaluate(() => window.__brumaluz!.baileDentro!.tocar('hortela'));
-    await ir(page, p.dentro.macieira[0] + 1.6, p.dentro.macieira[2], Y);
+    // (do lado do quintal, ao sul do tronco, onde o guia leva: a leste, a parede da Vovó)
+    await ir(page, p.dentro.macieira[0], p.dentro.macieira[2] + 2.2, Y);
     await page.evaluate(() => window.__brumaluz!.baileDentro!.tocar('maca'));
     await ir(page, p.dentro.caldeirao[0], p.dentro.caldeirao[2] + 1.4, Y);
     await page.evaluate(() => window.__brumaluz!.baileDentro!.tocar('caldeirao'));

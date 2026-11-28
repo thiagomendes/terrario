@@ -261,7 +261,9 @@ for (const tela of TOQUE) {
     await tocarNoMundo(page, [hx, hy + 0.4, hz]);
     await esperarEvento(page, 'baileFruta', 2);
     const [mx, my, mz] = p.dentro.macieira;
-    await irOlhando(page, mx + 1.8, mz, Y, [mx, my + 2, mz]);
+    // (do lado do quintal, ao sul do tronco, onde o guia leva: a leste, a parede da Vovó fica a um
+    // bloco do tronco, e lá a criança ficava espremida, com a câmera dentro da parede)
+    await irOlhando(page, mx, mz + 2.2, Y, [mx, my + 2, mz]);
     await foto(page, pasta, 'n6-1-macieira', 300);
     await tocarNoMundo(page, [mx, my + 3.2, mz]);
     await esperarEvento(page, 'baileFruta', 3);
@@ -276,9 +278,13 @@ for (const tela of TOQUE) {
     await page.locator('[data-alma-oba]').waitFor({ state: 'visible', timeout: 10_000 });
     await foto(page, pasta, 'n6-5-cartao-depois', 100);
     await oba(page);
-    // (de perto: mexer de novo faz as bolhas)
+    // (de perto: mexer de novo faz as bolhas. A criança do lado, e a câmera de foto do outro: no
+    // meio, o cabelo dela tapava meia foto)
+    // (e a estrela de nível, que vem depois do cartão: a criança toca no "certo" dela)
+    await oba(page, 6000);
+    await irOlhando(page, kx + 1.5, kz + 1.2, Y, [kx, ky, kz], 1500);
     await tocarNoMundo(page, [kx, ky + 0.8, kz]);
-    await camera(page, [kx + 0.6, ky + 2.6, kz + 3.0], [kx, ky + 1.6, kz], fov);
+    await camera(page, [kx - 0.6, ky + 2.6, kz + 3.0], [kx, ky + 1.4, kz], fov);
     await foto(page, pasta, 'n6-6-caldeirao-perto', 450);
     await camera(page, null);
     await page.context().close();
@@ -335,7 +341,10 @@ for (const tela of TOQUE) {
     console.log(`NOTAS ${notas.join(' ')}`);
     for (const [i, q] of p.dentro.instrumentos.entries()) {
       const k = q.dir === 2 ? -1.6 : 1.6;
-      await irOlhando(page, q.x, q.z + k, Y, [q.x, q.y, q.z]);
+      // (o pandeiro fica perto da porta da Vovó: na frente dele, a criança ficava no vão da porta,
+      // com a câmera debaixo do toldo; ela fica do lado, dentro da sala)
+      const [ix, iz] = q.qual === 'pandeiro' ? [q.x + 1.6, q.z - 0.2] : [q.x, q.z + k];
+      await irOlhando(page, ix, iz, Y, [q.x, q.y, q.z]);
       await foto(page, pasta, `n8-${i + 1}-${q.qual}-antes`, 300);
       await tocarNoMundo(page, [q.x, q.y + 0.3, q.z]);
       await esperarEvento(page, 'baileInstrumento', i + 1);

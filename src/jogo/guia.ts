@@ -590,7 +590,9 @@ function alvoNoBaile(
     const onde: Record<string, [number, number]> = {
       [USOS_POCAO[0]]: [pt.parreira[0], pt.parreira[2] + 1.6],
       [USOS_POCAO[1]]: [pt.hortela[0], pt.hortela[2] + 1.4],
-      [USOS_POCAO[2]]: [dn.macieira[0] + 1.6, dn.macieira[2]],
+      // (portão da parte 2, t32: do lado do quintal, ao sul do tronco; a leste, a parede da Vovó
+      // fica a um bloco dele, e a criança ficava espremida com a câmera dentro da parede)
+      [USOS_POCAO[2]]: [dn.macieira[0], dn.macieira[2] + 2.2],
     };
     const faltam = USOS_POCAO.slice(0, 3)
       .map((u, k) => ({ chave: u, x: onde[u][0], z: onde[u][1], k }))
