@@ -3,6 +3,7 @@ import '../../src/temas/todos';
 import { obterTema } from '../../src/temas';
 import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
+import { dentroDoBaile } from '../../src/world/noiteFantasias';
 import { alvoDaMissao, chegouAoAlvo, type MundoDoGuia } from '../../src/jogo/guia';
 import { missaoPorId } from '../../src/jogo/alma';
 import { MISSOES_BAILE, USOS_ABOBORA, USOS_LULU, USOS_TUFINHO, type BaileVista } from '../../src/jogo/baile';
@@ -114,12 +115,13 @@ describe('spec 027 (T19): o guia das missões da festa', () => {
     expect(a.chave).toBe('tufinho');
     const [hx, , hz] = p.pontos.tufinhoHorta;
     expect(Math.hypot(a.x - hx, a.z - hz) + (a.raio ?? 0)).toBeLessThan(MISSOES_BAILE.tufinho - 0.5);
-    // ele segue esta criança: a varanda da Vovó, e chegar lá é a entrega
+    // ele segue esta criança: a Vovó na sala (parte 2), e chegar lá é a entrega
     v.tf = { o: 'segue', q: 'ana' };
     v.tc = 'segue';
     a = alvoDaMissao(m('n5'), mundo(v), new Set([USOS_TUFINHO[0]]), { x: 0, z: 0 })!;
     expect(a.chave).toBe('vovo');
-    const [vx, , vz] = p.pontos.varanda;
+    const [vx, , vz] = p.pontos.postos.vovo;
+    expect(dentroDoBaile(p, a.x, p.h + 1, a.z)?.lugar).toBe('vovo');
     expect(chegouAoAlvo(a, vx, vz + 1)).toBe(true);
     expect(Math.hypot(a.x - vx, a.z - vz) + (a.raio ?? 0)).toBeLessThan(MISSOES_BAILE.entrega);
     // o de verdade já em casa (a amiga entregou), a cópia fugida na horta: o guia vai para a horta

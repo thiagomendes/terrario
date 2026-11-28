@@ -555,10 +555,12 @@ function alvoNoBaile(
     if (passo >= USOS_TUFINHO.length) return null;
     // a cópia fugida (só desta criança) manda; senão, o Tufinho de verdade
     const comigo = v?.tc ? v.tc === 'segue' : v?.tf.o === 'segue';
-    const [vx, , vz] = pt.varanda;
-    // com ele atrás (ou atrás da amiga), a varanda da Vovó; senão, a horta onde ele brinca
+    // com ele atrás (ou atrás da amiga), a Vovó na sala (parte 2: a trilha entra pela porta e acaba
+    // na frente dela, do lado da porta); senão, a horta onde ele brinca
+    const [vx, , vz] = pt.postos.vovo;
+    const [fx, fz] = p.dentro.salas.vovo.fundo;
     if (comigo || (passo === 1 && v?.tf.o === 'segue'))
-      return alvo('vovo', vx, vz + 2, 2.5, [vx, chao + 2.4, vz], bolinhas[1] ?? 'tufinhoColo');
+      return alvo('vovo', vx - fx * 1.3, vz - fz * 1.3, 1.6, [vx, chao + 2.4, vz], bolinhas[1] ?? 'tufinhoColo');
     const [hx, , hz] = pt.tufinhoHorta;
     const [gx, , gz] = pt.portaoHorta;
     const dh = Math.hypot(gx - hx, gz - hz) || 1;

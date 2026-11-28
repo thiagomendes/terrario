@@ -25,7 +25,7 @@
  *   até 4 blocos da porta.
  * - **n5 O gato da Vovó sumiu:** o Tufinho é um só. Foge para a horta quando alguém abre a n5 e
  *   ele está em casa, sem seguir ninguém; segue uma criança por vez (a que chamou); a entrega
- *   conta para todos com a n5 aberta a até 6 blocos da Vovó. Quem ficou longe da entrega ganha a
+ *   conta para todos com a n5 aberta a até 6 blocos da Vovó (desde a parte 2, na sala). Quem ficou longe da entrega ganha a
  *   cópia "fugida" na horta, só na tela dela, que segue a criança de volta até a Vovó.
  * - **A uva da parreirinha** se colhe a qualquer hora (um toque, uma uva, até 8 na mochila).
  *
@@ -359,7 +359,9 @@ export function criarMissoesDoBaile(ctx: CtxMissoesBaile) {
 
   // ------------------------------------------------------------------ n5: o Tufinho
   const naHorta = (j: JogadorMissoesBaile) => pertoNoChao(p.tufinhoHorta, j.x, j.y, j.z, M.tufinho);
-  const pertoDaVovo = (j: JogadorMissoesBaile) => pertoNoChao(p.varanda, j.x, j.y, j.z, M.entrega);
+  // (parte 2, T26: a Vovó mora na sala, e o Tufinho volta para o sofá: a entrega é perto dela lá
+  // dentro, e não mais na varanda)
+  const pertoDaVovo = (j: JogadorMissoesBaile) => pertoNoChao(p.postos.vovo, j.x, j.y, j.z, M.entrega);
   const fezN5 = (j: JogadorMissoesBaile) => passoDe(j, USOS_TUFINHO) >= USOS_TUFINHO.length;
 
   function tocarTufinho(j: JogadorMissoesBaile): void {

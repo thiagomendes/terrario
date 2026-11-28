@@ -36,15 +36,25 @@ import { CELULA } from '../../src/art/atlas';
 export const MUDA_NA_PARTE_2: readonly { o_que: string; motivo: string }[] = [
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote da Casa da Vovó',
-    motivo: 'T26: a sala por dentro (o sofá, o caldeirão grande, a vassoura, os potinhos), a porta que abre, a Vovó e o Tufinho na sala',
+    motivo:
+      'T26: a sala de ar (PASSAGEM), o forro de pinho e a fresta do telhado fechada, a parede oeste por onde a copa da macieira entrava, o `Bloco.SOFA` da 039, os lampiões, a lareira e o cenário; a porta aberta sem colisão; o posto da Vovó na sala (era a varanda) e o Tufinho no sofá',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote da Loja de Fantasias',
-    motivo: 'T27: os cabides por tipo, o provador, o espelho mágico e a porta que abre',
+    motivo: 'T27: a sala de ar, o forro e a fresta, os lampiões, as seis araras (uma fantasia inteira cada), o espelho, o provador e o cenário; a porta aberta sem colisão',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote do Castelinho',
-    motivo: 'T28: o órgão, os quadros, a escada da torre e o escorregador em espiral por fora dela',
+    motivo:
+      'T28: a sala de ar, os lampiões, o órgão, os quadros e o cenário; o vão da sala para a torre (u 19 e 20, v 92 e 93), o poço inteiro (a parede do corpo que passava por dentro dele saiu) e a boca do escorregador na face sul do alto; o escorregador na faixa livre a leste do corpo (dentro do lote: o lote não cresceu); a porta aberta sem colisão',
+  },
+  {
+    o_que: 'o campo novo `dentro` do plano (as salas, o sofá, as araras, o espelho, o órgão, os quadros e a torre)',
+    motivo: 'T26 a T28: a leitura do plano o deixa de fora; o teste confere que todos os pontos e as quinas dele caem nos lotes',
+  },
+  {
+    o_que: 'a n5 (o Tufinho), que é da parte 1 e não entra em nenhum hash',
+    motivo: 'T26: a entrega passa a ser perto da Vovó na sala (era a varanda), o guia leva até ela e a cópia segue a criança porta adentro',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote do gramado da festa',
@@ -188,6 +198,31 @@ function semOsLotes(v: unknown, lotes: RetanguloVila[]): unknown {
   return v;
 }
 
+/**
+ * Todos os pontos de um valor, numa lista de `[x, z]`: os pontos (`[x, y, z]`, `[x, z]`, objetos
+ * com `x` e `z`) e as quinas dos retângulos (`x0, z0, x1, z1`).
+ */
+function pontosDe(v: unknown): [number, number][] {
+  const out: [number, number][] = [];
+  const andar = (w: unknown) => {
+    if (Array.isArray(w)) {
+      if (w.length >= 2 && w.length <= 3 && w.every((n) => typeof n === 'number'))
+        out.push(w.length === 3 ? [w[0], w[2]] : [w[0], w[1]]);
+      else w.forEach(andar);
+      return;
+    }
+    if (!w || typeof w !== 'object') return;
+    const o = w as Record<string, unknown>;
+    if (typeof o.x === 'number' && typeof o.z === 'number') out.push([o.x, o.z]);
+    if ([o.x0, o.z0, o.x1, o.z1].every((n) => typeof n === 'number'))
+      out.push([o.x0 as number, o.z0 as number], [o.x1 as number, o.z1 as number]);
+    // (o `fundo` de uma sala é um eixo, e não um ponto)
+    for (const [k, x] of Object.entries(o)) if (k !== 'fundo') andar(x);
+  };
+  andar(v);
+  return out;
+}
+
 /** O jogo do zero com a Noite das Fantasias ativa (como uma página nova). */
 async function carregar() {
   vi.resetModules();
@@ -280,7 +315,11 @@ async function hashSemente(j: Jogo, semente: number): Promise<[string, string]> 
     lotes.reduce((s, r) => s + (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1), 0),
   );
 
-  const { pontos, pecas, ...resto } = p;
+  // (parte 2: o lado de dentro, `dentro`, fica fora da leitura; tudo dele cai nos lotes: os
+  // pontos, as salas e o caminho da torre)
+  const { pontos, pecas, dentro, ...resto } = p;
+  expect(pontosDe(dentro).length).toBeGreaterThan(20);
+  expect(semOsLotes(pontosDe(dentro), lotes)).toEqual([]);
   const pecasFora = semOsLotes(pecas, lotes) as unknown[];
   expect(pecasFora.length).toBeLessThan(pecas.length);
   expect(pecasFora.length).toBeGreaterThan(pecas.length / 2);

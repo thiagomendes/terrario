@@ -186,6 +186,29 @@ export type FaseHorta = 'broto' | 'regada';
 export const prontaParaColher = (f: FaseHorta | null, desde: number) =>
   f === 'regada' && desde >= MISSOES_BAILE.cresce;
 
+/**
+ * Parte 2 (T26): o Tufinho em casa dorme no assento do fundo do sofá da Vovó. Quando alguém senta
+ * nesse assento ou deita no sofá, ele pula para o braço do sofá, e volta quando o sofá fica livre.
+ * É só desenho, lido do `sentado` dos jogadores do quadro (o da própria criança junto): o Tufinho
+ * não é corpo no núcleo, e nada vai pela rede para isso.
+ */
+export function tufinhoNoBraco(
+  p: PlanoBaile,
+  assentos: readonly ({ movel: string; x: number; y: number; z: number; deitado?: boolean } | null | undefined)[],
+): boolean {
+  const s = p.dentro.sofa;
+  const [tx, , tz] = p.dentro.tufinho;
+  const ax = Math.floor(s.x);
+  const ay = Math.floor(s.y);
+  const az = Math.floor(s.z);
+  return assentos.some((a) => {
+    if (!a || a.movel !== 'sofa' || a.y !== ay) return false;
+    // deitado no sofá, o assento é a âncora (o sofá inteiro); sentado, a célula do assento
+    if (a.deitado) return a.x === ax && a.z === az;
+    return a.x === Math.floor(tx) && a.z === Math.floor(tz);
+  });
+}
+
 /** n5: onde está o Tufinho de verdade (`q`: quem ele segue). */
 export interface TufinhoVista {
   o: 'casa' | 'horta' | 'segue';

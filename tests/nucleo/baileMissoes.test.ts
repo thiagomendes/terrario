@@ -529,7 +529,8 @@ describe('spec 027 (T18): as missões n1 a n5 no núcleo', () => {
       const n = abrir(confiar);
       const pt = plano().pontos;
       const [hx, , hz] = pt.tufinhoHorta;
-      const [vx, , vz] = pt.varanda;
+      // (parte 2: a Vovó mora na sala, e a entrega é perto dela lá dentro)
+      const [vx, , vz] = pt.postos.vovo;
       expect(n.estado.baile!.missoes.tufinho()).toEqual({ o: 'casa' });
       for (const q of ['ana', 'bia']) fez(n, q, 'n1', 'n2', 'n3', 'n4');
       // a n5 abriu: ele foge para a horta
@@ -550,9 +551,14 @@ describe('spec 027 (T18): as missões n1 a n5 no núcleo', () => {
       evs = tocar(n, 'bia', 'tufinho');
       expect(movidas(de(evs, 'bia')).find((m) => m.id === 'n5')).toMatchObject({ feito: 1 });
       expect(n.estado.baile!.missoes.tufinho()).toEqual({ o: 'segue', q: 'ana' });
-      // as duas levam ele até a Vovó: a entrega conta para as duas
-      ir(n, 'ana', vx, vz + 2);
-      ir(n, 'bia', vx + 2, vz + 2);
+      // na frente da varanda (a entrega da parte 1) ainda não é a Vovó
+      const [ux, , uz] = pt.varanda;
+      ir(n, 'ana', ux, uz + 2);
+      evs = passos(n, 8);
+      expect(de(evs, 'ana').find((e) => e.e === 'baileTufinho')).toBeUndefined();
+      // as duas levam ele até a Vovó, na sala: a entrega conta para as duas
+      ir(n, 'ana', vx, vz + 1);
+      ir(n, 'bia', vx - 2, vz + 1.5);
       evs = passos(n, 8);
       expect(de(evs, 'bia').find((e) => e.e === 'baileTufinho')).toEqual({ e: 'baileTufinho', o: 'casa', quem: 'ana' });
       expect(moedas(de(evs, 'ana'))).toBe(4);
@@ -565,13 +571,13 @@ describe('spec 027 (T18): as missões n1 a n5 no núcleo', () => {
     const n = abrir(false);
     const pt = plano().pontos;
     const [hx, , hz] = pt.tufinhoHorta;
-    const [vx, , vz] = pt.varanda;
+    const [vx, , vz] = pt.postos.vovo;
     for (const q of ['ana', 'bia']) fez(n, q, 'n1', 'n2', 'n3', 'n4');
     ir(n, 'bia', hx + 30, hz + 10);
     ir(n, 'ana', hx + 1, hz);
     passos(n, 6);
     tocar(n, 'ana', 'tufinho');
-    ir(n, 'ana', vx, vz + 2);
+    ir(n, 'ana', vx, vz + 1);
     let evs = passos(n, 8);
     expect(moedas(de(evs, 'ana'))).toBe(4);
     expect(moedas(de(evs, 'bia'))).toBe(0);
