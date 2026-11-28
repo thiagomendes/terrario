@@ -22,6 +22,7 @@ import {
   oculosRedondos,
   orelhasDeBichinho,
   perfilAsaDeMorcego,
+  rabinhoEBigodeDeGatinho,
   sobrancelhas,
   xale,
 } from './bonecoFesta';
@@ -1366,6 +1367,8 @@ export function vestirFantasia(
         break;
       case 'orelhas-gatinho':
         orelhasDeBichinho(pecas, m, 'gatinho', c, '#f4b6c8');
+        // (portão da parte 2: o rabinho e o bigodinho, para a Gatinha ser lida de longe)
+        rabinhoEBigodeDeGatinho(pecas, m, c, '#f4ead8');
         break;
       case 'orelhas-morceguinho':
         orelhasDeBichinho(pecas, m, 'morceguinho', c, '#b9a0e0');

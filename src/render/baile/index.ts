@@ -19,6 +19,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { criarPlasticos } from '../formas';
 import { Pecas } from '../solidos';
@@ -90,6 +91,13 @@ export interface RenderBaile {
   piscarLanterna(i: number): void;
   /** Parte 2 (T28): uma nota no órgão do castelinho (os canos dão um pulinho). */
   notaNoOrgao(): void;
+  /**
+   * Parte 2: na subida da torre, a escada em caracol some acima de `y` (os pés da criança): os
+   * degraus de cima ficavam entre a câmera e ela, cortando o rosto. null: a escada inteira.
+   */
+  cortarEscada(y: number | null): void;
+  /** Portão da parte 2: o espelho mágico some (a câmera do espelho passa por ele). */
+  esconderEspelho(sim: boolean): void;
   /** T19: a porta da tela (índice de `portas()`) em (x, z), ou -1. */
   portaDaRua(x: number, z: number): number;
   /** T19 (testes): as portas abertas, as luzes de dentro e as lanternas piscando. */
@@ -117,6 +125,10 @@ interface ChunkVivo {
   abobora: Mesh[];
   /** Parte 2 (T28): o órgão do castelinho (o pulinho dos canos a cada nota). */
   orgao: Mesh[];
+  /** Parte 2: a escada em caracol da torre (corta acima da criança, na subida). */
+  escada: Mesh[];
+  /** Parte 2: o espelho mágico da loja (some enquanto a câmera do espelho passa por ele). */
+  espelho: Mesh[];
   /** T19: o vidro aceso de cada lanterna do bosque (o número dela na n2). */
   lanternas: { i: number; luz: Mesh }[];
   /** Parte 2: o que fica na parede de fora dos três lugares (some com a parede, lá dentro). */
@@ -258,6 +270,10 @@ export function criarRenderBaile(
   let piscouEm = -1e9;
   /** Parte 2 (T28): a última nota do órgão (o relógio da tela). */
   let notaEm = -1e9;
+  /** Parte 2: na subida da torre, a escada some acima desta altura (null: inteira). */
+  let escadaAte: number | null = null;
+  let espelhoEscondido = false;
+  const planoEscada = new Plane(0, 1, 0, 0);
   let relogio = 0;
 
   const novoDesenho = (ox: number, oz: number): DesenhoBaile => ({
@@ -277,7 +293,7 @@ export function criarRenderBaile(
     const ox = cx * 16;
     const oz = cz * 16;
     const d = novoDesenho(ox, oz);
-    const vivo: ChunkVivo = { cx, cz, malhas: [], dia: [], noite: [], portas: [], abobora: [], lanternas: [], naParede: [], orgao: [] };
+    const vivo: ChunkVivo = { cx, cz, malhas: [], dia: [], noite: [], portas: [], abobora: [], lanternas: [], naParede: [], orgao: [], escada: [], espelho: [] };
     const fazer = (pecas: Pecas, nome: string, mat: StandardMaterial, x = ox, z = oz) => {
       if (!pecas.partes.length) return null;
       const m = new Mesh(nome, scene);
@@ -328,6 +344,43 @@ export function criarRenderBaile(
           m.receiveShadows = true;
           opcoes.tapaOGlow?.(m);
         }
+        continue;
+      }
+      // parte 2: a escada em caracol numa malha à parte (na subida, ela some acima da criança); o
+      // espelho mágico também (portão da parte 2: no espelho, a câmera passa por ele para ver a
+      // criança de frente, e ele some enquanto isso)
+      const escada = p.tipo === ('escada-caracol' as PecaBaile['tipo']);
+      if (escada || p.tipo === ('espelho' as PecaBaile['tipo'])) {
+        const s = novoDesenho(ox, oz);
+        desenharPecaDentro(p, s, salasDentro);
+        const nome = `baile-${p.tipo}-${cx},${cz}`;
+        const ms = [fazer(s.corpo, nome, matCorpo), fazer(s.dia, `${nome}-dia`, matCorpo), fazer(s.luz, `${nome}-luz`, matLuz)];
+        for (const m of ms)
+          if (m && !escada) {
+            vivo.espelho.push(m);
+            m.setEnabled(!espelhoEscondido);
+          }
+        for (const m of ms)
+          if (m && escada) {
+            vivo.escada.push(m);
+            m.onBeforeRenderObservable.add(() => {
+              if (escadaAte === null) return;
+              planoEscada.d = -escadaAte;
+              scene.clipPlane = planoEscada;
+            });
+            m.onAfterRenderObservable.add(() => {
+              if (escadaAte !== null) scene.clipPlane = null;
+            });
+          }
+        if (ms[0]) {
+          ms[0].receiveShadows = true;
+          opcoes.tapaOGlow?.(ms[0]);
+        }
+        if (ms[1]) {
+          opcoes.tapaOGlow?.(ms[1]);
+          vivo.dia.push(ms[1]);
+        }
+        if (ms[2]) opcoes.brilha?.(ms[2]);
         continue;
       }
       if (!sozinha) {
@@ -565,6 +618,14 @@ export function criarRenderBaile(
     },
     notaNoOrgao() {
       notaEm = relogio;
+    },
+    cortarEscada(y) {
+      escadaAte = y;
+    },
+    esconderEspelho(sim) {
+      if (sim === espelhoEscondido) return;
+      espelhoEscondido = sim;
+      for (const v of vivos.values()) for (const m of v.espelho) m.setEnabled(!sim);
     },
     portaDaRua: (x, z) => listaPortas.findIndex((q) => Math.hypot(q.x - x, q.z - z) < 1.6),
     estadoPortas: () => ({ abertas: [...abertas.keys()], dentro: dentro.size, piscando: [...piscadas.keys()] }),

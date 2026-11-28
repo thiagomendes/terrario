@@ -470,13 +470,15 @@ export function modeloNaMao(
         break;
       }
       case 'pocao_uva': {
-        // spec 027 (T15): o copinho de poção de uva (o copo transparente, a poção roxa que
-        // desce a cada gole e o canudinho laranja)
-        add(ci('pocao', 0.12, 0.052, 0.044, '#8a4ec8'), 0, 0.066, 0);
-        add(vidro('copo', 0.15, 0.058, 0.048), 0, 0.075, 0);
-        add(bo('bolha', 0.012, '#c8a0f0', [1, 1, 1], 0.6), 0.02, 0.12, 0.018);
-        const canudo = add(ci('canudo', 0.16, 0.009, 0.009, '#ff9a3a'), 0.02, 0.16, 0);
-        canudo.rotation.z = -0.25;
+        // spec 027 (T15; portão da parte 2): o vidrinho de poção de uva, redondo, com a poção roxa
+        // dentro (desce a cada gole), o gargalo, a fitinha dourada e a rolha (o copinho de
+        // canudo lia como picolé ou vela)
+        add(bo('pocao', 0.062, '#8a4ec8', [1, 0.92, 1], 0.35), 0, 0.064, 0);
+        add(esfera(`${prefixo}-bulbo`, scene, 0.075, mats.cor('#eef6ff', 0.7, 0.24), [1, 0.95, 1], gomosDoItem(0.075)), 0, 0.068, 0);
+        add(vidro('gargalo', 0.065, 0.026, 0.026), 0, 0.15, 0);
+        add(ci('fita', 0.014, 0.03, 0.03, '#e8b23a'), 0, 0.135, 0);
+        add(ci('rolha', 0.045, 0.028, 0.023, '#b07a48'), 0, 0.195, 0);
+        add(bo('bolha', 0.013, '#d8b8f8', [1, 1, 1], 0.7), 0.026, 0.09, 0.032);
         break;
       }
       case 'algodao_doce': {

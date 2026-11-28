@@ -146,6 +146,46 @@ test.describe('027b: por dentro', () => {
     }
   });
 
+  test('a torre nunca se desfaz: na subida inteira, o corte fica de uma vez e a criança inteira; entrando, nunca transparente', async ({ page }) => {
+    test.setTimeout(300_000);
+    await abrir(page);
+    // entrando pela porta (a câmera ainda do lado de fora): o corte já vale e a criança fica inteira
+    const s = (await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { salas: Record<string, Sala> } }).dentro.salas.loja)) as Sala;
+    const [px, pz] = s.porta;
+    const [fx, fz] = s.fundo;
+    await page.evaluate(([x, z, y]) => window.__brumaluz!.teleportar!(x, z, y), [px + 0.5 - fx * 4, pz + 0.5 - fz * 4, s.y]);
+    await expect.poll(async () => (await lerEstado(page) as unknown as { malhas?: { salas: string[] } }).malhas?.salas.includes('loja') ?? false, { timeout: 60_000 }).toBe(true);
+    await page.evaluate(([x, z, y, yaw]) => {
+      window.__brumaluz!.teleportar!(x, z, y);
+      window.__brumaluz!.apontar!(yaw, 0.5);
+    }, [px + 0.5 + fx * 1.2, pz + 0.5 + fz * 1.2, s.y, Math.atan2(fx, fz)]);
+    for (let i = 0; i < 12; i++) {
+      await page.waitForTimeout(200);
+      const e = (await lerEstado(page)) as unknown as { k: number; paredes: number[] };
+      expect([0, 1], 'o corte é de uma vez').toContain(e.k);
+      for (const p of e.paredes) expect([0, 1], 'a parede sai de uma vez').toContain(p);
+      const op = await page.evaluate(() => (window.__brumaluz as unknown as { personagem: { opacidade?: () => number } }).personagem.opacidade?.() ?? 1);
+      expect(op, 'a criança nunca transparente lá dentro').toBe(1);
+    }
+    // a subida da torre: durante ela toda, o corte do poço fica inteiro (1), sem meio-termo
+    const tp = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { torre: { pe: [number, number, number] } } }).dentro.torre.pe);
+    await page.evaluate(([x, z, y]) => window.__brumaluz!.teleportar!(x, z, y), [tp[0], tp[2], tp[1]]);
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => (window.__brumaluz as unknown as { baileDentro: { torre(): void } }).baileDentro.torre());
+    let viuSubida = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.waitForTimeout(150);
+      const fase = await page.evaluate(() => (window.__brumaluz as unknown as { baileDentro: { passeio(): { fase: string } | null } }).baileDentro.passeio()?.fase ?? null);
+      if (fase === 'desce') break;
+      if (fase !== 'sobe') continue;
+      viuSubida++;
+      const e = (await lerEstado(page)) as unknown as { k: number; paredes: number[] };
+      expect(e.k, 'na subida, o corte do poço fica inteiro').toBe(1);
+      for (const p of e.paredes) expect([0, 1]).toContain(p);
+    }
+    expect(viuSubida, 'a subida foi vista').toBeGreaterThan(3);
+  });
+
   test('o cartão da n7 espera a festa do palco acabar (a festa é a recompensa; o cartão fecha)', async ({ page }) => {
     test.setTimeout(300_000);
     await criarMundo(page, 'dentro-027b-cartao', 'noite-das-fantasias', { alma: { local: { feitas: ['n1', 'n2', 'n3', 'n4', 'n5'] } } }, 1337);

@@ -266,18 +266,20 @@ export function araraDeCapas(r: Ref): void {
     r.caixa(0.48, 0.5, 0.08, x, 0.64, 0, cor, 0.03);
   });
 }
-/** Os lençóis de fantasminha (o capuz redondo, o rostinho sorrindo e a barra em ondinha). */
+/**
+ * Os lençóis de fantasminha, pendurados pelo cabide como roupa: o pano creme dos ombros do cabide
+ * para baixo, a fitinha laranja na gola e a barra em ondinha. (Portão da parte 2: com a cabecinha
+ * redonda de olhos escuros no alto, de longe e de noite, lembravam caveiras penduradas.)
+ */
 export function araraDeLencois(r: Ref): void {
   arara(r, 1.7);
   for (let i = 0; i < 3; i++) {
     const x = -0.5 + i * 0.5;
     cabide(r, x);
-    bolinha(r, x, 1.5, 0, 0.22, C.creme, [1, 1, 0.5], undefined, 0, 10);
-    r.caixa(0.42, 0.7, 0.1, x, 0.72, 0, C.creme, 0.05);
-    for (let k = 0; k < 3; k++) r.prisma(8, 0.07, 0.1, x - 0.14 + k * 0.14, 0.72, 0, C.creme, 'z');
-    for (const s of [-1, 1]) r.prisma(8, 0.03, 0.02, x + s * 0.07, 1.52, 0.11, C.roxoEscuro, 'z');
-    r.barra([x - 0.06, 1.42, 0.11], [x, 1.39, 0.11], 0.02, C.laranja);
-    r.barra([x, 1.39, 0.11], [x + 0.06, 1.42, 0.11], 0.02, C.laranja);
+    r.caixa(0.4, 0.1, 0.1, x, 1.64, 0, C.creme, 0.04);
+    r.caixa(0.46, 1.0, 0.1, x, 0.66, 0, C.creme, 0.05);
+    for (let k = 0; k < 3; k++) r.prisma(8, 0.08, 0.1, x - 0.15 + k * 0.15, 0.68, 0, C.creme, 'z');
+    r.caixa(0.26, 0.05, 0.11, x, 1.58, 0, C.laranja, 0.02);
   }
 }
 /** Os tufos do Monstrinho (o macacão de pelúcia pendurado: o corpo de bolinhas e os chifrinhos). */
@@ -288,13 +290,14 @@ export function araraDeTufos(r: Ref): void {
     const x = -0.6 + i * 0.6;
     cabide(r, x);
     for (let k = 0; k < 6; k++) bolinha(r, x + ((k % 2) - 0.5) * 0.2, 0.75 + Math.floor(k / 2) * 0.32, 0, 0.17, cor, [1, 1, 0.55], undefined, 0, 8);
-    for (const s of [-1, 1]) bolinha(r, x + s * 0.12, 1.72, 0, 0.06, C.creme, [1, 1.4, 1], undefined, 0, 6);
+    // (um topetinho só, no meio: duas bolinhas redondas em cima lembravam orelhas de ratinho)
+    bolinha(r, x, 1.72, 0, 0.08, cor, [1.2, 0.8, 0.8], undefined, 0, 6);
   });
 }
 /**
  * A arara da Gatinha (0) ou do Morceguinho (1), as fantasias de bichinho da criança: o vestidinho
- * no cabide e, pendurada em cima, a tiara de orelhas (redondinhas da gatinha; pontudinhas do
- * morceguinho, com a capinha de asa). Nada de máscara nos olhos: o rosto fica à mostra.
+ * no cabide e, pendurada em cima, a tiara de orelhas (de gato em triângulo, com o rosinha de
+ * dentro; pontudinhas do morceguinho, com a capinha de asa). Nada de máscara nos olhos.
  */
 export function araraDeOrelhas(r: Ref, tipo: 0 | 1): void {
   arara(r, 1.9);
@@ -308,8 +311,35 @@ export function araraDeOrelhas(r: Ref, tipo: 0 | 1): void {
     r.barra([x - 0.14, 1.52, 0.1], [x, 1.62, 0.1], 0.04, C.roxoEscuro);
     r.barra([x, 1.62, 0.1], [x + 0.14, 1.52, 0.1], 0.04, C.roxoEscuro);
     for (const s of [-1, 1]) {
-      if (tipo === 0) bolinha(r, x + s * 0.11, 1.68, 0.1, 0.07, cor, [1, 1, 0.5], undefined, 0, 6);
-      else r.barra([x + s * 0.09, 1.58, 0.1], [x + s * 0.16, 1.8, 0.1], 0.07, cor);
+      if (tipo === 0) {
+        // (portão da parte 2: as orelhas de gato em triângulo, com o rosinha de dentro, iguais às
+        // da fantasia vestida; as redondinhas lembravam as de um ratinho famoso)
+        const ox = x + s * 0.1;
+        r.placa(
+          [
+            [ox - 0.09, 1.58],
+            [ox + 0.09, 1.58],
+            [ox + s * 0.03, 1.8],
+          ],
+          0.05,
+          0,
+          0,
+          0.1,
+          cor,
+        );
+        r.placa(
+          [
+            [ox - 0.05, 1.61],
+            [ox + 0.05, 1.61],
+            [ox + s * 0.017, 1.73],
+          ],
+          0.02,
+          0,
+          0,
+          0.135,
+          '#f4b6c8',
+        );
+      } else r.barra([x + s * 0.09, 1.58, 0.1], [x + s * 0.16, 1.8, 0.1], 0.07, cor);
     }
   });
 }
@@ -598,23 +628,6 @@ export function batenteAberto(r: Ref, tipo: keyof typeof PORTA_ABERTA): void {
   }
 }
 
-/**
- * As folhas da porta aberta, encostadas na parede de dentro dos dois lados do vão (a Vovó tem
- * uma folha só, a loja e o castelinho duas). O `Ref` fica no meio do vão, na face de dentro da
- * parede, olhando para a sala.
- */
-export function folhasAbertas(r: Ref, tipo: keyof typeof PORTA_ABERTA): void {
-  const P = PORTA_ABERTA[tipo];
-  const w = P.largura;
-  P.folhas.forEach((cor, i) => {
-    const s = P.folhas.length === 1 ? 1 : i === 0 ? -1 : 1;
-    const x = s * (1.5 + w / 2);
-    r.caixa(w, 2.85, 0.1, x, 0.02, 0.06, cor, 0.04);
-    // o friso, o puxador dourado e, na da Vovó, o topo arredondado
-    for (const k of [-0.3, 0.3]) r.caixa(0.04, 2.5, 0.03, x + k * w, 0.15, 0.12, P.friso, 0);
-    r.prisma(10, 0.08, 0.07, x - s * (w / 2 - 0.25), 1.2, 0.14, C.dourado, 'z');
-  });
-}
 
 // ------------------------------------------------------------------ o despacho
 

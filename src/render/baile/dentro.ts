@@ -30,7 +30,7 @@ import { moradorDeBrinquedo } from '../moradorBoneco';
 import { POVOADO_FANTASIAS } from '../../temas/noite-das-fantasias/povoado';
 import { N_BAILE } from '../../jogo/baile';
 import { CORES } from './pecas';
-import { folhasAbertas, type DentroDoPlano, type SalaNoPlano } from './dentroPecas';
+import { type DentroDoPlano, type SalaNoPlano } from './dentroPecas';
 
 const C = CORES;
 type Lugar = 'vovo' | 'loja' | 'castelo';
@@ -419,14 +419,8 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
         }
       }
     }
-    // as folhas da porta aberta, encostadas na parede de dentro dos lados do vão (somem com ela)
-    const sp = salas[l];
-    if (sp?.porta && sp.fundo) {
-      const [fx, fz] = sp.fundo;
-      const i = fz > 0 ? 0 : fz < 0 ? 1 : fx > 0 ? 2 : 3;
-      const meioVao = pecaEm(sp.porta[0] + 0.5 + fx * 0.5, s.y, sp.porta[1] + 0.5 + fz * 0.5, paredes(s)[i].dir);
-      folhasAbertas(new Ref(lados[i].d, meioVao), `porta-${l}`);
-    }
+    // (as folhas da porta aberta, encostadas na parede de dentro, saíram: com a parede da frente
+    // cortada, de cima, elas ficavam soltas no ar; a porta aberta é o batente com o vão livre)
     const viva: SalaViva = { malhas: [], texturas: [], chunks: chunksDe(s), teto: [], lados: [[], [], [], []] };
     const plastico = (dd: Desenho, nome: string): Mesh | null => {
       if (!dd.corpo.partes.length) return null;
@@ -490,7 +484,9 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
     if (!fixo) return null;
     const ap = moradorDeBrinquedo(fixo.pecas ?? [], -1000 - i, fixo.genero, fixo.acessorio, fixo.fantasia, fixo.cabelo, fixo.rosto).aparencia;
     const foto = document.createElement('canvas');
-    fotografarBoneco(foto, ap, 'cabeca', 256);
+    // (portão da parte 2: o recorte de retrato, a mesma faixa em todos: o busto e o rosto no meio,
+    // sem crescer com o chapéu ou o capuz)
+    fotografarBoneco(foto, ap, 'retrato', 320);
     const quadro = document.createElement('canvas');
     quadro.width = 256;
     quadro.height = 320;
@@ -532,8 +528,9 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
         g.fillStyle = fundo;
         g.fillRect(0, 0, quadro.width, quadro.height);
         if (foto.width > 1) {
-          const k = Math.min((quadro.width * 0.86) / foto.width, (quadro.height * 0.78) / foto.height);
-          g.drawImage(foto, (quadro.width - foto.width * k) / 2, quadro.height * 0.92 - foto.height * k, foto.width * k, foto.height * k);
+          // (a foto do retrato já tem o formato do quadro: enche ele todo, o rosto no meio)
+          const k = Math.max(quadro.width / foto.width, quadro.height / foto.height);
+          g.drawImage(foto, (quadro.width - foto.width * k) / 2, (quadro.height - foto.height * k) / 2, foto.width * k, foto.height * k);
         }
       }
       tex.update(false);

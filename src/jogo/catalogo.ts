@@ -849,24 +849,26 @@ function registrarComidasDaFesta(): void {
     ],
   });
   registrarItem({ id: POCAO_UVA, nome: 'Poção de uva', tipo: 'comida', pilha: 16, comida: { fome: 3, saturacao: 2 } });
+  // (portão da parte 2: o vidrinho redondo de rolha, igual ao da mão; o copinho de canudo lia
+  // como picolé ou vela)
   registrarDesenho(POCAO_UVA, {
-    paleta: { k: '#4a2a6e', g: '#e8d8ff', p: '#8a4ec8', P: '#b07ae0', q: '#6a32a0', s: '#ff9a3a' },
+    paleta: { k: '#4a2a6e', g: '#e8eef8', p: '#8a4ec8', P: '#c49af0', q: '#6a32a0', b: '#b07a48', B: '#7a4e2a', d: '#e8b23a' },
     linhas: [
-      '..........s.....',
-      '.........s......',
-      '........s.......',
-      '.......s........',
-      '...kkkkskkkkk...',
-      '...kgggsggggk...',
-      '...kpppsppppk...',
-      '...kpPpsppppk...',
-      '...kpPpppppqk...',
-      '....kpPppppk....',
-      '....kpppppqk....',
-      '....kpppppqk....',
-      '....kgggggk.....',
+      '......bbbb......',
+      '......bBBb......',
       '.....kkkkkk.....',
-      '................',
+      '......kggk......',
+      '.....kddddk.....',
+      '......kggk......',
+      '....kkggggkk....',
+      '...kggggggggk...',
+      '..kppppppppppk..',
+      '..kpPPpppppppk..',
+      '..kpPpppppppqk..',
+      '..kpppppppppqk..',
+      '...kppppppppk...',
+      '....kqqqqqqk....',
+      '.....kkkkkk.....',
       '................',
     ],
   });

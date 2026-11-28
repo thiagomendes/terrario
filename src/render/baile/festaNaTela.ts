@@ -14,9 +14,10 @@
  * do mapa do brilho.
  */
 import type { Scene } from '@babylonjs/core/scene';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { caixaArredondada, cilindro, criarPlasticos, esfera } from '../formas';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { caixaArredondada, cilindro, criarPlasticos, dadosPlaca, esfera } from '../formas';
 import { modeloNaMao } from '../itensBrinquedo';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import { DURA_FESTA, type TipoFesta } from '../../jogo/baile';
@@ -27,6 +28,8 @@ import { aplicarJuntas } from '../../personagem/gestos';
 export const BATIDA = 0.6;
 /** Quanto o bumbo é maior que o natural (de longe, no palco, ele precisa ser lido). */
 const ESCALA_BUMBO = 1.3;
+/** O confete mais perto da lente que isto (blocos) some: colado nela, era um borrão. */
+const PERTO_DA_LENTE = 2.2;
 
 /** O item de mão de cada instrumento (os mesmos nomes do núcleo). */
 const ITEM_DO_INSTRUMENTO: Record<string, string> = { pandeiro: 'pandeiro', chocalho: 'chocalho_abobora', xilofone: 'xilofone' };
@@ -156,7 +159,17 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       aro.position.z = s * 0.2;
       aro.parent = bumbo;
     }
-    const estrela = preparar(esfera('festa-bumbo-estrela', scene, 0.12, mats.cor('#e8b23a', 0.5), [1, 1, 0.25], 8));
+    // (portão da parte 2: a estrela de cinco pontas na pele; a bolinha amarela redonda no meio
+    // do creme, de frente, parecia um ovo frito)
+    const perfil = Array.from({ length: 10 }, (_, k) => {
+      const a = Math.PI / 2 + (k * Math.PI) / 5;
+      const r = k % 2 === 0 ? 0.2 : 0.085;
+      return [Math.cos(a) * r, Math.sin(a) * r] as [number, number];
+    });
+    const estrela = new Mesh('festa-bumbo-estrela', scene);
+    dadosPlaca(perfil, 0.035).applyToMesh(estrela);
+    estrela.material = mats.cor('#e8b23a', 0.5);
+    preparar(estrela);
     estrela.position.z = 0.24;
     estrela.parent = bumbo;
     for (const s of [-1, 1]) {
@@ -224,12 +237,18 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       const dura = festaAgora ? DURA_FESTA[festaAgora.tipo] : 0;
       const viva = !!festaAgora && t - festaAgora.desde < dura && t >= festaAgora.desde;
       if (!viva && festaAgora && t - festaAgora.desde >= dura) festaAgora = null;
+      // (portão da parte 2: o papelzinho que passa perto da lente some, em vez de virar um borrão
+      // colado na tela)
+      const olho = scene.activeCamera?.globalPosition;
       for (const c of confete) {
-        if (c.m.isEnabled() !== viva) c.m.setEnabled(viva);
-        if (!viva) continue;
-        const u = ((t - festaAgora!.desde) * 0.32 + c.fase) % 1;
-        c.m.position.set(c.x + Math.sin(t * 1.3 + c.giro) * 0.3, palco.y + 5.5 - u * 5.2, c.z + Math.cos(t * 1.1 + c.giro) * 0.3);
-        c.m.rotation.set(t * 2 + c.giro, t * 1.5, t + c.giro);
+        let ver = viva;
+        if (viva) {
+          const u = ((t - festaAgora!.desde) * 0.32 + c.fase) % 1;
+          c.m.position.set(c.x + Math.sin(t * 1.3 + c.giro) * 0.3, palco.y + 5.5 - u * 5.2, c.z + Math.cos(t * 1.1 + c.giro) * 0.3);
+          c.m.rotation.set(t * 2 + c.giro, t * 1.5, t + c.giro);
+          if (olho && Vector3.DistanceSquared(olho, c.m.position) < PERTO_DA_LENTE * PERTO_DA_LENTE) ver = false;
+        }
+        if (c.m.isEnabled() !== ver) c.m.setEnabled(ver);
       }
       const show = viva && festaAgora!.tipo === 'show';
       if (bumbo.isEnabled() !== show) bumbo.setEnabled(show);

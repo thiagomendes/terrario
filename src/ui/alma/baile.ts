@@ -29,6 +29,7 @@ import {
   M_DESFILE,
   M_POCAO,
   USOS_BANDA,
+  USOS_POCAO,
 } from '../../jogo/baile';
 import { ALCANCE_TORRE } from '../../jogo/torreBaile';
 
@@ -90,6 +91,17 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const aberta = (id: string) => !!ui?.vista()?.abertas.some((a) => a.id === id);
   const usosDe = (id: string) => ui?.vista()?.abertas.find((a) => a.id === id)?.usos ?? [];
   const tela = (x: number, y: number, z: number) => e.telaDoPonto?.(x, y, z) ?? null;
+  // parte 2 (portão visual): perto do caldeirão com a n6 aberta, a dica de comer cala; com as três
+  // frutas, ela vira a de pôr no caldeirão (o mesmo ponto do toque dele)
+  e.dicaCaldeirao = () => {
+    if (!aberta(M_POCAO)) return null;
+    const pes = e.jogadorPes?.();
+    const [kx, ky, kz] = plano.dentro.caldeirao;
+    if (!pes || Math.hypot(pes[0] - kx, pes[2] - kz) > ALCANCE_PARTE2.caldeirao + 1) return null;
+    const usos = usosDe(M_POCAO);
+    if (!USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) || usos.includes(USOS_POCAO[3])) return 'calar';
+    return tela(kx, ky + 0.8, kz) ?? 'calar';
+  };
   // T14: os lugares de comprar (a mesma lista do núcleo, na mesma ordem)
   const balcoes = balcoesDoBaile(plano);
   let tocouParaComprar = -Infinity;

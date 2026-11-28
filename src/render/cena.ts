@@ -548,6 +548,11 @@ export interface EstadoDepuracao {
   semTransparenciaDoBoneco?: boolean;
   /** Spec 026 (parte 3): a chave da dica de toque à vista na Vila Neon, ou null. */
   dicaVila?: () => string | null;
+  /**
+   * Spec 027, parte 2: perto do caldeirão com a n6 aberta, a dica de comer cala ('calar'); com as
+   * três frutas, a dica é a de pôr no caldeirão (o ponto dele na tela). null: longe, ou sem a n6.
+   */
+  dicaCaldeirao?: () => { x: number; y: number } | 'calar' | null;
   /** Spec 027 (T16): as florzinhas da varinha à vista (testes) e o toque da varinha num ponto. */
   floresVarinha?: () => { flores: number; malhas: number; tamanhos: number[] } | null;
   varinha?: (x: number, y: number, z: number) => void;
@@ -1181,6 +1186,8 @@ export interface EstadoDepuracao {
     virar?: (yaw: number, pitch: number) => void;
   };
   personagem?: {
+    /** Spec 027, parte 2 (testes): a opacidade do boneco desta criança agora (1: inteiro). */
+    opacidade?: () => number;
     aparencia: () => Aparencia;
     definir: (parcial: Partial<Aparencia>) => void;
     visivel: () => { corpo: boolean };
@@ -5236,9 +5243,10 @@ export function criarCena(
     }
     // perto demais: o boneco fica meio transparente (só troca quando o degrau muda). Spec 032: na
     // Vila Neon a criança nunca fica transparente (a câmera é que se afasta, logo acima)
-    // (spec 027, parte 2: no espelho mágico a câmera chega perto de propósito, para o "reflexo":
-    // a criança fica inteira, nunca transparente)
-    const op = estado.semTransparenciaDoBoneco || salaBaile?.rostoNoEspelho() != null
+    // (spec 027, parte 2: nos três lugares de dentro, no passeio da torre e no espelho mágico, a
+    // criança fica inteira, nunca transparente: a câmera de lá é que fica longe o bastante)
+    const op =
+      estado.semTransparenciaDoBoneco || !!salaBaile?.dentro() || !!naTorreAgora() || salaBaile?.rostoNoEspelho() != null
       ? 1
       : Math.min(degrauOpacidade(r.opacidade), estado.limiteOpacidade ?? 1);
     if (op !== opacidadeAplicada) {
@@ -5326,6 +5334,14 @@ export function criarCena(
     // vê o rosto)
     const yawEspelho = salaBaile?.rostoNoEspelho() ?? null;
     if (yawEspelho !== null) animador.definirYaw(yawEspelho);
+    // (portão da parte 2: na festa do palco, parada, ela vira devagar de frente para a câmera da
+    // festa, que olha o palco de frente: de costas, só se via a nuca dela)
+    const yawFesta = velocidadeHoriz < 0.2 ? (salaBaile?.rostoNaFesta() ?? null) : null;
+    if (yawFesta !== null) {
+      const y0 = animador.yaw();
+      const gira = Math.atan2(Math.sin(yawFesta - y0), Math.cos(yawFesta - y0));
+      animador.definirYaw(y0 + gira * Math.min(1, dt * 5));
+    }
     let pose = animador.atualizar(dt, {
       velocidadeHoriz,
       correndo: corrida,
@@ -5342,6 +5358,12 @@ export function criarCena(
     if (casaCena) pose = casaCena.pose(pose);
     // (spec 027, parte 2: no escorregador da torre, sentada na calha)
     if (torre?.fase === 'desce') pose = aplicarJuntas(pose, JUNTAS_SOFA, 1);
+    // (portão da parte 2: no show da banda, a criança toca o pandeiro na mão, sacudindo no alto)
+    const festaMao = festaNaTela?.tipo === 'show' && festaNaTela.quem.includes(voce) ? 'pandeiro' : null;
+    if (festaMao) {
+      const tt = performance.now() / 1000;
+      pose = aplicarJuntas(pose, { bdX: -2.1 + 0.3 * Math.sin(tt * 9), bdZ: 0.25 + 0.12 * Math.sin(tt * 9 + 1) }, 1);
+    }
     const foto = !!estado.modoFoto?.ativo();
     // no modo foto o corpo aparece quando a câmera livre se afasta dos olhos
     const longeDosOlhos = foto && Vector3.Distance(fotoPosRef(), camera.position) > 1.2;
@@ -5349,12 +5371,15 @@ export function criarCena(
     const blocoMao = hotbar.blocoAtivo();
     const pilhaMao = hotbar.pilhaAtiva();
     // (spec 027: a sacola de doces mostra quantos docinhos restam: a pilha também conta)
-    const itemMao = `${pilhaMao?.item ?? ''}${pilhaMao?.item === SACOLA_DOCES ? `#${pilhaMao.qtd}` : ''}`;
+    const itemMao = festaMao
+      ? `festa:${festaMao}`
+      : `${pilhaMao?.item ?? ''}${pilhaMao?.item === SACOLA_DOCES ? `#${pilhaMao.qtd}` : ''}`;
     if (hotbar.ativo !== slotNaMao || blocoMao !== blocoNaMaoAtual || itemMao !== itemNaMaoAtual) {
       itemNaMaoAtual = itemMao;
       slotNaMao = hotbar.ativo;
       blocoNaMaoAtual = blocoMao;
-      personagem.definirNaMao(blocoMao || null, !blocoMao && pilhaMao ? pilhaMao.item : null, pilhaMao?.qtd);
+      if (festaMao) personagem.definirNaMao(null, festaMao, 1);
+      else personagem.definirNaMao(blocoMao || null, !blocoMao && pilhaMao ? pilhaMao.item : null, pilhaMao?.qtd);
     }
     personagem.aplicarPose(pose, {
       dt,
@@ -5407,6 +5432,7 @@ export function criarCena(
    */
   let maoGuardada: string | undefined;
   estado.personagem = {
+    opacidade: () => opacidadeAplicada,
     aparencia: () => ({ ...aparencia }),
     definir: (parcial) => {
       // spec 026: quem está de patins continua (a tela do personagem não sabe deles); a
@@ -7048,6 +7074,15 @@ export function criarCena(
       noiteVila,
       planoBaile ? controle.jogador.y - (planoBaile.h + 1) : 0,
     );
+    // spec 027 (parte 2, portão visual): na festa do palco desta criança, perto do palco, a câmera
+    // olha o palco de frente (da praça para o fundo, a -z)
+    if (salaBaile && planoBaile) {
+      const pl = planoBaile.pontos.palco;
+      const j = controle.jogador;
+      const naFesta =
+        !!festaNaTela && festaNaTela.quem.includes(voce) && j.x > pl.x0 - 3 && j.x < pl.x1 + 4 && j.z > pl.z0 - 2 && j.z < pl.z1 + 8;
+      salaBaile.festaNoPalco(naFesta ? Math.PI : null);
+    }
     // spec 027 (parte 2): dentro da casa da Vovó, da loja ou do castelinho (o telhado e a câmera)
     salaBaile?.depois({ t: tempo, dt: Math.min(dtBruto, 0.1), noite: noiteVila });
     // spec 027 (parte 2, T29): a festa do palco (as cópias do desfile e a dança do show)
@@ -7060,6 +7095,14 @@ export function criarCena(
       const fase = naTorreAgora()?.fase ?? null;
       if (fase === 'desce' && faseDaTorreAntes !== 'desce') somBaile.tocar('escorregador', null, null);
       faseDaTorreAntes = fase;
+    }
+    // parte 2: na subida da torre, a escada some acima dos pés da criança (os degraus de cima
+    // ficavam entre a câmera e ela, cortando o rosto)
+    if (renderBaile) {
+      const t = naTorreAgora();
+      renderBaile.cortarEscada(t?.fase === 'sobe' ? t.y + 0.3 : null);
+      // (e o espelho mágico some enquanto a câmera dele passa por ele, de frente para a criança)
+      renderBaile.esconderEspelho(salaBaile?.rostoNoEspelho() != null);
     }
     // spec 026: o show é só de noite (a noite do show acende o palco)
     const noiteShow = noiteDeShow(hora);

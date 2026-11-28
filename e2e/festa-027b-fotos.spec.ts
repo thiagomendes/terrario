@@ -16,7 +16,8 @@ test.skip(!QUAL.length && !process.env.FOTOS_TOQUE, 'fotos da festa só com FOTO
 test.describe.configure({ mode: 'parallel' });
 
 type V3 = [number, number, number];
-const PASTA = 'capturas-027/parte2/t30';
+/** (`FOTOS_RAIZ`: outra pasta de fotos, como a da rodada do portão) */
+const PASTA = process.env.FOTOS_RAIZ ? `${process.env.FOTOS_RAIZ}/festa` : 'capturas-027/parte2/t30';
 const TELAS = (['empe', 'deitado', 'pc'] as Tamanho[]).filter((t) => QUAL.includes(t));
 
 async function abrir(page: Page, tela: Tamanho): Promise<void> {

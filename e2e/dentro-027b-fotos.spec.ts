@@ -20,11 +20,15 @@ test.describe.configure({ mode: 'parallel' });
 
 type V3 = [number, number, number];
 type Lugar = 'vovo' | 'loja' | 'castelo';
-const PASTAS: Record<Lugar, string> = {
-  vovo: 'capturas-027/parte2/t26',
-  loja: 'capturas-027/parte2/t27',
-  castelo: 'capturas-027/parte2/t28',
-};
+/** (`FOTOS_RAIZ`: outra pasta de fotos, como a da rodada do portão, com um lugar em cada subpasta) */
+const RAIZ = process.env.FOTOS_RAIZ;
+const PASTAS: Record<Lugar, string> = RAIZ
+  ? { vovo: `${RAIZ}/vovo`, loja: `${RAIZ}/loja`, castelo: `${RAIZ}/castelo` }
+  : {
+      vovo: 'capturas-027/parte2/t26',
+      loja: 'capturas-027/parte2/t27',
+      castelo: 'capturas-027/parte2/t28',
+    };
 const DIA = 0.42;
 const NOITE = 0.96;
 const LUGARES = (['vovo', 'loja', 'castelo'] as Lugar[]).filter((l) => !QUAL.some((q) => ['vovo', 'loja', 'castelo'].includes(q)) || QUAL.includes(l));
@@ -148,7 +152,19 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
     await hora(page, h);
     // por fora: a porta aberta, a criança no vão (a câmera de foto, na frente e um pouco de cima)
     await criancaEm(page, px + 0.5 - fx * 1.5, s.y, pz + 0.5 - fz * 1.5, yawFundo + Math.PI, 0.3);
-    await camera(page, [px + 0.5 - fx * 9, s.y + 4.5, pz + 0.5 - fz * 9], [px + 0.5, s.y + 1.5, pz + 0.5], tela === 'empe' ? 1.25 : 0.95);
+    // (a câmera de foto no lugar livre mais longe, de 9 a 4 blocos: na frente do Castelinho há uma
+    // moita alta, e a 9 a foto saía verde, de dentro dela)
+    const longe = await page.evaluate(
+      ({ px, pz, fx, fz, y }) => {
+        const e = window.__brumaluz as unknown as { bloco: (x: number, y: number, z: number) => number };
+        const livre = (x: number, yy: number, z: number) =>
+          [0, -1, 1].every((dy) => e.bloco(Math.floor(x), Math.floor(yy + dy), Math.floor(z)) === 0);
+        for (let dd = 9; dd >= 4; dd -= 0.5) if (livre(px + 0.5 - fx * dd, y + 4.5, pz + 0.5 - fz * dd)) return dd;
+        return 4;
+      },
+      { px, pz, fx, fz, y: s.y },
+    );
+    await camera(page, [px + 0.5 - fx * longe, s.y + 4.5, pz + 0.5 - fz * longe], [px + 0.5, s.y + 1.5, pz + 0.5], tela === 'empe' ? 1.25 : 0.95);
     await foto(page, pasta, `${l}-fora-${n}`, 1500);
     await camera(page, null);
     // entrando: na porta, olhando para o fundo (o telhado começa a sumir)
@@ -193,7 +209,12 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
       // (o corpo parado, virado para a câmera de foto: ele só vira quando anda)
       await page.evaluate((y) => (window.__brumaluz as unknown as { travarYaw?: (y: number | null) => void }).travarYaw?.(y), g);
       await page.waitForTimeout(500);
-      await camera(page, [kx + Math.sin(g) * 3.0, s.y + 1.9, kz + Math.cos(g) * 3.0], [a.x, s.y + 1.1, a.z], tela === 'empe' ? 1.25 : 0.95);
+      // (a câmera de foto dentro da sala: na loja estreita, a 3 blocos ela passava da parede da
+      // frente e aparecia a vila; mirada na criança, inteira e no meio)
+      let dd = 3.0;
+      const dentroDaSala = (x: number, z: number) => x > s.x0 + 0.3 && x < s.x1 + 0.7 && z > s.z0 + 0.3 && z < s.z1 + 0.7;
+      while (dd > 1.6 && !dentroDaSala(kx + Math.sin(g) * dd, kz + Math.cos(g) * dd)) dd -= 0.1;
+      await camera(page, [kx + Math.sin(g) * dd, s.y + 1.5, kz + Math.cos(g) * dd], [kx, s.y + 0.95, kz], tela === 'empe' ? 1.25 : 1.05);
       await foto(page, pasta, `loja-vestiu-${nome}`, 900);
       await camera(page, null);
       await page.evaluate(() => (window.__brumaluz as unknown as { travarYaw?: (y: number | null) => void }).travarYaw?.(null));

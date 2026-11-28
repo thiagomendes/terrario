@@ -392,6 +392,33 @@ export function orelhasDeBichinho(pecas: Peca[], m: MedidasBoneco, tipo: 'gatinh
   }
 }
 
+/**
+ * Parte 2 (portão visual): o rabinho e o bigodinho da Gatinha, para ela ser lida de longe. O rabo
+ * de gomos que sai do pé das costas, vai para trás e sobe (na junta do rabo, que balança sozinha,
+ * como o do dragãozinho), com a ponta clara; e dois risquinhos de cada lado do nariz, por cima
+ * das bochechas, sem chegar nos olhos.
+ */
+export function rabinhoEBigodeDeGatinho(pecas: Peca[], m: MedidasBoneco, cor: string, ponta: string): void {
+  const gomos = 6;
+  for (let i = 0; i < gomos; i++) {
+    const u = i / (gomos - 1);
+    const r = 0.06 - u * 0.016;
+    const z = -0.04 - Math.sin(u * 1.4) * 0.2;
+    const y = -0.16 + u * 0.36;
+    por(pecas, `gatinha-rabo${i}`, 'rabo', 'tronco', 'esfera', [r, r, r], [0, y, z], i === gomos - 1 ? ponta : cor, { brilho: 0.25 });
+  }
+  const escuro = '#4e3a5e';
+  for (const s of [-1, 1])
+    for (const [dy, inc] of [
+      [-0.085, 0.14],
+      [-0.115, -0.06],
+    ] as const)
+      por(pecas, `gatinha-bigode${s}${dy}`, 'cabeca', 'cabeca', 'caixa', [0.13, 0.014, 0.014], [s * 0.27, dy, m.zRosto + 0.008], escuro, {
+        raio: 0.006,
+        rot: [0, 0, s * inc],
+      });
+}
+
 // ------------------------------------------------------------------ os moradores (T10)
 
 /** O contorno de uma placa (a largura e a altura que o plano guarda só como informação). */

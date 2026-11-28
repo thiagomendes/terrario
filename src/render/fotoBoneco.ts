@@ -36,7 +36,7 @@ const POSE_PARADA = {
 };
 
 /** Faixa da altura do boneco que cada recorte mostra (0 = pés, 1 = topo da cabeça). */
-export type RecorteBoneco = 'corpo' | 'cabeca' | 'tronco' | 'pernas' | 'busto' | 'pes';
+export type RecorteBoneco = 'corpo' | 'cabeca' | 'tronco' | 'pernas' | 'busto' | 'pes' | 'retrato';
 /** Largura sobre altura de cada recorte (o canvas ganha esse formato). */
 const FORMATO: Record<RecorteBoneco, number> = {
   corpo: 0.72,
@@ -45,7 +45,13 @@ const FORMATO: Record<RecorteBoneco, number> = {
   pernas: 0.85,
   busto: 0.9,
   pes: 1.5,
+  retrato: 0.8,
 };
+/**
+ * Spec 027 (parte 2): o `retrato` é a faixa fixa em volta do rosto (dos ombros a um tico acima da
+ * cabeça), sem crescer com o chapéu: todos os quadros com o mesmo busto e o rosto no meio.
+ */
+const SEM_CHAPEU: ReadonlySet<RecorteBoneco> = new Set(['retrato']);
 const FAIXAS: Record<RecorteBoneco, [number, number]> = {
   corpo: [-0.02, 1.04],
   cabeca: [0.5, 1.04],
@@ -53,6 +59,7 @@ const FAIXAS: Record<RecorteBoneco, [number, number]> = {
   pernas: [-0.02, 0.5],
   busto: [0.24, 1.05],
   pes: [-0.03, 0.155],
+  retrato: [0.5, 1.12],
 };
 
 interface Pedido {
@@ -350,8 +357,8 @@ function passo(): void {
       const h = alturaBoneco(pedido.aparencia);
       const [f0, f1] = FAIXAS[pedido.recorte];
       y0 = h * f0;
-      // a faixa vai até o alto do chapéu ou do penteado (a copa não sai cortada)
-      y1 = f1 >= 1 ? Math.max(h * f1, topoBoneco(pedido.aparencia) + h * (f1 - 1)) : h * f1;
+      // a faixa vai até o alto do chapéu ou do penteado (a copa não sai cortada); o retrato não
+      y1 = f1 >= 1 && !SEM_CHAPEU.has(pedido.recorte) ? Math.max(h * f1, topoBoneco(pedido.aparencia) + h * (f1 - 1)) : h * f1;
       meiaAlt = (y1 - y0) / 2 / 0.92;
       meiaLarg = meiaAlt * (larg / alt);
     }

@@ -225,18 +225,29 @@ export const ARTE_FESTA: Record<string, string> = {
     <path d="M16 26 Q14 46 20 56 H44 Q50 46 48 26 Z" fill="${ROXO}" ${s()}/>
     <path d="M24 26 Q32 34 40 26" fill="${LARANJA}" ${s(2.5)}/>
     <path d="M22 32 Q21 44 24 52" fill="none" stroke="#b58ae6" stroke-width="3" stroke-linecap="round"/>`),
-  /** n7: o desfile no palco (a criança de chapéu de bruxa na ponta, com as estrelinhas). */
+  /**
+   * n7: o desfile no palco: a criança vestida de bruxinha com a cara dos nossos bonecos (a cabeça
+   * quadrada de cantos redondos, os olhões com o brilho, as bochechas e a franja), o chapéu de
+   * bruxa da fantasia (a fita verde e a bolinha laranja na ponta caída) e as estrelinhas.
+   */
   desfile: svg(`
-    <rect x="4" y="46" width="56" height="12" rx="3" fill="#7a4fa8" ${s()}/>
-    <path d="M4 46 H60" stroke="${LARANJA}" stroke-width="3"/>
-    <circle cx="32" cy="24" r="8" fill="#f1c9a5" ${s(2.5)}/>
-    <path d="M22 18 L32 2 L40 14 Z" fill="${ROXO_ESCURO}" ${s(2.5)}/>
-    <path d="M20 18 H44" stroke="${C}" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M24 46 L27 32 H37 L40 46 Z" fill="${ROXO}" ${s(2.5)}/>
-    <circle cx="29" cy="24" r="1.4" fill="${C}"/><circle cx="35" cy="24" r="1.4" fill="${C}"/>
-    <path d="M29 28 Q32 30 35 28" fill="none" stroke="${C}" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M10 22 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>
-    <path d="M52 16 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>`),
+    <rect x="4" y="50" width="56" height="10" rx="3" fill="#7a4fa8" ${s()}/>
+    <path d="M4 50 H60" stroke="${LARANJA}" stroke-width="3"/>
+    <rect x="23" y="38" width="18" height="13" rx="4" fill="${ROXO}" ${s(2.5)}/>
+    <rect x="18" y="39" width="6" height="9" rx="3" fill="${ROXO}" ${s(2)}/>
+    <rect x="40" y="39" width="6" height="9" rx="3" fill="${ROXO}" ${s(2)}/>
+    <rect x="18" y="17" width="28" height="23" rx="7" fill="#f6d2b4" ${s()}/>
+    <path d="M18 25 Q18 17 26 17 H38 Q46 17 46 25 Q40 21 32 23 Q24 21 18 25 Z" fill="#6a4028" ${s(2)}/>
+    <ellipse cx="26.5" cy="29" rx="2.8" ry="3.6" fill="${C}"/><ellipse cx="37.5" cy="29" rx="2.8" ry="3.6" fill="${C}"/>
+    <circle cx="27.4" cy="27.6" r="1.1" fill="#fff"/><circle cx="38.4" cy="27.6" r="1.1" fill="#fff"/>
+    <circle cx="22.5" cy="34" r="2.4" fill="#ff9aa8" opacity="0.75"/><circle cx="41.5" cy="34" r="2.4" fill="#ff9aa8" opacity="0.75"/>
+    <path d="M29 35 Q32 38 35 35" fill="none" stroke="${C}" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="32" cy="17" rx="18" ry="3.6" fill="${ROXO_ESCURO}" ${s(2.5)}/>
+    <path d="M23 16 Q26 6 32 3 Q38 2 44 7 Q39 7 38 11 L41 16 Z" fill="${ROXO}" ${s(2.5)}/>
+    <path d="M24 14 Q32 11.5 40.6 14" fill="none" stroke="#5f7d34" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="45" cy="8" r="2.8" fill="#ef8a2c" ${s(1.6)}/>
+    <path d="M8 24 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>
+    <path d="M53 22 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>`),
   /** n8: o bumbo do Bento (o tambor grande de lado, com a baqueta). */
   // (T30: do jeito do do palco: o aro dourado, o corpo roxo, a pele creme com a estrela)
   bumbo: svg(`
