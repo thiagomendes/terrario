@@ -25,6 +25,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 5. **027, Noite das Fantasias, partes 2 e 3** (`.sdd/specs/027-mundo-halloween/`, branch `feat/027-noite-das-fantasias`). A parte 1 está no ar desde 22 nov. Faltam:
    - a parte 2, por dentro: os três lugares por dentro e as missões n6 a n8;
    - a parte 3, os passeios: a vassoura-patinete, os brinquedos e as missões n9 e n10.
+5a. **040, O som de dentro de casa** (pedido do dono em 28 nov, "quando fizer sentido, sem parar o que está fazendo"; entra logo depois da parte 2 da 027, antes da parte 3). Dentro de casa, o som de fora (a chuva, a música e o burburinho da festa, os bichos, o vento) fica abafado e mais baixo, e com a porta fechada abafa mais. Vale em todos os mundos: nas casas prontas (a Casa anos 80, a Casa da Vovó, a Loja, o Castelinho e as outras) e nas casas que a criança constrói (teto em cima e paredes em volta). O som de dentro (a lareira, a TV, o som da 039) continua normal. A experiência medida: a passagem leva uns 0,5 s, sem corte seco; e de dentro ainda dá para ouvir que chove, baixinho. A parte 2 da 027 já traz o `dentroDoBaile`, que esta spec generaliza.
 6. **Riqueza nos mundos antigos**: Lua, Doce Reino e Rancho Alegre, um por spec, depois da 027, na ordem que o dono escolher. Cada um ganha:
    - lugares por dentro;
    - objetos, brinquedos e veículos de toque;
