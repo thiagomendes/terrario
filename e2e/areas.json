@@ -322,10 +322,12 @@
         "src/audio/somBaile.ts",
         "src/personagem/bonecoFesta.ts",
         "src/personagem/bonecoPeludo.ts",
-        "src/personagem/abraco.ts"
+        "src/personagem/abraco.ts",
+        "src/esboco/fantasiasDentro.ts"
       ],
       "suites": [
         "abraco-027.spec.ts",
+        "esboco-027b.spec.ts",
         "bento-pelo-027.spec.ts",
         "bichos-027.spec.ts",
         "comer-027.spec.ts",

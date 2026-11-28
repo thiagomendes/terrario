@@ -155,7 +155,7 @@ export function desenhoCorujinha(): PecaCriatura[] {
   return b.fim().pecas;
 }
 
-interface Montado {
+export interface Montado {
   raiz: TransformNode;
   cabeca: TransformNode | null;
   cauda: TransformNode | null;
@@ -166,8 +166,11 @@ interface Montado {
   malhas: Mesh[];
 }
 
-/** Monta o desenho como os bichos do jogo: uma malha por junta, a cor nos vértices. */
-function montar(scene: Scene, nome: string, desenho: PecaCriatura[], mat: StandardMaterial): Montado {
+/**
+ * Monta o desenho como os bichos do jogo: uma malha por junta, a cor nos vértices. (Exportado
+ * para o esboço da parte 2, `?esboco=027b`: o Tufinho no sofá da Vovó é o mesmo da varanda.)
+ */
+export function montar(scene: Scene, nome: string, desenho: PecaCriatura[], mat: StandardMaterial): Montado {
   const pecas = bichoDeBrinquedo(desenho);
   const raiz = new TransformNode(`baile-${nome}`, scene);
   const malhas: Mesh[] = [];
