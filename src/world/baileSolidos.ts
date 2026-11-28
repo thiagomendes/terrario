@@ -54,6 +54,12 @@ function caixasLocais(tipo: TipoPecaBaile, n: number): readonly Local[] {
     // colisão e sem estado: o balanço ao passar é só desenho)
     case 'porta':
       return [B(-0.5, 0.5, 0, 2.0, -0.2, 0.06)];
+    // parte 2 (a Loja): a mesa redonda de fantasias (raio 1,0; duas caixas em cruz, como a
+    // abóbora) e os pufes (baixinhos, mas no meio da sala: a criança dá a volta)
+    case 'mesa-fantasias':
+      return [B(-0.7, 0.7, 0, 1.0, -1.0, 1.0), B(-1.0, 1.0, 0, 1.0, -0.7, 0.7)];
+    case 'pufe':
+      return [B(-0.38, 0.38, 0, 0.45, -0.38, 0.38)];
     case 'porta-vassouras':
       return [B(-0.5, 0.5, 0, 1.8, -0.52, -0.2)];
     case 'banquinho':

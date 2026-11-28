@@ -6,6 +6,7 @@ import { Bloco, obterBloco } from '../../src/world/blocks';
 import { construirBaile, dentroDoBaile, type PlanoBaile } from '../../src/world/noiteFantasias';
 import { metaDoMovel, movelEm, assentosDoMovel } from '../../src/jogo/moveis';
 import { tufinhoNoBraco } from '../../src/jogo/baile';
+import { caixasDaPecaBaile } from '../../src/world/baileSolidos';
 import { naoQuebra, Protecao, protecaoDoMundo } from '../../src/world/protecao';
 import {
   caminhoDaTorre,
@@ -82,10 +83,18 @@ describe('spec 027 (parte 2): o lado de dentro no plano', () => {
       for (let y = sala.y; y < sala.y + 3; y++) expect(solidoEm(p, m, px, y, pz), `${l} porta y ${y}`).toBe(false);
     }
     // as peças novas ficam todas dentro dos lotes
-    const novas = new Set(['lareira', 'prateleiras', 'relogio-lua', 'mesinha-cha', 'vassoura-parede', 'tapete-redondo', 'luminaria', 'arara', 'estante-chapeus', 'espelho', 'provador', 'balcao-loja', 'pufe', 'orgao', 'quadro', 'lustre', 'passadeira', 'escada-caracol', 'escorregador']);
+    const novas = new Set(['lareira', 'prateleiras', 'relogio-lua', 'mesinha-cha', 'vassoura-parede', 'tapete-redondo', 'luminaria', 'arara', 'estante-chapeus', 'espelho', 'provador', 'balcao-loja', 'pufe', 'parede-chapeus', 'mesa-fantasias', 'orgao', 'quadro', 'lustre', 'passadeira', 'escada-caracol', 'escorregador']);
     const pecas = p.pecas.filter((q) => novas.has(q.tipo));
-    // (a Vovó 7; a Loja: 6 araras e 8 de cenário; o Castelinho: 4 quadros e 5)
-    expect(pecas.length).toBe(7 + 6 + 8 + 4 + 5);
+    // (a Vovó 7; a Loja: 6 araras e 13 de cenário; o Castelinho: 4 quadros e 5)
+    expect(pecas.length).toBe(7 + 6 + 13 + 4 + 5);
+    // na Loja, o caminho reto da porta ao espelho fica livre (nada que segure nele)
+    const loja = p.dentro.salas.loja;
+    const [, pz] = loja.porta;
+    for (let x = loja.x0; x < p.dentro.espelho.x - 1; x += 0.5)
+      for (const dz of [-0.4, 0, 0.4]) {
+        const q = p.pecas.find((c) => caixasDaPecaBaile(c).some(([x0, y0, z0, x1, , z1]) => y0 < p.h + 2 && x >= x0 && x <= x1 && pz + 0.5 + dz >= z0 && pz + 0.5 + dz <= z1));
+        expect(q?.tipo, `${x},${pz + 0.5 + dz}`).toBeUndefined();
+      }
     for (const q of pecas) expect(lotes.some((r) => noLote(r, q.x, q.z)), q.tipo).toBe(true);
     expect(d.araras.map((a) => a.fantasia)).toEqual(['bruxinha-festa', 'vampirinho-festa', 'fantasminha-festa', 'monstrinho-peludo', 'gatinho-festa', 'morceguinho-festa']);
     // a macieira é a árvore do quintal da Vovó (o tronco)

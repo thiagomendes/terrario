@@ -126,6 +126,9 @@ export type TipoPecaBaile =
   | 'provador'
   | 'balcao-loja'
   | 'pufe'
+  /** A Loja (a folha pediu mais coisas): as prateleiras de chapéus da parede do espelho (`n`: 0 a da esquerda, 1 a da direita) e a mesa redonda de fantasias do meio. */
+  | 'parede-chapeus'
+  | 'mesa-fantasias'
   /** O Castelinho: o órgão, os quadros (`n`: qual, o morador em `dentro.quadros[n]`), o lustre (no teto), a passadeira (`n`: o comprimento em décimos), a escada em caracol da torre e o escorregador (o eixo; a forma sai de `jogo/torreBaile.ts`). */
   | 'orgao'
   | 'quadro'
@@ -1479,6 +1482,14 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
   peca('pufe', 97.7, 56.5, DIR.o);
   peca('pufe', 98.5, 58.3, DIR.o);
   peca('tapete-redondo', 98.1, 57.5, DIR.o, 20);
+  // (a folha: "a Loja parece vazia") as prateleiras de chapéus dos dois lados do espelho, rasas,
+  // na parede; a mesa redonda de fantasias do meio, fora do caminho reto da porta ao espelho; e
+  // mais dois pufes em volta do tapete, também fora do caminho
+  peca('parede-chapeus', 103.79, 60.3, DIR.o, 0);
+  peca('parede-chapeus', 103.79, 54.7, DIR.o, 1);
+  peca('mesa-fantasias', 97.5, 55.0, DIR.o);
+  peca('pufe', 99.4, 55.9, DIR.o);
+  peca('pufe', 96.9, 59.2, DIR.o);
 
   // ---------------------------------------------- o Castelinho (11 × 12, a porta ao norte)
   // (o corpo: u 8 a 20, v 91 a 104, o teto em y 6; a torre de 5 × 5 na quina do nordeste, u 19 a
