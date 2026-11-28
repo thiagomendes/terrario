@@ -582,6 +582,8 @@ export interface EstadoDepuracao {
   salaBaile?: () => unknown;
   /** Spec 027 (parte 2, T30): o desenho das n6 a n8 (testes e fotos). */
   festaBaile?: import('./baile/festaNaTela').FestaNaTela;
+  /** Spec 027 (parte 2, T30, só fotos de teste): começa a festa do palco nesta tela, sem o núcleo. */
+  festaDeTeste?: (tipo: 'desfile' | 'show') => void;
   /** Spec 027: as peças da festa vivas, as sem chão (sempre 0), os sósias e o que anima. */
   bailePecas?: () => {
     chunks: number;
@@ -2860,6 +2862,8 @@ export function criarCena(
   let festaNaTela: { tipo: TipoFesta; quem: string[]; desde: number } | null = null;
   const copiasDoDesfile: { boneco: Personagem; animador: ReturnType<typeof criarAnimador>; lado: number; atras: number }[] = [];
   let dancouEm = -Infinity;
+  /** T30: o Bento que já está com a camada do bumbo neste show (o id; -1 fora do show). */
+  let bumboNoBento = -1;
   /** Os instrumentos da n8 que esta tela mostra como pegos (a cópia de cada criança). */
   const instrumentosPegos = [false, false, false];
   /** Quando esta tela viu o evento do instrumento pego (a alma chega um tico depois: não pisca). */
@@ -2891,6 +2895,7 @@ export function criarCena(
   }
   function acabarFestaNaTela(): void {
     festaNaTela = null;
+    bumboNoBento = -1;
     for (const c of copiasDoDesfile) c.boneco.descartar();
     copiasDoDesfile.length = 0;
   }
@@ -2942,13 +2947,25 @@ export function criarCena(
     // no show (e no desfile), os moradores à vista do palco dançam no lugar deles
     if (agora - dancouEm >= 2.4) {
       dancouEm = agora;
+      if (festaNaTela.tipo !== 'show') bumboNoBento = -1;
       for (const q of replicaCriaturas.lista)
-        if (q.morador?.povoado === POVOADO_BAILE && Math.hypot(q.x - meio, q.z - (pl.z0 + pl.z1) / 2) < 32)
+        if (q.morador?.povoado === POVOADO_BAILE && Math.hypot(q.x - meio, q.z - (pl.z0 + pl.z1) / 2) < 32) {
+          // (T30: no show, o Bento não dança: toca o bumbo, os braços no compasso das baquetas)
+          if (festaNaTela.tipo === 'show' && q.morador.n === N_BAILE.bento) {
+            const b = renderCriaturas.bonecoDoMorador(q.id);
+            if (b && renderBaile && bumboNoBento !== q.id) {
+              b.animador.definirCamada(renderBaile.festa.camadaDoBumbo());
+              bumboNoBento = q.id;
+            }
+            continue;
+          }
           gestos?.evento({ e: 'gesto', gesto: festaNaTela.tipo === 'show' ? 'dancar' : 'aplaudir', criatura: q.id });
+        }
     }
   }
   estado.festaDoPalco = () =>
     festaNaTela ? { tipo: festaNaTela.tipo, quem: [...festaNaTela.quem], copias: copiasDoDesfile.length } : null;
+  estado.festaDeTeste = (tipo) => festaDoPalco(tipo, [voce], performance.now() / 1000);
   estado.eventosBaile = [];
   estado.baileMissao = (c) => {
     if (!planoBaile) return;

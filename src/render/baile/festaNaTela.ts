@@ -20,6 +20,13 @@ import { caixaArredondada, cilindro, criarPlasticos, esfera } from '../formas';
 import { modeloNaMao } from '../itensBrinquedo';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import { DURA_FESTA, type TipoFesta } from '../../jogo/baile';
+import type { CamadaPose } from '../../personagem/poses';
+import { aplicarJuntas } from '../../personagem/gestos';
+
+/** O compasso do show (s por batida; a batida alterna as mãos). */
+export const BATIDA = 0.6;
+/** Quanto o bumbo é maior que o natural (de longe, no palco, ele precisa ser lido). */
+const ESCALA_BUMBO = 1.3;
 
 /** O item de mão de cada instrumento (os mesmos nomes do núcleo). */
 const ITEM_DO_INSTRUMENTO: Record<string, string> = { pandeiro: 'pandeiro', chocalho: 'chocalho_abobora', xilofone: 'xilofone' };
@@ -46,6 +53,11 @@ export interface FestaNaTela {
   caldeirao(fim?: boolean): void;
   /** A festa do palco (o desfile ou o show) desde `desde` (relógio desta tela, s). */
   festa(tipo: TipoFesta, desde: number): void;
+  /**
+   * O Bento tocando o bumbo no show: a camada do animador dele (os dois braços à frente, subindo e
+   * descendo no compasso, um de cada vez), enquanto a festa dura. Devolve null no fim (a camada sai).
+   */
+  camadaDoBumbo(): CamadaPose;
   /** Testes: o que está à vista. */
   estado(): { instrumentos: boolean[]; bolhas: number; confete: number; bumbo: boolean };
   descartar(): void;
@@ -153,9 +165,25 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       pe.parent = bumbo;
     }
   }
-  // (na frente do Bento, virado para a praça, ao sul)
-  bumbo.position.set(bento[0], bento[1] + 0.55, bento[2] + 0.9);
+  // (na frente do Bento, virado para a praça, ao sul; 30% maior que o natural)
+  bumbo.scaling.set(ESCALA_BUMBO, ESCALA_BUMBO, ESCALA_BUMBO);
+  bumbo.position.set(bento[0], bento[1] + 0.55 * ESCALA_BUMBO, bento[2] + 1.05);
   bumbo.setEnabled(false);
+  // as duas baquetas, nas mãos do Bento: o cabo de madeira e a bolinha creme; cada uma gira no
+  // punho, sobe e desce no compasso, uma de cada vez, e bate no alto do bumbo
+  const baquetas = [-1, 1].map((s) => {
+    const punho = new TransformNode(`festa-baqueta-punho${s}`, scene);
+    punho.position.set(bento[0] + s * 0.3, bento[1] + 1.2, bento[2] + 0.5);
+    const cabo = preparar(cilindro(`festa-baqueta${s}`, scene, 0.55, 0.025, 0.03, mats.cor('#c8a070')));
+    cabo.rotation.x = Math.PI / 2;
+    cabo.position.z = 0.27;
+    cabo.parent = punho;
+    const ponta = preparar(esfera(`festa-baqueta-ponta${s}`, scene, 0.06, mats.cor('#f4ead8'), [1, 1, 1], 8));
+    ponta.position.z = 0.55;
+    ponta.parent = punho;
+    punho.setEnabled(false);
+    return { s, punho };
+  });
 
   return {
     quadro(t) {
@@ -204,12 +232,32 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       }
       const show = viva && festaAgora!.tipo === 'show';
       if (bumbo.isEnabled() !== show) bumbo.setEnabled(show);
+      for (const q of baquetas) if (q.punho.isEnabled() !== show) q.punho.setEnabled(show);
       if (show) {
-        // (no compasso: uma batida a cada 0,6 s, o bumbo encolhe e volta)
-        const b = ((t - festaAgora!.desde) / 0.6) % 1;
-        const k = 1 + 0.08 * Math.max(0, 1 - b * 4);
+        // (no compasso: a cada batida uma baqueta desce e bate, e o bumbo encolhe e volta)
+        const fase = (t - festaAgora!.desde) / BATIDA;
+        const b = fase % 1;
+        const k = ESCALA_BUMBO * (1 + 0.08 * Math.max(0, 1 - b * 4));
         bumbo.scaling.set(k, k, k);
+        const mao = Math.floor(fase) % 2 === 0 ? -1 : 1;
+        for (const q of baquetas) {
+          // (a da vez: no alto no meio da batida e embaixo, no bumbo, no começo dela)
+          const desce = q.s === mao ? Math.max(0, 1 - b * 3) : 0;
+          q.punho.rotation.x = -0.9 + 1.25 * desce;
+        }
       }
+    },
+    camadaDoBumbo() {
+      return (base) => {
+        const f = festaAgora;
+        if (!f || f.tipo !== 'show' || relogio - f.desde >= DURA_FESTA.show) return null;
+        const fase = (relogio - f.desde) / BATIDA;
+        const b = fase % 1;
+        const mao = Math.floor(fase) % 2 === 0 ? -1 : 1;
+        // os braços à frente; o da vez desce com a baqueta no começo da batida
+        const desce = (s: number) => (s === mao ? Math.max(0, 1 - b * 3) : 0);
+        return aplicarJuntas(base, { beX: -1.55 + 0.45 * desce(-1), bdX: -1.55 + 0.45 * desce(1), beZ: -0.15, bdZ: 0.15 }, 1);
+      };
     },
     instrumentoPego(i, pego) {
       const q = instrumentos[i];
@@ -239,6 +287,7 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       for (const e of estrelas) e.m.dispose();
       for (const c of confete) c.m.dispose();
       bumbo.dispose();
+      for (const q of baquetas) q.punho.dispose();
       mats.descartar();
     },
   };

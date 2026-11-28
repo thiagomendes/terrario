@@ -130,12 +130,18 @@ for (const tela of TELAS)
     const [mx, mz] = [(p.x0 + p.x1 + 1) / 2, (p.z0 + p.z1 + 1) / 2];
     await ir(page, mx, p.y, mz + 8, Math.PI);
     for (const tipo of ['desfile', 'show'] as const) {
-      await page.evaluate(
-        (tipo) => ((window.__brumaluz as unknown as { festaBaile: Festa }).festaBaile.festa(tipo, performance.now() / 1000)),
-        tipo,
-      );
+      // (a festa desta tela, como a do núcleo: o confete, as cópias do desfile, a dança e o
+      // Bento no bumbo)
+      await page.evaluate((tipo) => (window.__brumaluz as unknown as { festaDeTeste: (t: string) => void }).festaDeTeste(tipo), tipo);
       await camera(page, [mx + 1.5, p.y + 4.5, p.z1 + 9], [mx, p.y + 1.5, mz], fov);
-      await foto(page, pasta, `palco-${tipo}`, 2200);
+      await foto(page, pasta, `palco-${tipo}`, 3200);
+      if (tipo === 'show') {
+        // o Bento de perto, batendo no bumbo (duas batidas: a esquerda e a direita)
+        const [bx, by, bz] = d.bento;
+        await camera(page, [bx + 1.6, by + 2.0, bz + 4.2], [bx, by + 1.0, bz + 0.6], fov);
+        await foto(page, pasta, 'palco-show-bumbo', 300);
+        await foto(page, pasta, 'palco-show-bumbo-2', 300);
+      }
       await page.waitForTimeout(tipo === 'desfile' ? 6000 : 0);
     }
     await camera(page, null);
