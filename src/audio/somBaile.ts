@@ -30,7 +30,13 @@ export type SomFesta =
   | 'ronrono'
   | 'abraco'
   | 'varinha'
-  | 'abobora';
+  | 'abobora'
+  // parte 2 (T31): os sons de dentro
+  | 'blub'
+  | 'orgao'
+  | 'escorregador'
+  | 'arara'
+  | 'espelho';
 
 export const SONS_FESTA: readonly SomFesta[] = [
   'campainha',
@@ -42,6 +48,11 @@ export const SONS_FESTA: readonly SomFesta[] = [
   'abraco',
   'varinha',
   'abobora',
+  'blub',
+  'orgao',
+  'escorregador',
+  'arara',
+  'espelho',
 ];
 
 /** Intervalo mínimo (ms) entre dois toques do mesmo som. */
@@ -55,14 +66,24 @@ export const ESPERA_FESTA: Readonly<Record<SomFesta, number>> = {
   abraco: 900,
   varinha: 300,
   abobora: 500,
+  blub: 400,
+  // (as notas do órgão saem uma por toque, de quem quer que toque: a espera é curta)
+  orgao: 120,
+  escorregador: 2500,
+  arara: 300,
+  espelho: 1200,
 };
 
 /** Cheio até tantos blocos de onde soa, e some até tantos. */
 export const FESTA_CHEIO = 6;
 export const FESTA_SOME = 28;
 
-export type LugarFesta = 'praca' | 'rua' | 'bosque' | 'horta';
-export const LUGARES_FESTA: readonly LugarFesta[] = ['praca', 'rua', 'bosque', 'horta'];
+/**
+ * Os lugares do ambiente. Parte 2 (T31): os de dentro (a sala da Vovó, a loja e o castelinho)
+ * valem pela sala onde a criança está (`dentro` das opções), antes das zonas.
+ */
+export type LugarFesta = 'praca' | 'rua' | 'bosque' | 'horta' | 'casaVovo' | 'lojaDentro' | 'castelinho';
+export const LUGARES_FESTA: readonly LugarFesta[] = ['praca', 'rua', 'bosque', 'horta', 'casaVovo', 'lojaDentro', 'castelinho'];
 
 /** As zonas do plano em cada lugar do ambiente (a loja e o gramado são da festa da praça). */
 export const ZONAS_DO_LUGAR: Readonly<Record<LugarFesta, readonly string[]>> = {
@@ -70,6 +91,16 @@ export const ZONAS_DO_LUGAR: Readonly<Record<LugarFesta, readonly string[]>> = {
   rua: ['rua', 'vovo'],
   bosque: ['bosque', 'castelo'],
   horta: ['horta'],
+  // (os de dentro não têm zona: vêm da sala)
+  casaVovo: [],
+  lojaDentro: [],
+  castelinho: [],
+};
+/** A sala de dentro de cada lugar do ambiente de dentro. */
+export const LUGAR_DE_DENTRO: Readonly<Record<'vovo' | 'loja' | 'castelo', LugarFesta>> = {
+  vovo: 'casaVovo',
+  loja: 'lojaDentro',
+  castelo: 'castelinho',
 };
 
 export interface SomDoLugar {
@@ -87,6 +118,11 @@ export const AMBIENTE_DO_LUGAR: Readonly<
   rua: { sons: [{ chave: 'campainhaLonge' }, { chave: 'risadinhaLonge' }], intervalo: [7, 13] },
   bosque: { sons: [{ chave: 'grilo', quando: 'noite' }, { chave: 'corujinha' }], intervalo: [6, 12] },
   horta: { sons: [{ chave: 'regador' }, { chave: 'abobora' }], intervalo: [7, 13] },
+  // parte 2 (T31): a chaleira e o fogo manso na sala da Vovó; a loja em silêncio; o eco suave no
+  // castelinho (de longe em longe: é o espaço, não um susto)
+  casaVovo: { sons: [{ chave: 'chaleira' }, { chave: 'crepitar' }], intervalo: [6, 11] },
+  lojaDentro: { sons: [], intervalo: [8, 14] },
+  castelinho: { sons: [{ chave: 'eco' }], intervalo: [9, 16] },
 };
 
 /** Quanto tempo (s) o peso de um lugar leva para ir de 0 a 1 (ou de 1 a 0). */
@@ -128,8 +164,16 @@ export function lugarQueToca(pesos: Readonly<Record<LugarFesta, number>>): { lug
 
 export interface OpcoesSomBaile {
   zonas: Readonly<Record<string, RetanguloFesta>>;
-  /** Toca um som do pacote do tema; false se não deu (pacote longe, sem a chave). */
-  extra(secao: 'festa' | 'lugar', chave: string, volume: number, grupo: 'efeitos' | 'ambiente'): boolean;
+  /**
+   * Toca um som do pacote do tema; false se não deu (pacote longe, sem a chave). `indice`: a versão
+   * certa (a nota do órgão); sem ele, uma sorteada.
+   */
+  extra(secao: 'festa' | 'lugar', chave: string, volume: number, grupo: 'efeitos' | 'ambiente', indice?: number): boolean;
+  /**
+   * Parte 2 (T31): a sala de dentro onde a criança está (a da Vovó, a loja ou o castelinho), ou
+   * null; vale antes das zonas.
+   */
+  dentro?(x: number, z: number): 'vovo' | 'loja' | 'castelo' | null;
   /** Sem o pacote: o som de antes (o "plim" ou o brilho). */
   reserva?(som: SomFesta, volume: number): void;
   /** Volume da natureza (0 a 1), o do ambiente nas configurações. */
@@ -149,7 +193,7 @@ export interface OuvinteFesta {
 export function criarSomBaile(op: OpcoesSomBaile) {
   const agora = op.agora ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
   const ultimo = new Map<SomFesta, number>();
-  const pesos: Record<LugarFesta, number> = { praca: 0, rua: 0, bosque: 0, horta: 0 };
+  const pesos: Record<LugarFesta, number> = { praca: 0, rua: 0, bosque: 0, horta: 0, casaVovo: 0, lojaDentro: 0, castelinho: 0 };
   let lugar: LugarFesta | null = null;
   /** Quando (s) sai o próximo som solto do ambiente. */
   let proximo = -1;
@@ -163,14 +207,14 @@ export function criarSomBaile(op: OpcoesSomBaile) {
      * Um toque da festa em `onde` (null: da própria criança, sem distância), ouvido de `ouvinte`.
      * `volume` (0 a 1) multiplica o da distância. Devolve se tocou.
      */
-    tocar(som: SomFesta, onde: OuvinteFesta | null, ouvinte: OuvinteFesta | null, volume = 1): boolean {
+    tocar(som: SomFesta, onde: OuvinteFesta | null, ouvinte: OuvinteFesta | null, volume = 1, indice?: number): boolean {
       const d = onde && ouvinte ? Math.hypot(onde.x - ouvinte.x, onde.z - ouvinte.z) : 0;
       const v = Math.max(0, Math.min(1, volume)) * volumeNaDistancia(d, FESTA_CHEIO, FESTA_SOME);
       if (v <= 0.02) return false;
       const t = agora();
       if (t - (ultimo.get(som) ?? -Infinity) < ESPERA_FESTA[som]) return false;
       ultimo.set(som, t);
-      if (op.extra('festa', som, v, 'efeitos')) {
+      if (op.extra('festa', som, v, 'efeitos', indice)) {
         op.aoTocar?.(`festa:${som}`);
         return true;
       }
@@ -181,7 +225,8 @@ export function criarSomBaile(op: OpcoesSomBaile) {
     /** Uma vez por quadro: o lugar de agora, os pesos e o som solto do ambiente, quando é a hora. */
     quadro(dt: number, ouvinte: OuvinteFesta, noite: number): void {
       relogio += Math.max(0, dt);
-      lugar = lugarDaFesta(op.zonas, ouvinte.x, ouvinte.z);
+      const sala = op.dentro?.(ouvinte.x, ouvinte.z) ?? null;
+      lugar = sala ? LUGAR_DE_DENTRO[sala] : lugarDaFesta(op.zonas, ouvinte.x, ouvinte.z);
       andarPesos(pesos, lugar, dt);
       const vez = lugarQueToca(pesos);
       if (!vez) {

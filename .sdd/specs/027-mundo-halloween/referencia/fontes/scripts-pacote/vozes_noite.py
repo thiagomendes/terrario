@@ -4,7 +4,7 @@ Parte das receitas é a folha aprovada no esboço (../sons_noite.py: campainha, 
 do Tufinho, apito do trem, abóbora pulando e morceguinho), lida dos WAV que ela grava; o resto é feito aqui no mesmo jeito
 (placas de metalofone, sininhos, voz de formantes, sopros filtrados), e os moradores falam o balbucio de brinquedo da 019
 (019/scripts-vozes: lib.falar e moradores.py) com o sabor da festa. Nada assusta: nenhuma risada de bruxa, grito, trovão,
-rangido ou órgão; tudo em escala maior, curto e macio.
+rangido ou órgão de igreja (o da parte 2 é de brinquedo: flauta redonda, escala de Dó maior); tudo em escala maior, curto e macio.
 
 Rodar tudo de novo: ver rodar.sh. Este passo (no contêiner som014:local, /s019 = 019/scripts-vozes, /s = esta pasta):
   python3 -I vozes_noite.py <aprovados_wav> <saida_wav> <receitas.json>
@@ -19,6 +19,9 @@ O que sai (o id de cada arquivo é <seção>.<chave>.<n>):
          voz dele (raposa: o "croc" do chamado e o "croc-croc" contente de quando ele é domado com a uva).
   ambiente: praca (os sininhos das bandeirolas), rua (a campainha e a risadinha ao longe), bosque (o grilo e a corujinha),
             horta (o regador e as abóboras).
+  parte 2 (T31): festa.blub (o caldeirão), festa.orgao (as oito notas de Dó maior, na ordem dos graus), festa.escorregador (o
+         "uiii"), festa.arara (o "plim" de vestir), festa.espelho (o brilho); ambiente.chaleira e ambiente.crepitar (a casa da
+         Vovó) e ambiente.eco (o castelinho).
 """
 import sys, os, json, struct, zlib
 sys.path.insert(0, '/s019')
@@ -185,6 +188,119 @@ def regador(k):
     return y
 
 
+# ------------------------------------------------------------------ parte 2 (T31): os sons de dentro
+# (cada receita nova sorteia do seu próprio gerador: o `rng` de todos fica como estava, e os sons
+# aprovados da parte 1 saem iguais, byte a byte)
+def _ruido(semente, n):
+    return np.random.default_rng(semente).standard_normal(n)
+
+
+def _sem_mexer(f):
+    """Roda f() e devolve os geradores da 019 (o da voz e o da sala) como estavam: o `falar` e a `sala` sorteiam deles."""
+    import lib
+    s1, s2 = lib.rng.bit_generator.state, lib._rng_sala.bit_generator.state
+    try:
+        return f()
+    finally:
+        lib.rng.bit_generator.state, lib._rng_sala.bit_generator.state = s1, s2
+
+
+def blub(k):
+    """O "blub" do caldeirão (a fruta caiu na poção): três bolhas grossas subindo, uma depois da outra, e um sininho bem baixinho
+    no fim. Nada de borbulhar de bruxa: curto, redondo e alegre."""
+    y = np.zeros(int(0.95 * SR))
+    for i, (f0, f1) in enumerate(((300, 520), (250, 430), (360, 600))):
+        por(y, bolha(f0 + 30 * k, f1 + 40 * k, 0.14 - 0.015 * i), 0.02 + 0.13 * i, 0.9 - 0.15 * i)
+    por(y, placa(NOTA(84 + 2 * k), 0.5), 0.42, 0.12)
+    return filtro(y, 'low', 5000)
+
+
+#: As notas do órgão do castelinho: a escala de Dó maior (os graus 0 a 7 da `MELODIA_ORGAO`), na oitava do meio.
+NOTAS_ORGAO = (72, 74, 76, 77, 79, 81, 83, 84)
+
+
+def nota_orgao(m):
+    """Uma nota do órgão de brinquedo: o tubo de flauta (o som redondo da fundamental, um pouco da oitava e da quinta), o sopro
+    macio no começo e o vibrato leve. Sempre afinada, sem o grave de igreja e sem o tremor de filme de susto."""
+    dur = 0.75
+    t = t_(dur)
+    f = NOTA(m) * (1 + 0.003 * np.sin(2 * np.pi * 5.2 * t))
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    y = np.sin(fase) + 0.35 * np.sin(2 * fase) + 0.12 * np.sin(3 * fase)
+    sopro = banda(_ruido(700 + m, len(t)), NOTA(m), NOTA(m) * 5) * np.exp(-t / 0.05) * 0.18
+    return (y + sopro) * adsr(len(t), 0.035, 0.28)
+
+
+def uiii(k):
+    """O "uiii" do escorregador: a voz de brinquedo subindo de contente e descendo no fim (como quem escorrega rindo), com o
+    ventinho da descida por baixo."""
+    y = _sem_mexer(lambda: falar([S('u', 0.1, 0, 4), S('i', 0.45, 5 + k, 4), S('i', 0.3, 9 + k, -5)], f_base=400 + 25 * k,
+                                 escala=1.25, sopro=0.08, vib=(6, 0.3)))
+    dur = len(y) / SR
+    t = t_(dur)
+    n = min(len(t), len(y))
+    vento = banda(_ruido(720 + k, n), 700, 2600) * np.sin(np.pi * t[:n] / dur) ** 2 * 0.12
+    return filtro(y[:n] + vento, 'low', 6000)
+
+
+def plim_arara(k):
+    """O "plim" de vestir na arara: o "fuf" macio do pano e dois sininhos em terça maior subindo."""
+    y = np.zeros(int(0.9 * SR))
+    # (o "fuf": um sopro curto que fecha, do gerador próprio)
+    tf = t_(0.12)
+    fuf = banda(_ruido(740 + k, len(tf)), 300, 2600) * np.sin(np.pi * tf / 0.12) ** 2 * np.exp(-tf / 0.05)
+    por(y, fuf, 0.0, 0.35)
+    for i, m in enumerate((88 + 2 * k, 92 + 2 * k)):
+        por(y, placa(NOTA(m), 0.6), 0.06 + 0.09 * i, 0.55)
+    return y
+
+
+def brilho_espelho(k):
+    """O brilho do espelho mágico: quatro sininhos subindo bem rápido (Dó maior) e o brilho fininho por cima, macio."""
+    notas = (91, 95, 98, 103) if k == 0 else (93, 96, 100, 105)
+    y = np.zeros(int(1.1 * SR))
+    for i, m in enumerate(notas):
+        por(y, placa(NOTA(m), 0.55), 0.02 + i * 0.06, 0.45 - 0.05 * i)
+    t = t_(0.5)
+    f = 2600 + 1800 * t / 0.5
+    cint = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / 0.5) ** 2
+    por(y, cint, 0.05, 0.04)
+    return filtro(y, 'low', 8000)
+
+
+def chaleira(k):
+    """A chaleira no fogão da Vovó: a água fervendo bem mansinho (bolhinhas graves soltas) e o vaporzinho soprado. Nada de apito."""
+    dur = 1.8
+    t = t_(dur)
+    y = banda(_ruido(760 + k, len(t)), 300, 1400) * 0.08 * np.sin(np.pi * t / dur) ** 0.7
+    r = np.random.default_rng(800 + k)
+    for i in range(14):
+        por(y, bolha(r.uniform(260, 520), None, 0.05), r.uniform(0.05, dur - 0.1), 0.35)
+    return y
+
+
+def crepitar(k):
+    """O fogo manso da lareira de brinquedo: os estalinhos pequenos e macios, espaçados, e o calorzinho grave por baixo."""
+    dur = 1.6
+    t = t_(dur)
+    # (o estalo macio: mais redondo e mais baixo que o calorzinho, para não picar)
+    y = banda(_ruido(780 + k, len(t)), 70, 320) * 0.1 * np.sin(np.pi * t / dur) ** 0.5
+    r = np.random.default_rng(900 + k)
+    for i in range(12):
+        n = int(0.014 * SR)
+        tic = banda(r.standard_normal(n), 600, 2000) * np.exp(-np.arange(n) / (0.004 * SR))
+        por(y, tic, r.uniform(0.05, dur - 0.05), 0.16 * r.uniform(0.5, 1))
+    return y
+
+
+def eco(k):
+    """O eco suave do castelinho: uma nota redonda de sininho grave (Dó ou Sol) que fica soando na sala grande, sem nada de
+    assombração: só o espaço."""
+    y = np.zeros(int(2.2 * SR))
+    por(y, placa(NOTA(72 if k == 0 else 79), 1.2, ((1, 1, 0.6), (2.0, 0.15, 0.3))), 0.02, 0.6)
+    return _sem_mexer(lambda: sala(filtro(y, 'low', 3000), 0.9, 0.55))
+
+
 # ------------------------------------------------------------------ os bichos
 def bichos():
     pula, morc, risa = APR['abobora-pula'], APR['morceguinho'], APR['risadinha-fantasminha']
@@ -314,6 +430,12 @@ FESTA = {
     'confete': [confete(0), confete(1)],
     'abobora': [fita(pula, 0.78), fita(pula, 0.84)],
     'apito': [apito],
+    # parte 2 (T31): os sons de dentro (o caldeirão, o órgão nas oito notas, o escorregador, a arara e o espelho)
+    'blub': [blub(0), blub(1)],
+    'orgao': [nota_orgao(m) for m in NOTAS_ORGAO],
+    'escorregador': [uiii(0), uiii(1)],
+    'arara': [plim_arara(0), plim_arara(1)],
+    'espelho': [brilho_espelho(0), brilho_espelho(1)],
 }
 for chave, lista in FESTA.items():
     # (os sons aprovados não passam pelo amaciador: o dono aprovou como estão)
@@ -327,6 +449,10 @@ AMBIENTE = {
     'corujinha': [corujinha(0), corujinha(1)],
     'regador': [regador(0), regador(1)],
     'abobora': [filtro(fita(pula, 0.9), 'low', 2000), filtro(fita(pula, 0.96), 'low', 2000)],
+    # parte 2 (T31): o ambiente de dentro (a chaleira e o fogo manso na casa da Vovó; o eco no castelinho; a loja, nada)
+    'chaleira': [chaleira(0), chaleira(1)],
+    'crepitar': [crepitar(0), crepitar(1)],
+    'eco': [eco(0), eco(1)],
 }
 for chave, lista in AMBIENTE.items():
     est['ambiente'][chave] = [gravar(f'ambiente.{chave}.{k}', x, ['sintese'], alvo=-27.0, macio=chave != 'grilo') for k, x in enumerate(lista)]

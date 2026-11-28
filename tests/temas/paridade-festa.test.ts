@@ -62,7 +62,8 @@ export const MUDA_NA_PARTE_2: readonly { o_que: string; motivo: string }[] = [
   },
   {
     o_que: 'os sons do mundo (o pacote de vozes, o índice e a trilha)',
-    motivo: 'T31: os sons de dentro (o caldeirão, o órgão, o escorregador) e a banda da n8',
+    motivo:
+      'T31: os sons de dentro no pacote de vozes e no índice (festa: o "blub" do caldeirão, as oito notas do órgão em Dó maior, o "uiii" do escorregador, o "plim" da arara e o brilho do espelho; lugar: a chaleira e o fogo manso da Vovó e o eco do castelinho; a loja fica em silêncio). Só entra o que é novo: os 96 sons da parte 1 saem iguais, byte a byte (as receitas novas sorteiam de geradores próprios), a música não muda, e a banda da n8 vem depois',
   },
   {
     o_que: 'as chaves novas dos textos (os itens, os blocos e as missões que a parte 2 traz)',

@@ -145,7 +145,7 @@ import { faseDoShow, noiteDeShow } from '../jogo/show';
 import { noiteDosBichos } from '../jogo/tempo';
 import { criarShowVila } from './vila/show';
 import type { PlanoVila } from '../world/vilaNeon';
-import type { PlanoBaile } from '../world/noiteFantasias';
+import { dentroDoBaile, type PlanoBaile } from '../world/noiteFantasias';
 import { criarRenderBaile } from './baile';
 import { criarAbracoNaTela, type AbracoNaTela } from './baile/abraco';
 import { camadaDaVarinha, criarFloresDaVarinha, type FloresDaVarinha } from './baile/flor';
@@ -673,7 +673,8 @@ export interface EstadoDepuracao {
   tocarBrinquedoVila?: (qual: BrinquedoVila, i?: number) => boolean;
   /** Spec 027 (T21, testes): o ambiente da festa (o lugar, os pesos) e um som da festa agora. */
   somBaile?: () => ReturnType<SomBaile['info']> | null;
-  tocarFesta?: (som: SomFesta, onde: { x: number; z: number } | null) => boolean;
+  /** (parte 2: `indice`, a versão certa, como a nota do órgão) */
+  tocarFesta?: (som: SomFesta, onde: { x: number; z: number } | null, indice?: number) => boolean;
   /** Spec 027 (T21): onde o Tufinho está desenhado agora (em pé fora do banquinho, ou sentado nele). */
   tufinhoOnde?: () => { x: number; y: number; z: number; emPe: boolean } | null;
   /** Spec 026: calça ou tira os patins (o suporte da pista e o "Tirar patins" da roda). */
@@ -2306,6 +2307,8 @@ export function criarCena(
       // parte 2 (T27): o espelho mágico: a câmera vira para a criança (só nesta tela)
       const e = planoBaile.dentro.espelho;
       salaBaile?.espelho(e.x + 0.5 * Math.sin((e.dir * Math.PI) / 2), e.z + 0.5 * Math.cos((e.dir * Math.PI) / 2));
+      // (T31: o brilho do espelho)
+      somBaile?.tocar('espelho', { x: e.x, z: e.z }, ouvinteFesta());
     }
   };
   estado.bailePortas = () => renderBaile?.portas() ?? [];
@@ -2815,6 +2818,8 @@ export function criarCena(
   function naTorreAgora(): LugarTorre | null {
     return naTorreDe(voce);
   }
+  /** A fase da torre no quadro de antes (o "uiii" sai na virada para a descida). */
+  let faseDaTorreAntes: LugarTorre['fase'] | null = null;
   if (planoBaile)
     // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha)
     outrosJogadores.definirAssento((id) => {
@@ -6522,13 +6527,20 @@ export function criarCena(
   if (planoBaile) {
     const sb = criarSomBaile({
       zonas: planoBaile.zonas,
-      extra: (secao, chave, volume, grupo) => {
+      extra: (secao, chave, volume, grupo, indice) => {
         if (!vozes.temExtra(secao, chave)) return false;
-        vozes.extra(secao, chave, { volume, grupo });
+        vozes.extra(secao, chave, { volume, grupo, indice });
         return true;
       },
+      // parte 2 (T31): o ambiente de dentro vale pela sala onde a criança está (o poço da torre é
+      // do castelinho)
+      dentro: (x, z) => dentroDoBaile(planoBaile, x, controle.jogador.y, z)?.lugar ?? null,
       reserva: (som, v) => {
         if (som === 'risadinha') vozes.bicho('espectro', 'contente', { volume: v * 0.6, quem: 'lulu' });
+        // (parte 2: sem o pacote, a arara faz o "plim" de antes; o órgão e o escorregador calam,
+        // em vez de um som fora da nota)
+        else if (som === 'arara') tocarSomInterface('plim');
+        else if (som === 'orgao' || som === 'escorregador') return;
         else somEfeito(som === 'campainha' || som === 'abobora' ? 'coleta' : 'brilho', 80);
       },
       natureza: () => configAtual?.volumeAmbiente ?? 0.8,
@@ -6542,7 +6554,7 @@ export function criarCena(
     });
     somBaile = sb;
     estado.somBaile = () => sb.info();
-    estado.tocarFesta = (som, onde) => sb.tocar(som, onde, ouvinteFesta());
+    estado.tocarFesta = (som, onde, indice) => sb.tocar(som, onde, ouvinteFesta(), 1, indice);
   }
   /** O bicho que a criança golpeou por último (o golpe dela soa mesmo um pouco longe). */
   const meuAlvo = { id: -1, em: -Infinity };
@@ -7041,6 +7053,12 @@ export function criarCena(
     // spec 027 (T21): o ambiente do lugar da festa (cruza em ~1,5 s ao mudar de lugar)
     // (a noite dos bichos: o grilinho só canta de noite, nunca no entardecer)
     somBaile?.quadro(Math.min(dtBruto, 0.25), ouvinteFesta(), noiteDosBichos(hora));
+    // parte 2 (T31): o "uiii" alegre quando a criança começa a descer o escorregador da torre
+    if (somBaile) {
+      const fase = naTorreAgora()?.fase ?? null;
+      if (fase === 'desce' && faseDaTorreAntes !== 'desce') somBaile.tocar('escorregador', null, null);
+      faseDaTorreAntes = fase;
+    }
     // spec 026: o show é só de noite (a noite do show acende o palco)
     const noiteShow = noiteDeShow(hora);
     showVila?.quadro(tempo, cliente.vila.estado, cliente.vila.tempo(tempo), noiteVila, noiteShow);
@@ -8923,7 +8941,9 @@ export function criarCena(
           estado.personagem?.definir({ fantasia: e.f ?? undefined });
           // (e grava no aparelho, como uma escolha da aba: recarregar não tira a roupa)
           window.dispatchEvent(new CustomEvent('brumaluz:vestirDoMundo', { detail: { f: e.f } }));
-          tocarSomInterface('plim');
+          // (T31: o "plim" de vestir da arara, do pacote do tema; sem ele, o "plim" de antes)
+          if (!somBaile) tocarSomInterface('plim');
+          else somBaile.tocar('arara', null, null);
           estado.eventosCabide = [...(estado.eventosCabide ?? []).slice(-10), { i: e.i, f: e.f?.id ?? null, tirou: !!e.tirou }];
         }
         break;
@@ -8937,7 +8957,14 @@ export function criarCena(
       case 'baileFesta':
         estado.eventosFesta = [...(estado.eventosFesta ?? []).slice(-30), { ...e, recebido: performance.now() / 1000 }];
         // (o caldeirão borbulha para todos; com `fim`, as estrelinhas da poção que saiu)
-        if (e.e === 'baileCaldeirao') renderBaile?.festa.caldeirao(!!e.fim);
+        if (e.e === 'baileCaldeirao') {
+          renderBaile?.festa.caldeirao(!!e.fim);
+          // (T31: o "blub" da fruta na poção, para todos perto)
+          if (planoBaile) {
+            const [cx, , cz] = planoBaile.dentro.caldeirao;
+            somBaile?.tocar('blub', { x: cx, z: cz }, ouvinteFesta());
+          }
+        }
         // (o instrumento pego some da tela de quem pegou: o quadro da festa vê pela alma, e aqui na
         // hora, sem esperar a alma)
         if (e.e === 'baileInstrumento' && e.quem === voce && !instrumentosPegos[e.i]) {
@@ -8957,6 +8984,11 @@ export function criarCena(
         estado.eventosOrgao = [...(estado.eventosOrgao ?? []).slice(-30), { quem: e.quem, i: e.i, t: performance.now() / 1000 }];
         // (os canos dão um pulinho, na tela de todos)
         renderBaile?.notaNoOrgao();
+        // (T31: a nota certa, o grau da escala maior que o núcleo mandou, para todos na sala)
+        if (planoBaile) {
+          const o = planoBaile.dentro.orgao;
+          somBaile?.tocar('orgao', { x: o.x, z: o.z }, ouvinteFesta(), 1, e.i);
+        }
         break;
       // spec 027 (T16): a florzinha da varinha (a mão do amigo sobe; a daqui já subiu no toque)
       case 'baileFlor':

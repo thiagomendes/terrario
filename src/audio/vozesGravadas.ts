@@ -152,6 +152,17 @@ export const NIVEL_EXTRAS: Readonly<Record<string, Readonly<Record<string, numbe
     'festa.varinha': -12,
     'festa.abobora': -12,
     'festa.apito': -11,
+    // parte 2 (T31): os de dentro, no nível dos toques; o órgão um pouco abaixo (muitas notas
+    // seguidas, de todos na sala) e o escorregador junto da voz dos moradores
+    'festa.blub': -11,
+    'festa.orgao': -13,
+    'festa.escorregador': -11,
+    'festa.arara': -12,
+    'festa.espelho': -12,
+    // (o ambiente de dentro fica mansinho: a sala é pequena e a criança passa um tempo nela)
+    'lugar.chaleira': -18,
+    'lugar.crepitar': -18,
+    'lugar.eco': -17,
     'lugar.sininhos': -15,
     'lugar.campainhaLonge': -16,
     'lugar.risadinhaLonge': -16,
