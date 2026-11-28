@@ -22,6 +22,17 @@ Motivo da troca: "Terrário" fica a uma letra de **Terraria**, marca registrada 
 
 Sem advogado, essas buscas não são parecer. Elas reduzem o risco, e o parecer vem quando der.
 
+## Busca preliminar (28 nov 2026, feita pelo orquestrador no pePI, sem login)
+Busca exata e por radical, em todas as classes. Não é parecer jurídico.
+- **Cubolândia, Cubolandia e "Cubo Landia":** nenhum processo. Parecidas também sem nada: Cuboland, Cubilandia, Cubelandia.
+- **Montamundo:** nenhum processo.
+- **Mundaréu:** 13 processos, com registros em vigor nas classes 16, 32, 35 e **41** (entretenimento). Fica fraca como reserva.
+- **Vila Neon** (nome do mundo): nenhum processo.
+- **Cubinho** (nome do símbolo no esboço da marca): só "História em Cubinhos" em vigor, na classe 28; na 41, dois pedidos arquivados.
+- **Conferência:** a mesma busca acha "Terraria" (outras classes), então a busca respondia.
+- **Domínios:** `cubolandia.com.br` está registrado desde 26 jun 2026 (Cloudflare, sem site no ar); `cubolandia.com` está livre.
+- **Esboço da identidade** (logo, Cubinho, ícone, capa da loja, abertura): https://claude.ai/artifact/3gmQxPTboFPsyoTRYLMqRC, esperando o dono.
+
 ## O que nós fazemos (quando a busca estiver limpa)
 - **Onde o nome muda:**
   - tela de abertura, logotipo e ícone;
