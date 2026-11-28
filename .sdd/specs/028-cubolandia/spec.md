@@ -49,6 +49,8 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - pedir a marca no INPI nas classes 9, 41 e 28;
   - fazer uma busca simples no USPTO e no EUIPO antes de lançar fora do Brasil.
 - **Decisão do dono, 28 nov 2026:** Kubitoy, escolhido entre Kubitoy, Toykubi, Toycubi e Cubotoy.
+- **Domínios registrados pelo dono em 28 nov 2026:** `kubitoy.com` (Cloudflare, com renovação automática e WHOIS privado) e `kubitoy.com.br` (Locaweb). O `.app` ficou de fora.
+- **Falta:** o pedido no INPI na classe 9 (código 389, R$ 440 com o desconto de pessoa física; o cheio é R$ 880), depois de aprovar a marca visual e antes de publicar nas lojas ou anunciar o nome. A classe 41 vem logo depois; a 28 só se houver brinquedo físico.
 
 ## Marca (28 nov 2026)
 - **Linha:** o dono pediu "usar mais o toy e as características do jogo do que focar num cubo, para não associar ao Minecraft". A marca usa os bonecos de fantasia, os brinquedos de andar, o balão e a pipa, com acabamento de brinquedo de plástico macio. Nada de cubo como símbolo nem de chão de blocos em primeiro plano.
