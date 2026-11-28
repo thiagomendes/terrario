@@ -49,7 +49,7 @@ O jogo é para crianças pequenas e ainda não temos advogado. Este guia junta o
 
 - **Arte, modelos e música:** todos originais, feitos no projeto (decisão do dono, 13 nov 2026). Sons de terceiros só CC0 ou domínio público, com crédito.
 - **Pessoas reais:** inspiração em estilos de época, sim; o rosto, o nome ou a marca de uma pessoa real, não (por exemplo, roqueiro dos anos 80 genérico, nunca um cantor de verdade).
-- **Nome do jogo:** a troca para Cubolândia depende da busca de marca (ver a 020).
+- **Nome do jogo:** Kubitoy (dono, 28 nov 2026; Cubolândia caiu porque o domínio já tinha dono). Registrar os domínios e pedir a marca no INPI antes de lançar (ver a 028).
 
 ## Moderação
 

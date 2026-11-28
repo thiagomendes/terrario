@@ -1,10 +1,12 @@
 ---
 id: 028-cubolandia
-title: 'Nome novo: Terrário vira Cubolândia (antes das contas e das lojas)'
+title: 'Nome novo: Terrário vira Kubitoy (antes das contas e das lojas)'
 status: DRAFT
 base_branch: main
 created_at: 2026-11-13T18:00:00Z
 ---
+> **28 nov 2026: o nome passou a ser Kubitoy.** O dono largou Cubolândia porque o `cubolandia.com.br` já tem dono, e pediu um nome curto, em inglês, que crianças de vários países falem fácil. A pasta da spec continua `028-cubolandia`. Onde o texto abaixo diz Cubolândia, leia Kubitoy. A busca está na seção "Busca do nome Kubitoy".
+
 ## Contexto
 O dono, em 13 nov 2026: manter o rebranding para Cubolândia no radar e fazer **antes** de ir para a loja: "depois que criar tudo para loja aí, depois é ruim ficar renomeando tudo". A decisão do nome e a busca preliminar estão na 020 (seção "Nome novo: Cubolândia"). Esta spec tira de lá a etapa 0 e a põe antes da 024 (conta da família). A conta já nasce com o nome final, porque o nome aparece em vários lugares:
 - os e-mails dos códigos (remetente e domínio);
@@ -32,6 +34,21 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
 - **Conferência:** a mesma busca acha "Terraria" (outras classes), então a busca respondia.
 - **Domínios:** `cubolandia.com.br` está registrado desde 26 jun 2026 (Cloudflare, sem site no ar); `cubolandia.com` está livre.
 - **Esboço da identidade** (logo, Cubinho, ícone, capa da loja, abertura): https://claude.ai/artifact/3gmQxPTboFPsyoTRYLMqRC, esperando o dono.
+
+## Busca do nome Kubitoy (28 nov 2026, pelo orquestrador; não é parecer jurídico)
+- **INPI:** nenhum processo para Kubitoy, nem com "Kubi Toy" separado.
+- **Domínios livres em 28 nov:** `kubitoy.com`, `kubitoy.com.br` e `kubitoy.app`.
+- **Na web:** nenhum jogo, app, brinquedo ou empresa com o nome. O mais parecido é o brinquedo "Quubi", da Fat Brain.
+- **Nomes descartados no caminho:**
+  - Honeycube Hills, Cubbletown, Peekacube Park e Toybloom Town: compridos demais, na opinião do dono;
+  - Kubii: o `kubii.com` é de uma loja francesa de eletrônica e videogame retrô, e a americana Cubii (ginástica, com app) se fala igual;
+  - os nomes com "kubo": já existem o robô infantil KUBO, com o app KUBO Play, os bonequinhos KUBO da Pop Mart e o filme Kubo;
+  - Mundaréu: tem registro em vigor na classe 41.
+- **O que só o dono faz, e logo:**
+  - registrar `kubitoy.com`, `kubitoy.com.br` e `kubitoy.app`;
+  - pedir a marca no INPI nas classes 9, 41 e 28;
+  - fazer uma busca simples no USPTO e no EUIPO antes de lançar fora do Brasil.
+- **Decisão do dono, 28 nov 2026:** Kubitoy, escolhido entre Kubitoy, Toykubi, Toycubi e Cubotoy.
 
 ## O que nós fazemos (quando a busca estiver limpa)
 - **Onde o nome muda:**

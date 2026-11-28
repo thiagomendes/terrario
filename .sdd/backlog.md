@@ -51,7 +51,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - Os workflows só usam `secrets.*` e rodam em push na `main` e `workflow_dispatch`, nunca em `pull_request`.
 
 ## Esperando o dono
-- **028, Cubolândia:** busca no INPI e domínio (`cubolandia.com.br`). Depois dela: 024 (conta da família), 020 (lojas), 025 (loja do jogo).
+- **028, Kubitoy** (nome novo, 28 nov 2026): o dono registra `kubitoy.com`, `.com.br` e `.app` e pede a marca no INPI (classes 9, 41 e 28). O esboço da marca está com o artista. Depois dela: 024 (conta da família), 020 (lojas), 025 (loja do jogo).
 - **Rodadas em família pendentes:**
   - 010 (15 minutos em dois aparelhos);
   - 013 (Rancho);
