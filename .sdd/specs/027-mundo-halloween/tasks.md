@@ -143,6 +143,23 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
     - `tests/nucleo/baileFesta.test.ts`, no aparelho e na nuvem, com dois e três jogadores;
     - `alma.test.ts` e `guiaBaile.test.ts`;
     - `e2e/festa-027b.spec.ts`, de ponta a ponta pela cola.
+- **T31, a conferência e o desempenho (28 nov; `testador`).**
+  - **A conferência:** `node scripts/conferir.ts --base main` no worktree limpo do 2fd54b38, em **118 min**. As áreas foram 12, mais a paridade.
+    - Passaram: Vitest 2694/2694 (3 pulados; 7 min), build, fumaça 26/26 (12 min), **paridade 36/36** (9 min). Na quarentena, 5 de 8; ela não segura a entrega.
+    - Nas áreas, 7 caíram (86 min). Repetidas sozinhas no ramo e na `main` (23 min):
+      - **`noite-fantasias.spec.ts:142` (T19, no entardecer e de noite) e `:745` (T20): os testes mudaram.** A T26 passou a entrega do Tufinho da varanda para perto da Vovó, lá dentro da sala, e os testes ainda levavam a criança à varanda. Agora vão ao meio da sala da Vovó (`dentro.salas.vovo`, a até 6 blocos dela). A foto do Tufinho em casa sai com a câmera do jogo, de dentro. 3/3 no ramo;
+      - **`vila-patins.spec.ts:295`** (na Vila Neon em pé, a plaquinha do "sair" encosta no minimapa e no botão da mochila) **já cai na `main`**, sozinho;
+      - **`audio.spec.ts:22`** (a página não ficou pronta em 120 s), **`fantasias-aba.spec.ts:263`** (o "Error compiling effect" do Babylon) e **`guia-missao.spec.ts:317`** (a distância do convite) passaram sozinhos: instáveis com a placa dividida, uma queda só cada, por isso não vão para a quarentena.
+  - **O desempenho por dentro** (`e2e/desempenho-027b.spec.ts`, nova, na área `desempenho`, só com `MEDIR_027B=1`). A `main` e o ramo alternados três vezes, em pé, CPU 4×, de noite, com as mesmas posições. O pior dos quatro rumos, nas medianas:
+    - **a Vovó:** 223 → **271** chamadas; 470 mil → **635 mil** triângulos; 46,4 → **36,7** quadros;
+    - **a loja:** 139 → 190 chamadas; 376 mil → **722 mil** triângulos; 64,6 → **40,2** quadros;
+    - **o castelinho:** 106 → 152 chamadas; 364 mil → **577 mil** triângulos; 52,2 → **46,7** quadros;
+    - **o palco com o show:** 139 → 171 chamadas; 606 mil → 609 mil triângulos; 53,2 → **43,3** quadros.
+  - **Contra as metas da parte 1:** a Vovó passa das 250 chamadas; a Vovó, a loja e o castelinho passam dos 450 mil triângulos. A `main` também passa dos 450 mil na Vovó e no palco nesta medida, que é mais pesada que a da T22; por isso vale a diferença contra a `main`. Os quadros do ramo ficam abaixo da `main` em quase todas as rodadas, e abaixo das metas (60 nos lugares; 45 no palco). Os números estão em `capturas-027/parte2/t31-desempenho/medidas.txt`. **A conferir no aparelho**, e a ver primeiro de onde vêm os triângulos da loja. Tempo: 27 min, com 3 rodadas descartadas pelas fotos da t32 na placa.
+  - **A sala de teste da nuvem**, em `e2e-nuvem/baile-027b.spec.ts`.
+    - **A fase de antes foi feita** (28 nov, 13h46, servidor 20), na sala **TROMPA-CAJU-74**. A Ana levou para a nuvem um mundo da festa (semente 1337). Na saída do escorregador, a leste do castelinho, ela pôs 3 tábuas roxas, um baú com 20 tijolos tortos e um sofá com uma parte no caminho e a outra fora; depois saiu. A sala e a identidade de teste estão em `capturas-027/parte2/t31-nuvem/sala.json`.
+    - No ar, o servidor não aceita o teleporte de uma vez: o teste anda em passinhos de 3 blocos a cada 150 ms. Quatro tentativas, antes do acerto, deixaram salas de teste sem uso.
+    - **Falta a fase de depois**, com o servidor 21 e o site da parte 2 no ar: `E2E_ENV="-u 1000:1000 -e HOME=/tmp -e NUVEM_027B=depois" scripts/e2e-gpu.sh -c playwright.nuvem.config.ts e2e-nuvem/baile-027b.spec.ts --trace off`. Ela confere três coisas: nada do que a Ana pôs ficou no caminho; a mochila ganhou 3 tábuas, 20 tijolos, 1 baú e 1 sofá só; e o passeio da torre sobe até o alto e desce.
 
 ### Parte 1, passo a passo
 - **T00 (21 nov): feita.** Medidas na placa de vídeo (`MEDIR_027=1`, `e2e/partida-027.spec.ts`), em `capturas-027/partida/`:
