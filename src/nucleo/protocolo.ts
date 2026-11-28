@@ -229,6 +229,11 @@ type ComandoSemSeq =
   | { t: 'vila'; a: 'balao' | 'prenda'; i: number }
   | { t: 'vila'; a: 'feno' | 'cocho' | 'fita' }
   /**
+   * Soltar o balão de presente da Dona Flor (a roda, só enquanto leva ele; dono, 28 nov 2026):
+   * ele sobe embora para todos verem e sai do que vai salvo. Sem balão, nada.
+   */
+  | { t: 'vila'; a: 'soltarBalao' }
+  /**
    * Spec 032: comprar o lanche `i` (o índice em `balcoesDaVila`: os três do balcão da Bia, a
    * vitamina da lanchonete, a pipoca e o algodão-doce do parque, a pipoca da pracinha). O núcleo
    * confere o alcance, uma compra por vez, os 3 de cada lanche e a barrinha.

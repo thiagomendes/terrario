@@ -828,6 +828,20 @@ const BASE: Record<string, string> = {
     ${balaoSolto(33, 17, 0.88)}
     ${punho(34, 50.5, 0.88)}
     ${faisca(54, 38, 1.1)}${faisca(10, 30, 0.8)}`),
+  /**
+   * "Soltar balão" (a roda do menu, só com o balão de presente na mão; 28 nov 2026): o balão lá
+   * no alto, com o fio solto, e a setinha laranja subindo da mãozinha aberta até ele (o jeito do
+   * "Tirar patins"), com o brilhinho.
+   */
+  soltarBalao: svg(`
+    ${fio(24, 36, 12)}
+    ${balaoSolto(24, 16, 0.74)}
+    ${punho(18, 54, 0.66)}
+    <path d="M44 54 V22" fill="none" stroke="${C}" stroke-width="8" stroke-linecap="round"/>
+    <path d="M35 30 L44 19 L53 30" fill="none" stroke="${C}" stroke-width="8" ${L}/>
+    <path d="M44 54 V22" fill="none" stroke="#ff8a2a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M35 30 L44 19 L53 30" fill="none" stroke="#ff8a2a" stroke-width="4" ${L}/>
+    ${faisca(54, 9, 0.9)}`),
   // ------------------------------------------------------------ f7: o lanche das lhamas
   cocho: svg(cocho(false)),
   /** A lhama feliz diante do cocho cheio de feno, com o coraçãozinho (o resultado da f7). */

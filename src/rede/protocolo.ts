@@ -109,6 +109,9 @@ import type { ObraSalva } from '../nucleo/saneamento';
  * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
  * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20
  * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 22.
+ * Vai junto, na mesma versão, o conserto do balão de presente da Dona Flor (Vila Neon, f6): o
+ * comando `vila` ganhou o `soltarBalao`, os eventos ganharam o `vilaBalaoSolto` e o
+ * `vilaBalaoNovo` (o toque na Dona Flor dá outro a quem já fez a f6).
  */
 export const VERSAO_REDE = 21;
 /** Jogadores por mundo. */

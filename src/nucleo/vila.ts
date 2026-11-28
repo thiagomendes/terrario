@@ -250,6 +250,8 @@ export interface JogadorVila {
   cabeNaBarra?(item: string): boolean;
   /** Spec 032: põe um na barrinha (e avisa a tela); falso se não coube. */
   porNaBarra?(item: string): boolean;
+  /** A missão já foi feita alguma vez neste mundo (a f6: a Dona Flor dá outro balão)? */
+  fez?(missao: string): boolean;
 }
 
 export interface CtxVila {
@@ -505,8 +507,15 @@ export function criarVila(ctx: CtxVila) {
     }
   }
 
-  /** Um toque no vocalista: o pôster da banda, uma vez por mundo para cada criança. */
+  /**
+   * Um toque no vocalista: o pôster da banda, uma vez por mundo para cada criança. Um toque na
+   * Dona Flor, com a f6 já feita e sem o balão de presente na mão: outro, de graça (28 nov 2026).
+   */
   function falou(id: string, c: Criatura): void {
+    if (c.morador?.povoado === POVOADO_VILA && c.morador.n === VENDEDORA_DE_BALOES) {
+      missoes.balaoDaFlor(id);
+      return;
+    }
     if (c.morador?.povoado !== POVOADO_VILA || c.morador.n !== VOCALISTA || poster.has(id)) return;
     const j = ctx.jogador(id);
     if (!j || j.morto) return;

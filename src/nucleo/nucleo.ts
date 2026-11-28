@@ -934,6 +934,8 @@ export function criarNucleo(op: OpcoesNucleo) {
     skate: (o.perfil.aparencia as { skate?: unknown } | undefined)?.skate === true,
     missao: mundoAlma ? (missaoDoHud(almaDe(o.id), mundoAlma)?.id ?? null) : null,
     aberta: (m: string) => missaoAberta(o.id, m),
+    // (a f6 já feita: a Dona Flor dá outro balão de presente)
+    fez: (m: string) => !!mundoAlma && almaDe(o.id).feitas.includes(m),
     contar: (item: string) => o.inventario.contar(item),
     darNaMao(item: string, qtd: number) {
       const slots = o.inventario.slots;

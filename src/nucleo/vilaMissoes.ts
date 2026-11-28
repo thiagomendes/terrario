@@ -66,11 +66,20 @@ export interface JogadorMissoes {
   /** Um "lugar" das missões de lugares (o carimbo do bilhete, o passo da prenda). */
   visitar?(uso: string): void;
   visitou?(uso: string): boolean;
+  /** A missão já foi feita alguma vez neste mundo (a f6: a Dona Flor dá outro balão)? */
+  fez?(missao: string): boolean;
 }
 
 export type EventoMissoes =
   /** O balão fugido `i` desceu até a mão de `quem` (`presente`: era o terceiro, ela ganhou um). */
   | { e: 'vilaBalao'; i: number; quem: string; presente?: true }
+  /**
+   * O balão de presente de `quem` foi solto (a roda): ele sobe devagar com um brilhinho e some no
+   * céu (os pés dela em x, y, z: quem está perto vê).
+   */
+  | { e: 'vilaBalaoSolto'; quem: string; x: number; y: number; z: number }
+  /** A Dona Flor deu outro balão de presente a `quem` (de graça, a f6 já feita). */
+  | { e: 'vilaBalaoNovo'; quem: string }
   /** A argola (0) ou a pescaria (1) de `quem` (`pelucia`: ganhou a prenda). */
   | { e: 'vilaPrenda'; i: number; quem: string; pelucia?: true }
   /** A vovó recebeu a prenda de `quem`. */
@@ -81,7 +90,9 @@ export type EventoMissoes =
 export type ComandoMissoes =
   | { a: 'balao'; i: number }
   | { a: 'prenda'; i: number }
-  | { a: 'feno' | 'cocho' | 'fita' };
+  | { a: 'feno' | 'cocho' | 'fita' }
+  /** Soltar o balão de presente da Dona Flor (a roda: só aparece com ele na mão). */
+  | { a: 'soltarBalao' };
 
 export interface CtxMissoes {
   parque: PontosParque;
@@ -145,14 +156,27 @@ export function criarMissoesDoParque(ctx: CtxMissoes) {
       return;
     pegos.add(k);
     const fim = todosPegos(j.id);
-    if (fim) {
-      comBalao.delete(j.id);
-      comBalao.add(j.id);
-      if (comBalao.size > MAX_BALOES_SALVOS)
-        comBalao.delete(comBalao.values().next().value as string);
-    }
+    if (fim) darBalao(j.id);
     ctx.evento(j.id, CHAVE_BALAO);
     ctx.espalhar({ e: 'vilaBalao', i, quem: j.id, ...(fim ? { presente: true as const } : {}) });
+    ctx.sujar();
+  }
+
+  /** Guarda que `id` leva o balão de presente (o mais antigo sai, passado o limite salvo). */
+  function darBalao(id: string): void {
+    comBalao.delete(id);
+    comBalao.add(id);
+    if (comBalao.size > MAX_BALOES_SALVOS) comBalao.delete(comBalao.values().next().value as string);
+  }
+
+  /**
+   * Soltar o balão de presente (dono, 28 nov 2026: "solta e pega outro"): ele sobe embora para
+   * todos verem, e sai do que vai salvo com o mundo. Sem balão, nada.
+   */
+  function soltarBalao(j: JogadorMissoes): void {
+    if (!comBalao.delete(j.id)) return;
+    const r = (v: number) => Math.round(v * 100) / 100;
+    ctx.espalhar({ e: 'vilaBalaoSolto', quem: j.id, x: r(j.x), y: r(j.y), z: r(j.z) });
     ctx.sujar();
   }
 
@@ -253,6 +277,7 @@ export function criarMissoesDoParque(ctx: CtxMissoes) {
       const j = ctx.jogador(id);
       if (!j || j.morto) return;
       if (c.a === 'balao') pegarBalao(j, c.i);
+      else if (c.a === 'soltarBalao') soltarBalao(j);
       else if (c.a === 'prenda') brincarNaBarraca(j, c.i);
       else if (c.a === 'feno') pegarFeno(j);
       else if (c.a === 'cocho') porNoCocho(j);
@@ -280,6 +305,18 @@ export function criarMissoesDoParque(ctx: CtxMissoes) {
       const j = ctx.jogador(id);
       if (j) rodadaNova(j);
       return [pegos.has(`${id}:0`), pegos.has(`${id}:1`), pegos.has(`${id}:2`)];
+    },
+    /**
+     * Um toque na Dona Flor: quem já fez a f6 e está sem o balão de presente ganha outro, de
+     * graça, quantas vezes quiser (sem moedinha nem XP: não é a missão de novo). Devolve se deu.
+     */
+    balaoDaFlor(id: string): boolean {
+      const j = ctx.jogador(id);
+      if (!j || j.morto || comBalao.has(id) || !j.fez?.(F_BALOES)) return false;
+      darBalao(id);
+      ctx.espalhar({ e: 'vilaBalaoNovo', quem: id });
+      ctx.sujar();
+      return true;
     },
     /** Quem, dos que estão no mundo, leva o balão de presente. */
     comBalao(): string[] {

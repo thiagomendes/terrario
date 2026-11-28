@@ -305,6 +305,17 @@ async function iniciar(app: HTMLElement): Promise<void> {
       semTela: true,
       aoEscolher: () => window.__brumaluz?.vilaSkate?.(false),
     });
+  // 28 nov 2026 (dono: "solta e pega outro"): "Soltar balão" na roda, só enquanto a criança leva
+  // o balão de presente da Dona Flor (a f6); ele sobe embora, e a Dona Flor dá outro
+  if (temaMundo.id === 'vila-neon' && !EXTRAS_RODA.some((x) => x.id === 'soltar-balao'))
+    EXTRAS_RODA.push({
+      id: 'soltar-balao',
+      nome: 'Soltar balão',
+      icone: arteAlma('soltarBalao'),
+      visivel: () => !!window.__brumaluz?.vilaMissoes?.comBalao(),
+      semTela: true,
+      aoEscolher: () => window.__brumaluz?.vilaMissoes?.comando({ a: 'soltarBalao' }),
+    });
   // spec 026 (parte 2): "Sair do brinquedo" na roda, só enquanto a criança está sentada num
   // brinquedo do parque (a mesma regra dos patins: o item só aparece quando serve)
   if (temaMundo.id === 'vila-neon' && !EXTRAS_RODA.some((x) => x.id === 'sair-brinquedo'))

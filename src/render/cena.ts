@@ -742,8 +742,12 @@ export interface EstadoDepuracao {
         | { a: 'balao' | 'prenda'; i: number }
         | { a: 'feno' | 'cocho' | 'fita' }
         /** Parte 3B (f10): o brinquedo espalhado. */
-        | { a: 'brinquedo'; i: number },
+        | { a: 'brinquedo'; i: number }
+        /** 28 nov 2026: soltar o balão de presente da Dona Flor (a roda). */
+        | { a: 'soltarBalao' },
     ): void;
+    /** A criança daqui leva o balão de presente agora (o "Soltar balão" da roda aparece)? */
+    comBalao(): boolean;
     rua(qual: 'orelhao' | 'fita' | 'vitamina' | 'revista' | 'campainha', i?: number): void;
     baloesAVista(sim: boolean): void;
     /** Parte 3B (f10): os brinquedos espalhados que a criança vê. */
@@ -2398,6 +2402,7 @@ export function criarCena(
         enviar({ t: 'vila', ...c });
         if (c.a === 'feno') somRua?.tocar('feno', em(planoVila.pontos.parque.fardo));
       },
+      comBalao: () => !!cliente.vila.estado?.balao?.includes(voce),
       rua: (qual, i = 0) => {
         toquesDaRua++;
         if (qual === 'orelhao') {
@@ -8749,6 +8754,18 @@ export function criarCena(
       case 'vilaVovo':
       case 'vilaLanche':
         eventoDasMissoes(e);
+        estado.eventosVila?.push({ ...e, recebido: performance.now() / 1000 });
+        break;
+      // 28 nov 2026: o balão de presente solto sobe embora (todos veem); a Dona Flor deu outro
+      case 'vilaBalaoSolto':
+        missoesVila?.soltar(e.quem, e.x, e.y, e.z);
+        estado.eventosVila?.push({ ...e, recebido: performance.now() / 1000 });
+        break;
+      case 'vilaBalaoNovo':
+        if (e.quem === voce) {
+          somRua?.tocar('balaoPresente', { x: controle.jogador.x, z: controle.jogador.z });
+          acenar(VENDEDORA_DE_BALOES);
+        }
         estado.eventosVila?.push({ ...e, recebido: performance.now() / 1000 });
         break;
       // spec 032: a compra na barraca (a entrega, para todos); a barrinha cheia de quem tocou

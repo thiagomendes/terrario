@@ -223,6 +223,8 @@ export function sanear(c: unknown): Comando | null {
         return { t: 'vila', a: 'prenda', i: o.i } as unknown as Comando;
       if (o.a === 'feno' || o.a === 'cocho' || o.a === 'fita')
         return { t: 'vila', a: o.a } as unknown as Comando;
+      // (28 nov 2026: soltar o balão de presente da Dona Flor; nada mais vai junto)
+      if (o.a === 'soltarBalao') return { t: 'vila', a: 'soltarBalao' } as unknown as Comando;
       // spec 032: comprar o lanche de uma barraca (o índice do lugar de comprar)
       if (o.a === 'comprar' && inteiro(o.i, 0, 15))
         return { t: 'vila', a: 'comprar', i: o.i } as unknown as Comando;

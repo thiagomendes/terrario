@@ -67,6 +67,11 @@ export interface RenderMissoesParque {
    * embora com estrelinhas (voltou para a Dona Flor). `presente`: era o terceiro.
    */
   pegar(i: number, presente: boolean): void;
+  /**
+   * O balão de presente de `quem` foi solto (a roda; 28 nov 2026): ele sobe devagar da mão, com
+   * um brilhinho, e some no céu em uns 3 s (os pés de quem soltou em x, y, z; quem está perto vê).
+   */
+  soltar(quem: string, x: number, y: number, z: number): void;
   /** A lhama de pelúcia aparece no balcão `de` da barraca e voa em arco até a criança (~1 s). */
   pelucia(de: readonly [number, number, number]): void;
   /** Corações e estrelinhas em volta da vovó (os pés dela em x, y, z). */
@@ -82,7 +87,7 @@ export interface RenderMissoesParque {
   /** O feno caiu no cocho: a nuvenzinha de palha. */
   lanche(): void;
   /** Testes: o que está à vista. */
-  estado(): { fugidos: number; descendo: number; naMao: number; feno: number; pelucia: boolean };
+  estado(): { fugidos: number; descendo: number; naMao: number; feno: number; pelucia: boolean; subindo: number };
   descartar(): void;
 }
 
@@ -96,6 +101,8 @@ const CORES_FUGIDOS = [COR.vermelho, COR.amarelo, COR.azul] as const;
 const CORES_PRESENTE = [COR.turquesa, COR.amarelo] as const;
 /** Quantos balões de presente de cada cor cabem na tela. */
 const MAX_PRESENTES = 8;
+/** O balão de presente solto sobe embora e some no céu em tanto tempo (s; 28 nov 2026). */
+export const SOBE_SOLTO = 3;
 /** A mão que segura o fio: quanto para a direita do corpo e a que altura dos pés. */
 const MAO = { lado: 0.42, y: 0.8 } as const;
 /** O balão de presente flutua este tanto acima da mão (2,5 blocos acima dos pés). */
@@ -481,7 +488,20 @@ export function criarMissoesParque(scene: Scene, op: OpcoesMissoesParque): Rende
     p.z - Math.sin(p.yaw) * MAO.lado,
   ];
 
+  /** Os balões de presente soltos (28 nov 2026): de onde saíram, de quem eram e desde quando. */
+  const soltos: { id: string; x: number; y: number; z: number; desde: number }[] = [];
+
   return {
+    soltar(quem, x, y, z) {
+      // sai de onde o balão está agora (atrasado em relação à mão), ou da mão de quem soltou
+      const e = levando.get(quem);
+      const [bx, by, bz] = e ? [e.bx, y + MAO.y, e.bz] : [x, y + MAO.y, z];
+      levando.delete(quem);
+      soltos.push({ id: quem, x: bx, y: by, z: bz, desde: agora });
+      if (soltos.length > MAX_PRESENTES) soltos.shift();
+      // o brilhinho na saída, no alto do fio (onde está o balão)
+      leque(bx, by + ALTURA_PRESENTE, bz, 6);
+    },
     pegar(i, presente) {
       const f = fugidos[i];
       if (!f) return;
@@ -655,6 +675,8 @@ export function criarMissoesParque(scene: Scene, op: OpcoesMissoesParque): Rende
       for (const c of qd.comBalao) {
         // (o terceiro balão ainda está descendo até a mão: o de presente aparece quando ele sobe)
         if (presenteChegando && eu && Math.hypot(c.x - eu.x, c.z - eu.z) < 0.05) continue;
+        // (acabou de soltar: o quadro do núcleo ainda não chegou; o balão já está subindo)
+        if (soltos.some((s) => s.id === c.id && t - s.desde < SOBE_SOLTO)) continue;
         if (!perto(c.x, c.z) || !temChaoEm(c.x, c.z)) continue;
         const sorte = sorteDoId(c.id);
         const p = presentes[sorte < 0.5 ? 0 : 1];
@@ -701,6 +723,29 @@ export function criarMissoesParque(scene: Scene, op: OpcoesMissoesParque): Rende
         naMao++;
       }
       for (const [id, e] of levando) if (e.visto !== t) levando.delete(id);
+      // ---- os balões soltos (28 nov 2026): sobem devagar, balançando, e somem no céu
+      for (let k = soltos.length - 1; k >= 0; k--) {
+        const s = soltos[k];
+        const u = (t - s.desde) / SOBE_SOLTO;
+        if (u >= 1) {
+          soltos.splice(k, 1);
+          continue;
+        }
+        if (!perto(s.x, s.z)) continue;
+        const p = presentes[sorteDoId(s.id) < 0.5 ? 0 : 1];
+        if (p.n >= MAX_PRESENTES) continue;
+        q.set(Math.sin(u * 6) * 0.05, 0, 0, 1).normalize();
+        const tam = u > 0.6 ? 1 - suave((u - 0.6) / 0.4) * 0.97 : 1;
+        por(
+          p.buf,
+          p.n++,
+          s.x + Math.sin(u * 5) * 0.3,
+          // (devagar no começo, à vista ao lado da cabeça; depois embala e some no céu)
+          s.y + u * u * 6.5 + u * 0.3,
+          s.z + Math.cos(u * 4) * 0.2 - 0.2,
+          Math.max(0.001, tam),
+        );
+      }
       for (const p of presentes) {
         ligar(p.m, p.n > 0);
         if (p.n > 0) {
@@ -780,6 +825,7 @@ export function criarMissoesParque(scene: Scene, op: OpcoesMissoesParque): Rende
       naMao,
       feno: montes.filter((m) => m.m.isEnabled()).length,
       pelucia: peluciaVoando,
+      subindo: soltos.filter((s) => agora - s.desde < SOBE_SOLTO).length,
     }),
     descartar() {
       for (const m of todas) m.dispose();
