@@ -28,6 +28,7 @@ import { desenharPecaDentro, escorregadorNaTorre, salaDe, type SalaNoPlano } fro
 import { caminhoDaTorre } from '../../jogo/torreBaile';
 import { Ref } from '../vila/ref';
 import { criarDentroBaile, type DentroBaile } from './dentro';
+import { criarFestaNaTela, type FestaNaTela } from './festaNaTela';
 import { criarSosiasBaile, type SosiasBaile } from './sosias';
 import { criarPaletaLuz } from '../vila/luzes';
 import { criarBichosBaile, type BichosBaile } from './bichos';
@@ -99,6 +100,8 @@ export interface RenderBaile {
   missoes: MissoesNaTela | null;
   /** Parte 2: o lado de dentro das salas. */
   dentro: DentroBaile;
+  /** Parte 2 (T30): o desenho das n6 a n8 (o caldeirão, os instrumentos, a festa no palco). */
+  festa: FestaNaTela;
   descartar(): void;
 }
 
@@ -433,6 +436,8 @@ export function criarRenderBaile(
     tapaOGlow: opcoes.tapaOGlow,
     semBrilho: opcoes.semBrilho,
   });
+  // parte 2 (T30): o desenho das n6 a n8 (o caldeirão, os instrumentos, a festa no palco)
+  const festa = criarFestaNaTela(scene, plano, { temMalha: opcoes.temMalha, semBrilho: opcoes.semBrilho });
   let semChao = 0;
   let ultimoT = -1;
   let luzAtual = 1;
@@ -442,6 +447,7 @@ export function criarRenderBaile(
     bichos,
     missoes,
     dentro: dentroDasSalas,
+    festa,
     quadro(t, x, z, noite, alto = 0) {
       const passo = ultimoT < 0 ? 0 : Math.min(0.1, Math.max(0, t - ultimoT));
       ultimoT = t;
@@ -465,6 +471,7 @@ export function criarRenderBaile(
       sosias.quadro(t, x, z, noiteAgora, alto);
       bichos.quadro(t);
       dentroDasSalas.quadro(t, x, z, noite);
+      festa.quadro(t);
       // de noite o plástico escurece um pouco com o chão (nunca escuro: a noite é mansa aqui)
       const luzPecas = 1 - 0.38 * noite;
       if (Math.abs(luzPecas - luzAtual) > 0.01) {
@@ -571,6 +578,7 @@ export function criarRenderBaile(
       sosias.descartar();
       bichos.descartar();
       dentroDasSalas.descartar();
+      festa.descartar();
       missoes?.descartar();
       for (const m of dentro.values()) m.dispose();
       matDentro.dispose();

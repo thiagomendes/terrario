@@ -348,18 +348,18 @@ export function estanteDeChapeus(r: Ref): void {
   r.barra([0, 1.0, 0], [0, 1.0, 0.42], 0.05, C.madeira);
   abobora(r, 0, 1.03, 0.42, 0.3, 8, true);
 }
-/** O balcão da entrada (o tampo roxo, as capas dobradas, a sacolinha sem letra e o sininho). */
+/**
+ * O balcão da entrada (o tampo roxo, as capas dobradas e o sininho). O meio do tampo fica livre:
+ * é onde o chocalho da n8 descansa (a sacolinha que ficava ali tapava ele).
+ */
 export function balcao(r: Ref): void {
   r.caixa(2.0, 0.95, 0.7, 0, 0, 0, C.madeira, 0.05);
   r.caixa(2.1, 0.08, 0.8, 0, 0.95, 0, C.roxo, 0.03);
   for (let i = 0; i < 3; i++) r.caixa(1.8, 0.04, 0.02, 0, 0.25 + i * 0.25, 0.355, C.madeiraEscura, 0);
-  r.caixa(0.45, 0.06, 0.35, -0.6, 1.03, 0, PALETA.laranja, 0.02);
-  r.caixa(0.45, 0.06, 0.35, -0.6, 1.09, 0, PALETA.roxo, 0.02);
-  r.caixa(0.35, 0.4, 0.18, 0.15, 1.03, 0.05, C.lilas, 0.03);
-  r.barra([0.05, 1.43, 0.05], [0.25, 1.43, 0.05], 0.03, C.roxo);
-  r.placa(perfilEstrela(0.08), 0.02, 0.15, 1.22, 0.15, C.dourado);
-  bolinha(r, 0.7, 1.1, 0.1, 0.09, C.dourado, [1, 0.8, 1], undefined, 0, 8);
-  r.prisma(8, 0.03, 0.06, 0.7, 1.2, 0.1, C.dourado, 'y');
+  r.caixa(0.45, 0.06, 0.35, -0.7, 1.03, 0, PALETA.laranja, 0.02);
+  r.caixa(0.45, 0.06, 0.35, -0.7, 1.09, 0, PALETA.roxo, 0.02);
+  bolinha(r, 0.75, 1.1, 0.1, 0.09, C.dourado, [1, 0.8, 1], undefined, 0, 8);
+  r.prisma(8, 0.03, 0.06, 0.75, 1.2, 0.1, C.dourado, 'y');
 }
 /** As prateleiras de parede com os chapéus em fila. */
 export function paredeDeChapeus(r: Ref, espelhado: boolean): void {

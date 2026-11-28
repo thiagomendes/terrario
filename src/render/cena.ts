@@ -153,7 +153,7 @@ import { temVarinha } from '../personagem/fantasias';
 import { VARINHA, pontosDasMissoes } from '../jogo/baile';
 import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
 import { lugarNaTorreDe, type LugarTorre } from '../jogo/torreBaile';
-import { MELODIA_ORGAO } from '../jogo/baile';
+import { DURA_FESTA, MELODIA_ORGAO, type TipoFesta } from '../jogo/baile';
 import { criarLampioes, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
 import { criarPoseMovel, type AssentoNaTela } from './poseMovel';
@@ -580,6 +580,8 @@ export interface EstadoDepuracao {
   abracoBaile?: () => ReturnType<AbracoNaTela['estado']>;
   /** Spec 027 (parte 2): o corte de dentro (o telhado, as paredes), a sala e o custo das salas. */
   salaBaile?: () => unknown;
+  /** Spec 027 (parte 2, T30): o desenho das n6 a n8 (testes e fotos). */
+  festaBaile?: import('./baile/festaNaTela').FestaNaTela;
   /** Spec 027: as peças da festa vivas, as sem chão (sempre 0), os sósias e o que anima. */
   bailePecas?: () => {
     chunks: number;
@@ -607,6 +609,8 @@ export interface EstadoDepuracao {
     instrumento(i: number): void;
     passeio(): import('../jogo/torreBaile').LugarTorre | null;
   };
+  /** Spec 027, parte 2 (T29, testes): a festa do palco nesta tela (e as cópias do desfile). */
+  festaDoPalco?: () => { tipo: string; quem: string[]; copias: number } | null;
   /** Spec 027, parte 2 (T29, testes): os eventos das n6 a n8 que chegaram. */
   eventosFesta?: (import('../nucleo/baileFesta').EventoFesta & { recebido: number })[];
   /** Spec 027, parte 2 (T28, testes): as notas do órgão que chegaram (de todos na sala). */
@@ -2847,6 +2851,86 @@ export function criarCena(
   /** A próxima nota da musiquinha do órgão, nesta tela. */
   let notaDoOrgao = 0;
   estado.eventosOrgao = [];
+
+  // ---- spec 027, parte 2 (T29/T30): a festa do palco na tela, a parte dos moradores
+  // - o desfile de quem desfila sozinha: a Lulu, o Dudu e o Bento desfilam com ela, como cópias
+  //   só na tela dela (os de verdade ficam no posto; com amigas, elas desfilam juntas);
+  // - o show: os moradores à vista do palco dançam no lugar deles (o gesto de dançar da 015).
+  /** A festa do palco nesta tela (o relógio da tela no começo), ou null. */
+  let festaNaTela: { tipo: TipoFesta; quem: string[]; desde: number } | null = null;
+  const copiasDoDesfile: { boneco: Personagem; animador: ReturnType<typeof criarAnimador>; lado: number; atras: number }[] = [];
+  let dancouEm = -Infinity;
+  /** Começa (ou continua) a festa do palco nesta tela. `desde`: o relógio da tela. */
+  function festaDoPalco(tipo: TipoFesta, quem: readonly string[], desde: number): void {
+    if (!planoBaile) return;
+    if (festaNaTela && Math.abs(festaNaTela.desde - desde) < 0.5) {
+      for (const q of quem) if (!festaNaTela.quem.includes(q)) festaNaTela.quem.push(q);
+      return;
+    }
+    festaNaTela = { tipo, quem: [...quem], desde };
+    dancouEm = -Infinity;
+    // desfilando sozinha: as três cópias atrás dela (o Bento no meio, a Lulu e o Dudu dos lados)
+    if (tipo === 'desfile' && quem.length === 1 && quem[0] === voce) {
+      const quais: [number, Profissao, number, number][] = [
+        [N_BAILE.lulu, 'cozinheiro', -1.6, 1.4],
+        [N_BAILE.bento, 'construtor', 0, 2.4],
+        [N_BAILE.dudu, 'ferreiro', 1.6, 1.4],
+      ];
+      for (const [n, prof, lado, atras] of quais) {
+        const c = renderCriaturas.copiaDoMorador(POVOADO_BAILE, n, prof);
+        for (const m of c.boneco.raiz.getChildMeshes()) m.isPickable = false;
+        copiasDoDesfile.push({ ...c, lado, atras });
+      }
+    }
+  }
+  function acabarFestaNaTela(): void {
+    festaNaTela = null;
+    for (const c of copiasDoDesfile) c.boneco.descartar();
+    copiasDoDesfile.length = 0;
+  }
+  /** A cada quadro: as cópias do desfile andam do fundo do palco até a ponta; no show, a dança. */
+  function quadroDaFesta(agora: number, dt: number): void {
+    if (!planoBaile) return;
+    // quem entra no meio de uma festa (a vista traz a de agora)
+    const v = cliente.baile.estado;
+    const tn = cliente.baile.tempo(agora);
+    // (só se ela ainda está no ar: a vista velha de uma festa que já acabou não recomeça nada)
+    if (!festaNaTela && v?.fs && tn !== null && tn - v.fs.desde < DURA_FESTA[v.fs.tipo] - 0.2)
+      festaDoPalco(v.fs.tipo, v.fs.quem, agora - (tn - v.fs.desde));
+    if (!festaNaTela) return;
+    const f = agora - festaNaTela.desde;
+    if (f >= DURA_FESTA[festaNaTela.tipo]) {
+      acabarFestaNaTela();
+      return;
+    }
+    const pl = planoBaile.pontos.palco;
+    const meio = (pl.x0 + pl.x1 + 1) / 2;
+    if (copiasDoDesfile.length) {
+      // do fundo do palco até a ponta em 5 s, e lá acenam (a frente do palco olha para +z)
+      const u = Math.min(1, f / 5);
+      const z = pl.z0 + 1 + (pl.z1 - pl.z0 - 0.5) * u;
+      for (const c of copiasDoDesfile) {
+        c.boneco.posicionar(meio + c.lado, pl.y + 1, z - c.atras * (1 - u * 0.5), 0);
+        const pose = c.animador.atualizar(dt, {
+          velocidadeHoriz: u < 1 ? 1.6 : 0,
+          correndo: false,
+          noChao: true,
+          voando: false,
+        });
+        c.boneco.aplicarPose(pose, { dt, olhar: 0, vista: c.animador.vista() });
+        if (u >= 1 && !gestoDoAnimador(c.animador)) c.animador.definirCamada(camadaDeGesto('acenar'));
+      }
+    }
+    // no show (e no desfile), os moradores à vista do palco dançam no lugar deles
+    if (agora - dancouEm >= 2.4) {
+      dancouEm = agora;
+      for (const q of replicaCriaturas.lista)
+        if (q.morador?.povoado === POVOADO_BAILE && Math.hypot(q.x - meio, q.z - (pl.z0 + pl.z1) / 2) < 32)
+          gestos?.evento({ e: 'gesto', gesto: festaNaTela.tipo === 'show' ? 'dancar' : 'aplaudir', criatura: q.id });
+    }
+  }
+  estado.festaDoPalco = () =>
+    festaNaTela ? { tipo: festaNaTela.tipo, quem: [...festaNaTela.quem], copias: copiasDoDesfile.length } : null;
   estado.eventosBaile = [];
   estado.baileMissao = (c) => {
     if (!planoBaile) return;
@@ -2996,6 +3080,7 @@ export function criarCena(
         naTorre: () => naTorreAgora(),
       })
     : null;
+  estado.festaBaile = renderBaile?.festa;
   estado.salaBaile = salaBaile
     ? () => ({
         ...salaBaile.estado(),
@@ -6916,6 +7001,8 @@ export function criarCena(
     );
     // spec 027 (parte 2): dentro da casa da Vovó, da loja ou do castelinho (o telhado e a câmera)
     salaBaile?.depois({ t: tempo, dt: Math.min(dtBruto, 0.1), noite: noiteVila });
+    // spec 027 (parte 2, T29): a festa do palco (as cópias do desfile e a dança do show)
+    quadroDaFesta(tempo, Math.min(dtBruto, 0.1));
     // spec 027 (T21): o ambiente do lugar da festa (cruza em ~1,5 s ao mudar de lugar)
     // (a noite dos bichos: o grilinho só canta de noite, nunca no entardecer)
     somBaile?.quadro(Math.min(dtBruto, 0.25), ouvinteFesta(), noiteDosBichos(hora));
@@ -8814,6 +8901,13 @@ export function criarCena(
       case 'baileInstrumento':
       case 'baileFesta':
         estado.eventosFesta = [...(estado.eventosFesta ?? []).slice(-30), { ...e, recebido: performance.now() / 1000 }];
+        // (a festa do palco: as cópias do desfile e a dança dos moradores; o começo dela no relógio
+        // da tela é o agora menos o quanto ela já andou no núcleo)
+        if (e.e === 'baileFesta') {
+          const agoraTela = performance.now() / 1000;
+          const tn = cliente.baile.tempo(agoraTela);
+          festaDoPalco(e.tipo, e.quem, tn === null ? agoraTela : agoraTela - Math.max(0, tn - e.desde));
+        }
         break;
       case 'baileOrgao':
         estado.eventosOrgao = [...(estado.eventosOrgao ?? []).slice(-30), { quem: e.quem, i: e.i, t: performance.now() / 1000 }];

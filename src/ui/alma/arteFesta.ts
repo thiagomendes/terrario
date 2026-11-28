@@ -177,16 +177,18 @@ export const ARTE_FESTA: Record<string, string> = {
   // ---------------------------------------------------------------- parte 2 (T29): n6 a n8
   // (os desenhos do cartão no jeito da parte 1; o acabamento fino é da T30)
   /** n6: o caldeirão da Vovó borbulhando (as bolhas roxas e laranja, nunca em arco-íris). */
+  // (T30: o caldeirão do jeito do da lareira: o bojo roxo, a borda escura, a poção lilás, as
+  // bolhas roxas e douradas, e o fogo manso de brinquedo embaixo)
   caldeiraoVovo: svg(`
-    ${sombra(32, 59, 20)}
-    <circle cx="24" cy="13" r="4.5" fill="#c9a2f0" ${s(2)}/>
-    <circle cx="36" cy="8" r="3.5" fill="#ffc07a" ${s(2)}/>
-    <circle cx="42" cy="16" r="3" fill="#c9a2f0" ${s(2)}/>
-    <path d="M10 26 H54 Q56 52 32 55 Q8 52 10 26 Z" fill="#3e3a48" ${s()}/>
-    <ellipse cx="32" cy="26" rx="22" ry="6" fill="${ROXO}" ${s()}/>
-    <ellipse cx="32" cy="26" rx="15" ry="3" fill="#b58ae6"/>
-    <path d="M16 34 Q17 44 22 50" fill="none" stroke="#6a6478" stroke-width="3" stroke-linecap="round"/>
-    <path d="M14 56 l-3 4 M50 56 l3 4" stroke="${C}" stroke-width="3.5" stroke-linecap="round"/>`),
+    ${sombra(32, 60, 20)}
+    <path d="M22 58 Q20 52 25 50 Q24 55 28 56 Q28 50 32 48 Q34 53 37 55 Q40 51 39 50 Q44 52 42 58 Z" fill="#ffb02e" ${s(2)}/>
+    <circle cx="24" cy="14" r="4.5" fill="${ROXO}" ${s(2)}/>
+    <circle cx="35" cy="8" r="3.5" fill="#ffc93d" ${s(2)}/>
+    <circle cx="42" cy="17" r="3" fill="#ffc93d" ${s(2)}/>
+    <path d="M10 25 H54 Q57 50 32 52 Q7 50 10 25 Z" fill="#6a46a4" ${s()}/>
+    <ellipse cx="32" cy="25" rx="22" ry="6" fill="#4a2f78" ${s()}/>
+    <ellipse cx="32" cy="25" rx="16" ry="3.4" fill="#c9a2f0"/>
+    <path d="M16 32 Q17 42 22 47" fill="none" stroke="#a585dc" stroke-width="3" stroke-linecap="round"/>`),
   /** n6: a hortelã (o raminho de folhas verdes do canteiro). */
   hortela: svg(`
     ${sombra(32, 59, 12)}
@@ -205,12 +207,16 @@ export const ARTE_FESTA: Record<string, string> = {
     <path d="M44 32 V27" stroke="#6a4a2a" stroke-width="3" stroke-linecap="round"/>
     <path d="M38 40 Q39 36 42 35" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`),
   /** n7: o espelho mágico (a moldura dourada em arco com a lua em cima). */
+  // (T30: do jeito do da Loja: o arco dourado, o vidro lilás-prata com o risco de brilho e a lua
+  // crescente em cima, com as duas estrelinhas)
   espelhoMagico: svg(`
     ${sombra(32, 60, 16)}
-    <path d="M14 58 V24 Q14 8 32 8 Q50 8 50 24 V58 Z" fill="#ffc93d" ${s()}/>
-    <path d="M19 54 V25 Q19 13 32 13 Q45 13 45 25 V54 Z" fill="#e6f1ff" ${s(2)}/>
-    <path d="M24 24 L36 46 M30 20 L40 38" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
-    <path d="M28 6 Q32 0 38 4 Q33 4 31 8 Z" fill="#fff6c8" ${s(1.8)}/>`),
+    <path d="M14 58 V28 Q14 12 32 12 Q50 12 50 28 V58 Z" fill="#ffc93d" ${s()}/>
+    <path d="M19 54 V29 Q19 17 32 17 Q45 17 45 29 V54 Z" fill="#e4dbf6" ${s(2)}/>
+    <path d="M25 28 L33 42 M30 25 L37 37" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.95"/>
+    <path d="M30 2 A6 6 0 1 0 36 9 A4.5 4.5 0 1 1 30 2 Z" fill="#ffc93d" ${s(1.8)}/>
+    <path d="M10 10 l1.4 2.8 l3 .5 l-2.2 2 l.5 3 l-2.7 -1.4 l-2.7 1.4 l.5 -3 l-2.2 -2 l3 -.5 Z" fill="#ffc93d" ${s(1.2)}/>
+    <path d="M54 10 l1.4 2.8 l3 .5 l-2.2 2 l.5 3 l-2.7 -1.4 l-2.7 1.4 l.5 -3 l-2.2 -2 l3 -.5 Z" fill="#ffc93d" ${s(1.2)}/>`),
   /** n7: o cabide com a capa (vestir na arara da Loja). */
   cabideFantasia: svg(`
     ${sombra(32, 59, 16)}
@@ -232,18 +238,21 @@ export const ARTE_FESTA: Record<string, string> = {
     <path d="M10 22 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>
     <path d="M52 16 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>`),
   /** n8: o bumbo do Bento (o tambor grande de lado, com a baqueta). */
+  // (T30: do jeito do do palco: o aro dourado, o corpo roxo, a pele creme com a estrela)
   bumbo: svg(`
     ${sombra(32, 59, 20)}
-    <ellipse cx="32" cy="34" rx="22" ry="20" fill="#6b7444" ${s()}/>
-    <ellipse cx="32" cy="34" rx="15" ry="13" fill="#f4ead8" ${s(2.5)}/>
-    <path d="M12 26 L20 30 M52 26 L44 30 M12 42 L20 38 M52 42 L44 38" stroke="#ffc93d" stroke-width="3" stroke-linecap="round"/>
-    <path d="M44 8 L36 22" stroke="#8a5a2a" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="35" cy="23" r="4" fill="#f4ead8" ${s(2)}/>`),
+    <ellipse cx="32" cy="34" rx="23" ry="21" fill="#ffc93d" ${s()}/>
+    <ellipse cx="32" cy="34" rx="19" ry="17" fill="${ROXO}" ${s(2)}/>
+    <ellipse cx="32" cy="34" rx="14" ry="12.5" fill="#f4ead8" ${s(2.5)}/>
+    <path d="M32 26 l2.4 4.8 l5.2 .8 l-3.8 3.6 l.9 5.2 l-4.7 -2.5 l-4.7 2.5 l.9 -5.2 l-3.8 -3.6 l5.2 -.8 Z" fill="#ffc93d" ${s(1.5)}/>
+    <path d="M48 6 L40 18" stroke="#8a5a2a" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="39" cy="19" r="4" fill="#f4ead8" ${s(2)}/>`),
   /** n8: a banda tocando no palco (o bumbo, as notinhas e as estrelinhas). */
   bandaShow: svg(`
     <rect x="4" y="48" width="56" height="10" rx="3" fill="#7a4fa8" ${s()}/>
-    <ellipse cx="22" cy="34" rx="13" ry="12" fill="#6b7444" ${s(2.5)}/>
-    <ellipse cx="22" cy="34" rx="8" ry="7" fill="#f4ead8" ${s(2)}/>
+    <ellipse cx="22" cy="34" rx="13" ry="12" fill="#ffc93d" ${s(2.5)}/>
+    <ellipse cx="22" cy="34" rx="10.5" ry="9.5" fill="${ROXO}" ${s(1.5)}/>
+    <ellipse cx="22" cy="34" rx="7" ry="6" fill="#f4ead8" ${s(2)}/>
     <path d="M40 30 V14 L54 10 V26" fill="none" stroke="${ROXO_ESCURO}" stroke-width="3" stroke-linecap="round"/>
     <ellipse cx="37" cy="31" rx="4" ry="3" fill="${ROXO_ESCURO}"/><ellipse cx="51" cy="27" rx="4" ry="3" fill="${ROXO_ESCURO}"/>
     <path d="M44 44 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>

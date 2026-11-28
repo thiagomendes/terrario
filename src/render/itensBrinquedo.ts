@@ -500,6 +500,53 @@ export function modeloNaMao(
         add(cx('rotulo-costas', 0.2, 0.1, 0.006, 0.002, '#f4ecdc'), 0, 0.085, -0.021);
         break;
       }
+      // spec 027, parte 2 (T30, n8): os instrumentos da banda da festa, de brinquedo, na paleta
+      // fixa (roxo, laranja, oliva e dourado)
+      case 'pandeiro': {
+        // o pandeiro da Vovó: o aro roxo de pé, a pele creme com a estrela dourada e as
+        // platinelas douradas em volta
+        const aro = add(ci('pandeiro-aro', 0.05, 0.12, 0.12, '#7a4cae'), 0, 0.14, 0);
+        aro.rotation.x = Math.PI / 2;
+        const pele = add(ci('pandeiro-pele', 0.052, 0.108, 0.108, '#f4ead8'), 0, 0.14, 0.002);
+        pele.rotation.x = Math.PI / 2;
+        add(bo('pandeiro-estrela', 0.03, '#e8b23a', [1, 1, 0.3]), 0, 0.14, 0.03);
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          const p = add(ci(`pandeiro-plat${k}`, 0.012, 0.022, 0.022, '#e8b23a'), Math.cos(a) * 0.12, 0.14 + Math.sin(a) * 0.12, 0);
+          p.rotation.x = Math.PI / 2;
+        }
+        break;
+      }
+      case 'chocalho_abobora': {
+        // o chocalho de abóbora da Loja: a abobrinha laranja de gomos com o rostinho sorrindo, o
+        // cabo de madeira e o lacinho roxo
+        add(ci('chocalho-cabo', 0.14, 0.02, 0.024, '#8a5530'), 0, 0.07, 0);
+        add(cx('chocalho-laco', 0.08, 0.03, 0.03, 0.012, '#7a4cae'), 0, 0.145, 0);
+        add(bo('chocalho-bola', 0.075, '#f08a2c', [1, 0.86, 1]), 0, 0.21, 0);
+        for (const a of [-0.9, -0.3, 0.3, 0.9]) add(bo(`chocalho-gomo${a}`, 0.03, '#e07a20', [0.5, 1.6, 0.5]), Math.sin(a) * 0.06, 0.21, Math.cos(a) * 0.04);
+        add(ci('chocalho-talo', 0.03, 0.012, 0.014, '#5e7d34'), 0, 0.28, 0);
+        for (const s of [-1, 1]) add(bo(`chocalho-olho${s}`, 0.011, '#3a2a4c'), s * 0.025, 0.225, 0.066);
+        // (o sorriso: dois tracinhos subindo para os lados, nunca a boca reta)
+        for (const s of [-1, 1]) {
+          const b = add(cx(`chocalho-boca${s}`, 0.026, 0.008, 0.006, 0.003, '#3a2a4c'), s * 0.011, 0.193, 0.07);
+          b.rotation.z = s * 0.45;
+        }
+        break;
+      }
+      case 'xilofone': {
+        // o xilofone do Castelinho: as teclas da maior para a menor, nas quatro cores da paleta,
+        // na base de madeira, e a baquetinha de bolinha dourada
+        add(cx('xilo-base', 0.3, 0.03, 0.14, 0.012, '#8a5530'), 0, 0.03, 0);
+        const cores = ['#7a4cae', '#f08a2c', '#6b7a2e', '#e8b23a', '#7a4cae', '#f08a2c'];
+        cores.forEach((c, i) => {
+          const comp = 0.13 - i * 0.012;
+          add(cx(`xilo-tecla${i}`, 0.04, 0.02, comp, 0.006, c), -0.125 + i * 0.05, 0.055, 0);
+        });
+        const b = add(ci('xilo-baqueta', 0.2, 0.008, 0.008, '#c8a070'), 0.04, 0.1, 0.09);
+        b.rotation.z = Math.PI / 2.4;
+        add(bo('xilo-bolinha', 0.02, '#e8b23a'), 0.12, 0.13, 0.09);
+        break;
+      }
       case 'ioio': {
         // spec 026 (parte 3): o ioiô do baú: as duas metades vermelhas, o miolo claro e o fio
         for (const z of [-0.024, 0.024]) {
