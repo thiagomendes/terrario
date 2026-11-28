@@ -1,5 +1,5 @@
 {
- "chamadas": 298,
+ "chamadas": 296,
  "sala": {
   "k": 1,
   "paredes": [
@@ -10,7 +10,7 @@
   ],
   "dentro": true,
   "yaw": 3.141592653589793,
-  "pitch": 0.7999998648322205,
+  "pitch": 0.7999998496451022,
   "espelho": null,
   "dentroDe": {
    "x0": -48,
@@ -39,10 +39,10 @@
   "camLivre": true,
   "camOlho": [
    -43.95,
-   81.71760713845039,
-   -228.18041775839316
+   80.56983750178006,
+   -229.29514860534127
   ],
-  "camDist": 5.970902360873498,
+  "camDist": 4.37893979734296,
   "tufinho": {
    "nome": "tufinho",
    "x": -47.5,
@@ -118,7 +118,7 @@
  "pecas": {
   "chunks": 15,
   "malhas": 46,
-  "triangulos": 145146,
+  "triangulos": 157898,
   "sosias": 1,
   "semChao": 0,
   "sosiasLista": [

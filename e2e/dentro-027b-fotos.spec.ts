@@ -185,7 +185,18 @@ async function lugar(page: Page, l: Lugar, tela: Tamanho) {
       await page.waitForTimeout(600);
       await page.evaluate((i) => (window.__brumaluz as unknown as { baileDentro: { cabide(i: number): void } }).baileDentro.cabide(i), i);
       await page.waitForTimeout(1500);
-      await foto(page, pasta, `loja-vestiu-${nome}`, 600);
+      // a prova: a criança grande no meio, já vestida, de frente, com a arara atrás dela (ela
+      // vira de costas para a arara e a câmera de foto fica na frente)
+      const [kx, kz] = [a.x + Math.sin(g) * 1.6, a.z + Math.cos(g) * 1.6];
+      // (a câmera do jogo do lado da sala: a parede da arara fica de pé atrás dela)
+      await criancaEm(page, kx, s.y, kz, g + Math.PI);
+      // (o corpo parado, virado para a câmera de foto: ele só vira quando anda)
+      await page.evaluate((y) => (window.__brumaluz as unknown as { travarYaw?: (y: number | null) => void }).travarYaw?.(y), g);
+      await page.waitForTimeout(500);
+      await camera(page, [kx + Math.sin(g) * 3.0, s.y + 1.9, kz + Math.cos(g) * 3.0], [a.x, s.y + 1.1, a.z], tela === 'empe' ? 1.25 : 0.95);
+      await foto(page, pasta, `loja-vestiu-${nome}`, 900);
+      await camera(page, null);
+      await page.evaluate(() => (window.__brumaluz as unknown as { travarYaw?: (y: number | null) => void }).travarYaw?.(null));
       const e = d.espelho;
       const ge = (e.dir * Math.PI) / 2;
       await criancaEm(page, e.x + Math.sin(ge) * 3.2, s.y, e.z + Math.cos(ge) * 3.2, ge + Math.PI);

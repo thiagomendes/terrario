@@ -15,7 +15,10 @@
  */
 import { dentroDoBaile, type PlanoBaile, type SalaBaile } from '../../world/noiteFantasias';
 import type { PluginMundo } from '../materialMundo';
-import { ABERTURA_NA_CASA, ZOOM_NA_CASA } from '../vila/casaNaCena';
+import { ABERTURA_NA_CASA } from '../vila/casaNaCena';
+
+/** A distância da câmera à criança lá dentro (blocos). */
+const ZOOM_NA_SALA = 4.6;
 import { tapaACamera } from '../vila/casa';
 
 /**
@@ -64,7 +67,7 @@ export const PERTO_DO_ESPELHO = 2;
 const PITCH_ESPELHO = 0.1;
 /** O passeio da torre: a câmera de fora, mais longe e mais baixa (3/4). */
 const ZOOM_TORRE = 8;
-const PITCH_TORRE = 0.35;
+const PITCH_TORRE = 0.45;
 /** A distância da câmera à criança no espelho (blocos). */
 const ZOOM_ESPELHO = 2.3;
 
@@ -231,7 +234,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       const j = d.jogador;
       // o passeio da torre: a câmera de fora, em 3/4, do lado do escorregador (sem o corte de
       // dentro: o poço da torre conta como castelinho, e a câmera de cima ficava colada nela)
-      const torre = !!d.naTorre?.();
+      // (na subida, por dentro do poço, vale o corte de dentro: a parede da torre some e a escada
+      // em caracol aparece; na descida, pelo escorregador, a câmera de fora)
+      const torre = (d.naTorre?.() as { fase?: string } | null)?.fase === 'desce';
       if (torre !== naTorreAntes) {
         naTorreAntes = torre;
         if (torre) voltaTorre = { yaw: d.camera.yaw(), pitch: d.camera.pitch(), zoom: d.camera.zoom() };
@@ -242,8 +247,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         }
       }
       if (torre) {
-        const tr = d.plano.dentro.torre;
-        const yaw = Math.atan2(tr.centro[0] - tr.eixo[0], tr.centro[1] - tr.eixo[1]) + 0.6;
+        // (do sul, um tico para o leste, de cima: a torre no meio e o escorregador do lado; do
+        // lado do escorregador, a calha ficava entre a câmera e a criança)
+        const yaw = Math.atan2(-0.35, -1);
         const y = d.camera.yaw();
         let gira = Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y));
         const k = Math.min(1, q.dt * 3);
@@ -283,7 +289,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         if (naSala) {
           antes = { zoom: d.camera.zoom(), pitch: d.camera.pitch() };
           entrouEm = q.t;
-          d.camera.definirZoom(Math.max(antes.zoom, ZOOM_NA_CASA));
+          // (mais perto que na Casa anos 80: de longe, na loja grande, a criança ficava pequenina
+          // no fundo e as peças grandes do caminho, cortadas, tomavam a frente da tela)
+          d.camera.definirZoom(ZOOM_NA_SALA);
         } else if (antes) {
           d.camera.definirZoom(antes.zoom);
           d.camera.apontar(d.camera.yaw(), Math.min(d.camera.pitch(), Math.max(0.2, antes.pitch)));
