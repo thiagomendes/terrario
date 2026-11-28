@@ -10,6 +10,11 @@
     "quarentena: não bloqueia a entrega; roda à parte no fim e diz quantos passaram."
   ],
   "areas": {
+    "esboco-marca": {
+      "nome": "Esboço da marca (spec 028): as imagens do estúdio, só com FOTOS_MARCA",
+      "gatilhos": ["src/esboco/marca.ts"],
+      "suites": ["marca-028.spec.ts"]
+    },
     "nucleo-rede": {
       "nome": "Núcleo, rede e salvamento",
       "gatilhos": [

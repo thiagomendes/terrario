@@ -98,6 +98,9 @@ async function iniciar(app: HTMLElement): Promise<void> {
   // spec 029: a página escondida de medida do WebGPU (só com ?medir=webgpu), pedaço à parte
   if (new URLSearchParams(location.search).get('medir') === 'webgpu')
     return (await import('./medida/webgpu')).medirWebGPU(app);
+  // esboço da spec 028 (só com ?esboco=marca): o estúdio da marca, pedaço à parte, sem o jogo
+  if (new URLSearchParams(location.search).get('esboco') === 'marca')
+    return (await import('./esboco/marca')).prepararEsbocoMarca(app);
   const repo = criarRepositorioMundos(armazemIndexedDB());
   // spec 016 (decisão do dono, 11 nov 2026): os mundos de antes não abrem mais; apagados uma
   // vez só (o personagem e as preferências ficam). Falhando, o jogo segue com o que tiver.
