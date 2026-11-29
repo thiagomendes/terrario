@@ -73,7 +73,63 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
 - **Esboço:** `?esboco=marca`, no ramo `esboco/028-marca` (mb-028-marca), com as imagens em `capturas-028/marca/`.
 - **A trocar junto:** o "Carregando o mundo…" do `index.html` usa um bloquinho de grama e terra, com cara de Minecraft.
 
-## O que nós fazemos (quando a busca estiver limpa)
+## O que existia (29 nov 2026)
+- **Nome na tela:** "Terrário" no `index.html` (título, `og:title`, `apple-mobile-web-app-title`), no `public/manifest.webmanifest`, no título e no logotipo da interface (`src/ui/interface.ts`), nos créditos (`src/audio/creditosSons.ts`) e no convite de amigos (`src/ui/amigos.ts`, "Vem jogar Terrário comigo!").
+- **Abertura:** o "Carregando o mundo…" do `index.html`, com um bloquinho de grama e terra, que lembra Minecraft.
+- **Ícone:** `public/icone.svg`, `icone-180.png`, `icone-512.png` e `compartilhar.jpg`, ainda do Terrário.
+- **Endereço:** o site está no Static Web App (`terrario.tmdevlab.com` e o endereço da Azure). O servidor aceita só as origens de `TERRARIO_ORIGENS` (`infra/main.bicep`, parâmetro `origens`).
+- **O que fica guardado no aparelho:** a configuração, o boneco, a identidade da sala na nuvem, as moedinhas, a lojinha e o progresso (no `localStorage`), e os mundos (no IndexedDB, `src/jogo/indexeddb.ts`). Tudo isso fica preso à origem: no endereço novo, começa vazio.
+
+## O que muda (29 nov 2026)
+### Fase 1: o nome e a abertura no jogo
+- **Abertura:** no lugar do bloquinho, a abertura aprovada na prancha:
+  - a imagem da turma no parque, o logotipo "Kubitoy" (Baloo 2 ExtraBold, com o "toy" em mel) e o slogan "Vida em modo brinquedo";
+  - três bolinhas de carregar, sem texto;
+  - é desenhada no próprio `index.html`, antes de o jogo carregar, para aparecer na hora;
+  - a fonte vai junto com o jogo (`public/fontes`), sem Google Fonts; a Baloo 2 tem licença OFL e entra nos créditos.
+- **Ícone:** o ícone A (`icone-3.png` do `esboco/028-marca`) no favicon, no ícone de atalho do iPhone, nos ícones do manifesto (192, 512 e o recortável) e na imagem de compartilhar.
+- **Nome:**
+  - "Kubitoy" no título, nas metatags, no manifesto (`name` e `short_name`), no título e no logotipo da interface, nos créditos e no convite de amigos;
+  - o slogan, só em português (o inglês fica guardado para quando houver mais línguas);
+  - nada de "Terrário" que o jogador veja; o código, as chaves internas e o repositório continuam "terrario".
+
+### Fase 2: o endereço novo
+- **kubitoy.com** é o endereço do jogo, com `www.kubitoy.com` levando a ele: domínio próprio no Static Web App, com os registros de DNS que o dono põe no painel onde registrou (o orquestrador passa os valores exatos).
+- **kubitoy.com.br** redireciona para `kubitoy.com`, pelo redirecionamento do painel da Locaweb.
+- **Servidor:** `https://kubitoy.com` e `https://www.kubitoy.com` entram em `TERRARIO_ORIGENS`. O `terrario.tmdevlab.com` fica na lista enquanto durar a mudança.
+- **O convite de amigos** (link e QR) usa sempre `https://kubitoy.com`, mesmo aberto pelo endereço antigo.
+
+### Fase 3: a mudança automática do endereço antigo
+- Por umas **4 semanas**, o `terrario.tmdevlab.com` continua servindo o mesmo jogo. Quando abre lá, o jogo mostra a abertura com um caminhãozinho de mudança, sem texto, e então:
+  1. junta tudo o que está guardado no aparelho: o `localStorage` do jogo e os mundos do IndexedDB;
+  2. manda o pacote ao servidor, que o guarda por no máximo 10 min, só na memória, com um código de uso único;
+  3. vai para `https://kubitoy.com/#mudanca-<código>`;
+  4. o jogo novo busca o pacote pelo código (o servidor apaga na hora), grava e abre já com tudo;
+  5. o endereço antigo marca "já mudou" e, das próximas vezes, só leva para o `kubitoy.com`.
+- **Se já houver coisa no endereço novo** (a criança já jogou lá): nada se perde.
+  - Os mundos dos dois ficam.
+  - Das moedinhas, vale o maior saldo.
+  - Da lojinha, ficam os itens dos dois.
+  - Do progresso das missões, fica o mais adiantado de cada uma.
+  - O boneco, a configuração e a identidade da nuvem vêm do endereço antigo só quando o novo ainda não tem.
+- **Se algo falhar** (sem internet, servidor fora, pacote grande demais): nada se apaga no endereço antigo. A criança joga ali normalmente, e a mudança tenta de novo na próxima abertura.
+- **Depois das 4 semanas:** o orquestrador tira o `terrario.tmdevlab.com` do Static Web App e da lista do servidor, e o dono apaga o registro de DNS.
+- **O ícone instalado na tela do celular** continua abrindo o endereço antigo: a mudança leva para o novo no navegador. Nos aparelhos da família, o dono instala o ícone de novo pelo `kubitoy.com`.
+- **Privacidade (LGPD):** o pacote só tem dados do jogo; a criança não digita nada. Vai por HTTPS, fica só na memória do servidor e é apagado ao ser buscado ou em 10 min.
+
+## Experiência medida
+- **A abertura aparece em menos de 1 s** num celular com 4G simulado, antes de o jogo carregar; ela soma no máximo 150 KB à primeira carga.
+- **A mudança, do endereço antigo até jogar no novo com tudo:** no máximo 5 s com 3 mundos médios e nenhum toque da criança. Um teste e2e com duas origens prova que os mundos, as moedinhas, os itens e o boneco chegam iguais.
+- **Nada de "Terrário" que se veja:** um teste procura no pacote e no `index.html` o nome velho em texto visível.
+- **Três telas:** a abertura e o logotipo nas fotos em pé, deitado e no computador, de dia e de noite, com o revisor visual.
+
+## Fora desta spec
+- O INPI (antes das lojas, pelo dono), as lojas (020), as contas (024) e os e-mails.
+- Outras línguas: o slogan em inglês fica guardado.
+- Trocar o nome do repositório, das chaves internas ou dos recursos da Azure.
+- A imagem da capa da loja (só nas lojas).
+
+## O que nós fazemos (o plano antigo, de 13 nov; vale o "O que muda" acima)
 - **Onde o nome muda:**
   - tela de abertura, logotipo e ícone;
   - nome do app instalável, manifesto e título da página;
