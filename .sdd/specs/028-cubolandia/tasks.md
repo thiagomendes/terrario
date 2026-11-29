@@ -28,3 +28,4 @@
 | Nome, marca e prancha | aprovados pelo dono em 28 nov; imagens refeitas com o monstrinho novo em 29 nov |
 | Spec | revisada por um `engenheiro-nucleo-rede` novo em 29 nov: 7 altos, 10 médios e 5 baixos, todos com texto na spec. As decisões do dono: a Cloudflare, o ícone no iPhone e "maior saldo, uma vez só". Depois o dono escolheu o "big bang": sem mudança automática |
 | Fase 1 | T01 e T02 feitas pelo artista (b3f873f0, fotos em `capturas-028/fase1/`) |
+| Conferência (29 nov) | `node scripts/conferir.ts --base main` no ramo (60a3d08d), em **42 min 8 s**, mais 2 min para repetir sozinhas as que caíram. Vitest 2721/2721 (3 pulados), build, **paridade 36/36**, quarentena 1 de 1. Caíram 4: `fumaca.spec.ts:21` nas três telas era **nosso** (o teste esperava "Terrário" na tela de título: agora espera "Kubitoy"; 3 de 3 sozinho); `multiplayer.spec.ts:33` (na fumaça) passou sozinho no ramo e na `main`: carga |
