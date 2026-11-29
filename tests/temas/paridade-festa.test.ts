@@ -111,7 +111,10 @@ interface Hashes {
 /** O hash gravado no fim da parte 1 (22 nov 2026, commit da T23). */
 const ESPERADO: Hashes = {
   terreno: ['98983f687e233d45', '364f50455e26feb5', '682b256e126cfc06'],
-  plano: ['81074c6bc78df083', '5db6326cb07e2dfe', '0ea0a889af736f2c'],
+  // (o plano regravado na 5ª rodada do portão da parte 2, 29 nov: a teia de barbante das casinhas
+  // aberta para dentro da parede, e não pendurada no ar fora da quina (91cff357); conferido que,
+  // com só essa linha voltada, o hash antigo volta igual)
+  plano: ['34e5955968b2cc3c', '2d40c2003d4c6ad7', '833d5c255c3fe65f'],
   // (regravado no portão da T24: a roupa da vizinha Celeste, de gatinha, de grafite para cinza
   // claro; nada mais do povoado mudou. Regravado de novo na rodada do revisor visual: o rosto
   // fixo, sem cílios, sardas nem barba, da Celeste, da Dalva, da Lulu e do Nestor, e a fantasia
