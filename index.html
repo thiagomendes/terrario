@@ -286,10 +286,13 @@
         flex-direction: column;
         align-items: center;
         gap: 12px;
-        font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
-        font-weight: 700;
-        font-size: 1.25rem;
-        line-height: 1.3;
+        /* (spec 028: a letra do jogo, a mesma do nome) */
+        font-family: 'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+        font-weight: 800;
+        font-size: 1.35rem;
+        line-height: 1.2;
+        color: #1e2a5a;
+        text-align: center;
       }
       #carregando .cartao p {
         margin: 0;
@@ -308,6 +311,9 @@
         font-size: 1.3rem;
         box-shadow: 0 5px 0 #c97f12;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
       }
       #carregando button[hidden],
       #carregando p[hidden] {
@@ -346,7 +352,10 @@
       <div class="cartao">
         <p data-carregando-texto>Carregando o mundo…</p>
         <p class="detalhe" data-carregando-detalhe hidden></p>
-        <button type="button" data-tentar-de-novo hidden>Tentar de novo</button>
+        <button type="button" data-tentar-de-novo hidden>
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /><path d="M19.8 3.6v4.6h-4.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          Tentar de novo
+        </button>
       </div>
     </div>
     <div id="app"></div>
@@ -386,9 +395,10 @@
           var t = el.querySelector('[data-carregando-texto]');
           var d = el.querySelector('[data-carregando-detalhe]');
           var b = el.querySelector('[data-tentar-de-novo]');
-          t.textContent = 'O mundo está demorando para abrir';
-          d.textContent = detalhe || 'Toque no botão para tentar de novo.';
-          d.hidden = false;
+          // (spec 028: um texto curto só, o da situação: a primeira frase do que falhou, ou a demora;
+          // o botão, com o desenho de recarregar, diz o resto)
+          t.textContent = detalhe ? String(detalhe).split('. ')[0].replace(/\.$/, '') : 'O mundo está demorando para abrir';
+          d.hidden = true;
           b.hidden = false;
         }
         el.querySelector('[data-tentar-de-novo]').addEventListener('click', function () {
