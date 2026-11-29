@@ -132,6 +132,15 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     });
     await page.screenshot({ path: `${pasta}/nome-abertura.jpg`, type: 'jpeg', quality: 86 });
     soltar();
+    // (3ª revisão: a passagem da abertura para o título, no meio, com a abertura sumindo por cima
+    // do título; a foto e o nome têm de estar no mesmo lugar nas duas)
+    await page.waitForFunction(() => !!document.querySelector('#carregando.saindo') || !document.querySelector('#carregando'), null, {
+      timeout: 180_000,
+      polling: 16,
+    });
+    await page.screenshot({ path: `${pasta}/nome-passagem.jpg`, type: 'jpeg', quality: 86 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${pasta}/nome-passagem-2.jpg`, type: 'jpeg', quality: 86 });
     await pronto(page);
     await page.evaluate(() => {
       const e = window.__brumaluz!;

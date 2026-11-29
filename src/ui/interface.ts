@@ -25,7 +25,7 @@ import { criarPerfilCrianca, type PerfilCrianca } from '../personagem/almaCrianc
 import { EVENTO_LOJINHA } from './alma';
 import { CSS_MODAL, criarPainelMundos } from './mundos';
 import { CSS_PIXICONES, icone, modoToque, type NomeIcone } from './pixicones';
-import { CSS_TITULO, desenharLogo, desenharPrevia } from './titulo';
+import { CSS_TITULO, desenharLogo, desenharPrevia, fundoDaMarca } from './titulo';
 import { CSS_CONFIG, criarPainelConfig } from './configuracoes';
 import { CSS_PAUSA, criarMenuPausa } from './pausa';
 import { entrarTelaCheia, telaCheiaNoPrimeiroToque } from './telaCheia';
@@ -556,7 +556,10 @@ export function criarInterface(
   palco.append(voltar, pedestal, nomePrevia);
   telaPersonagem.appendChild(palco);
   telaPersonagem.addEventListener('click', (e) => e.stopPropagation());
-  entrada.append(menu, telaPersonagem);
+  // (3ª revisão da 028, pedido do dono: o fundo do título é a arte da marca, a mesma foto da
+  // abertura, no mesmo arquivo; da abertura para o título, a foto e o nome ficam parados e só os
+  // botões aparecem)
+  entrada.append(fundoDaMarca(), menu, telaPersonagem);
   app.appendChild(entrada);
 
   function mostrarTela(qual: 'menu' | 'personagem'): void {
