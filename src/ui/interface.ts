@@ -22,6 +22,7 @@ import type { Armazenamento } from '../personagem/persistencia';
 import { CSS_PAINEL, criarPainelPersonagem, teclaParaPainel } from './personagem';
 import type { FonteTesouros } from './meusTesouros';
 import { criarPerfilCrianca, type PerfilCrianca } from '../personagem/almaCrianca';
+import { ligarTruqueMoedas } from './truqueMoedas';
 import { EVENTO_LOJINHA } from './alma';
 import { CSS_MODAL, criarPainelMundos } from './mundos';
 import { CSS_PIXICONES, icone, modoToque, type NomeIcone } from './pixicones';
@@ -432,6 +433,8 @@ export function criarInterface(
   const toy = document.createElement('span');
   toy.textContent = 'toy';
   titulo.append('Kubi', toy);
+  // TEMPORÁRIO, sai antes das lojas (020): o truque escondido das moedinhas no "toy" (dono, 29 nov)
+  ligarTruqueMoedas(toy, () => armazenamento(), () => perfilAlma());
   const logo = document.createElement('canvas');
   logo.className = 'logo-titulo';
   logo.setAttribute('role', 'img');
