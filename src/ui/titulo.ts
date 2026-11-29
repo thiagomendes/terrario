@@ -225,13 +225,39 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
     0.028em 0.028em 0 #1e2a5a, -0.028em 0.028em 0 #1e2a5a, 0.028em -0.028em 0 #1e2a5a, -0.028em -0.028em 0 #1e2a5a,
     0 0.1em 0 #1e2a5a, 0 0.2em 0.18em rgba(20, 30, 70, 0.35);
   animation: logo-flutua 5s ease-in-out infinite;
+  position: relative; isolation: isolate;
 }
 .titulo-oculto span { color: #ffc23d; }
+/* (portão da 028: um véu azul-noite suave atrás do nome e do slogan: sem ele, o nome caía em cima do
+   letreiro neon da Vila e o slogan sumia na treliça do fundo) */
+.titulo-oculto::before {
+  content: ''; position: absolute; z-index: -1; inset: -30% -16% -75%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(30, 42, 90, 0.5), rgba(30, 42, 90, 0.3) 55%, rgba(30, 42, 90, 0));
+}
 .lema {
-  /* (spec 028: um tico abaixo do nome, que tem a sombra de baixo do contorno) */
-  margin: 4px 0 clamp(4px, 2vh, 18px); max-width: 92vw; text-align: center;
-  font-size: clamp(0.95rem, 2.6vw, 1.15rem); font-weight: 800; letter-spacing: 0.01em; color: #fff;
-  text-shadow: 0 2px 0 rgba(40, 60, 90, 0.45), 0 0 12px rgba(40, 60, 90, 0.35);
+  /* (spec 028: o slogan como na abertura, na letra do nome, com o contorno azul-noite e a sombra de
+     baixo, um tico abaixo do nome) */
+  position: relative; margin: 4px 0 clamp(4px, 2vh, 18px); max-width: 92vw; text-align: center;
+  font: 800 clamp(1rem, 2.8vw, 1.3rem)/1.2 'Baloo 2', var(--jogo), ui-rounded, system-ui, sans-serif;
+  letter-spacing: 0.01em; color: #fff;
+  text-shadow: 0.06em 0 0 #1e2a5a, -0.06em 0 0 #1e2a5a, 0 0.06em 0 #1e2a5a, 0 -0.06em 0 #1e2a5a,
+    0.045em 0.045em 0 #1e2a5a, -0.045em 0.045em 0 #1e2a5a, 0.045em -0.045em 0 #1e2a5a, -0.045em -0.045em 0 #1e2a5a,
+    0 0.14em 0 #1e2a5a;
+}
+/* (portão da 028: no celular deitado e nas telas baixas, duas colunas: o nome, o slogan e o cartão
+   de criar mundo à esquerda e os botões à direita, tudo à vista; o rodapé sai, porque cobria os
+   botões; com a tela mais baixa ainda, a coluna rola) */
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  .titulo-menu {
+    display: grid; grid-template-columns: minmax(0, 1fr) min(400px, 46vw); grid-template-rows: auto auto auto;
+    column-gap: clamp(16px, 4vw, 40px); row-gap: 8px; align-content: center; align-items: center;
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .titulo-oculto { grid-column: 1; grid-row: 1; justify-self: center; font-size: clamp(2.6rem, min(9vw, 19vh), 5.2rem); }
+  .lema { grid-column: 1; grid-row: 2; justify-self: center; margin: 0; }
+  .menu-titulo { grid-column: 2; grid-row: 1 / span 3; width: 100%; gap: 10px; }
+  .titulo-menu > .vitrine-temas { grid-column: 1; grid-row: 3; justify-self: center; width: min(360px, 100%); }
+  .entrada .rodape-titulo { display: none; }
 }
 .menu-titulo { display: grid; gap: 14px; width: min(400px, 88vw); }
 .menu-titulo .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

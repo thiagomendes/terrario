@@ -8,6 +8,8 @@
       // A lista é a ENDERECOS_ANTIGOS de src/rede/enderecos.ts (tests/rede/redirecionar.test.ts
       // confere as duas). Nos testes (por addInitScript): window.__kubitoyFicar desliga, e
       // window.__kubitoyEnderecos liga uma origem de teste, só na própria máquina.
+      // Indo, marca window.__kubitoyIndo: o jogo daqui não arranca (src/main.ts) e a vigia não
+      // recarrega, senão a página antiga cancela a ida numa rede lenta.
       (function () {
         var antigos = ['https://terrario.tmdevlab.com', 'https://yellow-field-0d32c420f.5.azurestaticapps.net'];
         var novo = 'https://kubitoy.com';
@@ -21,8 +23,10 @@
             antigos = antigos.concat(t.antigos.filter(function (o) { return typeof o === 'string' && local.test(o); }));
           if (typeof t.novo === 'string' && local.test(t.novo)) novo = t.novo;
         }
-        if (l.origin !== novo && antigos.indexOf(l.origin) >= 0)
+        if (l.origin !== novo && antigos.indexOf(l.origin) >= 0) {
           l.replace(novo + l.pathname + l.search + l.hash);
+          w.__kubitoyIndo = true;
+        }
       })();
     </script>
     <meta
@@ -392,7 +396,8 @@
           recarregar();
         });
         var vigia = setTimeout(function () {
-          if (feito) return;
+          // (spec 028: indo para o kubitoy.com, recarregar aqui cancelaria a ida)
+          if (feito || window.__kubitoyIndo) return;
           var marca = ler();
           // uma volta só (a marca vale por 2 minutos)
           if (!marca || Date.now() - marca > 120000) {

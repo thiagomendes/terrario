@@ -79,6 +79,8 @@ body.submerso .bolhas-agua { display: block; }
 body.tela-titulo .toast-area { top: 12px; }
 /* com uma janela aberta, os avisos descem para baixo e não cobrem o título dela */
 body[data-overlay] .toast-area { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 60; }
+/* (spec 028: e o aviso de antes de a janela abrir some, sem mudar o tempo dele) */
+body[data-overlay] .toast-area .toast[data-sem-janela] { visibility: hidden; }
 /* bússola no alto ao centro; construção logo abaixo; avisos abaixo dela */
 @media (max-width: 560px) {
   /* retrato: coluna da esquerda (HUD) e do minimapa ocupam o alto; construção acima dos controles */
@@ -241,6 +243,9 @@ export function notificar(
   }
   const t = document.createElement('div');
   t.dataset.texto = texto;
+  // (spec 028: o aviso que já estava à vista some quando uma janela abre por cima, a pausa ou as
+  // configurações: no celular deitado ele tapava os botões dela, e atrás do painel virava um vulto)
+  if (!document.body.dataset.overlay) t.dataset.semJanela = '';
   t.className = nomeIcone === 'trofeu' ? 'toast conquista' : 'toast';
   if (nomeIcone) t.append(icone(nomeIcone), ' ');
   t.append(texto);

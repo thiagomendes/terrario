@@ -55,8 +55,7 @@ describe('o nome Kubitoy (spec 028)', () => {
   it('os créditos trazem a Baloo 2 com a licença OFL, e a licença vai junto com o jogo', () => {
     const texto = CREDITOS_SONS.map((g) => g.texto).join(' ');
     expect(texto).toContain('Baloo 2');
-    expect(texto).toContain('Open Font License');
-    expect(texto).toContain('fontes/baloo2-OFL.txt');
+    expect(texto).toContain('SIL Open Font License 1.1');
     expect(ler('public/fontes/baloo2-OFL.txt')).toContain('SIL Open Font License, Version 1.1');
   });
 

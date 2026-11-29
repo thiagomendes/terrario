@@ -16,7 +16,8 @@ import { TAMANHOS, type Tamanho } from './guia-palco';
  */
 declare const process: { env: Record<string, string | undefined> };
 
-const PASTA = 'capturas-028/fase1';
+// (FOTOS_RAIZ: outra pasta, como a da rodada do portão)
+const PASTA = process.env.FOTOS_RAIZ ?? 'capturas-028/fase1';
 
 /** Segura o módulo do jogo: só o HTML puro, como no primeiro instante da página. */
 async function segurarJogo(page: Page): Promise<() => void> {
@@ -66,6 +67,10 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     await expect.poll(() => fotoPronta(page), { timeout: 15_000, intervals: [25] }).toBe(true);
     const tFoto = Date.now() - t0;
     console.log(`ABERTURA ${tela}: o nome em ${tNome} ms, a foto em ${tFoto} ms`);
+    // (revisão da 028, B3: a foto também tem teto, e chega com a abertura ainda na tela)
+    expect(tFoto).toBeLessThan(1500);
+    await expect(page.locator('#carregando')).toBeVisible();
+    expect(await page.locator('#carregando').evaluate((el) => el.classList.contains('saindo'))).toBe(false);
 
     let kb = 0;
     for (const [id, url] of urls) if (/\/(fontes\/baloo2|abertura\/)/.test(url)) kb += (pesos.get(id) ?? 0) / 1024;

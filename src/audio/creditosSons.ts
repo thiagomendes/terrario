@@ -47,7 +47,7 @@ export const CREDITOS_SONS: readonly GrupoCreditos[] = [
     // spec 028: a letra do nome (a abertura e o logotipo), que vem com o jogo
     titulo: 'Letra do nome',
     texto:
-      'O nome Kubitoy usa a fonte Baloo 2, de Ek Type, com a licença SIL Open Font License 1.1 (o texto da licença vai junto com o jogo, em fontes/baloo2-OFL.txt).',
+      'Baloo 2, licença SIL Open Font License 1.1.',
   },
   {
     titulo: 'Vozes dos bichos',

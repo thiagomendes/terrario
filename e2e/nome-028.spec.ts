@@ -16,7 +16,8 @@ import { TAMANHOS, type Tamanho } from './guia-palco';
 declare const process: { env: Record<string, string | undefined> };
 
 const TERRARIO = /terr[aá]rio/i;
-const PASTA = 'capturas-028/fase1';
+// (FOTOS_RAIZ: outra pasta, como a da rodada do portão)
+const PASTA = process.env.FOTOS_RAIZ ?? 'capturas-028/fase1';
 
 const pronto = (p: Page) =>
   p.waitForFunction(() => window.__brumaluz?.ready === true, null, { timeout: 180_000 });
@@ -97,6 +98,12 @@ test('nada de Terrário acentuado no jogo montado (dist/assets)', () => {
     .filter((f) => f.endsWith('.js'))
     .filter((f) => readFileSync(`${pasta}/${f}`, 'utf8').includes('Terrário'));
   expect(achados, `"Terrário" em: ${achados.join(', ')}`).toEqual([]);
+});
+
+// (revisão da 028, B7: a licença da letra do nome vai junto com o jogo montado; o texto curto dos
+// créditos é cobrado no tests/ui/nomeKubitoy.test.ts)
+test('a licença da Baloo 2 vai junto com o jogo montado (dist/fontes)', () => {
+  expect(readFileSync('dist/fontes/baloo2-OFL.txt', 'utf8')).toContain('SIL Open Font License, Version 1.1');
 });
 
 // ------------------------------------------------------------------ as fotos da T04
