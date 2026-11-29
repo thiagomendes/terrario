@@ -221,11 +221,14 @@ export function capuzMonstroFofinho(pecas: Peca[], m: MedidasBoneco, cor: string
   const peca = (nome: string, forma: 'caixa' | 'esfera', tamanho: V3, pos: V3, c: string, extra: Partial<Peca> = {}) =>
     pecas.push({ nome, junta: 'cabeca', apoio: 'cabeca', forma, tamanho, pos, cor: c, brilho: 0.08, viva: false, ...extra });
   // a cúpula, a nuca e os lados (o capuz de verdade, até o queixo)
-  peca('monstro-capuz', 'caixa', [capW, capH, capD], [0, capY, -0.03], cor, { raio: 0.14 });
-  peca('monstro-nuca', 'caixa', [capW, hNuca, 0.34], [0, baixoLado + hNuca / 2, -capD / 2 + 0.14], cor, { raio: 0.14 });
+  // (29 nov: as quinas bem redondas e a nuca cheia em cima, por trás: de lado, o capuz de quinas
+  // vivas, com a orelha no meio do lado, lia como uma caixa de fone de ouvido)
+  peca('monstro-capuz', 'caixa', [capW, capH, capD], [0, capY, -0.03], cor, { raio: 0.17 });
+  peca('monstro-nuca', 'caixa', [capW, hNuca, 0.34], [0, baixoLado + hNuca / 2, -capD / 2 + 0.14], cor, { raio: 0.17 });
+  peca('monstro-cocuruto', 'esfera', [capW / 2, capH * 0.62, capD * 0.46], [0, capY + 0.02, -0.08], cor);
   for (const s of [-1, 1])
     peca(`monstro-lado${s}`, 'caixa', [0.12, hLado, capD * 0.66], [s * (capW / 2 - 0.057), yLado, -capD / 2 + capD * 0.33 - 0.01], cor, {
-      raio: 0.035,
+      raio: 0.06,
     });
   for (const s of [-1, 1]) {
     // os olhinhos de monstro em cima do capuz: o montinho, o branco, a pupila grande e o brilho
@@ -236,10 +239,10 @@ export function capuzMonstroFofinho(pecas: Peca[], m: MedidasBoneco, cor: string
     peca(`monstro-olho${s}`, 'esfera', [0.085, 0.09, 0.07], [ox, oy + 0.01, oz + 0.04], '#ffffff', { brilho: 0.3 });
     peca(`monstro-pupila${s}`, 'esfera', [0.048, 0.055, 0.03], [ox + s * 0.004, oy, oz + 0.095], '#22163a', { brilho: 0.4 });
     peca(`monstro-brilhinho${s}`, 'esfera', [0.016, 0.016, 0.01], [ox + s * 0.016, oy + 0.024, oz + 0.118], '#ffffff', { brilho: 0.2 });
-    // as orelhinhas redondas dos lados, com o miolo claro
-    // (no meio do lado, redondas e de pé: no canto de cima, as pontinhas liam como chifrinho)
-    peca(`monstro-orelha${s}`, 'esfera', [0.05, 0.095, 0.095], [s * (capW / 2 + 0.03), cima - 0.22, -0.06], cor);
-    peca(`monstro-orelha-miolo${s}`, 'esfera', [0.02, 0.065, 0.065], [s * (capW / 2 + 0.07), cima - 0.22, -0.05], claro);
+    // as orelhinhas redondas em cima, atrás dos olhinhos, de frente, com o miolo claro (como de
+    // ursinho: redondas, nunca pontudas; no meio do lado, liam como fone de ouvido)
+    peca(`monstro-orelha${s}`, 'esfera', [0.085, 0.085, 0.045], [s * (capW / 2 - 0.07), cima + 0.03, -0.16], cor);
+    peca(`monstro-orelha-miolo${s}`, 'esfera', [0.05, 0.05, 0.02], [s * (capW / 2 - 0.07), cima + 0.025, -0.12], claro);
   }
 }
 
