@@ -166,9 +166,9 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - as crianças abrem o jogo pelo ícone no iPhone ou iPad: a fase 3 espera a prova no iPhone (T00);
   - moedinhas: "maior saldo, uma vez só" (na primeira mudança de cada aparelho; nas seguintes, só entram mundos novos).
 - 29 nov 2026: **"big bang"**. Sem mudança automática; todos começam do zero no `kubitoy.com`, e os endereços antigos só redirecionam.
-- 29 nov 2026, depois da publicação: o dono pediu para **trazer as moedinhas, os itens e o boneco do filho** (tablet Android, pelo ícone) do endereço antigo. Os mundos ficam para trás. Ver "Fase 3b".
+- 29 nov 2026, depois da publicação: o dono pediu para **trazer as moedinhas, os itens e o boneco do filho** (tablet Android, pelo ícone) do endereço antigo. Os mundos ficam para trás. Ver "Fase 3b". **Minutos depois o dono cancelou: "não precisa arrumar, ele quer conquistar tudo novamente".**
 
-### Fase 3b: trazer o pequeno do endereço antigo (dono, 29 nov, depois da publicação)
+### Fase 3b: trazer o pequeno do endereço antigo (CANCELADA pelo dono em 29 nov: "ele quer conquistar tudo novamente")
 - **O que vai:**
   - a alma: as moedinhas, o nível, os pontos, os itens da lojinha, os pedidos e as fantasias;
   - a aparência, com os desbloqueios;
