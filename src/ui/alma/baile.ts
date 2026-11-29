@@ -125,6 +125,13 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     const usos = usosDe(M_POCAO);
     return USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) && !usos.includes(USOS_POCAO[3]);
   };
+  // (t35: perto da macieira, com a n6 aberta e a maçã ainda por colher, a câmera olha a copa de fora)
+  e.focoMacieira = () => {
+    if (!aberta(M_POCAO) || usosDe(M_POCAO).includes(USOS_POCAO[2])) return false;
+    const pes = e.jogadorPes?.();
+    const [mx, , mz] = plano.dentro.macieira;
+    return !!pes && Math.hypot(pes[0] - mx, pes[2] - mz) <= ALCANCE_PARTE2.fruta;
+  };
   // T14: os lugares de comprar (a mesma lista do núcleo, na mesma ordem)
   const balcoes = balcoesDoBaile(plano);
   let tocouParaComprar = -Infinity;

@@ -265,10 +265,9 @@ for (const tela of TOQUE) {
     // bloco do tronco, e lá a criança ficava espremida, com a câmera dentro da parede)
     // (t34: um pouco mais longe e olhando para cima, como a criança olha para a copa: a árvore e as
     // maçãs à vista; de 2,2 e de cima, só se via o tronco e a sombra da copa)
+    // (t35: perto da macieira, a câmera do jogo fica mais baixa e mais longe, olhando a copa de fora)
     await irOlhando(page, mx + 0.8, mz + 3.6, Y, [mx, my + 2, mz]);
-    vistas.set(page, { yaw: vistas.get(page)!.yaw, pitch: 0.1 });
-    await page.evaluate((v) => window.__brumaluz!.apontar!(v.yaw, v.pitch), vistas.get(page)!);
-    await foto(page, pasta, 'n6-1-macieira', 1200);
+    await foto(page, pasta, 'n6-1-macieira', 1500);
     await tocarNoMundo(page, [mx, my + 3.2, mz]);
     await esperarEvento(page, 'baileFruta', 3);
     const [kx, ky, kz] = p.dentro.caldeirao;
