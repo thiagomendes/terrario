@@ -28,6 +28,7 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **O aceite:** um cartão por cima do jogo do dono, com a carinha do boneco de quem bateu e a campainha. Tem dois botões grandes, só com ícone e cor: **verde com a porta abrindo** e **vermelho suave com ✗**.
 - **O botão de entrada:** dois bonecos de verdade do jogo, a bolinha verde de "online" e a palavra "Brincar junto", no acabamento de brinquedo dos outros botões. É o mesmo selo do alto da lista.
 - **O nome de quem entra:** o **apelido de sempre** do aparelho, como hoje.
+- **Quem vê o quê (dono, 29 nov):** **o dono do mundo vê o boneco e o nome (apelido) de quem quer entrar**, no cartão do aceite. **Quem quer entrar não sabe quem é o dono nem quem está lá dentro** até ser aceito: a lista e a espera na porta não mostram boneco, nome nem rosto de ninguém do mundo. Depois de entrar, joga junto como hoje.
 - **A recusa:** **só o ✗ bloqueia, por 3 min.**
   - Tocar fora do cartão só esconde o cartão num sininho na borda, sem recusar.
   - O prazo vencido (30 s) só devolve a visita à lista, sem bloqueio.
@@ -64,7 +65,8 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 ### 3. Bater na porta
 - **Na visita:** tocar num cartão manda `bater { porta }`. O boneco da criança aparece diante de uma porta com o brasão, a campainha toca e a porta balança de leve.
 - **No dono:** o servidor manda `batida { id, aparencia }`.
-  - A aparência passa pelo `sanearAparencia` e **perde o `nome` e qualquer texto**: a carinha é montada só com o modelo, a pele, o cabelo, a roupa e os premium.
+  - A aparência passa pelo `sanearAparencia`. A carinha é montada com o modelo, a pele, o cabelo, a roupa e os premium.
+  - **O cartão mostra o apelido** de quem bateu (decisão do dono), o mesmo apelido saneado que já aparece no mundo (011). O `nome` livre do personagem não vai: só o apelido.
   - O `id` é só da batida: não é o id do jogador.
 - **Fila:** um cartão de cada vez em cada mundo e no máximo 2 na fila. Mais que isso, "agora não" na hora, sem bloqueio. Entre um cartão e outro, pelo menos 3 s.
 - **Prazo:** 30 s contados de quando o cartão chega ao dono. A espera total da visita é de no máximo 60 s. Se o dono responde no limite, vale o que o servidor recebeu primeiro, e o dono recebe `batidaSaiu`.
@@ -72,7 +74,7 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **Expulsos:** quem foi expulso daquele mundo (`expulsos`) recebe "agora não" na hora, sem cartão, e vê o mundo esmaecido.
 
 ### 4. O aceite do dono
-- **O cartão:** por cima do jogo, com a carinha de quem bateu, a campainha e os dois botões. O jogo não pausa.
+- **O cartão:** por cima do jogo, com a carinha e o apelido de quem bateu, a campainha e os dois botões. O jogo não pausa.
 - **Tocar fora:** esconde o cartão num **sininho na borda**. O sininho reabre o cartão até o prazo, e no prazo vencido some.
 - **A resposta:** `{ t: 'dono', acao: 'porta', id, abrir }`. Ela não passa pelo fim de `dono()` que grava e avisa todos, a não ser no verde, que grava `convidados`.
 - **Verde:**
@@ -133,7 +135,8 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **Do verde ao `aceito` na visita:** no máximo 1 s.
 - **Do `aceito` até jogando** (a visita pronta e o dono vendo o amigo): no máximo o tempo da entrada por código de hoje mais 0,5 s, as duas medidas na mesma rodada e na mesma máquina.
 - **Privacidade:** o teste cria uma sala com o apelido `ANA_MARCA`, o `mundo.nome` `CASA_MARCA`, um personagem com `nome` e ids conhecidos. Ele confere que:
-  - a lista e a `batida`, já serializadas, não contêm nenhum desses textos, nem o código, nem o `mundo.id`;
+  - a lista, a `porta` e tudo o que a visita recebe antes de entrar não contêm nenhum desses textos (do dono e de quem está no mundo), nem o código, nem o `mundo.id`;
+  - a `batida` que chega ao dono traz o apelido de quem bateu e não traz o `nome` do personagem, o id do jogador nem o código;
   - cada item tem exatamente as chaves permitidas.
 - **A visita que entra pela porta** nunca recebe o código: um teste confere o `EstadoSala` dela.
 - **Testes de unidade, com o relógio trocado:** a fila, o prazo, o bloqueio de 3 min, os limites e os brasões sem repetir na lista.
