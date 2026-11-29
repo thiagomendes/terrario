@@ -54,15 +54,28 @@ for (const tela of TELAS)
       e.pausarDia = true;
       e.hora = 0.42;
     });
-    await page.addStyleTag({ content: '.toast-area { display: none !important; }' });
+    // (o nome de teste do amigo de mentirinha fica fora da foto)
+    await page.addStyleTag({ content: '.toast-area, .rotulo-amigo { display: none !important; }' });
     await foto(page, pasta, '1-titulo', 2500);
     await api(page, 'lista');
     await foto(page, pasta, '2-lista', 1500);
-    await api(page, 'espera:0');
+    // o toque no cartão do Peixe Azul (o mundo de quem joga aqui, para o fluxo fechar)
+    await page.evaluate(() => {
+      const c = document.querySelectorAll<HTMLElement>('.esb041 .cartao-mundo')[1];
+      const r = c.getBoundingClientRect();
+      const d = document.createElement('div');
+      d.className = 'esb041-dedo';
+      d.style.left = `${r.left + r.width * 0.6}px`;
+      d.style.top = `${r.top + r.height * 0.45}px`;
+      document.body.append(d);
+    });
+    await foto(page, pasta, '2b-lista-toque', 400);
+    await page.evaluate(() => document.querySelectorAll('.esb041-dedo').forEach((d) => d.remove()));
+    await api(page, 'espera:1');
     await foto(page, pasta, '3-espera', 2500);
     await api(page, 'aceito');
     await foto(page, pasta, '4-aceito', 1400);
-    await api(page, 'espera:2');
+    await api(page, 'espera:1');
     await page.waitForTimeout(1500);
     await api(page, 'recusado');
     await foto(page, pasta, '5-recusado', 900);
@@ -74,5 +87,16 @@ for (const tela of TELAS)
     await foto(page, pasta, '6-mundo-bandeirinha', 2000);
     await api(page, 'dono');
     await foto(page, pasta, '7-dono', 2500);
+    // a raia do dono, para a prancha do fluxo: o toque no ✗, o toque no verde e o amigo chegando
+    await api(page, 'tocar:0');
+    await foto(page, pasta, '8-dono-nao', 600);
+    await page.evaluate(() => document.querySelectorAll('.esb041-dedo').forEach((d) => d.remove()));
+    await api(page, 'dono');
+    await page.waitForTimeout(800);
+    await api(page, 'tocar:1');
+    await foto(page, pasta, '9-dono-sim', 600);
+    await page.evaluate(() => document.querySelectorAll('.esb041-dedo').forEach((d) => d.remove()));
+    await api(page, 'chegou');
+    await foto(page, pasta, '10-dono-amigo-chegou', 1800);
     await page.context().close();
   });

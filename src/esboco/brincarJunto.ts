@@ -185,7 +185,8 @@ const MUNDOS: MundoAberto[] = [
   { bicho: 'passarinho', cor: cor('amarelo'), tema: 'cidade-grande', gente: 4 },
 ];
 /** O mundo de quem está jogando aqui (a bandeirinha do título e o mastro). */
-const MEU_MUNDO: MundoAberto = { bicho: 'elefante', cor: cor('azul'), tema: 'vila-neon', gente: 1 };
+// (o mesmo da lista: quem bate na porta do Peixe Azul chega neste mundo, com a bandeira dele)
+const MEU_MUNDO: MundoAberto = MUNDOS[1];
 
 /** A criança que bate na porta (boneco de verdade). */
 const VISITANTE = normalizarAparencia({ corpo: 'feminino', cabeloEstilo: 5, cabeloCor: 1, pele: 1, fantasia: { id: 'patinadora', cor: 0 } });
@@ -343,6 +344,13 @@ const CSS = `
 .botao-brincar-junto { display: grid !important; place-items: center; min-height: 64px; padding: 6px 10px !important;
   background: linear-gradient(#57d6bd, #2ec4a6) !important; box-shadow: 0 6px 0 #1f9a82, 0 10px 18px rgba(30,42,90,.2) !important; }
 .botao-brincar-junto svg { height: 46px; width: auto; }
+/* deitado e no computador: o botão mais baixo (a coluna não passa do cartão de criar mundo) e a
+   bandeirinha no alto à esquerda (à direita, ela caía em cima do "Jogar") */
+@media (min-aspect-ratio: 1/1) {
+  .botao-brincar-junto { min-height: 44px; padding: 3px 10px !important; }
+  .botao-brincar-junto svg { height: 32px; }
+  .bandeirinha-mundo { right: auto; left: max(12px, env(safe-area-inset-left)); }
+}
 /* a bandeirinha do mundo, na tela de título */
 /* (no alto, à direita: à esquerda, tapava o "K" do nome) */
 .bandeirinha-mundo { position: fixed; z-index: 6; right: max(10px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); width: 74px; height: 92px; pointer-events: none; }
@@ -352,6 +360,11 @@ const CSS = `
   box-shadow: 0 4px 0 #e3cfa8; display: grid; place-items: center; transform-origin: 0 50%; animation: pano 2.4s ease-in-out infinite; }
 .bandeirinha-mundo .pano svg { width: 42px; height: 42px; }
 @keyframes pano { 0%, 100% { transform: skewY(0deg); } 50% { transform: skewY(-4deg) scaleX(.97); } }
+/* o puf de quem chega no mundo do dono e o dedinho do toque (só para a prancha do fluxo) */
+.esb041-puf { position: fixed; z-index: 62; left: 50%; top: 52%; width: 0; height: 0; pointer-events: none; }
+.esb041-puf i { position: absolute; width: 14px; height: 14px; border-radius: 4px; transform: translate(var(--dx), var(--dy)) rotate(45deg); opacity: .95; }
+.esb041-dedo { position: fixed; z-index: 63; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.85);
+  box-shadow: 0 0 0 6px rgba(255,255,255,.45), 0 4px 10px rgba(30,42,90,.35); transform: translate(-50%, -50%); pointer-events: none; }
 `;
 
 // ------------------------------------------------------------------ a API dos testes
@@ -366,6 +379,10 @@ interface Esboco041 {
   dono(): void;
   /** O mastro com a bandeirinha do mundo perto do ponto de chegada. Devolve onde ficou. */
   mastro(): number[] | null;
+  /** No mundo do dono: o amigo que bateu aparece perto, com um puf de brilhinhos. */
+  chegou(): void;
+  /** No cartão do dono: o dedo tocando no verde (`sim`) ou no ✗. */
+  tocar(qual: number): void;
   fechar(): void;
 }
 declare global {
@@ -665,7 +682,8 @@ export function prepararEsboco041(): void {
     const pano = MeshBuilder.CreatePlane('esb041-pano', { width: 1.6, height: 1.2, sideOrientation: 2 }, scene);
     const mp = new StandardMaterial('esb041-pano-mat', scene);
     mp.diffuseTexture = tex;
-    mp.emissiveColor = new Color3(0.35, 0.35, 0.35);
+    // (mais acesa: com a luz do dia de lado, o creme do pano virava cinza)
+    mp.emissiveColor = new Color3(0.7, 0.7, 0.7);
     mp.specularColor = Color3.Black();
     mp.backFaceCulling = false;
     pano.material = mp;
@@ -674,5 +692,44 @@ export function prepararEsboco041(): void {
     return [raiz.position.x, raiz.position.y, raiz.position.z];
   }
 
-  window.__esboco041 = { lista, espera, aceito, recusado, dono, mastro, fechar };
+  // ---------------------------------------------------------------- o amigo chegando no mundo do dono
+  function chegou(): void {
+    camadaDono.classList.remove('ativo');
+    const e = window.__brumaluz;
+    if (!e?.amigosDeTeste || !e.jogadorPes || !e.cenaBabylon) return;
+    const [px, py, pz] = e.jogadorPes();
+    const cam = (e.cenaBabylon() as Scene).activeCamera as unknown as { rotation?: { y: number } } | null;
+    const yaw = cam?.rotation?.y ?? 0;
+    // uns 3 blocos à frente, um tico para a direita, virado para o dono
+    const x = px + Math.sin(yaw) * 3 + Math.cos(yaw) * 0.8;
+    const z = pz + Math.cos(yaw) * 3 - Math.sin(yaw) * 0.8;
+    e.amigosDeTeste([{ id: 'esb041-amigo', aparencia: VISITANTE as unknown as Record<string, unknown>, x, y: py, z, yaw: yaw + Math.PI }]);
+    // o puf de brilhinhos em volta de quem chegou (na tela, por cima)
+    const puf = document.createElement('div');
+    puf.className = 'esb041-puf';
+    for (let k = 0; k < 12; k++) {
+      const b = document.createElement('i');
+      const a = (k / 12) * Math.PI * 2;
+      b.style.setProperty('--dx', `${Math.cos(a) * 90}px`);
+      b.style.setProperty('--dy', `${Math.sin(a) * 90}px`);
+      b.style.background = [MEL, LILAS, '#fff', '#3dbe6b'][k % 4];
+      puf.append(b);
+    }
+    document.body.append(puf);
+    setTimeout(() => puf.remove(), 4000);
+  }
+  function tocar(qual: number): void {
+    const alvo = camadaDono.querySelector<HTMLElement>(qual ? '.sim' : '.nao');
+    if (!alvo) return;
+    const r = alvo.getBoundingClientRect();
+    const dedo = document.createElement('div');
+    dedo.className = 'esb041-dedo';
+    dedo.style.left = `${r.left + r.width * 0.62}px`;
+    dedo.style.top = `${r.top + r.height * 0.55}px`;
+    document.body.append(dedo);
+    alvo.style.transform = 'translateY(5px)';
+    alvo.style.boxShadow = 'none';
+  }
+
+  window.__esboco041 = { lista, espera, aceito, recusado, dono, mastro, chegou, tocar, fechar };
 }
