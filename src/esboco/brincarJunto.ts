@@ -5,7 +5,8 @@
  * título, o mundo e os bonecos de verdade, fotografados pelo `fotografarBoneco`).
  *
  * O fluxo, sem uma palavra para a criança ler:
- * 1. **Achar:** na tela de título, o botão das duas carinhas abre "quem está jogando agora": um
+ * 1. **Achar:** na tela de título, o botão "Brincar junto" (dois bonecos de verdade e a luzinha
+ *    verde de online) abre "quem está jogando agora": um
  *    cartão grande por mundo aberto, com o brasão do mundo (um bicho e uma cor, como a girafa
  *    laranja), a miniatura do tema e bolinhas sem rosto para quantos brincam lá. Nada que diga
  *    quem é o dono ou quem está lá (decisão do dono); embaixo, o nome pequeno para os adultos.
@@ -34,6 +35,9 @@ const CREME = '#fff8ec';
 const MEL = '#f29a0e';
 const LILAS = '#9a72de';
 const CEU = '#5bb6f0';
+/** O verde-água da peça do brincar junto (e o degrau dela). */
+const VERDE_AGUA = '#34c4a7';
+const VERDE_AGUA_FUNDO = '#1d8f78';
 
 // ------------------------------------------------------------------ os brasões
 type Bicho = 'girafa' | 'peixe' | 'dragao' | 'tartaruga' | 'coelho' | 'passarinho' | 'elefante' | 'caracol';
@@ -204,6 +208,31 @@ const ICONE_DUAS_CARINHAS = `<svg viewBox="0 0 120 64" aria-hidden="true">
   <ellipse cx="72" cy="44" rx="5" ry="3" fill="#f7849e" opacity=".8"/><ellipse cx="102" cy="44" rx="5" ry="3" fill="#f7849e" opacity=".8"/>
   <path d="M82 45 Q87 49 92 45" stroke="${NOITE}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
 </svg>`;
+/**
+ * A marca do "brincar junto" (o botão do título e o selo da lista): dois bonecos de verdade, de
+ * perto e virados um para o outro, fotografados pelo `fotografarBoneco` como as cabeças da turma,
+ * com a luzinha verde de "online" acesa (de brinquedo) e o nome, para os adultos, na Baloo 2.
+ */
+const AMIGO_A = normalizarAparencia({ corpo: 'feminino', pele: 0, cabeloEstilo: 5, cabeloCor: 2, roupaCor: 1 });
+const AMIGO_B = normalizarAparencia({ corpo: 'masculino', pele: 3, cabeloEstilo: 0, cabeloCor: 1, roupaCor: 2 });
+function marcaBrincarJunto(): HTMLElement {
+  const m = document.createElement('span');
+  m.className = 'bj-marca';
+  const amigos = document.createElement('span');
+  amigos.className = 'bj-amigos';
+  for (const [ap, giro] of [
+    [AMIGO_A, 0.32],
+    [AMIGO_B, -0.32],
+  ] as const) {
+    const c = document.createElement('canvas');
+    fotografarBoneco(c, ap, 'retrato', 220, { giro });
+    amigos.append(c);
+  }
+  amigos.insertAdjacentHTML('beforeend', `<span class="bj-online"><i class="o1"></i><i class="o2"></i><b></b></span>`);
+  m.append(amigos);
+  m.insertAdjacentHTML('beforeend', `<span class="bj-texto">Brincar junto</span>`);
+  return m;
+}
 const ICONE_CAMPAINHA = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M32 8 Q50 8 50 30 L50 42 L56 48 L8 48 L14 42 L14 30 Q14 8 32 8 Z" fill="${MEL}" stroke="${NOITE}" stroke-width="3" stroke-linejoin="round"/>
   <circle cx="32" cy="53" r="6" fill="${MEL}" stroke="${NOITE}" stroke-width="3"/>
@@ -251,9 +280,16 @@ const CSS = `
   width: 60px; height: 60px; border: 0; border-radius: 50%; background: ${CREME}; box-shadow: 0 5px 0 #e3cfa8, 0 8px 16px rgba(30,42,90,.25);
   display: grid; place-items: center; cursor: pointer; padding: 0; }
 .esb041 .botao-redondo svg { width: 34px; height: 34px; }
-.esb041 .topo { position: absolute; z-index: 2; left: 0; right: 0; top: max(14px, env(safe-area-inset-top)); display: flex; justify-content: center; pointer-events: none; }
-.esb041 .topo .selo-topo { width: min(150px, 34vw); padding: 10px 16px; border-radius: 999px; background: ${CREME}; box-shadow: 0 5px 0 #e3cfa8; }
-.esb041 .topo .selo-topo svg { display: block; width: 100%; height: auto; }
+/* o selo do alto da lista: a mesma marca do botão do título, na mesma peça verde-água (o centro
+   no espaço à direita do voltar, para nunca encostar nele) */
+.esb041 .topo { position: absolute; z-index: 2; left: 0; right: 0; top: max(14px, env(safe-area-inset-top)); display: flex; justify-content: center; pointer-events: none;
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 calc(max(14px, env(safe-area-inset-left)) + 72px); }
+.esb041 .topo .selo-topo { --bj-h: 46px; display: inline-flex; align-items: center; min-height: 60px; box-sizing: border-box; padding: 4px 22px 4px 14px; border-radius: 22px; color: #fff;
+  text-shadow: 0 1px 0 rgba(12,90,74,.55);
+  background: linear-gradient(to bottom, color-mix(in srgb, ${VERDE_AGUA}, white 35%) 0%, ${VERDE_AGUA} 45%, color-mix(in srgb, ${VERDE_AGUA}, black 6%) 100%);
+  box-shadow: 0 5px 0 ${VERDE_AGUA_FUNDO}, 0 9px 14px rgba(30,42,90,.25), inset 0 2px 0 rgba(255,255,255,.75); }
+.esb041 .topo .selo-topo .bj-texto { font-size: 1.36rem; }
+@media (min-width: 700px) { .esb041 .topo .selo-topo { --bj-h: 54px; } .esb041 .topo .selo-topo .bj-texto { font-size: 1.6rem; } }
 
 /* 1. a lista: um cartão grande por mundo */
 .esb041 .grade { position: absolute; z-index: 1; inset: calc(max(14px, env(safe-area-inset-top)) + 84px) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -261,7 +297,14 @@ const CSS = `
 @media (min-aspect-ratio: 1/1) { .esb041 .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1100px; margin: 0 auto; } }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   .esb041 .grade { inset: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) calc(max(16px, env(safe-area-inset-left)) + 76px); gap: 10px; }
-  .esb041 .topo { display: none; }
+  /* (deitado no celular não cabe no alto: o selo vai para a coluna do voltar, embaixo dele, em pé,
+     com o nome em duas linhas e só a bolinha acesa) */
+  .esb041 .topo { left: max(14px, env(safe-area-inset-left)); right: auto; top: calc(max(14px, env(safe-area-inset-top)) + 78px); padding: 0; width: 64px; }
+  .esb041 .topo .selo-topo { --bj-h: 30px; min-height: 0; width: 64px; padding: 8px 4px 6px; border-radius: 18px; justify-content: center; }
+  .esb041 .topo .selo-topo .bj-marca { flex-direction: column; gap: 4px; white-space: normal; }
+  .esb041 .topo .selo-topo .bj-texto { font-size: .8rem; line-height: .95; text-align: center; padding-top: 0; }
+  .esb041 .topo .selo-topo .bj-online { right: -2px; top: 10%; }
+  .esb041 .topo .selo-topo .bj-online i { display: none; }
 }
 .esb041 .cartao-mundo { position: relative; border: 0; padding: 8px 8px 6px; border-radius: 24px; background: ${CREME}; cursor: pointer; text-align: center;
   box-shadow: 0 6px 0 #e3cfa8, 0 12px 20px rgba(30,42,90,.22); display: grid; grid-template-rows: auto auto; gap: 4px; font: inherit; color: inherit; }
@@ -340,16 +383,42 @@ const CSS = `
   .esb041-dono .botoes { grid-template-columns: 1fr; }
 }
 
-/* o botão do título: as duas carinhas, sem texto */
-.botao-brincar-junto { display: grid !important; place-items: center; min-height: 64px; padding: 6px 10px !important;
-  background: linear-gradient(#57d6bd, #2ec4a6) !important; box-shadow: 0 6px 0 #1f9a82, 0 10px 18px rgba(30,42,90,.2) !important; }
-.botao-brincar-junto svg { height: 46px; width: auto; }
-/* deitado e no computador: o botão mais baixo (a coluna não passa do cartão de criar mundo) e a
-   bandeirinha no alto à esquerda (à direita, ela caía em cima do "Jogar") */
+/* a marca do brincar junto: os dois amigos de verdade, a luzinha de online e o nome */
+.bj-marca { display: inline-flex; align-items: center; gap: calc(var(--bj-h, 46px) * .68); white-space: nowrap; }
+.bj-amigos { position: relative; display: inline-flex; align-items: flex-end; flex: none; }
+.bj-amigos canvas { display: block; height: var(--bj-h, 46px); width: auto; filter: drop-shadow(0 2px 0 rgba(12,90,74,.3)); }
+.bj-amigos canvas + canvas { margin-left: calc(var(--bj-h, 46px) * -0.1); }
+/* a luzinha de online: a bolinha verde acesa, de plástico, com duas ondinhas saindo dela */
+/* (no ombro do amigo da direita, com as ondinhas subindo para o lado do nome: dentro da peça) */
+.bj-online { position: absolute; right: -4px; top: 70%; width: 0; height: 0; }
+.bj-online b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid ${CREME};
+  background: radial-gradient(circle at 35% 30%, #d8ffe2 0 18%, #46e07a 45%, #1fa64e 100%);
+  box-shadow: 0 0 0 3px rgba(120,255,160,.35), 0 2px 0 rgba(12,90,74,.4); }
+.bj-online i { position: absolute; border-radius: 50%; border: 3px solid transparent; border-top-color: ${CREME}; transform: rotate(45deg);
+  filter: drop-shadow(0 1px 0 rgba(12,90,74,.4)); }
+.bj-online i.o1 { width: calc(var(--bj-h, 46px) * .48); height: calc(var(--bj-h, 46px) * .48); left: calc(var(--bj-h, 46px) * -.24 - 3px); top: calc(var(--bj-h, 46px) * -.24 - 3px); }
+.bj-online i.o2 { width: calc(var(--bj-h, 46px) * .76); height: calc(var(--bj-h, 46px) * .76); left: calc(var(--bj-h, 46px) * -.38 - 3px); top: calc(var(--bj-h, 46px) * -.38 - 3px); opacity: .85; }
+.bj-texto { font: 800 1.3rem/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif; letter-spacing: .01em; padding-top: .14em; }
+
+/* o botão do título: a peça verde-água dos botões, com a marca */
+.menu-titulo .botao-brincar-junto { --c: ${VERDE_AGUA}; --f: ${VERDE_AGUA_FUNDO}; --bj-h: 50px; color: #fff; text-shadow: 0 1px 0 rgba(12,90,74,.55); padding-top: 4px; padding-bottom: 4px; }
+/* deitado e no computador: a marca menor (a coluna não passa do cartão de criar mundo), de ponta
+   a ponta da coluna, e a bandeirinha no alto à esquerda (à direita, ela caía em cima do "Jogar") */
 @media (min-aspect-ratio: 1/1) {
-  .botao-brincar-junto { min-height: 44px; padding: 3px 10px !important; }
-  .botao-brincar-junto svg { height: 32px; }
+  .menu-titulo .botao-brincar-junto { --bj-h: 42px; grid-column: 1 / -1; }
+  .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.22rem; }
   .bandeirinha-mundo { right: auto; left: max(12px, env(safe-area-inset-left)); }
+}
+/* no computador, a coluna sobe um tico e fica mais justa: com o botão novo, o "Entrar com código"
+   descia para baixo do cartão de criar mundo */
+@media (min-aspect-ratio: 1/1) and (min-height: 521px) {
+  body .titulo-menu > .menu-titulo { top: max(13vh, calc(env(safe-area-inset-top) + 12px)); gap: 9px; }
+  body .titulo-menu > .menu-titulo .dupla { gap: 9px; }
+  body .titulo-menu > .menu-titulo .botao-jogo:not(.primario) { min-height: 48px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .menu-titulo .botao-brincar-junto { --bj-h: 36px; min-height: 42px; padding-top: 2px; padding-bottom: 2px; }
+  .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.08rem; }
 }
 /* a bandeirinha do mundo, na tela de título */
 /* (no alto, à direita: à esquerda, tapava o "K" do nome) */
@@ -428,7 +497,10 @@ export function prepararEsboco041(): void {
     camada.append(botaoFechar(() => fechar()));
     const topo = document.createElement('div');
     topo.className = 'topo';
-    topo.innerHTML = `<div class="selo-topo">${ICONE_DUAS_CARINHAS}</div>`;
+    const selo = document.createElement('div');
+    selo.className = 'selo-topo';
+    selo.append(marcaBrincarJunto());
+    topo.append(selo);
     camada.append(topo);
     const grade = document.createElement('div');
     grade.className = 'grade';
@@ -601,7 +673,7 @@ export function prepararEsboco041(): void {
       b.className = 'botao-jogo botao-brincar-junto';
       b.setAttribute('aria-label', 'Brincar junto');
       b.setAttribute('data-brincar-junto', '');
-      b.innerHTML = ICONE_DUAS_CARINHAS;
+      b.append(marcaBrincarJunto());
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
         lista();

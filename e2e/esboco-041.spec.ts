@@ -59,6 +59,11 @@ for (const tela of TELAS)
     await foto(page, pasta, '1-titulo', 2500);
     await api(page, 'lista');
     await foto(page, pasta, '2-lista', 1500);
+    // (FOTOS_041_ATE=lista: só o título e a lista, para refazer a marca do brincar junto)
+    if (process.env.FOTOS_041_ATE === 'lista') {
+      await page.context().close();
+      return;
+    }
     // o toque no cartão do Peixe Azul (o mundo de quem joga aqui, para o fluxo fechar)
     await page.evaluate(() => {
       const c = document.querySelectorAll<HTMLElement>('.esb041 .cartao-mundo')[1];

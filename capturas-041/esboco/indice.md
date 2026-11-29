@@ -14,8 +14,8 @@ mentirinha, por cima do jogo de verdade. Pastas: `empe/` (390 × 844), `deitado/
 ## As fotos de cada tela
 | Arquivo | O que é |
 |---|---|
-| `1-titulo.jpg` | o título com o botão das duas carinhas (verde-água, sem texto) e a bandeirinha com o brasão do mundo (o Peixe Azul) |
-| `2-lista.jpg` | "quem está jogando agora": seis mundos, cada um com o brasão grande (bicho e cor), a miniatura do tema, bolinhas sem rosto para quantos brincam e o nome pequeno para os adultos; nenhum rosto de ninguém |
+| `1-titulo.jpg` | o título com o botão "Brincar junto" (a marca abaixo) logo embaixo do "Jogar", e a bandeirinha com o brasão do mundo (o Peixe Azul) |
+| `2-lista.jpg` | "quem está jogando agora": no alto, o selo com a mesma marca do botão (deitado no celular, na coluna do voltar, com o nome em duas linhas); seis mundos, cada um com o brasão grande (bicho e cor), a miniatura do tema, bolinhas sem rosto para quantos brincam e o nome pequeno para os adultos; nenhum rosto de ninguém |
 | `2b-lista-toque.jpg` | o toque no cartão do Peixe Azul |
 | `3-espera.jpg` | a criança diante da porta do mundo (o brasão na plaquinha), a porta balançando de leve e a campainha tocando |
 | `4-aceito.jpg` | a porta aberta, o mundo lá dentro e a criança entrando, com brilhinhos |
@@ -25,6 +25,21 @@ mentirinha, por cima do jogo de verdade. Pastas: `empe/` (390 × 844), `deitado/
 | `8-dono-nao.jpg`, `9-dono-sim.jpg` | o toque no ✗ e no verde |
 | `10-dono-amigo-chegou.jpg` | o amigo aparecendo no mundo do dono, com o puf de brilhinhos |
 
+## A marca do "Brincar junto" (pedido do dono, 29 nov)
+No botão do título e no selo da lista, igual nos dois, na peça verde-água dos botões de brinquedo
+(o mesmo degradê, degrau e brilho do "Jogar" e dos outros):
+- **Os dois amigos:** dois bonecos de verdade do jogo, fotografados pelo `fotografarBoneco` no
+  recorte de retrato (o da turma), de perto, lado a lado e um tico virados um para o outro (uma
+  menina de pele clara e cabelo castanho, um menino de pele morena).
+- **O sinal de online:** uma bolinha verde acesa, de plástico, com aro creme, e duas ondinhas creme
+  subindo para o lado do nome; parada (nada pisca nem treme).
+- **O nome:** "Brincar junto", na Baloo 2 ExtraBold da marca, branco com a sombra verde-escura,
+  para os adultos; a criança se guia pelos dois amigos.
+- No computador, a coluna do título subiu um tico e ficou mais justa (antes, o "Entrar com código"
+  descia para baixo do cartão de criar mundo).
+
+As pranchas do fluxo ganharam as fotos novas do título e da lista.
+
 ## Os brasões
 8 bichos (girafa, peixe, dragão, tartaruga, coelho, passarinho, elefante, caracol) × 6 cores da
 marca (laranja, azul, verde, lilás, rosa, amarelo), selo redondo de brinquedo, sem arco-íris e sem
@@ -33,4 +48,7 @@ quem está lá (decisão do dono); só o cartão do dono mostra quem bateu.
 
 ## O que ficou fraco
 - Deitado, no recusado, o botão de voltar encosta no degrau da porta.
-- No computador, a coluna do título fica justa com o botão novo.
+- Os amigos da marca são pequenos no botão (uns 50 px de altura em pé, 36 deitado): os rostos se
+  leem, mas o cabelo de bloco do menino parece um bonezinho.
+- O botão redondo de voltar à lista, no recusado (`5-recusado.jpg` e a "Volta" das pranchas),
+  ainda tem as duas carinhas antigas, em vetor (fora do pedido; troca quando o esboço voltar).
