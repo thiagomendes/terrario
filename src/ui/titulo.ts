@@ -238,7 +238,12 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 /* bruma e faíscas eram do visual antigo: o céu de brinquedo fica limpo */
 .entrada .bruma-titulo, .entrada .faisca { display: none; }
 .entrada .fundo-marca, .entrada .fundo-marca img { position: fixed; inset: 0; width: 100%; height: 100%; }
-.entrada .fundo-marca { overflow: hidden; pointer-events: none; }
+/* (defeito no ar, 29 nov: o fundo é "position: fixed" e, sem "z-index", pintava por cima de tudo
+   o que não tem posição na entrada: a tela do Personagem ficava escondida atrás da foto, e só
+   o que tinha posição própria aparecia. O fundo fica na camada 0, e as telas da entrada, por
+   cima dele) */
+.entrada .fundo-marca { overflow: hidden; pointer-events: none; z-index: 0; }
+.entrada > .titulo-menu, .entrada > .tela-personagem { position: relative; z-index: 1; }
 /* (4ª revisão: o enquadramento da foto e o prévio desfocado por baixo dela ficam no index.html,
    os mesmos da abertura: a foto não mexe na passagem) */
 /* um degradê macio por baixo dos botões, para eles se destacarem da foto */

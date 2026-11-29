@@ -550,6 +550,7 @@
         "abertura-028.spec.ts",
         "nome-028.spec.ts",
         "truque-moedas.spec.ts",
+        "titulo-telas.spec.ts",
         "barra.spec.ts",
         "fumaca-telas.spec.ts",
         "fumaca.spec.ts",
