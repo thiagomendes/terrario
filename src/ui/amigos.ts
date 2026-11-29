@@ -156,7 +156,9 @@ export const TEXTO_RECUSA: Record<
  */
 export function linkDoMundo(codigo: string, href = location.href): string {
   const atual = new URL(href);
-  const u = new URL(atual.pathname, origemDoConvite(atual.origin, enderecosDaPagina()));
+  // o caminho entra como caminho (um "//outro.site/" resolvido como endereço trocaria de máquina)
+  const u = new URL(origemDoConvite(atual.origin, enderecosDaPagina()));
+  u.pathname = atual.pathname;
   u.searchParams.set('sala', codigo);
   return u.toString();
 }

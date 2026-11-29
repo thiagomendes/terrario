@@ -466,7 +466,11 @@ function panorama(cena: ReturnType<typeof criarCena>): void {
   requestAnimationFrame(girar);
 }
 
-const app = document.getElementById('app');
+// spec 028: num endereço antigo, o começo do index.html já pediu o kubitoy.com e marcou
+// `__kubitoyIndo`. O jogo daqui não arranca por baixo: sem preparar os mundos, sem entrar na
+// sala com a identidade antiga e sem navegar de novo (o que cancelaria a ida).
+const indo = (window as unknown as { __kubitoyIndo?: boolean }).__kubitoyIndo === true;
+const app = indo ? null : document.getElementById('app');
 if (app)
   iniciar(app).catch((e: unknown) => {
     console.error(e);

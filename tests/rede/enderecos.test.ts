@@ -88,4 +88,19 @@ describe('os endereços do jogo', () => {
     expect(linkDoMundo('ABCD', 'https://kubitoy.com/?sala=ZZZZ')).toBe('https://kubitoy.com/?sala=ABCD');
     expect(linkDoMundo('AB CD', 'http://localhost:4173/')).toBe('http://localhost:4173/?sala=AB+CD');
   });
+
+  it('um caminho que começa com "//" continua caminho e nunca troca de máquina', () => {
+    for (const href of [
+      'https://kubitoy.com//outro.site/x',
+      'https://terrario.tmdevlab.com//outro.site/',
+      'http://localhost:4173//outro.site/a?b=1#c',
+    ]) {
+      const u = new URL(linkDoMundo('ABCD', href));
+      expect(u.hostname, href).not.toBe('outro.site');
+      expect(u.searchParams.get('sala')).toBe('ABCD');
+    }
+    expect(linkDoMundo('ABCD', 'https://terrario.tmdevlab.com//outro.site/')).toBe(
+      'https://kubitoy.com//outro.site/?sala=ABCD',
+    );
+  });
 });

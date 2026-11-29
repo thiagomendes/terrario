@@ -14,10 +14,13 @@ const HTML = readFileSync(join(__dirname, '../../index.html'), 'utf8');
 const scripts = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 const doRedirecionar = scripts.find((m) => m[1].includes('kubitoy.com'));
 
+/** A janela da última volta (para ver a marca `__kubitoyIndo`). */
+let ultima: Record<string, unknown> = {};
+
 function rodar(href: string, extra: Record<string, unknown> = {}): string[] {
   const u = new URL(href);
   const idas: string[] = [];
-  const janela = {
+  const janela: Record<string, unknown> = {
     location: {
       origin: u.origin,
       pathname: u.pathname,
@@ -28,6 +31,7 @@ function rodar(href: string, extra: Record<string, unknown> = {}): string[] {
     ...extra,
   };
   runInNewContext(doRedirecionar![1], { window: janela, Array });
+  ultima = janela;
   return idas;
 }
 
@@ -53,8 +57,24 @@ describe('o redirecionamento dos endereços antigos (index.html)', () => {
     for (const antigo of ENDERECOS_ANTIGOS) {
       expect(rodar(`${antigo}/`)).toEqual(['https://kubitoy.com/']);
       expect(rodar(`${antigo}/?sala=AB12&mundo=x#y`)).toEqual(['https://kubitoy.com/?sala=AB12&mundo=x#y']);
-      expect(rodar(`${antigo}/prova-ios.html?a=1`)).toEqual(['https://kubitoy.com/prova-ios.html?a=1']);
+      expect(rodar(`${antigo}/index.html?mundo=abc`)).toEqual(['https://kubitoy.com/index.html?mundo=abc']);
     }
+  });
+
+  it('indo, marca __kubitoyIndo (o jogo antigo não arranca e a vigia não recarrega); ficando, não', () => {
+    rodar('https://terrario.tmdevlab.com/?sala=AB12');
+    expect(ultima.__kubitoyIndo).toBe(true);
+    rodar('https://kubitoy.com/?sala=AB12');
+    expect(ultima.__kubitoyIndo).toBeUndefined();
+    rodar('https://terrario.tmdevlab.com/', { __kubitoyFicar: true });
+    expect(ultima.__kubitoyIndo).toBeUndefined();
+  });
+
+  it('o jogo e a vigia respeitam a marca', () => {
+    const main = readFileSync(join(__dirname, '../../src/main.ts'), 'utf8');
+    expect(main).toMatch(/__kubitoyIndo\?: boolean \}\)\.__kubitoyIndo === true;\nconst app = indo \? null :/);
+    const vigia = scripts.find((m) => m[1].includes('terrario:vigia'));
+    expect(vigia?.[1]).toContain('if (feito || window.__kubitoyIndo) return;');
   });
 
   it('o novo, o www, a própria máquina e endereços parecidos ficam onde estão', () => {

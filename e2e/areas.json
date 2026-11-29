@@ -32,7 +32,8 @@
         "src/jogo/apelido.ts",
         "src/jogo/tempo.ts",
         "src/jogo/config.ts",
-        "src/render/contexto.ts"
+        "src/render/contexto.ts",
+        "index.html"
       ],
       "suites": [
         "camas-antigas.spec.ts",
@@ -41,7 +42,8 @@
         "iphone.spec.ts",
         "multiplayer.spec.ts",
         "mundo.spec.ts",
-        "mundos-novos.spec.ts"
+        "mundos-novos.spec.ts",
+        "redirecionar-028.spec.ts"
       ]
     },
     "andar-construir": {

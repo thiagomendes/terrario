@@ -28,7 +28,8 @@ export default defineConfig({
   workers: 1,
   outputDir: 'test-results/nuvem',
   use: {
-    baseURL: process.env.SITE ?? 'https://yellow-field-0d32c420f.5.azurestaticapps.net',
+    // spec 028: o jogo mora no kubitoy.com (os endereços antigos só levam até ele)
+    baseURL: process.env.SITE ?? 'https://kubitoy.com',
     launchOptions: LANCAR,
   },
 });
