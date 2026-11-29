@@ -592,7 +592,8 @@ export const FANTASIAS: readonly FantasiaDef[] = [
     nomes: { feminino: 'Monstrinho Peludo', masculino: 'Monstrinho Peludo' },
     // o verde-musgo do Bento primeiro; o roxo e o laranja do mundo (nunca azul: não lembra
     // nenhum monstro peludo conhecido)
-    cores: ['#6b7444', '#7a5aa8', '#c87a3a'],
+    // (o verde vivo do redesenho do monstrinho, como no `feat/027-parte-2`)
+    cores: ['#5cb84a', '#7a5aa8', '#c87a3a'],
     corEmblema: '#d9863c',
     visual: mesmo({
       roupa: { camisa: 'principal', manga: 'principal', calca: 'principal', sapato: 'principal' },
@@ -727,7 +728,7 @@ export const FANTASIAS_DE_MORADOR: readonly FantasiaDef[] = [
     grupo: 'temas',
     tema: 'noite-das-fantasias',
     nomes: { feminino: 'Monstrinho Peludo', masculino: 'Monstrinho Peludo' },
-    cores: ['#6b7444'],
+    cores: ['#5cb84a'],
     corEmblema: '#d9863c',
     visual: mesmo({
       roupa: { camisa: 'principal', manga: 'principal', calca: 'principal', sapato: 'principal' },

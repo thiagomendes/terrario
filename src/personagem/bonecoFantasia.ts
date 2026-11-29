@@ -11,7 +11,7 @@
  */
 import type { Corpo } from './aparencia';
 import { asasDragao, capuzDragao, corpoDragao, patasDragao } from './bonecoPremium';
-import { capuzDeMonstro, macacaoDeTufos, pezoes } from './bonecoPeludo';
+import { capuzMonstroFofinho, macacaoFofinho, pezoes } from './bonecoPeludo';
 import {
   chapeuDeBruxa,
   golaAlta,
@@ -1342,10 +1342,11 @@ export function vestirFantasia(
         break;
       // spec 027: o monstrinho peludo (peças em bonecoPeludo.ts, o pelo da versão em uso)
       case 'macacao-tufos':
-        macacaoDeTufos(pecas, m, c);
+        // (o monstrinho redesenhado, como no `feat/027-parte-2`: sem tufos nem chifrinhos)
+        macacaoFofinho(pecas, m, c);
         break;
       case 'capuz-monstro':
-        capuzDeMonstro(pecas, m, c);
+        capuzMonstroFofinho(pecas, m, c);
         // o capuz cobre o alto e a nuca: o cabelo de cima fica guardado dentro dele
         sobreCabelo('capuz');
         break;

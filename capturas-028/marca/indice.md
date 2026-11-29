@@ -29,3 +29,11 @@ O dono pediu a imagem nítida, sem estouro, e o cenário igual ao do jogo:
   crina guardam o volume). Sem desfoque nenhum: os bonecos e o fundo nítidos.
 - **Bordas limpas:** desenhado no dobro dos pixels (4096 × 2000 na capa) com MSAA por cima, e
   reduzido pelo navegador na foto.
+
+## O monstrinho novo (29 nov)
+O `retrato-turma`, a `capa` e a `abertura` refeitos só com o monstrinho redesenhado (decisão do
+dono): o macacão fofinho verde vivo e o capuz de rosto à mostra, com os olhinhos bordados e os
+dentinhos de feltro na beira; sem tufos nem chifrinhos. O enquadramento, a luz e o cenário são
+os da 4ª volta, sem mudança: a roda-gigante e o carrossel giram e por isso aparecem um tico em
+outra posição. O desenho veio do `feat/027-parte-2` (`personagem/bonecoPeludo.ts`:
+`macacaoFofinho` e `capuzMonstroFofinho`). Os ícones não têm o monstrinho e ficam como estavam.

@@ -151,6 +151,102 @@ const CAPUZ_C: V3 = [0, 0.1, -0.2];
 const CAPUZ_R: V3 = [0.53, 0.56, 0.48];
 
 /**
+ * O monstrinho redesenhado (decisão do dono, 28 nov; trazido do `feat/027-parte-2` para as imagens
+ * da marca, no desenho aprovado em 29 nov): o macacão fofinho de pelúcia lisa, a roupa inteira na
+ * cor da fantasia, fosca, com a barriga clara e o rabinho redondo. Nada de tufos.
+ */
+export function macacaoFofinho(pecas: Peca[], m: MedidasBoneco, cor: string): void {
+  const { troncoH, frente, larg, prof } = m;
+  // a roupa de baixo na cor da fantasia, fosca, como pelúcia
+  for (const p of pecas)
+    if (p.cor.toLowerCase() === cor.toLowerCase()) {
+      p.viva = false;
+      p.brilho = 0.08;
+    }
+  // a barriga clara, oval
+  pecas.push({
+    nome: 'monstro-barriga',
+    junta: 'tronco',
+    apoio: 'tronco',
+    forma: 'esfera',
+    tamanho: [0.2 * larg * 2.0, 0.2 * 0.95, 0.2 * 0.32],
+    pos: [0, troncoH * 0.52, frente - 0.03],
+    cor: misturar(cor, '#fff6d8', 0.6),
+    brilho: 0.05,
+    viva: false,
+  });
+  // o rabinho redondo atrás, no pé das costas
+  pecas.push({
+    nome: 'monstro-rabinho',
+    junta: 'tronco',
+    apoio: 'tronco',
+    forma: 'esfera',
+    tamanho: [0.09, 0.09, 0.09],
+    pos: [0, troncoH * 0.12, -prof / 2 - 0.05],
+    cor,
+    brilho: 0.05,
+    viva: false,
+  });
+}
+
+/**
+ * O capuz do monstrinho redesenhado: a cúpula, a nuca até o queixo e os lados, com o rosto à
+ * mostra; na frente do capuz, os olhinhos bordados e a fileira de dentinhos de feltro na beira
+ * (o capuz vira a boca sorridente do monstrinho); em cima, as orelhinhas redondas de miolo claro.
+ * Sem chifre, sem pontinha e sem franja.
+ */
+export function capuzMonstroFofinho(pecas: Peca[], m: MedidasBoneco, cor: string): void {
+  // o cabelo inteiro fica guardado dentro do capuz
+  for (let i = pecas.length - 1; i >= 0; i--) {
+    const q = pecas[i];
+    if (
+      (q.junta === 'cabeca' || q.junta === 'topete') &&
+      /^(cabelo|nuca|topete|franja|lado|costas|cacho|rabo|coque|tranca|chanel|mecha)/.test(q.nome)
+    )
+      pecas.splice(i, 1);
+  }
+  const { cab } = m;
+  const capH = 0.34;
+  const capY = m.topoTampa + 0.04 - capH / 2;
+  const capW = cab.w + 0.15;
+  const capD = cab.d + 0.12;
+  const cima = capY + capH / 2;
+  const baixoLado = -0.3;
+  const topoLado = cima - 0.07;
+  const hLado = topoLado - baixoLado;
+  const yLado = baixoLado + hLado / 2;
+  const hNuca = cima - baixoLado;
+  const claro = misturar(cor, '#fff6d8', 0.6);
+  const peca = (nome: string, forma: 'caixa' | 'esfera', tamanho: V3, pos: V3, c: string, extra: Partial<Peca> = {}) =>
+    pecas.push({ nome, junta: 'cabeca', apoio: 'cabeca', forma, tamanho, pos, cor: c, brilho: 0.08, viva: false, ...extra });
+  // a cúpula, a nuca e os lados (o capuz de verdade, até o queixo), de quinas bem redondas
+  peca('monstro-capuz', 'caixa', [capW, capH, capD], [0, capY, -0.03], cor, { raio: 0.17 });
+  peca('monstro-nuca', 'caixa', [capW, hNuca, 0.34], [0, baixoLado + hNuca / 2, -capD / 2 + 0.14], cor, { raio: 0.17 });
+  peca('monstro-cocuruto', 'esfera', [capW / 2, capH * 0.62, capD * 0.46], [0, capY + 0.02, -0.08], cor);
+  for (const s of [-1, 1])
+    peca(`monstro-lado${s}`, 'caixa', [0.12, hLado, capD * 0.66], [s * (capW / 2 - 0.057), yLado, -capD / 2 + capD * 0.33 - 0.01], cor, {
+      raio: 0.06,
+    });
+  const zFrente = capD / 2 - 0.03;
+  for (const s of [-1, 1]) {
+    // os olhinhos bordados na frente do capuz, de pupila grande e brilho (chatos, sem montinho)
+    const ox = s * 0.125;
+    const oy = capY + 0.04;
+    const oz = zFrente - 0.01;
+    peca(`monstro-olho${s}`, 'esfera', [0.078, 0.085, 0.03], [ox, oy, oz], '#ffffff', { brilho: 0.3 });
+    peca(`monstro-pupila${s}`, 'esfera', [0.046, 0.054, 0.02], [ox + s * 0.006, oy - 0.008, oz + 0.022], '#22163a', { brilho: 0.4 });
+    peca(`monstro-brilhinho${s}`, 'esfera', [0.015, 0.015, 0.008], [ox + s * 0.02, oy + 0.018, oz + 0.04], '#ffffff', { brilho: 0.2 });
+    // as orelhinhas redondas e gordinhas em cima, atrás dos olhinhos, com o miolo claro
+    peca(`monstro-orelha${s}`, 'esfera', [0.085, 0.085, 0.075], [s * (capW / 2 - 0.07), cima + 0.03, -0.17], cor);
+    peca(`monstro-orelha-miolo${s}`, 'esfera', [0.05, 0.05, 0.02], [s * (capW / 2 - 0.07), cima + 0.025, -0.1], claro);
+  }
+  // os dentinhos de feltro pendurados na beira do capuz, por cima da testa: gotinhas brancas,
+  // compridinhas e de ponta redonda, nunca pontudas
+  for (const x of [-0.2, -0.067, 0.067, 0.2])
+    peca(`monstro-dente${x}`, 'esfera', [0.04, 0.062, 0.02], [x, 0.16, 0.342], '#fffaf0', { brilho: 0.05 });
+}
+
+/**
  * O macacão de tufos (tronco, braços e pernas) com a barriga clara. `cor` é o verde-musgo da
  * fantasia; os três tons do pelo saem dele.
  */
