@@ -2998,7 +2998,9 @@ export function criarCena(
           noChao: true,
           voando: false,
         });
-        c.boneco.aplicarPose(pose, { dt, olhar: 0, vista: c.animador.vista() });
+        // (4ª rodada do portão: no desfile, as cópias de olhos sempre abertos. Nascidas juntas,
+        // elas piscavam juntas, e a piscada, em traço, lia como cara de tédio)
+        c.boneco.aplicarPose({ ...pose, piscar: false }, { dt, olhar: 0, vista: c.animador.vista() });
         // (portão da parte 2: o aceno baixo, o braço para a frente e a mão perto do rosto, nunca
         // esticado para o alto)
         if (u >= 1 && !c.acena) {
@@ -3190,6 +3192,7 @@ export function criarCena(
           return pes && cabeca ? { pes: pes.y, cabeca: cabeca.y, x: (pes.x + cabeca.x) / 2 } : null;
         },
         faixaLivre: () => faixaLivreDaTela(),
+        naTela: (x, y, z) => estado.telaDoPonto?.(x, y, z) ?? null,
         corte: (l, k, p) => renderBaile?.dentro.corte(l, k, p),
         // (o espelho passa a 1ª pessoa para a 3ª enquanto está virado)
         primeiraPessoa: { ligada: () => primeiraPessoa.ligada(), ligar: (s) => primeiraPessoa.ligar(s) },

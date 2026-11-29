@@ -110,9 +110,30 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     const usos = usosDe(M_POCAO);
     if (!USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) || usos.includes(USOS_POCAO[3])) return 'calar';
     // (a mãozinha no caldeirão; o balão sobe acima da beira dele, para não tapar o caldeirão)
-    const t = tela(kx, ky + 0.7, kz);
+    // (t36: na beira do caldeirão do lado de fora, longe da criança na tela: a mãozinha, que fica
+    // embaixo da ponta do dedo, caía em cima do boneco)
+    // (t38: na barriga do panelão, que fica dentro da boca da lareira, uns 0,7 para o fundo do
+    // ponto do toque: ali, a ponta do dedo caía no chão da frente, nas pernas da criança)
+    const [px, pz] = [kx, kz - 0.7];
+    const meio = tela(px, ky + 0.8, pz);
+    const crianca = pes ? tela(pes[0], pes[1] + 1, pes[2]) : null;
+    const lados = [
+      [0.4, 0],
+      [-0.4, 0],
+      [0, 0.4],
+      [0, -0.4],
+    ].map(([dx, dz]) => tela(px + dx, ky + 0.75, pz + dz));
+    const t =
+      crianca && meio
+        ? lados.reduce<{ x: number; y: number } | null>(
+            // (só os pontos bem dentro da tela: na beira, a dica não aparece)
+            (m, q) =>
+              q && q.x > 80 && q.x < innerWidth - 80 && (!m || Math.abs(q.x - crianca.x) > Math.abs(m.x - crianca.x)) ? q : m,
+            meio,
+          )
+        : meio;
     if (!t) return 'calar';
-    const beira = tela(kx, ky + 1.5, kz);
+    const beira = tela(px, ky + 1.5, pz);
     return { x: t.x, y: t.y, balaoEm: beira ? beira.y - 6 : undefined };
   };
   // (t34: perto do caldeirão com as três frutas, a câmera vira de lado e o caldeirão aparece ao lado

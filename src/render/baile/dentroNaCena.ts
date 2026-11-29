@@ -126,6 +126,8 @@ export interface DepsDentroNaCena {
    */
   criancaNaTela?(): { pes: number; cabeca: number; x?: number } | null;
   faixaLivre?(): { topo: number; base: number } | null;
+  /** t38: onde o ponto (mundo) cai na tela (px), ou null fora dela. */
+  naTela?(x: number, y: number, z: number): { x: number; y: number } | null;
   /** O corte nas malhas da sala (o forro e as paredes de `render/baile/dentro.ts`). */
   corte?(lugar: string | null, teto: number, paredes: readonly number[]): void;
   /** O passeio da torre agora (a criança subindo ou descendo), ou null. */
@@ -314,6 +316,10 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     // casinha de bonecas: nas salas estreitas, presa na parede, ela ficava colada na criança)
     // (portão da parte 2: a parede que sumiu não segura nem embaixo: na porta, o raio da câmera
     // passava baixo por ela e prendia a câmera nas costas da criança, que tomava a tela)
+    // (t38: e não passa da fileira da parede, até um pouco acima do telhado: na arara, perto da
+    // parede, a câmera saía da loja e olhava de fora, por cima da fachada)
+    const alemDaParede = x < s.x0 - 1 || x > s.x1 + 1 || z < s.z0 - 1 || z > s.z1 + 1;
+    if (!noMiolo && alemDaParede && y < s.teto + 2) return true;
     if (!noMiolo) return cortado(x, y, z) ? false : y < s.y + 2;
     return cortado(x, y, z) ? false : undefined;
   }
@@ -413,6 +419,16 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     const vMax = 2 * Math.atan(Math.tan(LARGURA_MAXIMA / 2) / Math.max(0.1, forma));
     return Math.min(v, vMax) / fov;
   }
+  /** t38: as coisas de tocar lá dentro (x, z): os instrumentos, as araras, o órgão, o espelho e o caldeirão. */
+  const coisasDeTocar: [number, number][] = [
+    ...d.plano.dentro.instrumentos.map((q): [number, number] => [q.x, q.z]),
+    ...d.plano.dentro.araras.map((q): [number, number] => [q.x, q.z]),
+    [d.plano.dentro.orgao.x, d.plano.dentro.orgao.z],
+    [d.plano.dentro.espelho.x, d.plano.dentro.espelho.z],
+    [d.plano.dentro.caldeirao[0], d.plano.dentro.caldeirao[2]],
+  ];
+  /** A criança está a até 2,2 blocos de uma coisa de tocar (de onde ela toca)? */
+  const coisaDeTocarPerto = (x: number, z: number): boolean => coisasDeTocar.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 2.2);
   /** Com a lente de dentro mais fechada, quanto a câmera recua (1: nada) para ver o mesmo tanto. */
   function recuo(): number {
     const fov = d.camera.fov?.() ?? 1.22;
@@ -427,7 +443,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
    * a barra) e abaixo do que fica em cima: a lente inclina para baixo (ou volta) aos poucos até os
    * pés e a cabeça caberem na faixa livre da tela. Fora desses momentos, ela volta devagar.
    */
-  function enquadrar(ativo: boolean, dt: number, centrar = false): void {
+  function enquadrar(ativo: boolean, dt: number, centrar = false, junto?: [number, number, number] | null): void {
     if (!ativo || !centrar) {
       if (giro !== 0) giro = Math.abs(giro) < 0.005 ? 0 : giro * (1 - Math.min(1, dt * 4));
     }
@@ -449,7 +465,10 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       const fov = d.camera.fov?.() ?? 1.22;
       const campo = fov * (k > 0.5 ? fatorDaLente(fov) : 1);
       const campoH = 2 * Math.atan((W / H) * Math.tan(campo / 2));
-      const erroX = t.x - W / 2;
+      // (t38: na festa do palco, o meio entre a criança e o colega da banda: os dois inteiros)
+      const outro = junto ? d.naTela?.(junto[0], junto[1], junto[2]) : null;
+      const meioX = outro ? (t.x + outro.x) / 2 : t.x;
+      const erroX = meioX - W / 2;
       giro = Math.max(-0.4, Math.min(0.4, giro + (erroX / W) * campoH * Math.min(1, dt * 5)));
     }
     // (t34: a folga cobre a borda da moldura do espelho, que fica nessa mesma faixa)
@@ -716,7 +735,16 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         }
       }
       // (no espelho, na prova e na chegada do escorregador, a criança inteira acima da interface)
-      enquadrar(!!espelho || !!prova || naTorreAntes || q.t - chegouEm < ENQUADRA_CHEGADA, q.dt, !!espelho);
+      // (t38: e na festa do palco, com a câmera da festa: a criança e o Bento no bumbo inteiros, no
+      // meio da largura, acima da interface)
+      const festaComCamera = naFesta && !!voltaFesta && d.camera.mexeuEm() < voltaFesta.em;
+      const bento = d.plano.pontos.postos.bento;
+      enquadrar(
+        !!espelho || !!prova || naTorreAntes || q.t - chegouEm < ENQUADRA_CHEGADA || festaComCamera,
+        q.dt,
+        !!espelho || festaComCamera,
+        festaComCamera ? [bento[0], bento[1] + 1, bento[2]] : null,
+      );
       // (t35: perto da macieira com a n6 aberta, a copa é baixa e a câmera ficava debaixo dela: mais
       // baixa e mais longe, ela olha a copa de fora; ao sair de perto, volta a de antes, se ela não
       // mexeu na câmera)
@@ -811,7 +839,11 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       if (f && focoDesde === null) focoDesde = q.t;
       else if (!f) focoDesde = null;
       if (f && focoDesde !== null && d.camera.mexeuEm() < focoDesde) {
-        const alvo = Math.atan2(f[0] - j.x, f[1] - j.z) + GIRO_DO_FOCO;
+        // (t38: com a tela em pé, estreita, gira menos: a 0,75 o caldeirão ia para a beira da tela,
+        // onde a dica não aparece)
+        const forma = typeof innerWidth === 'number' && innerHeight > 0 ? innerWidth / innerHeight : 1;
+        const emPe = Math.max(0, Math.min(1, (1.25 - forma) / 0.6));
+        const alvo = Math.atan2(f[0] - j.x, f[1] - j.z) + GIRO_DO_FOCO * (1 - 0.2 * emPe);
         const y = d.camera.yaw();
         const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
         // (t36: e menos de cima: de 0,6, a criança vista do alto parecia achatada)
@@ -823,8 +855,18 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       if (!paradaEm || Math.hypot(j.x - paradaEm.x, j.z - paradaEm.z) > 0.15) paradaEm = { x: j.x, z: j.z, t: q.t };
       const corpo = d.corpoYaw?.();
       const quieta = q.t - paradaEm.t > PARADA_ANTES && d.camera.mexeuEm() < paradaEm.t + PARADA_ANTES;
-      if (naSala && quieta && corpo !== undefined && !espelho && !prova && !f && escadaDesde === null && q.t - entrouEm > 1.6) {
-        const alvo = corpo + Math.PI - ROSTO_DE_LADO;
+      // (t38: nunca perto de uma coisa de tocar à frente dela, o instrumento, a arara, o órgão, o
+      // espelho, o caldeirão: virada para o rosto, a câmera punha a coisa atrás dela, fora da tela,
+      // bem na hora de tocar)
+      if (naSala && quieta && corpo !== undefined && !espelho && !prova && !f && escadaDesde === null && q.t - entrouEm > 1.6 && !coisaDeTocarPerto(j.x, j.z)) {
+        // (t38: dos dois lados possíveis, o que deixa a câmera mais perto do meio da sala: do outro,
+        // ela ficava rente à parede, e a chaminé da Vovó tapava metade da tela e a Vovó)
+        const s = sala!;
+        const [mcx, mcz] = [(s.x0 + s.x1 + 1) / 2, (s.z0 + s.z1 + 1) / 2];
+        const longe = Math.cos(d.camera.pitch()) * d.camera.zoom();
+        const ondeFica = (a: number) => Math.hypot(j.x - Math.sin(a) * longe - mcx, j.z - Math.cos(a) * longe - mcz);
+        const [a1, a2] = [corpo + Math.PI - ROSTO_DE_LADO, corpo + Math.PI + ROSTO_DE_LADO];
+        const alvo = ondeFica(a1) <= ondeFica(a2) ? a1 : a2;
         const y = d.camera.yaw();
         const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
         if (Math.abs(gira) > 0.01) d.camera.apontar(y + gira * Math.min(1, q.dt * TAXA_ROSTO), d.camera.pitch());

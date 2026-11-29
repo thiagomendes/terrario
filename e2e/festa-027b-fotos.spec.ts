@@ -370,10 +370,14 @@ for (const tela of TOQUE) {
     await foto(page, pasta, 'n8-4-show', 2200);
     await camera(page, [mx + 1.5, pl.y + 4.5, pl.z1 + 9], [mx, pl.y + 1.5, mz], fov);
     await foto(page, pasta, 'n8-5-show-de-longe', 400);
-    await camera(page, [bx + 1.6, by + 2.0, bz + 4.2], [bx, by + 1.0, bz + 0.6], fov);
+    // (t38: o Bento no bumbo e a criança tocando ao lado dele, os dois inteiros: a câmera de foto no
+    // meio dos dois, mais longe; de perto do Bento, ela colava nele e a criança sumia)
+    const cxz = await page.evaluate(() => window.__brumaluz!.jogadorPes!());
+    const [qx, qz] = [(bx + cxz[0]) / 2, (bz + cxz[2]) / 2];
+    await camera(page, [qx + 0.8, by + 2.4, qz + 5.6], [qx, by + 1.0, qz], fov);
     await foto(page, pasta, 'n8-6-bumbo', 300);
-    // (da plateia, na altura dos olhos: o rosto do Bento por cima do bumbo)
-    await camera(page, [bx + 0.3, by + 1.4, bz + 5], [bx, by + 1.2, bz], fov);
+    // (da plateia, na altura dos olhos: o rosto do Bento por cima do bumbo, com a criança do lado)
+    await camera(page, [qx + 0.3, by + 1.5, qz + 6.5], [qx, by + 1.2, qz], fov);
     await foto(page, pasta, 'n8-7-bumbo-da-plateia', 200);
     await camera(page, null);
     await page.locator('[data-alma-oba]').waitFor({ state: 'visible', timeout: 16_000 });
@@ -420,7 +424,8 @@ for (const tela of TELAS)
     // a festa no palco: o desfile (o confete) e o show (o bumbo do Bento)
     const p = d.palco;
     const [mx, mz] = [(p.x0 + p.x1 + 1) / 2, (p.z0 + p.z1 + 1) / 2];
-    await ir(page, mx, p.y, mz + 8, Math.PI);
+    // (t38: a criança de lado, longe da câmera de foto: no meio, o cabelo dela aparecia borrado no canto)
+    await ir(page, mx + 7, p.y, mz + 8, Math.PI);
     for (const tipo of ['desfile', 'show'] as const) {
       // (a festa desta tela, como a do núcleo: o confete, as cópias do desfile, a dança e o
       // Bento no bumbo)
