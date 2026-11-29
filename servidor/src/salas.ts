@@ -21,6 +21,7 @@ import {
   type EstadoSala,
   type Identidade,
   type MotivoRecusa,
+  type MundoAberto,
   type MundoNuvem,
   type PedidoCliente,
   type RespostaServidor,
@@ -69,6 +70,12 @@ const JANELA = 600_000;
 /** Spec 041: a porta de cada sala, 9 bytes sorteados em base64url (12 caracteres). */
 export const PORTA_VALIDA = /^[A-Za-z0-9_-]{12}$/;
 const novaPorta = () => randomBytes(9).toString('base64url');
+/** Spec 041: conexões de saguão por endereço e no total, e quanto tempo uma fica só olhando. */
+const SAGUAO_POR_ENDERECO = 6;
+const SAGUAO_MAX = 500;
+const SAGUAO_PRAZO = 10 * 60_000;
+/** A lista volta a chegar a quem olha quando muda, no máximo uma vez por segundo. */
+const LISTA_INTERVALO = 1000;
 
 /**
  * Spec 034: só o tipo do erro vai para o log (a mensagem de um erro da Azure pode trazer o
@@ -209,6 +216,158 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const b = limparBrasao(sala.brasao) ?? sortearBrasaoLivre();
     sala.brasao = b;
     marcarBrasao(sala.mundoId, b);
+  }
+
+  // ---------------------------------------------------------------- spec 041 (T02): o saguão
+  /** Quem está só olhando a lista (antes de entrar numa sala), por conexão. */
+  interface NoSaguao {
+    id: string;
+    ip: string;
+    desde: number;
+    /** A versão da lista que esta conexão já recebeu. */
+    vista: number;
+    enviadaEm: number;
+  }
+  const saguao = new Map<Canal, NoSaguao>();
+  /**
+   * As salas na lista agora, com o brasão que mostram (o próprio ou, se outra da lista já o
+   * mostra, um livre por esta vez) e a ordem de chegada à lista.
+   */
+  const naLista = new Map<SalaAtiva, { brasao: Brasao; ordem: number }>();
+  let ordemDaLista = 0;
+  /** Sobe quando a lista muda (avaliada na manutenção); quem olha recebe de novo. */
+  let versaoLista = 0;
+  let assinaturaLista = '';
+
+  /** A sala aparece na lista: aberta, com o dono nela e conectado, com vaga e tema conhecido. */
+  function abertaNaLista(s: SalaAtiva): boolean {
+    if (s.encerrada || s.sala.fechado || ativas.get(s.sala.codigo) !== s) return false;
+    if (s.presentes.size >= MAX_JOGADORES) return false;
+    if (!s.presentes.get(s.sala.dono)?.canal) return false;
+    if (typeof s.sala.porta !== 'string' || !PORTA_VALIDA.test(s.sala.porta)) return false;
+    if (!limparBrasao(s.sala.brasao)) return false;
+    // o tema vem do aparelho de quem criou: só um dos temas do jogo vai para a lista
+    return (IDS_TEMAS as readonly string[]).includes(s.mundo.tema);
+  }
+
+  /**
+   * Monta a lista de todos (sem o filtro de quem olha) e sobe a versão se ela mudou. Quem já
+   * estava na lista fica com o brasão que mostrava (o próprio volta assim que fica livre); quem
+   * chega com um brasão que outra já mostra usa um livre por esta vez.
+   */
+  function avaliarLista(): void {
+    const abertas = [...ativas.values()].filter(abertaNaLista);
+    for (const s of [...naLista.keys()]) if (!abertas.includes(s)) naLista.delete(s);
+    const jaEstavam = [...naLista.entries()].sort((a, b) => a[1].ordem - b[1].ordem);
+    const chegam = abertas.filter((s) => !naLista.has(s));
+    const mostrados = new Set<string>();
+    const faltam: SalaAtiva[] = [];
+    for (const [s, n] of jaEstavam) {
+      const proprio = limparBrasao(s.sala.brasao)!;
+      if (!mostrados.has(chaveDoBrasao(proprio))) n.brasao = proprio;
+      else if (mostrados.has(chaveDoBrasao(n.brasao))) {
+        faltam.push(s);
+        continue;
+      }
+      mostrados.add(chaveDoBrasao(n.brasao));
+    }
+    for (const s of chegam) {
+      const proprio = limparBrasao(s.sala.brasao)!;
+      naLista.set(s, { brasao: proprio, ordem: ++ordemDaLista });
+      if (mostrados.has(chaveDoBrasao(proprio))) faltam.push(s);
+      else mostrados.add(chaveDoBrasao(proprio));
+    }
+    for (const s of faltam) {
+      // um livre na lista, de preferência um que nenhuma sala conhecida usa
+      const livre = sortearBrasao((k) => mostrados.has(k) || (usoDoBrasao.get(k) ?? 0) > 0, sorteio);
+      const b = mostrados.has(chaveDoBrasao(livre))
+        ? sortearBrasao((k) => mostrados.has(k), sorteio)
+        : livre;
+      naLista.get(s)!.brasao = b;
+      mostrados.add(chaveDoBrasao(b));
+    }
+    const assinatura = JSON.stringify(
+      [...naLista.entries()].map(([s, n]) => [
+        s.sala.porta,
+        chaveDoBrasao(n.brasao),
+        s.mundo.tema,
+        s.presentes.size,
+        s.sala.dono,
+        n.ordem,
+      ]),
+    );
+    if (assinatura !== assinaturaLista) {
+      assinaturaLista = assinatura;
+      versaoLista++;
+    }
+  }
+
+  /**
+   * A lista para quem olha: sem o mundo dele mesmo, com os de menos gente primeiro (e, no
+   * empate, quem chegou antes). Cada item com exatamente as chaves de `MundoAberto`.
+   */
+  function listaPara(no: NoSaguao): MundoAberto[] {
+    return [...naLista.entries()]
+      .filter(([s]) => s.sala.dono !== no.id)
+      .sort((a, b) => a[0].presentes.size - b[0].presentes.size || a[1].ordem - b[1].ordem)
+      .map(([s, n]) => ({
+        porta: s.sala.porta!,
+        bicho: n.brasao.bicho,
+        cor: n.brasao.cor,
+        enfeite: n.brasao.enfeite,
+        tema: s.mundo.tema,
+        gente: s.presentes.size,
+      }));
+  }
+
+  function enviarLista(canal: Canal, no: NoSaguao): void {
+    no.vista = versaoLista;
+    no.enviadaEm = agora();
+    enviar(canal, { t: 'lista', mundos: listaPara(no) });
+  }
+
+  /** `olhar`: a conexão entra no saguão e recebe a lista (o olhar conta como as prévias). */
+  function olhar(canal: Canal, p: Extract<PedidoCliente, { t: 'olhar' }>): void {
+    const recusar = (motivo: MotivoRecusa) => {
+      enviar(canal, { t: 'recusado', motivo });
+      canal.fechar();
+    };
+    const ja = saguao.get(canal);
+    if (ja) return enviarLista(canal, ja);
+    if (p.versao !== VERSAO_REDE) return recusar('versao');
+    const jog = p.jogador;
+    if (
+      !jog ||
+      typeof jog.id !== 'string' ||
+      !ID_VALIDO.test(jog.id) ||
+      typeof jog.chave !== 'string' ||
+      jog.chave.length < 16 ||
+      jog.chave.length > 200
+    )
+      return recusar('identidade');
+    if (excedeu(previas, canal.ip, PREVIAS)) return recusar('limite');
+    let doEndereco = 0;
+    for (const n of saguao.values()) if (n.ip === canal.ip) doEndereco++;
+    if (saguao.size >= SAGUAO_MAX || doEndereco >= SAGUAO_POR_ENDERECO) return recusar('limite');
+    contar(previas, canal.ip);
+    const no: NoSaguao = { id: jog.id, ip: canal.ip, desde: agora(), vista: -1, enviadaEm: 0 };
+    saguao.set(canal, no);
+    avaliarLista();
+    enviarLista(canal, no);
+  }
+
+  /** Na manutenção: a lista que mudou volta a quem olha (até 1 por s) e o saguão velho fecha. */
+  function manterSaguao(): void {
+    avaliarLista();
+    for (const [canal, no] of [...saguao]) {
+      if (agora() - no.desde > SAGUAO_PRAZO) {
+        saguao.delete(canal);
+        canal.fechar();
+        continue;
+      }
+      if (no.vista !== versaoLista && agora() - no.enviadaEm >= LISTA_INTERVALO)
+        enviarLista(canal, no);
+    }
   }
 
   function enviar(c: Canal | null, m: RespostaServidor): void {
@@ -726,8 +885,12 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (!p || typeof p !== 'object') return;
     const quem = deCanal.get(canal);
     if (!quem) {
+      // spec 041: o saguão (olhar a lista); a batida chega na T03a
+      if (p.t === 'olhar') return olhar(canal, p);
       // um "entrar" por vez em cada conexão (rajadas não criam salas nem fantasmas)
       if (p.t !== 'entrar' || entrando.has(canal)) return;
+      // entrar encerra o saguão desta conexão
+      saguao.delete(canal);
       entrando.add(canal);
       try {
         await entrar(canal, p);
@@ -776,6 +939,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   /** A conexão caiu: o jogador fica no mundo um tempo, esperando voltar. */
   function caiu(canal: Canal): void {
     entrando.delete(canal);
+    saguao.delete(canal);
     const quem = deCanal.get(canal);
     deCanal.delete(canal);
     if (!quem) return;
@@ -935,6 +1099,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     for (const m of [erros, criacoes, previas])
       for (const [ip, e] of m) if (agora() - e.desde > JANELA) m.delete(ip);
     for (const [c, s] of antigos) if (ativas.get(s.sala.codigo) !== s) antigos.delete(c);
+    // spec 041: a lista do saguão (só das salas na memória; nunca lê o armazém)
+    manterSaguao();
   }
 
   async function manter(codigo: string, s: SalaAtiva): Promise<void> {
@@ -1035,6 +1201,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     },
     /** Para testes. */
     ativas,
+    /** Para testes (spec 041): quantas conexões estão no saguão. */
+    get noSaguao(): number {
+      return saguao.size;
+    },
     /** Para testes (spec 041): o índice dos brasões em uso, pelo id do mundo. */
     get brasoesEmUso(): ReadonlyMap<string, string> {
       return new Map(brasaoDoMundo);

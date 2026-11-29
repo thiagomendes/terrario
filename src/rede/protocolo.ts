@@ -8,6 +8,7 @@ import type { EstiloMundo } from '../temas/tipos';
 import type { Comando, Mensagem } from '../nucleo/protocolo';
 import type { DonosExportados } from '../world/edicoes';
 import type { ObraSalva } from '../nucleo/saneamento';
+import type { IdBicho, IdCor, IdEnfeite } from './brasao';
 
 /**
  * Sobe quando estas mensagens mudam de formato. 3: spec 016 (dono nos blocos e tabela de
@@ -158,7 +159,28 @@ export type PedidoCliente =
   | { t: 'dono'; acao: 'devolver' }
   /** Diário e mapa do jogador (guardados com os dados dele neste mundo). */
   | { t: 'guardar'; dados: unknown }
+  /**
+   * Spec 041: o saguão do "Brincar junto", antes de entrar numa sala: olhar a lista dos mundos
+   * abertos (ela chega e volta a chegar quando muda) e bater na porta de um deles.
+   */
+  | { t: 'olhar'; versao: number; jogador: Identidade }
+  | { t: 'bater'; porta: string }
   | Comando;
+
+/**
+ * Spec 041: um mundo aberto na lista do "Brincar junto". Exatamente estas chaves: nada de nome,
+ * apelido, boneco, código nem id do mundo (quem olha não sabe quem está lá dentro).
+ */
+export interface MundoAberto {
+  porta: string;
+  bicho: IdBicho;
+  cor: IdCor;
+  enfeite: IdEnfeite;
+  tema: string;
+  /** Quantos estão no mundo agora. */
+  gente: number;
+}
+export const CHAVES_MUNDO_ABERTO = ['porta', 'bicho', 'cor', 'enfeite', 'tema', 'gente'] as const;
 
 export type MotivoRecusa =
   | 'codigo'
@@ -209,4 +231,6 @@ export type RespostaServidor =
   | { t: 'encerrada' }
   /** O mesmo jogador abriu o mundo em outra aba ou aparelho: esta conexão para (sem reconectar). */
   | { t: 'substituido' }
+  /** Spec 041: a lista dos mundos abertos (no saguão; chega de novo quando muda, até 1 por s). */
+  | { t: 'lista'; mundos: MundoAberto[] }
   | Mensagem;

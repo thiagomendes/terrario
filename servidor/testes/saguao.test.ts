@@ -1,0 +1,342 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { criarGerenciador, type Canal } from '../src/salas';
+import { armazemMemoria, type Armazem } from '../src/armazem';
+import { ESTILO_PADRAO } from '../../src/world/chunk';
+import '../../src/temas/todos';
+import { gerarCodigo } from '../../src/jogo/codigos';
+import {
+  CHAVES_MUNDO_ABERTO,
+  MAX_JOGADORES,
+  VERSAO_REDE,
+  type MundoAberto,
+  type RespostaServidor,
+} from '../../src/rede/protocolo';
+import { brasaoDoIndice, chaveDoBrasao, type Brasao } from '../../src/rede/brasao';
+
+/**
+ * Spec 041 (T02): o saguão do "Brincar junto". O `olhar` recebe a lista dos mundos abertos (só
+ * as salas na memória, com o dono nela), ela volta a chegar quando muda (até 1 por segundo), cada
+ * item tem só as chaves permitidas, o brasão nunca se repete na lista e o mundo da própria
+ * criança não aparece. Relógio de mentira.
+ */
+let enderecos = 0;
+function canal(ip?: string) {
+  const e = ++enderecos;
+  const recebidas: RespostaServidor[] = [];
+  let fechado = false;
+  const c: Canal & { recebidas: RespostaServidor[]; fechado: () => boolean } = {
+    ip: ip ?? `10.${(e >> 16) & 255}.${(e >> 8) & 255}.${e & 255}`,
+    enviar: (t) => recebidas.push(JSON.parse(t) as RespostaServidor),
+    fechar: () => {
+      fechado = true;
+    },
+    recebidas,
+    fechado: () => fechado,
+  };
+  return c;
+}
+const ident = (id: string, apelido = id) => ({
+  id,
+  chave: `chave-secreta-de-${id}-123`,
+  apelido,
+  aparencia: { nome: `NOME_DE_${id.toUpperCase()}` },
+});
+const resumo = (chave: string) => createHash('sha256').update(chave).digest('hex');
+const criarMundo = (nome = 'Mundo da família', tema = 'vila-neon') => ({
+  nome,
+  semente: 1337,
+  tema,
+  modo: 'criativo' as const,
+  versaoMundo: 2,
+  estilo: ESTILO_PADRAO,
+});
+
+function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = Math.random) {
+  let t = 1_000_000;
+  const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao: true });
+  const avancar = async (ms: number) => {
+    for (let i = 0; i < ms; i += 50) {
+      t += 50;
+      g.passo();
+      if (i % 1000 === 0) await g.manutencao();
+    }
+    await g.manutencao();
+  };
+  return { g, armazem, avancar };
+}
+type Servidor = ReturnType<typeof servidor>;
+
+async function criarSala(s: Servidor, quem: string, op: { apelido?: string; nome?: string; tema?: string } = {}) {
+  const c = canal();
+  await s.g.receber(
+    c,
+    JSON.stringify({
+      t: 'entrar',
+      versao: VERSAO_REDE,
+      jogador: ident(quem, op.apelido),
+      criar: criarMundo(op.nome, op.tema),
+    }),
+  );
+  const bv = c.recebidas.find((m) => m.t === 'bemvindo') as Extract<RespostaServidor, { t: 'bemvindo' }>;
+  expect(bv, `${quem} criou`).toBeTruthy();
+  return { c, bv, codigo: bv.sala.codigo, ativa: s.g.ativas.get(bv.sala.codigo)! };
+}
+
+async function entrarPorCodigo(s: Servidor, quem: string, codigo: string) {
+  const c = canal();
+  await s.g.receber(c, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident(quem), codigo }));
+  expect(c.recebidas[0], `${quem} entrou`).toMatchObject({ t: 'bemvindo' });
+  return c;
+}
+
+async function olhar(s: Servidor, quem: string, c = canal()) {
+  await s.g.receber(c, JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: ident(quem) }));
+  return c;
+}
+const listas = (c: ReturnType<typeof canal>) =>
+  c.recebidas.filter((m) => m.t === 'lista') as Extract<RespostaServidor, { t: 'lista' }>[];
+const ultima = (c: ReturnType<typeof canal>): MundoAberto[] => listas(c).at(-1)?.mundos ?? [];
+const brasaoDe = (m: MundoAberto) => chaveDoBrasao({ bicho: m.bicho, cor: m.cor, enfeite: m.enfeite });
+
+/** Uma sala guardada (de outro dono) com um brasão escolhido, para o dono abrir pelo código. */
+let n = 0;
+async function salaGuardada(armazem: Armazem, dono: string, brasao: Brasao, tema = 'vila-neon') {
+  const id = `mundo-guardado-${++n}`;
+  let semente = n * 104729;
+  const sortear = () => ((semente = (semente * 16807) % 2147483647) - 1) / 2147483646;
+  let codigo = gerarCodigo(sortear);
+  while (await armazem.lerSala(codigo)) codigo = gerarCodigo(sortear);
+  await armazem.gravarSala({
+    codigo,
+    mundoId: id,
+    dono,
+    chaveDono: resumo(ident(dono).chave),
+    fechado: false,
+    constroem: true,
+    criadoEm: 0,
+    acessadoEm: 0,
+    porta: `porta${String(n).padStart(7, '0')}`,
+    brasao,
+  });
+  await armazem.gravarMundo(id, {
+    formato: 2,
+    mundo: { ...criarMundo(), id, nome: 'Mundo guardado', tema },
+    hora: 0.3,
+    extras: {},
+  });
+  return codigo;
+}
+
+describe('o saguão do "Brincar junto" (spec 041)', () => {
+  it('olhar recebe a lista com o mundo aberto, só com as chaves permitidas', async () => {
+    const s = servidor();
+    const { ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    expect(listas(bia)).toHaveLength(1);
+    const [item] = ultima(bia);
+    expect(Object.keys(item).sort()).toEqual([...CHAVES_MUNDO_ABERTO].sort());
+    expect(item).toEqual({
+      porta: ativa.sala.porta,
+      bicho: ativa.sala.brasao!.bicho,
+      cor: ativa.sala.brasao!.cor,
+      enfeite: ativa.sala.brasao!.enfeite,
+      tema: 'vila-neon',
+      gente: 1,
+    });
+    // quem só olha não conta como jogador (o servidor.yml espera por eles)
+    expect(s.g.resumo.jogadores).toBe(1);
+    expect(s.g.noSaguao).toBe(1);
+  });
+
+  it('privacidade: nada do dono, de quem está lá, do código nem do id do mundo chega a quem olha', async () => {
+    const s = servidor();
+    const { codigo, ativa } = await criarSala(s, 'ana', { apelido: 'ANA_MARCA', nome: 'CASA_MARCA' });
+    await entrarPorCodigo(s, 'caio', codigo);
+    const bia = await olhar(s, 'bia');
+    await s.avancar(3000);
+    const tudo = JSON.stringify(bia.recebidas);
+    expect(listas(bia).length).toBeGreaterThan(0);
+    for (const segredo of [
+      'ANA_MARCA',
+      'CASA_MARCA',
+      'NOME_DE_ANA',
+      'NOME_DE_CAIO',
+      'chave-secreta',
+      '"ana"',
+      '"caio"',
+      codigo,
+      ativa.mundo.id,
+    ])
+      expect(tudo, segredo).not.toContain(segredo);
+    for (const m of ultima(bia)) expect(Object.keys(m).sort()).toEqual([...CHAVES_MUNDO_ABERTO].sort());
+  });
+
+  it('o mundo da própria criança nunca aparece para ela', async () => {
+    const s = servidor();
+    await criarSala(s, 'ana');
+    await criarSala(s, 'caio');
+    const anaOlhando = await olhar(s, 'ana');
+    expect(ultima(anaOlhando)).toHaveLength(1);
+    const bia = await olhar(s, 'bia');
+    expect(ultima(bia)).toHaveLength(2);
+  });
+
+  it('a lista chega de novo quando muda, no máximo uma vez por segundo', async () => {
+    const s = servidor();
+    const bia = await olhar(s, 'bia');
+    expect(ultima(bia)).toEqual([]);
+    await criarSala(s, 'ana');
+    // ainda não: a lista muda na manutenção
+    expect(listas(bia)).toHaveLength(1);
+    await s.avancar(1000);
+    expect(listas(bia)).toHaveLength(2);
+    expect(ultima(bia)).toHaveLength(1);
+    // nada mudou: não chega de novo
+    await s.avancar(3000);
+    expect(listas(bia)).toHaveLength(2);
+    // duas mudanças no mesmo segundo chegam juntas, uma vez só
+    await criarSala(s, 'caio');
+    await criarSala(s, 'duda');
+    await s.avancar(1000);
+    expect(listas(bia)).toHaveLength(3);
+    expect(ultima(bia)).toHaveLength(3);
+  });
+
+  it('a gente que entra muda a contagem; os de menos gente vêm primeiro', async () => {
+    const s = servidor();
+    const a = await criarSala(s, 'ana');
+    const c = await criarSala(s, 'caio');
+    await entrarPorCodigo(s, 'gil', a.codigo);
+    const bia = await olhar(s, 'bia');
+    expect(ultima(bia).map((m) => [m.porta, m.gente])).toEqual([
+      [c.ativa.sala.porta, 1],
+      [a.ativa.sala.porta, 2],
+    ]);
+  });
+
+  it('fechado, cheio, dono caído, tema estranho e sala que dorme saem da lista', async () => {
+    const s = servidor();
+    const fechada = await criarSala(s, 'ana');
+    const cheia = await criarSala(s, 'caio');
+    const caida = await criarSala(s, 'duda');
+    // o criar já recusa tema que não é do jogo; um guardado assim (de antes) não vai para a lista
+    const codigoEstranho = await salaGuardada(s.armazem, 'eva', brasaoDoIndice(77), 'ANA_MARCA');
+    const eva = canal();
+    await s.g.receber(eva, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('eva'), codigo: codigoEstranho }));
+    expect(eva.recebidas[0], 'a sala de tema estranho abre').toMatchObject({ t: 'bemvindo' });
+    const fica = await criarSala(s, 'fabio');
+    const bia = await olhar(s, 'bia');
+    expect(ultima(bia)).toHaveLength(4);
+    expect(JSON.stringify(bia.recebidas)).not.toContain('ANA_MARCA');
+    expect(ultima(bia).map((m) => m.porta)).not.toContain(s.g.ativas.get(codigoEstranho)!.sala.porta);
+    await s.g.receber(fechada.c, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: true }));
+    for (let i = 1; i < MAX_JOGADORES; i++) await entrarPorCodigo(s, `amigo${i}`, cheia.codigo);
+    s.g.caiu(caida.c);
+    await s.avancar(1000);
+    expect(ultima(bia).map((m) => m.porta)).toEqual([fica.ativa.sala.porta]);
+    // a sala que fica vazia dorme e sai da memória: a lista não lê o armazém
+    s.g.caiu(fica.c);
+    await s.avancar(100_000);
+    expect(s.g.ativas.has(fica.codigo)).toBe(false);
+    expect(ultima(bia)).toEqual([]);
+  });
+
+  it('dois mundos com o mesmo brasão nunca aparecem iguais; o próprio volta quando o outro sai', async () => {
+    const armazem = armazemMemoria();
+    const mesmo = brasaoDoIndice(5);
+    const codigoAna = await salaGuardada(armazem, 'ana', mesmo);
+    const codigoCaio = await salaGuardada(armazem, 'caio', mesmo);
+    const s = servidor(armazem, () => 0);
+    const ana = await entrarPorCodigo(s, 'ana', codigoAna);
+    await entrarPorCodigo(s, 'caio', codigoCaio);
+    const bia = await olhar(s, 'bia');
+    const [primeiro, segundo] = ultima(bia);
+    expect(brasaoDe(primeiro)).toBe(chaveDoBrasao(mesmo));
+    expect(brasaoDe(segundo)).not.toBe(chaveDoBrasao(mesmo));
+    // na lista de cada um, também diferentes; e o brasão guardado do caio não muda
+    expect(s.g.ativas.get(codigoCaio)!.sala.brasao).toEqual(mesmo);
+    // a ana sai da lista (o dono caiu): o caio volta ao dele
+    s.g.caiu(ana);
+    await s.avancar(1000);
+    expect(ultima(bia).map(brasaoDe)).toEqual([chaveDoBrasao(mesmo)]);
+  });
+
+  it('o brasão emprestado fica o mesmo enquanto o mundo está na lista', async () => {
+    const armazem = armazemMemoria();
+    const mesmo = brasaoDoIndice(9);
+    const s = servidor(armazem, Math.random);
+    await entrarPorCodigo(s, 'ana', await salaGuardada(armazem, 'ana', mesmo));
+    await entrarPorCodigo(s, 'caio', await salaGuardada(armazem, 'caio', mesmo));
+    const bia = await olhar(s, 'bia');
+    const antes = ultima(bia).map(brasaoDe);
+    await criarSala(s, 'duda');
+    await s.avancar(3000);
+    expect(ultima(bia).slice(0, 2).map(brasaoDe)).toEqual(antes);
+    expect(new Set(ultima(bia).map(brasaoDe)).size).toBe(3);
+  });
+
+  it('versão errada e identidade estranha: recusado e fechado', async () => {
+    const s = servidor();
+    const a = canal();
+    await s.g.receber(a, JSON.stringify({ t: 'olhar', versao: VERSAO_REDE - 1, jogador: ident('bia') }));
+    expect(a.recebidas).toEqual([{ t: 'recusado', motivo: 'versao' }]);
+    expect(a.fechado()).toBe(true);
+    const b = canal();
+    await s.g.receber(b, JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { id: 'a/b', chave: 'x' } }));
+    expect(b.recebidas).toEqual([{ t: 'recusado', motivo: 'identidade' }]);
+    expect(s.g.noSaguao).toBe(0);
+  });
+
+  it('limites: 6 conexões de saguão por endereço e o olhar contando como as prévias (60 em 10 min)', async () => {
+    const s = servidor();
+    const doMesmo = [];
+    for (let i = 0; i < 6; i++) doMesmo.push(await olhar(s, `bia${i}`, canal('9.9.9.9')));
+    const setima = await olhar(s, 'bia6', canal('9.9.9.9'));
+    expect(setima.recebidas).toEqual([{ t: 'recusado', motivo: 'limite' }]);
+    // olhar de novo na mesma conexão não conta outra vez: só manda a lista
+    await olhar(s, 'bia0', doMesmo[0]);
+    expect(listas(doMesmo[0])).toHaveLength(2);
+    // as prévias: 60 olhares do mesmo endereço em 10 min (cada um fecha antes do próximo)
+    for (let i = 0; i < 54; i++) {
+      const c = await olhar(s, `gil${i}`, canal('8.8.8.8'));
+      expect(c.recebidas[0]?.t, `olhar ${i}`).toBe('lista');
+      s.g.caiu(c);
+    }
+    for (const c of doMesmo) s.g.caiu(c);
+    const c55 = await olhar(s, 'gil55', canal('8.8.8.8'));
+    expect(c55.recebidas[0]?.t).toBe('lista');
+    s.g.caiu(c55);
+    // 6 de 9.9.9.9 não contam aqui; 55 de 8.8.8.8: mais 5 cabem, o 61º não
+    for (let i = 0; i < 5; i++) {
+      const c = await olhar(s, `hum${i}`, canal('8.8.8.8'));
+      expect(c.recebidas[0]?.t).toBe('lista');
+      s.g.caiu(c);
+    }
+    const demais = await olhar(s, 'lia', canal('8.8.8.8'));
+    expect(demais.recebidas).toEqual([{ t: 'recusado', motivo: 'limite' }]);
+    // 10 min depois, volta
+    await s.avancar(10 * 60_000 + 1000);
+    const depois = await olhar(s, 'lia', canal('8.8.8.8'));
+    expect(depois.recebidas[0]?.t).toBe('lista');
+  });
+
+  it('o saguão fecha depois de 10 min só olhando; entrar e cair tiram a conexão dele', async () => {
+    const s = servidor();
+    const { codigo } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    const duda = await olhar(s, 'duda');
+    expect(s.g.noSaguao).toBe(3);
+    await s.g.receber(caio, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('caio'), codigo }));
+    expect(caio.recebidas.at(-1)).toMatchObject({ t: 'bemvindo' });
+    s.g.caiu(duda);
+    expect(s.g.noSaguao).toBe(1);
+    await s.avancar(10 * 60_000 + 2000);
+    expect(bia.fechado()).toBe(true);
+    expect(s.g.noSaguao).toBe(0);
+    // quem entrou recebe o jogo, não a lista
+    const depoisDeEntrar = caio.recebidas.slice(caio.recebidas.findIndex((m) => m.t === 'bemvindo'));
+    expect(depoisDeEntrar.some((m) => m.t === 'lista')).toBe(false);
+  });
+});

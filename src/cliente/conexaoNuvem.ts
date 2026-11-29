@@ -360,6 +360,8 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
       } else if (m.t === 'sala') {
         codigo = m.sala.codigo;
         for (const f of ouvintesSala) f(m.sala);
+      } else if (m.t === 'lista') {
+        // spec 041: a lista é do saguão (outra conexão); esta, a da sala, nunca pede
       } else {
         if (m.t === 'quadro') confirmar(m);
         chegou(m);
