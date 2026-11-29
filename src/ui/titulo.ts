@@ -66,7 +66,7 @@ const css = (c: Rgb, f = 1) =>
  */
 export function desenharLogo(
   canvas: HTMLCanvasElement,
-  texto = 'TERRÁRIO',
+  texto = 'KUBITOY',
   cores: CoresLogo = tema().cores.logo,
 ): void {
   const c = 12;
@@ -192,39 +192,173 @@ export function desenharPrevia(
   }
 }
 
+/**
+ * 3ª revisão da 028: o fundo do título, a mesma foto da abertura do index.html. Copia a `<picture>`
+ * de lá (as mesmas fontes, o mesmo `sizes`: o navegador escolhe o mesmo arquivo, que já está na
+ * memória); sem a abertura (num teste que monta o título sozinho), a mesma marcação.
+ */
+export function fundoDaMarca(): HTMLElement {
+  const daAbertura = document.querySelector<HTMLElement>('#carregando .fundo');
+  let fundo: HTMLElement;
+  if (daAbertura) fundo = daAbertura.cloneNode(true) as HTMLElement;
+  else {
+    fundo = document.createElement('picture');
+    const fonte = document.createElement('source');
+    fonte.media = '(min-aspect-ratio: 1/1)';
+    fonte.type = 'image/webp';
+    fonte.srcset = '/abertura/turma-paisagem-1024.webp 1024w, /abertura/turma-paisagem-1600.webp 1600w';
+    fonte.sizes = 'max(100vw, 205vh)';
+    const img = document.createElement('img');
+    img.src = '/abertura/turma-retrato-720.webp';
+    img.srcset = '/abertura/turma-retrato-720.webp 720w, /abertura/turma-retrato-1080.webp 1080w';
+    img.sizes = 'max(100vw, 46vh)';
+    img.alt = '';
+    fundo.append(fonte, img);
+  }
+  fundo.className = 'fundo-marca';
+  fundo.setAttribute('aria-hidden', 'true');
+  return fundo;
+}
+
 export const CSS_TITULO = `
 body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-fundo) { visibility: hidden !important; }
 /* o mundo atrás fica claro como no esboço: só um véu leve embaixo, para o rodapé ler bem */
+/*
+ * 3ª revisão da 028 (pedido do dono): o fundo do título é a arte da marca, a mesma foto da
+ * abertura do index.html (em pé a do carrossel, deitado e no computador a da capa, no mesmo
+ * arquivo), e o nome e o slogan ficam no mesmo lugar e no mesmo tamanho dela: da abertura para
+ * o título, a foto e o nome ficam parados e só os botões aparecem. O mundo 3D continua por baixo
+ * (o "Jogar" entra na hora), mas não aparece no título.
+ */
 .entrada {
   position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
-  cursor: pointer; color: #fff; font-family: var(--jogo);
-  background: linear-gradient(180deg, rgba(120, 170, 230, 0.12), rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0) 75%, rgba(40, 30, 60, 0.35));
+  cursor: pointer; color: #fff; font-family: var(--jogo); background: #5bb6f0;
 }
 .entrada[hidden] { display: none; }
 /* bruma e faíscas eram do visual antigo: o céu de brinquedo fica limpo */
 .entrada .bruma-titulo, .entrada .faisca { display: none; }
+.entrada .fundo-marca, .entrada .fundo-marca img { position: fixed; inset: 0; width: 100%; height: 100%; }
+.entrada .fundo-marca { overflow: hidden; pointer-events: none; }
+/* (4ª revisão: o enquadramento da foto e o prévio desfocado por baixo dela ficam no index.html,
+   os mesmos da abertura: a foto não mexe na passagem) */
+/* um degradê macio por baixo dos botões, para eles se destacarem da foto */
+.entrada .fundo-marca::after {
+  content: ''; position: fixed; inset: 0;
+  background: linear-gradient(180deg, rgba(30, 42, 90, 0) 22%, rgba(30, 42, 90, 0.16) 34%, rgba(30, 42, 90, 0.16) 56%, rgba(30, 42, 90, 0) 66%);
+  animation: veu-titulo-aparece 0.6s ease-out 0.2s both;
+}
+@keyframes veu-titulo-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes botoes-aparecem { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .titulo-menu {
   position: relative; min-height: 100%; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: clamp(10px, 2.2vh, 22px); padding: clamp(16px, 5vh, 56px) 16px clamp(64px, 10vh, 96px);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  /* (o nome no mesmo lugar do da abertura: o alto em 7,5% da tela) */
+  padding: max(7.5vh, calc(env(safe-area-inset-top) + 12px)) 16px clamp(64px, 10vh, 96px);
 }
 .titulo-menu[hidden] { display: none; }
+.titulo-menu > .menu-titulo { margin-top: 3vh; animation: botoes-aparecem 0.5s ease-out 0.15s both; }
+.titulo-menu > .vitrine-temas { margin-top: 14px; animation: botoes-aparecem 0.5s ease-out 0.3s both; }
+/* em pé: o menu mais justo, para acabar acima dos rostos da turma (uns 61% da altura) */
+@media (max-aspect-ratio: 1/1) {
+  /* (4ª revisão: um tico mais justo ainda; o cartão encostava no capuz do monstrinho) */
+  .titulo-menu > .menu-titulo { margin-top: 1.2vh; gap: 7px; }
+  .titulo-menu > .menu-titulo .dupla { gap: 7px; }
+  .titulo-menu > .menu-titulo .botao-jogo { min-height: 46px; padding: 5px 14px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 56px; }
+  .titulo-menu > .vitrine-temas { margin-top: 8px; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 8px; }
+  .titulo-menu > .vitrine-temas .lema-tema { font-size: 0.76rem; line-height: 1.25; }
+  .titulo-menu > .vitrine-temas .texto { gap: 1px; }
+}
 /* o logo é o próprio título em letras gordinhas; o canvas antigo fica guardado */
 .logo-titulo { display: none; }
-@keyframes logo-flutua { 50% { transform: translateY(-6px); } }
+/* spec 028: o logotipo do Kubitoy, igual ao da abertura: a Baloo 2 ExtraBold, "Kubi" branco e
+   "toy" em mel, com o contorno azul-noite e a sombra limpa de brinquedo (a fonte vem com o jogo,
+   declarada no index.html). Parado, como na abertura */
 .titulo-oculto {
-  margin: 0; white-space: nowrap;
-  font: 700 clamp(3.2rem, 13vw, 8.6rem)/0.95 var(--display); letter-spacing: 0.02em;
-  background: linear-gradient(to bottom, #fff3b0 0%, #ffd24a 35%, #ff9b2f 75%, #f0742a 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 4px 0 #b8541b) drop-shadow(0 6px 0 #8a3c13) drop-shadow(0 14px 12px rgba(60, 25, 5, 0.35));
-  animation: logo-flutua 5s ease-in-out infinite;
+  margin: 0; white-space: nowrap; position: relative;
+  font: 800 min(18.5vw, 9vh)/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif;
+  letter-spacing: -0.01em; color: #fff;
+  text-shadow: 0.04em 0 0 #1e2a5a, -0.04em 0 0 #1e2a5a, 0 0.04em 0 #1e2a5a, 0 -0.04em 0 #1e2a5a,
+    0.028em 0.028em 0 #1e2a5a, -0.028em 0.028em 0 #1e2a5a, 0.028em -0.028em 0 #1e2a5a, -0.028em -0.028em 0 #1e2a5a,
+    0 0.1em 0 #1e2a5a;
 }
+.titulo-oculto span { color: #ffc23d; }
 .lema {
-  margin: -4px 0 clamp(4px, 2vh, 18px); max-width: 92vw; text-align: center;
-  font-size: clamp(0.95rem, 2.6vw, 1.15rem); font-weight: 800; letter-spacing: 0.01em; color: #fff;
-  text-shadow: 0 2px 0 rgba(40, 60, 90, 0.45), 0 0 12px rgba(40, 60, 90, 0.35);
+  /* (o slogan colado no nome, como na abertura, com o mesmo contorno azul-noite firme) */
+  position: relative; margin: 0.4vh 0 0; max-width: 92vw; text-align: center;
+  font: 800 min(5.4vw, 2.6vh)/1.2 'Baloo 2', var(--jogo), ui-rounded, system-ui, sans-serif;
+  letter-spacing: 0.01em; color: #fff;
+  text-shadow: 0.06em 0 0 #1e2a5a, -0.06em 0 0 #1e2a5a, 0 0.06em 0 #1e2a5a, 0 -0.06em 0 #1e2a5a,
+    0.045em 0.045em 0 #1e2a5a, -0.045em 0.045em 0 #1e2a5a, 0.045em -0.045em 0 #1e2a5a, -0.045em -0.045em 0 #1e2a5a,
+    0 0.14em 0 #1e2a5a;
+}
+/* deitado e no computador: a foto da capa e o nome no céu do alto, menor, como na abertura; os
+   botões e o cartão numa coluna à direita, com a turma à esquerda dela */
+@media (min-aspect-ratio: 1/1) {
+  .entrada .fundo-marca::after {
+    background: linear-gradient(90deg, rgba(30, 42, 90, 0) 55%, rgba(30, 42, 90, 0.18) 72%, rgba(30, 42, 90, 0.22));
+  }
+  .titulo-menu { padding: 0; min-height: 100%; }
+  .titulo-oculto, .lema { position: absolute; left: 0; right: 0; text-align: center; margin: 0; }
+  .titulo-oculto { top: max(3vh, calc(env(safe-area-inset-top) + 8px)); font-size: min(10vh, 7vw); }
+  .lema { top: calc(max(3vh, calc(env(safe-area-inset-top) + 8px)) + min(10vh, 7vw) + 0.2vh); font-size: min(3.8vh, 2.6vw); max-width: none; }
+  /* (4ª revisão: a coluna mais estreita, para o unicórnio ficar inteiro à esquerda dela) */
+  .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas {
+    position: absolute; right: max(16px, env(safe-area-inset-right)); width: min(300px, 26vw); margin: 0;
+  }
+  .titulo-menu > .menu-titulo { top: max(18vh, calc(env(safe-area-inset-top) + 12px)); gap: 12px; }
+  .titulo-menu > .menu-titulo .dupla { gap: 10px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { padding: 8px 10px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario .sub { font-size: 0.72rem; white-space: nowrap; }
+  .titulo-menu > .menu-titulo .dupla .botao-jogo { padding: 8px 8px; font-size: 1rem; }
+  /* (o cartão acima do rodapé, que agora fica na coluna) */
+  .titulo-menu > .vitrine-temas { bottom: max(166px, calc(env(safe-area-inset-bottom) + 166px)); grid-template-columns: 112px 1fr; gap: 10px; }
+  /* (no computador, o ícone de cada botão maior: pequeno, a massinha juntava os bracinhos do
+     bonequinho e ele virava um naipe de paus) */
+  .titulo-menu > .menu-titulo .botao-jogo .icone { font-size: 1.4em; }
+  .titulo-menu > .menu-titulo .linha { gap: 7px; }
+  /* o rodapé dos créditos e as teclas na coluna da direita, embaixo do cartão, numa faixa macia:
+     espalhado no pé da tela, passava por cima dos pés do dragãozinho e sumia no chão bege; entra
+     junto com os botões */
+  .entrada .rodape-titulo {
+    left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+    width: min(300px, 26vw); box-sizing: border-box; flex-direction: column; align-items: flex-end; gap: 8px;
+    padding: 10px 12px; border-radius: 16px; text-align: right;
+    background: linear-gradient(180deg, rgba(30, 42, 90, 0.3), rgba(30, 42, 90, 0.5));
+    animation: botoes-aparecem 0.5s ease-out 0.15s both;
+  }
+}
+/* deitado no celular (tela baixa): a coluna toda, compacta, do alto ao pé; o rodapé sai, porque
+   cobria os botões */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  /* (4ª revisão: a foto cobre a tela inteira, como nas outras. Os botões ficam juntos no alto e o
+     cartão no pé, e o unicórnio aparece no vão entre eles; o nome e o slogan, com o meio em 45%
+     da tela, como na abertura, longe do "Jogar") */
+  .entrada .fundo-marca::after { background: none; }
+  .titulo-oculto, .lema { right: 10vw; }
+  .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas { width: min(310px, 36vw); }
+  .titulo-menu > .menu-titulo { top: max(8px, env(safe-area-inset-top)); gap: 6px; grid-template-columns: 1fr 1fr; }
+  .titulo-menu > .menu-titulo > .primario, .titulo-menu > .menu-titulo > .dupla { grid-column: 1 / -1; }
+  .titulo-menu > .menu-titulo .dupla { gap: 6px; }
+  .titulo-menu > .menu-titulo .botao-jogo { min-height: 42px; padding: 3px 8px; font-size: 0.92rem; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 56px; font-size: 1.5rem; }
+  .titulo-menu > .menu-titulo .linha { gap: 6px; }
+  /* (o "Configurações" e o "Entrar com código" lado a lado, numa linha cada, letra menor) */
+  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) { padding: 3px 6px; }
+  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) .linha { gap: 4px; font-size: 0.78rem; }
+  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) .icone { font-size: 1em; }
+  /* o cartão de criar mundo com a altura fixa (não muda com o nome do mundo), o nome numa linha
+     e a descrição inteira, sem reticências; 12 px de folga da borda de baixo */
+  .titulo-menu > .vitrine-temas {
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 12px)); height: 108px;
+    grid-template-columns: 96px 1fr; gap: 10px; padding: 6px 8px; align-items: center;
+  }
+  .titulo-menu > .vitrine-temas .texto { gap: 1px; }
+  .titulo-menu > .vitrine-temas .nome { font-size: 0.95rem; white-space: nowrap; }
+  .titulo-menu > .vitrine-temas .lema-tema { font-size: 0.72rem; line-height: 1.25; display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .titulo-menu > .vitrine-temas .pontos { margin-top: 2px; }
+  .entrada .rodape-titulo { display: none; }
 }
 .menu-titulo { display: grid; gap: 14px; width: min(400px, 88vw); }
 .menu-titulo .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -250,6 +384,9 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); text-shadow: none; font: 800 0.72rem var(--jogo);
 }
 @media (max-width: 720px) { .rodape-titulo ul { display: none; } }
+/* (3ª revisão da 028: o rodapé dos créditos só no computador; em pé, ele passava por cima da
+   turma. Os créditos continuam em Configurações) */
+@media (max-aspect-ratio: 1/1) { .entrada .rodape-titulo { display: none; } }
 
 /* Tela do personagem */
 .tela-personagem {

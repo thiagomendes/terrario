@@ -25,7 +25,7 @@ import { criarPerfilCrianca, type PerfilCrianca } from '../personagem/almaCrianc
 import { EVENTO_LOJINHA } from './alma';
 import { CSS_MODAL, criarPainelMundos } from './mundos';
 import { CSS_PIXICONES, icone, modoToque, type NomeIcone } from './pixicones';
-import { CSS_TITULO, desenharLogo, desenharPrevia } from './titulo';
+import { CSS_TITULO, desenharLogo, desenharPrevia, fundoDaMarca } from './titulo';
 import { CSS_CONFIG, criarPainelConfig } from './configuracoes';
 import { CSS_PAUSA, criarMenuPausa } from './pausa';
 import { entrarTelaCheia, telaCheiaNoPrimeiroToque } from './telaCheia';
@@ -79,6 +79,8 @@ body.submerso .bolhas-agua { display: block; }
 body.tela-titulo .toast-area { top: 12px; }
 /* com uma janela aberta, os avisos descem para baixo e não cobrem o título dela */
 body[data-overlay] .toast-area { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 60; }
+/* (spec 028: e o aviso de antes de a janela abrir some, sem mudar o tempo dele) */
+body[data-overlay] .toast-area .toast[data-sem-janela] { visibility: hidden; }
 /* bússola no alto ao centro; construção logo abaixo; avisos abaixo dela */
 @media (max-width: 560px) {
   /* retrato: coluna da esquerda (HUD) e do minimapa ocupam o alto; construção acima dos controles */
@@ -241,6 +243,9 @@ export function notificar(
   }
   const t = document.createElement('div');
   t.dataset.texto = texto;
+  // (spec 028: o aviso que já estava à vista some quando uma janela abre por cima, a pausa ou as
+  // configurações: no celular deitado ele tapava os botões dela, e atrás do painel virava um vulto)
+  if (!document.body.dataset.overlay) t.dataset.semJanela = '';
   t.className = nomeIcone === 'trofeu' ? 'toast conquista' : 'toast';
   if (nomeIcone) t.append(icone(nomeIcone), ' ');
   t.append(texto);
@@ -422,15 +427,20 @@ export function criarInterface(
   menu.className = 'titulo-menu';
   const titulo = document.createElement('h1');
   titulo.className = 'titulo-oculto';
-  titulo.textContent = 'Terrário';
+  // spec 028: o nome é Kubitoy, com o "toy" em mel, como na abertura e no ícone
+  titulo.setAttribute('aria-label', 'Kubitoy');
+  const toy = document.createElement('span');
+  toy.textContent = 'toy';
+  titulo.append('Kubi', toy);
   const logo = document.createElement('canvas');
   logo.className = 'logo-titulo';
   logo.setAttribute('role', 'img');
-  logo.setAttribute('aria-label', 'Terrário');
-  desenharLogo(logo, 'TERRÁRIO');
+  logo.setAttribute('aria-label', 'Kubitoy');
+  desenharLogo(logo, 'KUBITOY');
   const sub = document.createElement('p');
   sub.className = 'lema';
-  sub.textContent = 'Explore, construa e descubra mundos';
+  // (o slogan da marca, como na abertura)
+  sub.textContent = 'Vida em modo brinquedo';
   const botaoJogo = (rotulo: string, nomeIcone: NomeIcone, attr: string, classe = '') => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -515,7 +525,7 @@ export function criarInterface(
   const versao = document.createElement('span');
   // spec 019: a música e as vozes agora são gravadas (créditos em Configurações → Áudio)
   versao.textContent =
-    'Terrário · arte e efeitos por código, música e vozes gravadas (créditos em Configurações → Áudio)';
+    'Kubitoy · arte e efeitos por código, música e vozes gravadas (créditos em Configurações → Áudio)';
   const lista = document.createElement('ul');
   for (const [tecla, acao] of TECLAS) {
     const item = document.createElement('li');
@@ -546,7 +556,10 @@ export function criarInterface(
   palco.append(voltar, pedestal, nomePrevia);
   telaPersonagem.appendChild(palco);
   telaPersonagem.addEventListener('click', (e) => e.stopPropagation());
-  entrada.append(menu, telaPersonagem);
+  // (3ª revisão da 028, pedido do dono: o fundo do título é a arte da marca, a mesma foto da
+  // abertura, no mesmo arquivo; da abertura para o título, a foto e o nome ficam parados e só os
+  // botões aparecem)
+  entrada.append(fundoDaMarca(), menu, telaPersonagem);
   app.appendChild(entrada);
 
   function mostrarTela(qual: 'menu' | 'personagem'): void {

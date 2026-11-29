@@ -2,28 +2,58 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Spec 028: o jogo mudou para https://kubitoy.com. Num endereço antigo, vai para lá antes
+      // de tudo, com o mesmo caminho, a mesma consulta e o mesmo fragmento (sem levar dados).
+      // A lista é a ENDERECOS_ANTIGOS de src/rede/enderecos.ts (tests/rede/redirecionar.test.ts
+      // confere as duas). Nos testes (por addInitScript): window.__kubitoyFicar desliga, e
+      // window.__kubitoyEnderecos liga uma origem de teste, só na própria máquina.
+      // Indo, marca window.__kubitoyIndo: o jogo daqui não arranca (src/main.ts) e a vigia não
+      // recarrega, senão a página antiga cancela a ida numa rede lenta.
+      (function () {
+        var antigos = ['https://terrario.tmdevlab.com', 'https://yellow-field-0d32c420f.5.azurestaticapps.net'];
+        var novo = 'https://kubitoy.com';
+        var w = window;
+        var l = w.location;
+        if (w.__kubitoyFicar) return;
+        var local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+        var t = w.__kubitoyEnderecos;
+        if (t && typeof t === 'object' && local.test(l.origin)) {
+          if (Array.isArray(t.antigos))
+            antigos = antigos.concat(t.antigos.filter(function (o) { return typeof o === 'string' && local.test(o); }));
+          if (typeof t.novo === 'string' && local.test(t.novo)) novo = t.novo;
+        }
+        if (l.origin !== novo && antigos.indexOf(l.origin) >= 0) {
+          l.replace(novo + l.pathname + l.search + l.hash);
+          w.__kubitoyIndo = true;
+        }
+      })();
+    </script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <title>Terrário</title>
+    <title>Kubitoy</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
-    <link rel="icon" href="/icone-180.png" type="image/png" sizes="180x180" />
-    <link rel="apple-touch-icon" href="/icone-180.png" />
+    <link rel="icon" href="/icone-48.png" type="image/png" sizes="48x48" />
+    <link rel="icon" href="/icone-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icone-180.png" sizes="180x180" />
+    <!-- a letra do nome na abertura, junto com o jogo (sem Google Fonts) -->
+    <link rel="preload" href="/fontes/baloo2-800.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="description" content="Explore, construa e descubra mundos de brinquedo, sozinho ou com amigos." />
-    <meta property="og:title" content="Terrário" />
+    <meta property="og:title" content="Kubitoy" />
+    <meta property="og:url" content="https://kubitoy.com/" />
     <meta property="og:description" content="Explore, construa e descubra mundos de brinquedo, sozinho ou com amigos." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/compartilhar.jpg" />
+    <meta property="og:image" content="https://kubitoy.com/compartilhar.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Terrário" />
-    <meta name="theme-color" content="#8fcaf5" />
+    <meta name="apple-mobile-web-app-title" content="Kubitoy" />
+    <meta name="theme-color" content="#5bb6f0" />
     <style>
       html,
       body {
@@ -76,19 +106,28 @@
       button {
         touch-action: manipulation;
       }
-      /* "um loadzinho": aparece antes de qualquer JS, até o jogo mostrar a tela dele */
+      /*
+       * Spec 028 (T01): a abertura do Kubitoy, aprovada na prancha da marca. Aparece antes de
+       * qualquer JS, até o jogo mostrar a tela dele: a turma no parque (a foto do próprio jogo,
+       * em pé a do carrossel e deitado a da capa), o nome com o "toy" em mel, o slogan e três
+       * bolinhas. Sem texto de "carregando" à vista: ele fica só para o leitor de tela, e aparece
+       * num cartão quando a abertura falha.
+       */
+      @font-face {
+        font-family: 'Baloo 2';
+        font-weight: 800;
+        font-style: normal;
+        font-display: block;
+        src: url('/fontes/baloo2-800.woff2') format('woff2');
+      }
       #carregando {
         position: fixed;
         inset: 0;
         z-index: 1000;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 18px;
-        background: linear-gradient(#8fcaf5, #bfe3fb);
-        color: #1f3b57;
-        font: 700 1.25rem/1.3 ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+        background: #5bb6f0;
+        color: #1e2a5a;
+        font-family: 'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
         text-align: center;
         transition: opacity 0.35s ease;
       }
@@ -96,78 +135,231 @@
         opacity: 0;
         pointer-events: none;
       }
-      #carregando .palco {
-        position: relative;
-        width: 72px;
-        height: 110px;
-      }
-      #carregando .bloco {
+      #carregando .fundo,
+      #carregando .fundo img {
         position: absolute;
-        left: 6px;
-        bottom: 14px;
-        width: 60px;
-        height: 60px;
-        border-radius: 10px;
-        background: linear-gradient(#6fcf5b 0 30%, #4fae43 30% 38%, #b9824f 38% 100%);
-        box-shadow:
-          inset 0 -6px 0 rgba(0, 0, 0, 0.12),
-          0 3px 0 #8a5c34;
-        animation: pular 0.9s cubic-bezier(0.3, 0, 0.5, 1) infinite;
+        inset: 0;
+        width: 100%;
+        height: 100%;
       }
-      #carregando .bloco::before,
-      #carregando .bloco::after {
+      #carregando .fundo {
+        overflow: hidden;
+      }
+      /*
+       * Spec 028 (4ª revisão): o enquadramento da foto da turma é um só, o mesmo na abertura e no
+       * fundo do título (`.entrada .fundo-marca`, a cópia desta foto): da abertura para o título,
+       * nada mexe e só os botões aparecem. Em pé, a foto um tico mais perto, ancorada no céu: a
+       * turma inteira, com os pés, embaixo dos botões do título.
+       */
+      #carregando .fundo img,
+      .entrada .fundo-marca img {
+        object-fit: cover;
+        object-position: 50% 82%;
+        transform: scale(1.08);
+        transform-origin: 50% 0;
+      }
+      /* o prévio: a mesma foto, bem pequena e desfocada, embutida aqui (aparece na hora, antes
+         da foto de verdade chegar: nunca o azul vazio) */
+      #carregando .fundo::before,
+      .entrada .fundo-marca::before {
         content: '';
         position: absolute;
-        top: 28px;
-        width: 8px;
-        height: 10px;
-        border-radius: 4px;
-        background: #3a2a1c;
+        inset: 0;
+        background: url('data:image/webp;base64,UklGRjgFAABXRUJQVlA4WAoAAAAgAAAAHQAAQAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggSgMAAHAOAJ0BKh4AQQA+rT6cSaYjIqEzPVoAwBWJbAC7M6GB6SR45Aptn+ei0wDeWZ9fywhR1RDgVxfJlZMfd3QW5wPq32Cukr+2PsW/sAn/2AlKQMwYTfUx95b1fe/EM7DbHxt1bIjBsBNLFF2U9qIbubtVssYfQOxm72ybYeAA/u/DjlBQFm4dmEqvG/mairMV3xHlon2KDqr3tXiuJPxjqlgub/tSA7FMH5IQ8A5LwbQU/Fp6qdvvWQRNerfUUvGkKS6psDQjmj0QQ4VW2qwA4dZu2mg0RqLSjE8kPk/mtwFnQq0UAw6LYzB8KsyfjoHfMR31B5G96FwmPYlQWwGZnso0mMh8/7f6wh3yNpEbaZ7eA7/e809/0iT7UVwdLJ18K5Ovw0XI2UpslNOH2HunmrEbTgEhspu3r4rErNUpwgJQYADamhuVZ9J/kU4dgGS+O6z+f+cMoxKdTWf6hcTkyHJA4zfCX2kYX8nl4n87l6OSm9elpYlhA1RUhYHvTcEkOuA9/Ve+rm5KsJyIRvXuA8dDZG8kQHCOuBwBH9xZX0+i2vH5oYw3I0ZhL0H3ANiOahWYS65pS8NKbHMIvDa5Zaf84bGYtvaCSoKYxohici/ywfe8Sg8rhiyn/x+mP6RSSfzb5gKGNtiAEInJFH4o1iphDUGzWZwE74xka9iqbM4feE0eskWVHjatVIACwBX/azYmyYUMe+51Z+uhYxZ684aQAQvqDKC+56n3235+XL9JlkGdX0LiiisfcvX5EG3WXOWJHIgcxTgfdUV8ecD1qVEplmsESyd+9bxHjCviMzw9UCNo9gui1TpRvNZ7i28Y3e8rnlG1i1kbReXy+28/ZWNVWbIuALBmJYpVdU8H3oEf9rahOk+XvnEPnfrn/R6h6IK9MhN9mJJpPVIe3F/9k/nSaUQig+eAPLqubESzEVvxO65Mwl6fM7JZQ0i81cFGAYQNqvvWNuZ0iGgHK5qc0kNBVObQSCCSxRam/zOJff5/pM5/Des76yxVx3ZDoWOaqWgh5BfO5LBJGJT12ZYmSoaTRDE2bTIS7UA/1JsipOGHj+v6rXJqEZmtO1jlp8q2nvyjq7wsrc6m9AOOLHjlw7OSj/KEvAgAAAAA')
+          50% 82% / cover no-repeat;
+        transform: scale(1.12);
+        transform-origin: 50% 0;
+        filter: blur(14px);
       }
-      #carregando .bloco::before {
-        left: 16px;
+      /* deitado e no computador: a foto da capa, encostada à direita (a turma à esquerda da coluna
+         dos botões do título) */
+      @media (min-aspect-ratio: 1/1) {
+        #carregando .fundo img,
+        .entrada .fundo-marca img {
+          object-position: 100% 70%;
+          transform: none;
+        }
+        #carregando .fundo::before,
+        .entrada .fundo-marca::before {
+          background-image: url('data:image/webp;base64,UklGRuoEAABXRUJQVlA4WAoAAAAgAAAAPwAAHgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg/AIAAHAOAJ0BKkAAHwA+qUaXSaYkIiEz/MqowBUJbACdMoRlXzBLK1NIwFd31AbbnxVf1V93T0T7wB6AHS3/5O0O9yuJpmmUXPXHPSuXvevIN7/G1QTW6Zkx93ZCj9g3B0Nupz9wkh3x/ZRhQaZT6cVXWtwm7nAIkW82LXRLEgAA/vmB6B7IwJuPGTzHhGPFW2vsx3beNq3agH7Bk/+cOzcYepf9Uyv3nouIoUOzoUVTcYz/WuF/uxH/ItzK7wF/jKwz3P6t2d3B/8MpXzekjcWCf+xeGbuF3ts/NGt74Mn8YRp6bxC8OaCM82/b54b+W79rbTQ7Q+stIS2WC4CD2srhc+3yBJbF+UfDs/gULZVDLo5OJrvgvOOrBZSHzeKp2gvfp/ygY23nWjfCV8dAkUaiS3OaTej1aPljZqQW1zCdrkdRL7KkRycRzPHKgSrJc5QLQ4NN0NGqDjqcFnA2S/9/8vOuAISZFa5xFcOxQcXoEUl/hMw32KZvEwnTlIgV8DP2S0gdUw/0iLlrPx9p3PNMbI9yMgMKOZwUAEA88Mncq5FmV7kzGOUb1e4qipiParZRXsHPQwrTY6WsfpvMW58Rdyw5Hudr5+kcI7ujXGX1YDhD6wVAHoKKwEjxpLSD/7wwQoY+QmCUoXKleyOtC6jwkE8xq2QUWck3Z1+7D/WkdSmywFXRN3MQpqwpcEDIcaZs9RTHglZqq7lH7S2c2/Y0YHWDYSM/nI3iFUT4+hxOUrvSESYHJ/NpJcjzvRWDg6rE5rgNkLpfrJGWl/fqIM892rreqPU/jeP4s19+gF3ePtxaIIvq2avTSuC9z5w3mmJu+NYERzCwxd5/sYNMXaNvu5iEC8tGekX9vI39C+yKpbiCvJwzbdtYZN0hndO1pvwiwI8GYtN+Bok96zAAU/8y95VZMC1eGhruJb4d7P7CLBvd6ZXaaoHQ8YNyANTr8fcIUbdXOWu9RV7MIpIMkqCVm97ActnlbQq8mZfJmv7BmEMfKEW3DSy71zKpTsAA');
+          background-position: 100% 70%;
+          transform: scale(1.06);
+          transform-origin: 50% 50%;
+        }
       }
-      #carregando .bloco::after {
-        right: 16px;
-      }
-      #carregando .sombra {
+      /* (deitado no celular, a foto nítida cobre a tela inteira, como nas outras: a turma fica à
+         esquerda e o unicórnio aparece no vão entre os botões e o cartão do título) */
+      #carregando .marca {
         position: absolute;
-        left: 10px;
-        bottom: 4px;
-        width: 52px;
-        height: 10px;
+        left: 0;
+        right: 0;
+        /* (alto, no céu: mais embaixo, o slogan passava por cima da pipa) */
+        top: max(7.5vh, calc(env(safe-area-inset-top) + 12px));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4vh;
+        pointer-events: none;
+      }
+      /* o nome: "Kubi" branco e "toy" em mel claro, com o contorno da Noite (a versão clara) */
+      #carregando .nome {
+        margin: 0;
+        font-weight: 800;
+        font-size: min(18.5vw, 9vh);
+        line-height: 1;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        color: #fff;
+        text-shadow:
+          0.04em 0 0 #1e2a5a,
+          -0.04em 0 0 #1e2a5a,
+          0 0.04em 0 #1e2a5a,
+          0 -0.04em 0 #1e2a5a,
+          0.028em 0.028em 0 #1e2a5a,
+          -0.028em 0.028em 0 #1e2a5a,
+          0.028em -0.028em 0 #1e2a5a,
+          -0.028em -0.028em 0 #1e2a5a,
+          0 0.1em 0 #1e2a5a;
+      }
+      #carregando .nome span {
+        color: #ffc23d;
+      }
+      #carregando .slogan {
+        margin: 0;
+        font-weight: 800;
+        font-size: min(5.4vw, 2.6vh);
+        line-height: 1.2;
+        letter-spacing: 0.01em;
+        color: #fff;
+        /* (3ª revisão da 028: o mesmo contorno azul-noite firme do slogan do título, para a marca
+           ter uma cara só; com a sombra clara de antes, ele sumia na nuvem branca) */
+        text-shadow:
+          0.06em 0 0 #1e2a5a,
+          -0.06em 0 0 #1e2a5a,
+          0 0.06em 0 #1e2a5a,
+          0 -0.06em 0 #1e2a5a,
+          0.045em 0.045em 0 #1e2a5a,
+          -0.045em 0.045em 0 #1e2a5a,
+          0.045em -0.045em 0 #1e2a5a,
+          -0.045em -0.045em 0 #1e2a5a,
+          0 0.14em 0 #1e2a5a;
+      }
+      /* as três bolinhas, acendendo uma depois da outra, sem texto */
+      #carregando .bolinhas {
+        position: absolute;
+        left: 0;
+        right: 0;
+        /* (em pé, no céu, logo abaixo do slogan: embaixo, ficavam nos pés do dragãozinho) */
+        top: max(25vh, calc(env(safe-area-inset-top) + 190px));
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      #carregando .bolinhas i {
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
-        background: rgba(31, 59, 87, 0.22);
-        animation: sombra 0.9s cubic-bezier(0.3, 0, 0.5, 1) infinite;
+        background: #fff;
+        /* (o aro da Noite: no chão claro do parque, a bolinha branca sozinha sumia) */
+        box-shadow:
+          0 0 0 2px rgba(30, 42, 90, 0.45),
+          0 3px 0 rgba(30, 42, 90, 0.35);
+        animation: bolinha 1.2s ease-in-out infinite;
       }
-      @keyframes pular {
-        0%,
-        100% {
-          transform: translateY(0) scale(1.08, 0.92);
-        }
-        12% {
-          transform: translateY(0) scale(1, 1);
-        }
-        50% {
-          transform: translateY(-38px) scale(0.96, 1.04);
-        }
+      #carregando .bolinhas i:nth-child(2) {
+        animation-delay: 0.2s;
       }
-      @keyframes sombra {
+      #carregando .bolinhas i:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+      @keyframes bolinha {
         0%,
+        60%,
         100% {
-          transform: scale(1);
+          opacity: 0.55;
+          transform: translateY(0) scale(0.8);
+        }
+        30% {
           opacity: 1;
-        }
-        50% {
-          transform: scale(0.6);
-          opacity: 0.5;
+          transform: translateY(-6px) scale(1);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #carregando .bloco,
-        #carregando .sombra {
-          animation-duration: 2.4s;
+        #carregando .bolinhas i {
+          animation-duration: 3s;
         }
+      }
+      /* deitado e no computador: a foto da capa, o nome no céu do alto, menor */
+      @media (min-aspect-ratio: 1/1) {
+        #carregando .marca {
+          top: max(3vh, calc(env(safe-area-inset-top) + 8px));
+          gap: 0.2vh;
+        }
+        #carregando .nome {
+          font-size: min(10vh, 7vw);
+        }
+        #carregando .slogan {
+          font-size: min(3.8vh, 2.6vw);
+        }
+        #carregando .bolinhas {
+          top: auto;
+          bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px));
+        }
+        #carregando .bolinhas i {
+          width: clamp(12px, 2.2vh, 16px);
+          height: clamp(12px, 2.2vh, 16px);
+        }
+      }
+      /* deitado no celular: o nome um tico para a esquerda (o meio em 45% da tela), o mesmo do
+         título, para o slogan não encostar na coluna dos botões; mais para a esquerda, ele caía
+         em cima do balão */
+      @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+        #carregando .marca {
+          right: 10vw;
+        }
+      }
+      /* o aviso: só para o leitor de tela, até a abertura falhar */
+      #carregando .cartao {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #carregando.falhou .cartao {
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(86vw, 26rem);
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        clip-path: none;
+        white-space: normal;
+        box-sizing: border-box;
+        padding: 20px 20px 24px;
+        border-radius: 28px;
+        background: #fff8ec;
+        box-shadow: 0 8px 0 rgba(30, 42, 90, 0.25);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        /* (spec 028: a letra do jogo, a mesma do nome) */
+        font-family: 'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+        font-weight: 800;
+        font-size: 1.35rem;
+        line-height: 1.2;
+        color: #1e2a5a;
+        text-align: center;
+      }
+      #carregando .cartao p {
+        margin: 0;
+      }
+      #carregando.falhou .bolinhas {
+        display: none;
       }
       #carregando button {
         min-height: 56px;
@@ -180,6 +372,9 @@
         font-size: 1.3rem;
         box-shadow: 0 5px 0 #c97f12;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
       }
       #carregando button[hidden],
       #carregando p[hidden] {
@@ -187,7 +382,6 @@
       }
       #carregando .detalhe {
         max-width: 22em;
-        margin: 0 16px;
         font-weight: 500;
         font-size: 1rem;
       }
@@ -195,10 +389,35 @@
   </head>
   <body>
     <div id="carregando" role="status" aria-live="polite" data-carregando>
-      <div class="palco" aria-hidden="true"><div class="sombra"></div><div class="bloco"></div></div>
-      <p data-carregando-texto>Carregando o mundo…</p>
-      <p class="detalhe" data-carregando-detalhe hidden></p>
-      <button type="button" data-tentar-de-novo hidden>Tentar de novo</button>
+      <picture class="fundo" aria-hidden="true">
+        <source
+          media="(min-aspect-ratio: 1/1)"
+          type="image/webp"
+          srcset="/abertura/turma-paisagem-1024.webp 1024w, /abertura/turma-paisagem-1600.webp 1600w"
+          sizes="max(100vw, 205vh)"
+        />
+        <img
+          src="/abertura/turma-retrato-720.webp"
+          srcset="/abertura/turma-retrato-720.webp 720w, /abertura/turma-retrato-1080.webp 1080w"
+          sizes="max(100vw, 46vh)"
+          alt=""
+          fetchpriority="high"
+          decoding="async"
+        />
+      </picture>
+      <div class="marca" aria-hidden="true">
+        <p class="nome">Kubi<span>toy</span></p>
+        <p class="slogan">Vida em modo brinquedo</p>
+      </div>
+      <div class="bolinhas" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="cartao">
+        <p data-carregando-texto>Carregando o mundo…</p>
+        <p class="detalhe" data-carregando-detalhe hidden></p>
+        <button type="button" data-tentar-de-novo hidden>
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /><path d="M19.8 3.6v4.6h-4.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          Tentar de novo
+        </button>
+      </div>
     </div>
     <div id="app"></div>
     <script>
@@ -232,12 +451,15 @@
         function mostrarBotao(detalhe) {
           if (!el || !el.isConnected) return;
           el.classList.remove('saindo');
+          // (o aviso, escondido até aqui, aparece num cartão por cima da turma)
+          el.classList.add('falhou');
           var t = el.querySelector('[data-carregando-texto]');
           var d = el.querySelector('[data-carregando-detalhe]');
           var b = el.querySelector('[data-tentar-de-novo]');
-          t.textContent = 'O mundo está demorando para abrir';
-          d.textContent = detalhe || 'Toque no botão para tentar de novo.';
-          d.hidden = false;
+          // (spec 028: um texto curto só, o da situação: a primeira frase do que falhou, ou a demora;
+          // o botão, com o desenho de recarregar, diz o resto)
+          t.textContent = detalhe ? String(detalhe).split('. ')[0].replace(/\.$/, '') : 'O mundo está demorando para abrir';
+          d.hidden = true;
           b.hidden = false;
         }
         el.querySelector('[data-tentar-de-novo]').addEventListener('click', function () {
@@ -245,7 +467,8 @@
           recarregar();
         });
         var vigia = setTimeout(function () {
-          if (feito) return;
+          // (spec 028: indo para o kubitoy.com, recarregar aqui cancelaria a ida)
+          if (feito || window.__kubitoyIndo) return;
           var marca = ler();
           // uma volta só (a marca vale por 2 minutos)
           if (!marca || Date.now() - marca > 120000) {

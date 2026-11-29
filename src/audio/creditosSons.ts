@@ -41,7 +41,13 @@ export const CREDITOS_SONS: readonly GrupoCreditos[] = [
   {
     titulo: 'Música',
     texto:
-      'Composta para o Terrário e gravada com o banco de instrumentos FluidR3_GM (Frank Wen e colaboradores, licença MIT).',
+      'Composta para o Kubitoy e gravada com o banco de instrumentos FluidR3_GM (Frank Wen e colaboradores, licença MIT).',
+  },
+  {
+    // spec 028: a letra do nome (a abertura e o logotipo), que vem com o jogo
+    titulo: 'Letra do nome',
+    texto:
+      'Baloo 2, licença SIL Open Font License 1.1.',
   },
   {
     titulo: 'Vozes dos bichos',
@@ -54,7 +60,7 @@ export const CREDITOS_SONS: readonly GrupoCreditos[] = [
   {
     titulo: 'Moradores, golpes, passos e o resto',
     texto:
-      'Sons feitos por nós: os moradores e os golpes, gravados de síntese própria; o canteiro de obras da cidade (piano e caixinha de música do FluidR3_GM, licença MIT) e a buzininha de brinquedo; o show da Vila Neon (composto para o Terrário e gravado com o FluidR3_GM) e a plateia, o fliperama e os brinquedos do bairro, de síntese própria; os bichos, os moradores e os sons da festa da Noite das Fantasias (a campainha, as lanternas, a risadinha, o gatinho, o abraço, a varinha e os sons de cada lugar), de síntese própria; passos, blocos, gestos e menus, gerados na hora pelo jogo.',
+      'Sons feitos por nós: os moradores e os golpes, gravados de síntese própria; o canteiro de obras da cidade (piano e caixinha de música do FluidR3_GM, licença MIT) e a buzininha de brinquedo; o show da Vila Neon (composto para o Kubitoy e gravado com o FluidR3_GM) e a plateia, o fliperama e os brinquedos do bairro, de síntese própria; os bichos, os moradores e os sons da festa da Noite das Fantasias (a campainha, as lanternas, a risadinha, o gatinho, o abraço, a varinha e os sons de cada lugar), de síntese própria; passos, blocos, gestos e menus, gerados na hora pelo jogo.',
   },
 ];
 

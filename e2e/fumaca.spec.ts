@@ -31,7 +31,8 @@ for (const vp of VIEWPORTS) {
 
     await page.goto('/');
     // a primeira carga com a máquina ocupada pode passar de 5 s (banco do aparelho, fontes)
-    await expect(page.locator('#app')).toContainText('Terrário', { timeout: 30_000 });
+    // (spec 028: o nome do jogo agora é Kubitoy)
+    await expect(page.locator('#app')).toContainText('Kubitoy', { timeout: 30_000 });
     await expect(page.locator('#app')).toContainText('Jogar');
     await page.waitForFunction(
       () => (window as unknown as { __brumaluz?: Estado }).__brumaluz?.ready === true,

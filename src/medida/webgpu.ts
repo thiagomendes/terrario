@@ -889,7 +889,7 @@ function terminar(s: Sessao, etapa: Etapa, r: Resultado): void {
 /** A entrada da página de medida (chamada pelo main.ts só com `?medir=webgpu`). */
 export async function medirWebGPU(app: HTMLElement): Promise<void> {
   estilo();
-  document.title = 'Terrário · medida WebGPU';
+  document.title = 'Kubitoy · medida WebGPU';
   const p = lerParametros();
   const s = decodificar(location.hash);
   const etapaUrl = new URLSearchParams(location.search).get('etapa');

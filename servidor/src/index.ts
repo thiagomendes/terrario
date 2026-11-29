@@ -12,13 +12,11 @@ import { criarGerenciador, type Canal } from './salas';
 import { armazemMemoria } from './armazem';
 import { armazemAzure } from './armazemAzure';
 import { criarLimitador, MAX_POR_SEGUNDO } from './limitador';
+import { ipDe, lerOrigens, origemPermitida as origemNaLista } from './origens';
 import { PASSO } from '../../src/nucleo/protocolo';
 
 const PORTA = Number(process.env.PORT ?? 8080);
-const ORIGENS = (process.env.TERRARIO_ORIGENS ?? '')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+const ORIGENS = lerOrigens();
 /** Mensagem maior que isto fecha a conexão (levar um mundo grande para a nuvem cabe). */
 const MAX_MENSAGEM = 8 * 1024 * 1024;
 
@@ -27,26 +25,7 @@ const conta = process.env.TERRARIO_CONTA;
 const armazem = conta ? armazemAzure(conta) : armazemMemoria();
 const salas = criarGerenciador({ armazem, depuracao: process.env.TERRARIO_DEPURACAO === '1', log });
 
-function origemPermitida(req: IncomingMessage): boolean {
-  const o = req.headers.origin;
-  if (!o) return false;
-  if (ORIGENS.includes(o)) return true;
-  // desenvolvimento e testes na própria máquina
-  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
-}
-
-/** Endereço de quem pediu: o Container Apps acrescenta o de verdade no fim do cabeçalho. */
-function ipDe(req: IncomingMessage): string {
-  return (
-    String(req.headers['x-forwarded-for'] ?? '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .pop() ??
-    req.socket.remoteAddress ??
-    ''
-  );
-}
+const origemPermitida = (req: IncomingMessage) => origemNaLista(req.headers.origin, ORIGENS);
 
 const http = createServer((req, res) => {
   if (req.url === '/saude') {
@@ -86,7 +65,7 @@ const http = createServer((req, res) => {
     return;
   }
   res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-  res.end('Terrário: nada aqui.');
+  res.end('Kubitoy: nada aqui.');
 });
 
 const wss = new WebSocketServer({

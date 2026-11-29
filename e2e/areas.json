@@ -32,7 +32,8 @@
         "src/jogo/apelido.ts",
         "src/jogo/tempo.ts",
         "src/jogo/config.ts",
-        "src/render/contexto.ts"
+        "src/render/contexto.ts",
+        "index.html"
       ],
       "suites": [
         "camas-antigas.spec.ts",
@@ -41,7 +42,8 @@
         "iphone.spec.ts",
         "multiplayer.spec.ts",
         "mundo.spec.ts",
-        "mundos-novos.spec.ts"
+        "mundos-novos.spec.ts",
+        "redirecionar-028.spec.ts"
       ]
     },
     "andar-construir": {
@@ -544,6 +546,8 @@
         "src/jogo/mapa.ts"
       ],
       "suites": [
+        "abertura-028.spec.ts",
+        "nome-028.spec.ts",
         "barra.spec.ts",
         "fumaca-telas.spec.ts",
         "fumaca.spec.ts",
@@ -597,6 +601,7 @@
         "desempenho-037.spec.ts",
         "desempenho-038.spec.ts",
         "desempenho-039.spec.ts",
+        "desempenho-titulo-028.spec.ts",
         "desempenho-achar-amigo.spec.ts",
         "desempenho-brinquedo.spec.ts",
         "desempenho-premium.spec.ts",

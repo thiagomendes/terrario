@@ -18,8 +18,12 @@ param porta int = 80
 param cpu string = '0.5'
 param memoria string = '1Gi'
 
+// Spec 028: só para registro. No ar, a lista muda por `az containerapp update --set-env-vars`
+// (junto com a imagem, num reinício só); NUNCA reimplantar este arquivo sem `imagem=<a de agora>`,
+// porque o padrão de `imagem` é a de exemplo. O www não entra (nunca serve a página). Os antigos
+// só redirecionam: ficam enquanto houver aba aberta de antes da troca, e depois podem sair.
 @description('Origens que podem abrir o WebSocket (o site do jogo).')
-param origens string = 'https://yellow-field-0d32c420f.5.azurestaticapps.net,https://terrario.tmdevlab.com'
+param origens string = 'https://kubitoy.com,https://terrario.tmdevlab.com,https://yellow-field-0d32c420f.5.azurestaticapps.net'
 
 var sufixo = take(uniqueString(resourceGroup().id), 10)
 // a imagem de exemplo não tem /saude: as sondas só valem para o servidor de verdade
