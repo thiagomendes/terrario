@@ -168,6 +168,16 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
   - **Pendência pequena: a mesa roxa da loja** ainda enche o pé da tela em `loja-dentro-outro-lado`, em pé. O corte das peças perto da lente só vai até 1,5 bloco, e a câmera de dentro fica a uns 4 ou 5 blocos da mesa. O corte reto do primeiro plano foi testado e saiu: deixava a mesa e os pufes cortados ao meio, ocos. A ideia é pôr as peças grandes da loja em malhas próprias que viram vulto, como os moradores (`opacidadeDeMorador`). Aceita assim nesta parte (decisão do orquestrador).
   - **Pendência pequena: o show em pé.** No `n8-4-show`, o Bento fica cortado na beirada esquerda. A câmera mira sempre a criança e não tem deslocamento de lado, só o de altura (`baixarVista`). Mirar entre a criança e a banda pede esse deslocamento na câmera (`player/camera.ts`), e por isso ficou anotado.
   - **Baixos não feitos** (sem o detalhe na mão e sem tempo): as sobrancelhas da Vovó, a rolha no cartão da poção, os brilhos da vitrine virando estrelinhas e o tijolo solto acima da Loja.
+- **t38, os baixos de arte da 5ª revisão do portão (29 nov; `artista-voxel`).** Fotos em `capturas-027/parte2/t38/arte2/`. Commits `de5cc384`, `91cff357` e `d713a335`.
+  - **Feitos:**
+    - o capuz do monstrinho sem cara de sapo (olhinhos bordados na frente e dentinhos de feltro na beira; aprovado pelo orquestrador), sem a borda mordida, e a baqueta longe do olho;
+    - as orelhas de morceguinho viradas para fora;
+    - as uvas com cabinho;
+    - a teia de barbante das casinhas aberta para dentro da parede: o sinal no plano estava trocado, e ela ficava pendurada no ar fora da quina;
+    - o retrato do castelinho com o rosto inteiro no oval;
+    - os tijolinhos da chaminé sem a borda branca.
+  - **Pendência baixa: os fios cinza no vidro do espelho da loja** (`loja/deitado/loja-dentro-outro-lado-dia.jpg`). Os riscos de brilho saíram do vidro e os fios ficaram: a causa é outra, talvez a própria placa do vidro vista de lado. Não segura a publicação.
+  - **Pendência baixa: os riscos brancos dentro da Vovó de noite** (`vovo/empe/vovo-dentro-outro-lado-noite.jpg`, à esquerda, sobre a grama). Não é malha: o clique no pixel atravessa. A hipótese é o mapa do brilho, que não passa pelo corte das paredes: as janelas acesas da parede cortada brilhariam soltas no ar. Talvez seja também a mancha de luz sob a porta. O conserto seria no brilho, em `render/cena.ts`. Não segura a publicação.
 
 ### Parte 1, passo a passo
 - **T00 (21 nov): feita.** Medidas na placa de vídeo (`MEDIR_027=1`, `e2e/partida-027.spec.ts`), em `capturas-027/partida/`:
