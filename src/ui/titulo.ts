@@ -347,6 +347,9 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); text-shadow: none; font: 800 0.72rem var(--jogo);
 }
 @media (max-width: 720px) { .rodape-titulo ul { display: none; } }
+/* (3ª revisão da 028: o rodapé dos créditos só no computador; em pé, ele passava por cima da
+   turma. Os créditos continuam em Configurações) */
+@media (max-aspect-ratio: 1/1) { .entrada .rodape-titulo { display: none; } }
 
 /* Tela do personagem */
 .tela-personagem {

@@ -7114,6 +7114,9 @@ export function criarCena(
   // tempo da lógica do quadro na linha principal (fora o desenho), média móvel em ms
   let logicaMs = 0;
   Object.defineProperty(estado, 'logicaQuadroMs', { get: () => logicaMs, enumerable: true });
+  /** Spec 028: no título, coberto pela arte da marca, o mundo é desenhado só a cada 0,4 s. */
+  const DESENHO_NO_TITULO_MS = 400;
+  let ultimoDesenhoNoTitulo = -Infinity;
   engine.runRenderLoop(() => {
     const inicioQuadro = performance.now();
     quadroAtual++;
@@ -7318,6 +7321,14 @@ export function criarCena(
     quadroSomVeiculos();
     balanco.atualizar(tempo);
     logicaMs += (performance.now() - inicioQuadro - logicaMs) * 0.05;
+    // spec 028 (3ª revisão): na tela de título, a arte da marca cobre o mundo inteiro. A lógica
+    // segue a cada quadro (os pedaços do mundo chegam, o "Jogar" entra na hora), mas o desenho
+    // fica num quadro a cada 0,4 s, só para as malhas novas já ficarem prontas na placa: o
+    // celular não gasta bateria desenhando o que ninguém vê
+    if (document.body.classList.contains('tela-titulo')) {
+      if (inicioQuadro - ultimoDesenhoNoTitulo < DESENHO_NO_TITULO_MS) return;
+      ultimoDesenhoNoTitulo = inicioQuadro;
+    }
     scene.render();
   });
   let escalaMinima = 1;
