@@ -1,10 +1,11 @@
 /**
  * Spec 028 (T05): os endereços do jogo, num lugar só. O jogo mora em `https://kubitoy.com`; os
- * antigos (o domínio do Terrário e o endereço da Azure, que não se desliga) servem o mesmo site
- * durante a mudança e depois só levam ao novo. Quem usa: o convite de amigos, a mudança dos
- * dados (fase 3) e o guarda-volumes do servidor (que importa daqui as origens de cada direção).
+ * antigos (o domínio do Terrário e o endereço da Azure, que não se desliga) só levam ao novo, sem
+ * levar dados (dono, 29 nov: "big bang"). Quem usa: o convite de amigos e o redirecionamento do
+ * começo do `index.html`, que tem uma cópia desta lista (o `tests/rede/redirecionar.test.ts`
+ * cai se as duas se separarem; o script de lá roda antes de qualquer módulo e não importa nada).
  *
- * Os testes na própria máquina (e2e com duas portas) ligam uma origem de teste pela página
+ * Os testes na própria máquina ligam uma origem de teste pela página
  * (`window.__kubitoyEnderecos`, posto antes do jogo por um `addInitScript`). Só vale quando a
  * página e as origens de teste são da própria máquina: no ar, nada que a página faça muda a lista.
  */
@@ -12,7 +13,7 @@
 /** O endereço do jogo. */
 export const ENDERECO_NOVO = 'https://kubitoy.com';
 
-/** Os endereços antigos: servem o jogo durante a mudança (4 semanas) e depois só levam ao novo. */
+/** Os endereços antigos: só levam ao novo (o mesmo caminho, a consulta e o fragmento). */
 export const ENDERECOS_ANTIGOS: readonly string[] = [
   'https://terrario.tmdevlab.com',
   'https://yellow-field-0d32c420f.5.azurestaticapps.net',

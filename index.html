@@ -2,6 +2,29 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Spec 028: o jogo mudou para https://kubitoy.com. Num endereço antigo, vai para lá antes
+      // de tudo, com o mesmo caminho, a mesma consulta e o mesmo fragmento (sem levar dados).
+      // A lista é a ENDERECOS_ANTIGOS de src/rede/enderecos.ts (tests/rede/redirecionar.test.ts
+      // confere as duas). Nos testes (por addInitScript): window.__kubitoyFicar desliga, e
+      // window.__kubitoyEnderecos liga uma origem de teste, só na própria máquina.
+      (function () {
+        var antigos = ['https://terrario.tmdevlab.com', 'https://yellow-field-0d32c420f.5.azurestaticapps.net'];
+        var novo = 'https://kubitoy.com';
+        var w = window;
+        var l = w.location;
+        if (w.__kubitoyFicar) return;
+        var local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+        var t = w.__kubitoyEnderecos;
+        if (t && typeof t === 'object' && local.test(l.origin)) {
+          if (Array.isArray(t.antigos))
+            antigos = antigos.concat(t.antigos.filter(function (o) { return typeof o === 'string' && local.test(o); }));
+          if (typeof t.novo === 'string' && local.test(t.novo)) novo = t.novo;
+        }
+        if (l.origin !== novo && antigos.indexOf(l.origin) >= 0)
+          l.replace(novo + l.pathname + l.search + l.hash);
+      })();
+    </script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover"
