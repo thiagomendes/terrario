@@ -4,7 +4,7 @@
  * vezes por segundo, manda a cada jogador o que está perto dele, grava o que mudou a
  * cada 5 s e dorme (salva e sai da memória) quando fica vazia.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { criarNucleo, type Nucleo } from '../../src/nucleo/nucleo';
 import { JOGADOR_LOCAL } from '../../src/nucleo/anfitriao';
 import { definirEscolhaDoCanto, definirEstiloMundo } from '../../src/world/chunk';
@@ -26,6 +26,7 @@ import {
   type RespostaServidor,
 } from '../../src/rede/protocolo';
 import { limparApelido } from '../../src/jogo/apelido';
+import { chaveDoBrasao, limparBrasao, sortearBrasao, type Brasao } from '../../src/rede/brasao';
 import { FORMATO_MUNDO, regiaoDe, type Armazem, type MundoGuardado, type Sala } from './armazem';
 import { IDS_TEMAS, TEMAS_QUE_SAIRAM } from '../../src/temas/tipos';
 
@@ -65,6 +66,9 @@ const MAX_SALAS = 300;
 /** Identidade do aparelho: só letras, números, - e _ (vira nome de arquivo no Storage). */
 const ID_VALIDO = /^[A-Za-z0-9_-]{2,64}$/;
 const JANELA = 600_000;
+/** Spec 041: a porta de cada sala, 9 bytes sorteados em base64url (12 caracteres). */
+export const PORTA_VALIDA = /^[A-Za-z0-9_-]{12}$/;
+const novaPorta = () => randomBytes(9).toString('base64url');
 
 /**
  * Spec 034: só o tipo do erro vai para o log (a mensagem de um erro da Azure pode trazer o
@@ -154,6 +158,58 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   const previas = new Map<string, { n: number; desde: number }>();
   /** Diário e mapa de cada jogador em cada mundo (vão junto dos dados dele). */
   const guardados = new Map<string, unknown>();
+  /**
+   * Spec 041 (T01): os brasões em uso, pelo id do mundo de cada sala conhecida (ativa ou dormindo
+   * no armazém). O id do mundo não muda com o `trocarCodigo`, então a troca de código não mexe
+   * aqui. Montado na subida pela leitura das salas da varredura da 034 (ou na primeira vez que
+   * precisar, se ela ainda não passou), e mantido em `criar`, `devolver` e na varredura.
+   */
+  const brasaoDoMundo = new Map<string, string>();
+  /** Quantas salas usam cada brasão (pela chave): o sorteio só escolhe os que dão zero. */
+  const usoDoBrasao = new Map<string, number>();
+  let indiceDosBrasoes: Promise<void> | null = null;
+
+  function marcarBrasao(mundoId: string, b: Brasao): void {
+    desmarcarBrasao(mundoId);
+    const k = chaveDoBrasao(b);
+    brasaoDoMundo.set(mundoId, k);
+    usoDoBrasao.set(k, (usoDoBrasao.get(k) ?? 0) + 1);
+  }
+  function desmarcarBrasao(mundoId: string): void {
+    const k = brasaoDoMundo.get(mundoId);
+    if (k === undefined) return;
+    brasaoDoMundo.delete(mundoId);
+    const n = (usoDoBrasao.get(k) ?? 1) - 1;
+    if (n > 0) usoDoBrasao.set(k, n);
+    else usoDoBrasao.delete(k);
+  }
+  /** As salas lidas do armazém entram no índice (junta: nada do que já estava sai daqui). */
+  function lembrarBrasoes(lista: readonly Sala[]): void {
+    for (const s of lista) {
+      const b = limparBrasao(s.brasao);
+      if (b && !brasaoDoMundo.has(s.mundoId)) marcarBrasao(s.mundoId, b);
+    }
+  }
+  /** O índice pronto: lê as salas uma vez; se a leitura falha, tenta de novo na próxima. */
+  function garantirIndice(): Promise<void> {
+    if (!indiceDosBrasoes)
+      indiceDosBrasoes = armazem.listarSalas().then(lembrarBrasoes, (e) => {
+        log(`índice dos brasões: a lista das salas falhou (${nomeDoErro(e)})`);
+        indiceDosBrasoes = null;
+      });
+    return indiceDosBrasoes;
+  }
+  const sortearBrasaoLivre = () => sortearBrasao((k) => (usoDoBrasao.get(k) ?? 0) > 0, sorteio);
+  /**
+   * A porta e o brasão da sala: a sala de antes (sem eles) ganha os dois aqui, e eles vão na
+   * gravação seguinte. O brasão guardado entra no índice como está (mesmo repetido).
+   */
+  function vestirSala(sala: Sala): void {
+    if (typeof sala.porta !== 'string' || !PORTA_VALIDA.test(sala.porta)) sala.porta = novaPorta();
+    const b = limparBrasao(sala.brasao) ?? sortearBrasaoLivre();
+    sala.brasao = b;
+    marcarBrasao(sala.mundoId, b);
+  }
 
   function enviar(c: Canal | null, m: RespostaServidor): void {
     if (!c) return;
@@ -237,6 +293,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       await armazem.apagarSala(sala.codigo);
       apagadas.push(sala.codigo);
     }
+    // spec 041: o brasão do mundo que saiu fica livre
+    desmarcarBrasao(id);
     await armazem.apagarMundo(id);
     const codigos = apagadas.join(', ') || 'nenhuma';
     log(`mundo de tema que saiu apagado: sala ${codigos}, id ${id}, tema ${tema}`);
@@ -257,6 +315,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       log(`varredura dos temas que saíram: a lista falhou (${nomeDoErro(e)})`);
       return 0;
     }
+    // spec 041: a mesma leitura monta o índice dos brasões (os que saírem abaixo são tirados)
+    lembrarBrasoes(todas);
+    indiceDosBrasoes ??= Promise.resolve();
     let n = 0;
     for (const id of ids) {
       try {
@@ -288,6 +349,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       if (!sala) return null;
       const g = await lerMundoAtual(sala.mundoId);
       if (!g) return null;
+      // spec 041: a sala de antes ganha a porta e um brasão livre (o índice antes, para o
+      // sorteio conhecer as salas que dormem); vão gravados na gravação seguinte
+      if (!limparBrasao(sala.brasao)) await garantirIndice();
+      vestirSala(sala);
       const regioes = await armazem.lerRegioes(sala.mundoId);
       const edicoes: DadosMundo['edicoes'] = {};
       for (const r of Object.values(regioes)) Object.assign(edicoes, r);
@@ -370,6 +435,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       criadoEm: agora(),
       acessadoEm: agora(),
     };
+    // spec 041: a porta e um brasão que nenhuma sala conhecida usa (o índice antes do sorteio)
+    await garantirIndice();
+    vestirSala(sala);
     // levar para a nuvem: o mundo vai inteiro; o que era do jogador fica com o dono
     // o mundo do aparelho vem como o cliente mandou: o que tem posição fora do mundo (um
     // bicho em x = 1e300 travava a sala) sai antes de a sala existir
@@ -576,6 +644,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       let novo = gerarCodigo(sorteio);
       for (let i = 0; i < 20 && (ativas.has(novo) || (await armazem.lerSala(novo))); i++)
         novo = gerarCodigo(sorteio);
+      // spec 041: só o código muda; a porta, o brasão e o id do mundo (a chave do índice) ficam
       s.sala.codigo = novo;
       ativas.delete(antigo);
       ativas.set(novo, s);
@@ -640,6 +709,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     ativas.delete(s.sala.codigo);
     for (const [c, a] of antigos) if (a === s) antigos.delete(c);
     await armazem.apagarSala(s.sala.codigo);
+    // spec 041: o brasão fica livre (o aparelho guarda o dele e o pede de volta depois)
+    desmarcarBrasao(s.sala.mundoId);
     log(`${s.sala.codigo}: o dono levou o mundo de volta para o aparelho`);
     s.presentes.clear();
     pr.canal?.fechar();
@@ -964,6 +1035,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     },
     /** Para testes. */
     ativas,
+    /** Para testes (spec 041): o índice dos brasões em uso, pelo id do mundo. */
+    get brasoesEmUso(): ReadonlyMap<string, string> {
+      return new Map(brasaoDoMundo);
+    },
   };
 }
 

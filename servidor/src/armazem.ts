@@ -11,6 +11,7 @@
  */
 import type { MundoNuvem, EstadoSala } from '../../src/rede/protocolo';
 import type { DadosJogador, PerfilJogador } from '../../src/nucleo/protocolo';
+import type { Brasao } from '../../src/rede/brasao';
 
 export interface Sala extends EstadoSala {
   mundoId: string;
@@ -25,6 +26,13 @@ export interface Sala extends EstadoSala {
    * sala dizem o nome dele, não "de um amigo").
    */
   apelidoDono?: string;
+  /**
+   * Spec 041: o id sorteado que acha a sala pela lista do "Brincar junto" (nunca o código, o id
+   * nem o nome do mundo). As salas de antes ganham um ao serem carregadas.
+   */
+  porta?: string;
+  /** Spec 041: o brasão do mundo na lista (sorteado entre os que nenhuma sala conhecida usa). */
+  brasao?: Brasao;
 }
 
 /**

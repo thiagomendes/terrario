@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest';
+import { criarGerenciador, PORTA_VALIDA, type Canal } from '../src/salas';
+import { armazemMemoria, type Armazem, type Sala } from '../src/armazem';
+import { ESTILO_PADRAO } from '../../src/world/chunk';
+import '../../src/temas/todos';
+import { gerarCodigo } from '../../src/jogo/codigos';
+import { VERSAO_REDE, type RespostaServidor } from '../../src/rede/protocolo';
+import { brasaoDoIndice, brasaoValido, chaveDoBrasao, type Brasao } from '../../src/rede/brasao';
+
+/**
+ * Spec 041 (T01): a porta e o brasão de cada sala. O índice dos brasões em uso (montado na
+ * subida e mantido em criar, devolver, trocar o código e na varredura), as salas de antes que
+ * ganham os dois ao serem carregadas, e o brasão que nunca se repete enquanto houver um livre.
+ * O relógio é o de mentira do gerenciador.
+ */
+function canal(ip = '1.2.3.4') {
+  const recebidas: RespostaServidor[] = [];
+  const c: Canal & { recebidas: RespostaServidor[] } = {
+    ip,
+    enviar: (t) => recebidas.push(JSON.parse(t) as RespostaServidor),
+    fechar: () => undefined,
+    recebidas,
+  };
+  return c;
+}
+const ident = (id: string) => ({ id, chave: `chave-secreta-de-${id}-123`, apelido: id, aparencia: {} });
+const criarMundo = (tema = 'vila-neon') => ({
+  nome: 'Mundo da família',
+  semente: 1337,
+  tema,
+  modo: 'criativo' as const,
+  versaoMundo: 2,
+  estilo: ESTILO_PADRAO,
+});
+
+function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = Math.random) {
+  let t = 1_000_000;
+  const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao: true });
+  const avancar = async (ms: number) => {
+    for (let i = 0; i < ms; i += 50) {
+      t += 50;
+      g.passo();
+      if (i % 1000 === 0) await g.manutencao();
+    }
+    await g.manutencao();
+  };
+  return { g, armazem, avancar };
+}
+
+/** Uma sala nova pelo "levar para a nuvem" de `quem` (cada criança com o seu endereço). */
+let enderecos = 0;
+async function criarSala(s: ReturnType<typeof servidor>, quem: string, tema = 'vila-neon') {
+  const e = ++enderecos;
+  const c = canal(`10.${(e >> 16) & 255}.${(e >> 8) & 255}.${e & 255}`);
+  await s.g.receber(
+    c,
+    JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident(quem), criar: criarMundo(tema) }),
+  );
+  const bv = c.recebidas.find((m) => m.t === 'bemvindo') as Extract<RespostaServidor, { t: 'bemvindo' }>;
+  expect(bv, `${quem} criou`).toBeTruthy();
+  const sala = (await s.armazem.lerSala(bv.sala.codigo))!;
+  return { c, bv, codigo: bv.sala.codigo, sala };
+}
+
+/** Uma sala de antes da 041 no armazém (sem porta nem brasão), com o mundo dela. */
+let n = 0;
+async function salaDeAntes(armazem: Armazem, extra: Partial<Sala> = {}) {
+  const id = `mundo-antigo-${++n}`;
+  // um código de verdade, que ainda não exista no armazém
+  let semente = n * 7919;
+  const sortear = () => ((semente = (semente * 16807) % 2147483647) - 1) / 2147483646;
+  let codigo = gerarCodigo(sortear);
+  while (await armazem.lerSala(codigo)) codigo = gerarCodigo(sortear);
+  await armazem.gravarSala({
+    codigo,
+    mundoId: id,
+    dono: 'ana',
+    chaveDono: 'x',
+    fechado: false,
+    constroem: true,
+    criadoEm: 0,
+    acessadoEm: 0,
+    ...extra,
+  });
+  await armazem.gravarMundo(id, {
+    formato: 2,
+    mundo: { ...criarMundo(), id, nome: 'Mundo de antes', tema: 'vila-neon' },
+    hora: 0.3,
+    extras: {},
+  });
+  return { id, codigo };
+}
+
+const chave = (b: Brasao | undefined) => (b ? chaveDoBrasao(b) : '');
+
+describe('a porta e o brasão de cada sala (spec 041)', () => {
+  it('a sala nova nasce com porta e brasão, e nenhum dos dois é o código, o id ou o nome do mundo', async () => {
+    const s = servidor();
+    const { sala, bv } = await criarSala(s, 'ana');
+    expect(sala.porta).toMatch(PORTA_VALIDA);
+    expect(brasaoValido(sala.brasao)).toBe(true);
+    expect(sala.porta).not.toBe(sala.codigo);
+    expect(sala.porta).not.toBe(sala.mundoId);
+    expect(sala.porta).not.toContain('Mundo');
+    // o estado da sala que vai para quem está nela não leva nem a porta nem o brasão
+    expect(Object.keys(bv.sala).sort()).toEqual(['codigo', 'constroem', 'dono', 'fechado']);
+    expect(s.g.brasoesEmUso.get(sala.mundoId)).toBe(chave(sala.brasao));
+  });
+
+  it('com brasão livre, nunca se repete: 60 salas, 60 brasões e 60 portas diferentes', async () => {
+    const s = servidor();
+    const brasoes = new Set<string>();
+    const portas = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const { sala } = await criarSala(s, `crianca${i}`);
+      brasoes.add(chave(sala.brasao));
+      portas.add(sala.porta!);
+    }
+    expect(brasoes.size).toBe(60);
+    expect(portas.size).toBe(60);
+  });
+
+  it('na subida, a varredura monta o índice: a sala nova evita o brasão das que dormem no armazém', async () => {
+    const armazem = armazemMemoria();
+    // o sorteio sempre no primeiro livre: sem índice, a sala nova pegaria o brasão 0
+    const antes = servidor(armazem, () => 0);
+    const a = await criarSala(antes, 'ana');
+    expect(chave(a.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+    // o servidor reinicia (a memória some; o armazém fica)
+    const depois = servidor(armazem, () => 0);
+    expect(depois.g.brasoesEmUso.size).toBe(0);
+    await depois.g.varrerTemasQueSairam();
+    expect(depois.g.brasoesEmUso.get(a.sala.mundoId)).toBe(chave(a.sala.brasao));
+    const b = await criarSala(depois, 'bia');
+    expect(chave(b.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(1)));
+  });
+
+  it('sem a varredura ter passado, o criar lê as salas antes de sortear', async () => {
+    const armazem = armazemMemoria();
+    const a = await criarSala(servidor(armazem, () => 0), 'ana');
+    const depois = servidor(armazem, () => 0);
+    const b = await criarSala(depois, 'bia');
+    expect(chave(b.sala.brasao)).not.toBe(chave(a.sala.brasao));
+  });
+
+  it('a sala de antes ganha porta e um brasão livre ao ser carregada, gravados na gravação seguinte', async () => {
+    const s = servidor(armazemMemoria(), () => 0);
+    // uma sala com o brasão 0 já existe (dormindo) e outra de antes, sem nada
+    const usada = await salaDeAntes(s.armazem, { brasao: brasaoDoIndice(0), porta: 'portaUsada01' });
+    const velha = await salaDeAntes(s.armazem);
+    expect((await s.armazem.lerSala(velha.codigo))!.porta).toBeUndefined();
+    const b = canal('5.6.7.8');
+    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo: velha.codigo }));
+    expect(b.recebidas[0]).toMatchObject({ t: 'bemvindo' });
+    const ativa = s.g.ativas.get(velha.codigo)!;
+    expect(ativa.sala.porta).toMatch(PORTA_VALIDA);
+    // o brasão 0 é da outra sala (que dorme): esta pega o primeiro livre
+    expect(chave(ativa.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(1)));
+    // a gravação seguinte (a cada 5 s) leva os dois para o armazém
+    await s.avancar(6000);
+    const guardada = (await s.armazem.lerSala(velha.codigo))!;
+    expect(guardada.porta).toBe(ativa.sala.porta);
+    expect(guardada.brasao).toEqual(ativa.sala.brasao);
+    // a outra continua como estava
+    expect((await s.armazem.lerSala(usada.codigo))!.porta).toBe('portaUsada01');
+  });
+
+  it('a sala que dorme e acorda volta com a mesma porta e o mesmo brasão', async () => {
+    const s = servidor();
+    const { c, codigo, sala } = await criarSala(s, 'ana');
+    s.g.caiu(c);
+    // a queda passa da tolerância (30 s), a sala fica vazia e dorme (60 s)
+    await s.avancar(100_000);
+    expect(s.g.ativas.has(codigo)).toBe(false);
+    const de_novo = canal('5.6.7.8');
+    await s.g.receber(de_novo, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo }));
+    const acordada = s.g.ativas.get(codigo)!;
+    expect(acordada.sala.porta).toBe(sala.porta);
+    expect(acordada.sala.brasao).toEqual(sala.brasao);
+    expect(s.g.brasoesEmUso.get(sala.mundoId)).toBe(chave(sala.brasao));
+  });
+
+  it('trocar o código não muda a porta nem o brasão', async () => {
+    const s = servidor();
+    const { c, codigo, sala } = await criarSala(s, 'ana');
+    await s.g.receber(c, JSON.stringify({ t: 'dono', acao: 'trocarCodigo' }));
+    const ativa = [...s.g.ativas.values()].find((a) => a.mundo.id === sala.mundoId)!;
+    expect(ativa.sala.codigo).not.toBe(codigo);
+    expect(ativa.sala.porta).toBe(sala.porta);
+    expect(ativa.sala.brasao).toEqual(sala.brasao);
+    const guardada = (await s.armazem.lerSala(ativa.sala.codigo))!;
+    expect(guardada.porta).toBe(sala.porta);
+    expect(guardada.brasao).toEqual(sala.brasao);
+    expect(await s.armazem.lerSala(codigo)).toBeNull();
+    expect(s.g.brasoesEmUso.get(sala.mundoId)).toBe(chave(sala.brasao));
+    expect(s.g.brasoesEmUso.size).toBe(1);
+  });
+
+  it('devolver ao aparelho deixa o brasão livre para a próxima sala', async () => {
+    const s = servidor(armazemMemoria(), () => 0);
+    const a = await criarSala(s, 'ana');
+    const b = await criarSala(s, 'bia');
+    expect(chave(b.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(1)));
+    await s.g.receber(a.c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    expect(a.c.recebidas.some((m) => m.t === 'devolvido')).toBe(true);
+    expect(s.g.brasoesEmUso.has(a.sala.mundoId)).toBe(false);
+    const c = await criarSala(s, 'caio');
+    expect(chave(c.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+  });
+
+  it('a varredura tira do índice o brasão do mundo de tema que saiu', async () => {
+    const s = servidor(armazemMemoria(), () => 0);
+    const id = 'mundo-que-saiu';
+    const codigo = gerarCodigo(() => 0.42);
+    await s.armazem.gravarSala({
+      codigo,
+      mundoId: id,
+      dono: 'ana',
+      chaveDono: 'x',
+      fechado: false,
+      constroem: true,
+      criadoEm: 0,
+      acessadoEm: 0,
+      porta: 'portaDoQueSa',
+      brasao: brasaoDoIndice(0),
+    });
+    await s.armazem.gravarMundo(id, {
+      formato: 2,
+      mundo: { ...criarMundo(), id, tema: 'bruma-e-luz' },
+      hora: 0.3,
+      extras: {},
+    });
+    expect(await s.g.varrerTemasQueSairam()).toBe(1);
+    expect(s.g.brasoesEmUso.has(id)).toBe(false);
+    const nova = await criarSala(s, 'ana');
+    expect(chave(nova.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+  });
+
+  it('um brasão estragado no armazém é trocado por um livre; uma porta estragada, por uma nova', async () => {
+    const s = servidor(armazemMemoria(), () => 0);
+    const velha = await salaDeAntes(s.armazem, {
+      porta: 'curta',
+      brasao: { bicho: 'unicornio', cor: 'arco-iris', enfeite: 'coroa' } as unknown as Brasao,
+    });
+    const b = canal('5.6.7.8');
+    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo: velha.codigo }));
+    const ativa = s.g.ativas.get(velha.codigo)!;
+    expect(ativa.sala.porta).toMatch(PORTA_VALIDA);
+    expect(brasaoValido(ativa.sala.brasao)).toBe(true);
+    expect(chave(ativa.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+  });
+
+  it('com os 512 em uso, a sala nova ainda ganha um brasão (repetido; a lista é que não mostra dois iguais)', async () => {
+    const armazem = armazemMemoria();
+    for (let i = 0; i < 512; i++) await salaDeAntes(armazem, { brasao: brasaoDoIndice(i), porta: `p${String(i).padStart(11, '0')}` });
+    const s = servidor(armazem, () => 0.5);
+    const { sala } = await criarSala(s, 'ana');
+    expect(brasaoValido(sala.brasao)).toBe(true);
+    expect(s.g.brasoesEmUso.size).toBe(513);
+  });
+});
