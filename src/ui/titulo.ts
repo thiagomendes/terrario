@@ -261,11 +261,12 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 .titulo-menu > .vitrine-temas { margin-top: 14px; animation: botoes-aparecem 0.5s ease-out 0.3s both; }
 /* em pé: o menu mais justo, para acabar acima dos rostos da turma (uns 61% da altura) */
 @media (max-aspect-ratio: 1/1) {
-  .titulo-menu > .menu-titulo { margin-top: 2.2vh; gap: 8px; }
-  .titulo-menu > .menu-titulo .dupla { gap: 8px; }
-  .titulo-menu > .menu-titulo .botao-jogo { min-height: 48px; padding: 6px 14px; }
-  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 64px; }
-  .titulo-menu > .vitrine-temas { margin-top: 10px; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 8px; }
+  /* (4ª revisão: um tico mais justo ainda; o cartão encostava no capuz do monstrinho) */
+  .titulo-menu > .menu-titulo { margin-top: 1.2vh; gap: 7px; }
+  .titulo-menu > .menu-titulo .dupla { gap: 7px; }
+  .titulo-menu > .menu-titulo .botao-jogo { min-height: 46px; padding: 5px 14px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 56px; }
+  .titulo-menu > .vitrine-temas { margin-top: 8px; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 8px; }
   .titulo-menu > .vitrine-temas .lema-tema { font-size: 0.76rem; line-height: 1.25; }
   .titulo-menu > .vitrine-temas .texto { gap: 1px; }
 }
@@ -302,32 +303,51 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   .titulo-oculto, .lema { position: absolute; left: 0; right: 0; text-align: center; margin: 0; }
   .titulo-oculto { top: max(3vh, calc(env(safe-area-inset-top) + 8px)); font-size: min(10vh, 7vw); }
   .lema { top: calc(max(3vh, calc(env(safe-area-inset-top) + 8px)) + min(10vh, 7vw) + 0.2vh); font-size: min(3.8vh, 2.6vw); max-width: none; }
+  /* (4ª revisão: a coluna mais estreita, para o unicórnio ficar inteiro à esquerda dela) */
   .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas {
-    position: absolute; right: max(16px, env(safe-area-inset-right)); width: min(360px, 30vw); margin: 0;
+    position: absolute; right: max(16px, env(safe-area-inset-right)); width: min(300px, 26vw); margin: 0;
   }
-  .titulo-menu > .menu-titulo { top: max(20vh, calc(env(safe-area-inset-top) + 12px)); }
+  .titulo-menu > .menu-titulo { top: max(18vh, calc(env(safe-area-inset-top) + 12px)); gap: 12px; }
+  .titulo-menu > .menu-titulo .dupla { gap: 10px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { padding: 8px 10px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario .sub { font-size: 0.72rem; white-space: nowrap; }
+  .titulo-menu > .menu-titulo .dupla .botao-jogo { padding: 8px 8px; font-size: 1rem; }
   /* (o cartão acima do rodapé, que agora fica na coluna) */
-  .titulo-menu > .vitrine-temas { bottom: max(124px, calc(env(safe-area-inset-bottom) + 124px)); }
+  .titulo-menu > .vitrine-temas { bottom: max(166px, calc(env(safe-area-inset-bottom) + 166px)); grid-template-columns: 112px 1fr; gap: 10px; }
+  /* (no computador, o ícone de cada botão maior: pequeno, a massinha juntava os bracinhos do
+     bonequinho e ele virava um naipe de paus) */
+  .titulo-menu > .menu-titulo .botao-jogo .icone { font-size: 1.4em; }
+  .titulo-menu > .menu-titulo .linha { gap: 7px; }
   /* o rodapé dos créditos e as teclas na coluna da direita, embaixo do cartão, numa faixa macia:
-     espalhado no pé da tela, passava por cima dos pés do dragãozinho e sumia no chão bege */
+     espalhado no pé da tela, passava por cima dos pés do dragãozinho e sumia no chão bege; entra
+     junto com os botões */
   .entrada .rodape-titulo {
     left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
-    width: min(360px, 30vw); box-sizing: border-box; flex-direction: column; align-items: flex-end; gap: 8px;
+    width: min(300px, 26vw); box-sizing: border-box; flex-direction: column; align-items: flex-end; gap: 8px;
     padding: 10px 12px; border-radius: 16px; text-align: right;
     background: linear-gradient(180deg, rgba(30, 42, 90, 0.3), rgba(30, 42, 90, 0.5));
+    animation: botoes-aparecem 0.5s ease-out 0.15s both;
   }
 }
 /* deitado no celular (tela baixa): a coluna toda, compacta, do alto ao pé; o rodapé sai, porque
    cobria os botões */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  /* (estreita: mais larga, o "Jogar" tapava a ponta do slogan) */
+  /* (4ª revisão: a foto cobre a tela inteira, como nas outras. Os botões ficam juntos no alto e o
+     cartão no pé, e o unicórnio aparece no vão entre eles; o nome e o slogan, com o meio em 45%
+     da tela, como na abertura, longe do "Jogar") */
+  .entrada .fundo-marca::after { background: none; }
+  .titulo-oculto, .lema { right: 10vw; }
   .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas { width: min(310px, 36vw); }
-  .titulo-menu > .menu-titulo .dupla .botao-jogo { padding: 4px 8px; font-size: 0.98rem; }
-  .titulo-menu > .menu-titulo .dupla .linha { gap: 6px; }
-  .titulo-menu > .menu-titulo { top: max(10px, env(safe-area-inset-top)); gap: 8px; }
-  .titulo-menu > .menu-titulo .dupla { gap: 8px; }
-  .titulo-menu > .menu-titulo .botao-jogo { min-height: 44px; padding: 4px 12px; }
-  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 60px; }
+  .titulo-menu > .menu-titulo { top: max(8px, env(safe-area-inset-top)); gap: 6px; grid-template-columns: 1fr 1fr; }
+  .titulo-menu > .menu-titulo > .primario, .titulo-menu > .menu-titulo > .dupla { grid-column: 1 / -1; }
+  .titulo-menu > .menu-titulo .dupla { gap: 6px; }
+  .titulo-menu > .menu-titulo .botao-jogo { min-height: 42px; padding: 3px 8px; font-size: 0.92rem; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 56px; font-size: 1.5rem; }
+  .titulo-menu > .menu-titulo .linha { gap: 6px; }
+  /* (o "Configurações" e o "Entrar com código" lado a lado, numa linha cada, letra menor) */
+  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) { padding: 3px 6px; }
+  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) .linha { gap: 4px; font-size: 0.78rem; }
+  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) .icone { font-size: 1em; }
   /* o cartão de criar mundo com a altura fixa (não muda com o nome do mundo), o nome numa linha
      e a descrição inteira, sem reticências; 12 px de folga da borda de baixo */
   .titulo-menu > .vitrine-temas {

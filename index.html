@@ -187,22 +187,8 @@
           transform-origin: 50% 50%;
         }
       }
-      /* deitado no celular (tela baixa e larga): a foto um tico mais perto e para a esquerda, a
-         turma toda à esquerda da coluna dos botões; a beira da direita some macia no prévio
-         desfocado, que segue a cena por trás */
-      @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
-        #carregando .fundo img,
-        .entrada .fundo-marca img {
-          transform: translateX(-14%) scale(1.1);
-          transform-origin: 100% 95%;
-          -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent);
-          mask-image: linear-gradient(90deg, #000 84%, transparent);
-        }
-        #carregando .fundo::before,
-        .entrada .fundo-marca::before {
-          background-position: 50% 70%;
-        }
-      }
+      /* (deitado no celular, a foto nítida cobre a tela inteira, como nas outras: a turma fica à
+         esquerda e o unicórnio aparece no vão entre os botões e o cartão do título) */
       #carregando .marca {
         position: absolute;
         left: 0;
@@ -322,6 +308,14 @@
         #carregando .bolinhas i {
           width: clamp(12px, 2.2vh, 16px);
           height: clamp(12px, 2.2vh, 16px);
+        }
+      }
+      /* deitado no celular: o nome um tico para a esquerda (o meio em 45% da tela), o mesmo do
+         título, para o slogan não encostar na coluna dos botões; mais para a esquerda, ele caía
+         em cima do balão */
+      @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+        #carregando .marca {
+          right: 10vw;
         }
       }
       /* o aviso: só para o leitor de tela, até a abertura falhar */
