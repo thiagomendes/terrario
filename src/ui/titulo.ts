@@ -244,6 +244,14 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
    cima dele) */
 .entrada .fundo-marca { overflow: hidden; pointer-events: none; z-index: 0; }
 .entrada > .titulo-menu, .entrada > .tela-personagem { position: relative; z-index: 1; }
+/* (em pé, na tela do Personagem, um véu creme por cima da foto: o boneco grande da prévia ficava
+   em cima da turma da arte, e o fundo ficava cheio) */
+@media (max-aspect-ratio: 1/1) {
+  .entrada > .tela-personagem::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 248, 236, 0.55), rgba(255, 248, 236, 0.72) 60%, rgba(255, 248, 236, 0.8));
+  }
+}
 /* (4ª revisão: o enquadramento da foto e o prévio desfocado por baixo dela ficam no index.html,
    os mesmos da abertura: a foto não mexe na passagem) */
 /* um degradê macio por baixo dos botões, para eles se destacarem da foto */
