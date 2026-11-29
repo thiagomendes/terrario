@@ -591,6 +591,7 @@
       "suites": [
         "desempenho-027.spec.ts",
         "desempenho-027b.spec.ts",
+        "desempenho-027b-detalhe.spec.ts",
         "desempenho-036.spec.ts",
         "desempenho-037.spec.ts",
         "desempenho-038.spec.ts",
