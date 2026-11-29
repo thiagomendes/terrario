@@ -8,9 +8,11 @@
     />
     <title>Terrário</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
-    <link rel="icon" href="/icone-180.png" type="image/png" sizes="180x180" />
-    <link rel="apple-touch-icon" href="/icone-180.png" />
+    <link rel="icon" href="/icone-48.png" type="image/png" sizes="48x48" />
+    <link rel="icon" href="/icone-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icone-180.png" sizes="180x180" />
+    <!-- a letra do nome na abertura, junto com o jogo (sem Google Fonts) -->
+    <link rel="preload" href="/fontes/baloo2-800.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="description" content="Explore, construa e descubra mundos de brinquedo, sozinho ou com amigos." />
     <meta property="og:title" content="Terrário" />
     <meta property="og:description" content="Explore, construa e descubra mundos de brinquedo, sozinho ou com amigos." />
@@ -23,7 +25,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Terrário" />
-    <meta name="theme-color" content="#8fcaf5" />
+    <meta name="theme-color" content="#5bb6f0" />
     <style>
       html,
       body {
@@ -76,19 +78,28 @@
       button {
         touch-action: manipulation;
       }
-      /* "um loadzinho": aparece antes de qualquer JS, até o jogo mostrar a tela dele */
+      /*
+       * Spec 028 (T01): a abertura do Kubitoy, aprovada na prancha da marca. Aparece antes de
+       * qualquer JS, até o jogo mostrar a tela dele: a turma no parque (a foto do próprio jogo,
+       * em pé a do carrossel e deitado a da capa), o nome com o "toy" em mel, o slogan e três
+       * bolinhas. Sem texto de "carregando" à vista: ele fica só para o leitor de tela, e aparece
+       * num cartão quando a abertura falha.
+       */
+      @font-face {
+        font-family: 'Baloo 2';
+        font-weight: 800;
+        font-style: normal;
+        font-display: block;
+        src: url('/fontes/baloo2-800.woff2') format('woff2');
+      }
       #carregando {
         position: fixed;
         inset: 0;
         z-index: 1000;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 18px;
-        background: linear-gradient(#8fcaf5, #bfe3fb);
-        color: #1f3b57;
-        font: 700 1.25rem/1.3 ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+        background: #5bb6f0;
+        color: #1e2a5a;
+        font-family: 'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
         text-align: center;
         transition: opacity 0.35s ease;
       }
@@ -96,78 +107,167 @@
         opacity: 0;
         pointer-events: none;
       }
-      #carregando .palco {
-        position: relative;
-        width: 72px;
-        height: 110px;
-      }
-      #carregando .bloco {
+      #carregando .fundo,
+      #carregando .fundo img {
         position: absolute;
-        left: 6px;
-        bottom: 14px;
-        width: 60px;
-        height: 60px;
-        border-radius: 10px;
-        background: linear-gradient(#6fcf5b 0 30%, #4fae43 30% 38%, #b9824f 38% 100%);
-        box-shadow:
-          inset 0 -6px 0 rgba(0, 0, 0, 0.12),
-          0 3px 0 #8a5c34;
-        animation: pular 0.9s cubic-bezier(0.3, 0, 0.5, 1) infinite;
+        inset: 0;
+        width: 100%;
+        height: 100%;
       }
-      #carregando .bloco::before,
-      #carregando .bloco::after {
-        content: '';
+      #carregando .fundo img {
+        object-fit: cover;
+        /* em pé, a turma fica embaixo; numa tela mais larga que a foto, o corte é no céu */
+        object-position: 50% 82%;
+      }
+      #carregando .marca {
         position: absolute;
-        top: 28px;
-        width: 8px;
-        height: 10px;
-        border-radius: 4px;
-        background: #3a2a1c;
+        left: 0;
+        right: 0;
+        /* (alto, no céu: mais embaixo, o slogan passava por cima da pipa) */
+        top: max(7.5vh, calc(env(safe-area-inset-top) + 12px));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4vh;
+        pointer-events: none;
       }
-      #carregando .bloco::before {
-        left: 16px;
+      /* o nome: "Kubi" branco e "toy" em mel claro, com o contorno da Noite (a versão clara) */
+      #carregando .nome {
+        margin: 0;
+        font-weight: 800;
+        font-size: min(18.5vw, 9vh);
+        line-height: 1;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        color: #fff;
+        text-shadow:
+          0.04em 0 0 #1e2a5a,
+          -0.04em 0 0 #1e2a5a,
+          0 0.04em 0 #1e2a5a,
+          0 -0.04em 0 #1e2a5a,
+          0.028em 0.028em 0 #1e2a5a,
+          -0.028em 0.028em 0 #1e2a5a,
+          0.028em -0.028em 0 #1e2a5a,
+          -0.028em -0.028em 0 #1e2a5a,
+          0 0.1em 0 #1e2a5a;
       }
-      #carregando .bloco::after {
-        right: 16px;
+      #carregando .nome span {
+        color: #ffc23d;
       }
-      #carregando .sombra {
+      #carregando .slogan {
+        margin: 0;
+        font-weight: 800;
+        font-size: min(5.4vw, 2.6vh);
+        line-height: 1.2;
+        color: #fff;
+        text-shadow: 0 0.1em 0 rgba(30, 42, 90, 0.55);
+      }
+      /* as três bolinhas, acendendo uma depois da outra, sem texto */
+      #carregando .bolinhas {
         position: absolute;
-        left: 10px;
-        bottom: 4px;
-        width: 52px;
-        height: 10px;
+        left: 0;
+        right: 0;
+        bottom: max(4.5vh, calc(env(safe-area-inset-bottom) + 16px));
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      #carregando .bolinhas i {
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
-        background: rgba(31, 59, 87, 0.22);
-        animation: sombra 0.9s cubic-bezier(0.3, 0, 0.5, 1) infinite;
+        background: #fff;
+        /* (o aro da Noite: no chão claro do parque, a bolinha branca sozinha sumia) */
+        box-shadow:
+          0 0 0 2px rgba(30, 42, 90, 0.45),
+          0 3px 0 rgba(30, 42, 90, 0.35);
+        animation: bolinha 1.2s ease-in-out infinite;
       }
-      @keyframes pular {
-        0%,
-        100% {
-          transform: translateY(0) scale(1.08, 0.92);
-        }
-        12% {
-          transform: translateY(0) scale(1, 1);
-        }
-        50% {
-          transform: translateY(-38px) scale(0.96, 1.04);
-        }
+      #carregando .bolinhas i:nth-child(2) {
+        animation-delay: 0.2s;
       }
-      @keyframes sombra {
+      #carregando .bolinhas i:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+      @keyframes bolinha {
         0%,
+        60%,
         100% {
-          transform: scale(1);
+          opacity: 0.55;
+          transform: translateY(0) scale(0.8);
+        }
+        30% {
           opacity: 1;
-        }
-        50% {
-          transform: scale(0.6);
-          opacity: 0.5;
+          transform: translateY(-6px) scale(1);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #carregando .bloco,
-        #carregando .sombra {
-          animation-duration: 2.4s;
+        #carregando .bolinhas i {
+          animation-duration: 3s;
         }
+      }
+      /* deitado e no computador: a foto da capa, o nome no céu do alto, menor */
+      @media (min-aspect-ratio: 1/1) {
+        #carregando .fundo img {
+          object-position: 50% 70%;
+        }
+        #carregando .marca {
+          top: max(3vh, calc(env(safe-area-inset-top) + 8px));
+          gap: 0.2vh;
+        }
+        #carregando .nome {
+          font-size: min(10vh, 7vw);
+        }
+        #carregando .slogan {
+          font-size: min(3.8vh, 2.6vw);
+        }
+        #carregando .bolinhas {
+          bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px));
+        }
+        #carregando .bolinhas i {
+          width: clamp(12px, 2.2vh, 16px);
+          height: clamp(12px, 2.2vh, 16px);
+        }
+      }
+      /* o aviso: só para o leitor de tela, até a abertura falhar */
+      #carregando .cartao {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #carregando.falhou .cartao {
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(86vw, 26rem);
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        clip-path: none;
+        white-space: normal;
+        box-sizing: border-box;
+        padding: 20px 20px 24px;
+        border-radius: 28px;
+        background: #fff8ec;
+        box-shadow: 0 8px 0 rgba(30, 42, 90, 0.25);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+        font-weight: 700;
+        font-size: 1.25rem;
+        line-height: 1.3;
+      }
+      #carregando .cartao p {
+        margin: 0;
+      }
+      #carregando.falhou .bolinhas {
+        display: none;
       }
       #carregando button {
         min-height: 56px;
@@ -187,7 +287,6 @@
       }
       #carregando .detalhe {
         max-width: 22em;
-        margin: 0 16px;
         font-weight: 500;
         font-size: 1rem;
       }
@@ -195,10 +294,32 @@
   </head>
   <body>
     <div id="carregando" role="status" aria-live="polite" data-carregando>
-      <div class="palco" aria-hidden="true"><div class="sombra"></div><div class="bloco"></div></div>
-      <p data-carregando-texto>Carregando o mundo…</p>
-      <p class="detalhe" data-carregando-detalhe hidden></p>
-      <button type="button" data-tentar-de-novo hidden>Tentar de novo</button>
+      <picture class="fundo" aria-hidden="true">
+        <source
+          media="(min-aspect-ratio: 1/1)"
+          type="image/webp"
+          srcset="/abertura/turma-paisagem-1024.webp 1024w, /abertura/turma-paisagem-1600.webp 1600w"
+          sizes="max(100vw, 205vh)"
+        />
+        <img
+          src="/abertura/turma-retrato-720.webp"
+          srcset="/abertura/turma-retrato-720.webp 720w, /abertura/turma-retrato-1080.webp 1080w"
+          sizes="max(100vw, 46vh)"
+          alt=""
+          fetchpriority="high"
+          decoding="async"
+        />
+      </picture>
+      <div class="marca" aria-hidden="true">
+        <p class="nome">Kubi<span>toy</span></p>
+        <p class="slogan">Vida em modo brinquedo</p>
+      </div>
+      <div class="bolinhas" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="cartao">
+        <p data-carregando-texto>Carregando o mundo…</p>
+        <p class="detalhe" data-carregando-detalhe hidden></p>
+        <button type="button" data-tentar-de-novo hidden>Tentar de novo</button>
+      </div>
     </div>
     <div id="app"></div>
     <script>
@@ -232,6 +353,8 @@
         function mostrarBotao(detalhe) {
           if (!el || !el.isConnected) return;
           el.classList.remove('saindo');
+          // (o aviso, escondido até aqui, aparece num cartão por cima da turma)
+          el.classList.add('falhou');
           var t = el.querySelector('[data-carregando-texto]');
           var d = el.querySelector('[data-carregando-detalhe]');
           var b = el.querySelector('[data-tentar-de-novo]');
