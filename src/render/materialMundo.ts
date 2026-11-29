@@ -267,6 +267,15 @@ export class PluginMundo extends MaterialPluginBase {
             if (dC.x >= cM.x && dC.x < cM.z && dC.z >= cM.y && dC.z < cM.w
                 && length(dC.xz + 0.5 - casaParedeK[1].yz) < casaParedeK[1].w) discard;
           }
+          // spec 027 (parte 2, 4ª rodada do portão): lá dentro de uma sala da Noite das Fantasias, o
+          // topo da fileira de baixo das paredes (rente ao chão da sala, à vista onde a parede foi
+          // cortada) no tom liso da madeira do rodapé: a pedra clara e granulada virava uma listra
+          // branca na beira do corte
+          if (casaFora > 0.0 && vNormalW.y > 0.5 && dC.y > casaY.x - 0.5 && dC.y < casaY.x + 1.02
+              && dC.x >= casaDentro.x - 1.02 && dC.x < casaDentro.z + 1.0
+              && dC.z >= casaDentro.y - 1.02 && dC.z < casaDentro.w + 1.0) {
+            baseColor.rgb = vec3(0.55, 0.36, 0.22);
+          }
           vec3 blocoM = floor(vBlocoMundo - normalize(vNormalW) * 0.02);
           float hM = hashMundo(blocoM);
           baseColor.rgb *= 0.94 + 0.1 * hM;

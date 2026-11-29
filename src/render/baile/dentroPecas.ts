@@ -595,11 +595,39 @@ export function escadaDaTorre(
   // o patamar do alto, do fim da escada até a janela (por onde ela sai para o escorregador); na
   // subida, o corte de altura da escada o esconde até os pés da criança chegarem nele
   const [jx, , jz] = tr.janela;
-  const x0 = Math.max(cx - 1.45, Math.min(cx - 0.6, jx - 0.6));
-  const x1 = Math.min(cx + 1.45, Math.max(cx + 0.6, jx + 0.6));
-  const z0 = cz + 0.35;
+  // (4ª rodada do portão: só a faixa do fim da escada até a janela, na madeira escura dos
+  // degraus de baixo; o tablado claro, largo, visto de fora com a parede cortada, virava uma
+  // mancha bege no meio da torre)
+  const x0 = Math.max(cx - 1.45, Math.min(cx - 0.35, jx - 0.5));
+  const x1 = Math.min(cx + 1.45, Math.max(cx + 0.5, jx + 0.5));
+  const z0 = cz + 0.6;
   const z1 = Math.min(jz - 0.5, cz + 1.45);
-  r.caixa(x1 - x0, ESP, z1 - z0, (x0 + x1) / 2, tr.alto - ESP, (z0 + z1) / 2, C.madeira, 0.02);
+  r.caixa(x1 - x0, ESP, z1 - z0, (x0 + x1) / 2, tr.alto - ESP, (z0 + z1) / 2, '#c08a54', 0.02);
+}
+
+/**
+ * 4ª rodada do portão da parte 2: as duas janelinhas acesas da torre (na parede norte, nas alturas
+ * 5 e 9 do plano, `world/noiteFantasias.ts`), vistas de dentro do poço, desenhadas por cima da face
+ * de dentro do bloco: a moldura de madeira, a cruz do caixilho e o vidro claro e liso. De perto,
+ * na subida, o bloco da janela acesa virava um borrão pixelado e brilhante. `r` na origem do mundo;
+ * fora do brilho (o vidro claro no plástico, sem acender o mapa do brilho).
+ */
+export function janelasDaTorre(r: Ref, tr: { centro: readonly [number, number]; piso: number }): void {
+  const [cx, cz] = tr.centro;
+  // (a face de dentro da parede norte do poço, um fio para dentro)
+  const z = cz - 1.5 + 0.03;
+  for (const alto of [5, 9]) {
+    // (o bloco da altura `alto` do plano fica dois abaixo do piso do poço mais `alto`)
+    const y = tr.piso - 2 + alto;
+    r.caixa(0.8, 0.8, 0.02, cx, y + 0.1, z, '#ffe6a0', 0.01);
+    // a moldura
+    r.caixa(0.96, 0.1, 0.06, cx, y + 0.02, z + 0.02, C.madeiraEscura, 0.02);
+    r.caixa(0.96, 0.1, 0.06, cx, y + 0.88, z + 0.02, C.madeiraEscura, 0.02);
+    for (const s of [-1, 1]) r.caixa(0.1, 0.96, 0.06, cx + s * 0.43, y + 0.02, z + 0.02, C.madeiraEscura, 0.02);
+    // a cruz do caixilho
+    r.caixa(0.05, 0.8, 0.04, cx, y + 0.1, z + 0.02, C.madeira, 0.01);
+    r.caixa(0.8, 0.05, 0.04, cx, y + 0.475, z + 0.02, C.madeira, 0.01);
+  }
 }
 
 /**

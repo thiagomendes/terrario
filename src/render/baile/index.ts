@@ -27,7 +27,7 @@ import { esconderMalhas, PluginPertoDaLente, type CaixaAtras } from '../lampioes
 import { Pecas } from '../solidos';
 import type { PecaBaile, PlanoBaile } from '../../world/noiteFantasias';
 import { desenharPecaBaile, type DesenhoBaile } from './pecas';
-import { desenharPecaDentro, escadaDaTorre, escorregadorNaTorre, salaDe, type SalaNoPlano } from './dentroPecas';
+import { desenharPecaDentro, escadaDaTorre, escorregadorNaTorre, janelasDaTorre, salaDe, type SalaNoPlano } from './dentroPecas';
 import { caminhoDaTorre } from '../../jogo/torreBaile';
 import { Ref } from '../vila/ref';
 import { criarDentroBaile, type DentroBaile } from './dentro';
@@ -428,7 +428,12 @@ export function criarRenderBaile(
       if (escada || p.tipo === ('espelho' as PecaBaile['tipo'])) {
         const s = escada ? { ...novoDesenho(ox, oz), recorte: { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity } } : novoDesenho(ox, oz);
         // (a escada sobre a conta do trilho da subida, na origem do mundo, como o escorregador)
-        if (escada) escadaDaTorre(new Ref(s, { tipo: 'banco', x: 0, y: 0, z: 0, dir: 0 }), plano.dentro.torre);
+        if (escada) {
+          escadaDaTorre(new Ref(s, { tipo: 'banco', x: 0, y: 0, z: 0, dir: 0 }), plano.dentro.torre);
+          // (e as janelinhas da torre por dentro, nas peças do chunk: fora do corte de altura da
+          // escada, que as esconderia acima da criança)
+          janelasDaTorre(new Ref({ ...d, recorte: { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity } }, { tipo: 'banco', x: 0, y: 0, z: 0, dir: 0 }), plano.dentro.torre);
+        }
         // (t33, decisão do orquestrador: a moldura some junto com o vidro enquanto a câmera do
         // espelho passa por trás dele; de trás, ela tapava a tela de dourado. No lugar dela, a
         // moldura dourada desenhada em volta da tela, `ui/molduraEspelho.ts`)
