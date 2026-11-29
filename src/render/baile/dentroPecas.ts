@@ -30,7 +30,9 @@ export function potinho(r: Ref, x: number, y: number, z: number, cor: string, ta
 
 /** Os tijolinhos de uma parede de lareira (fileiras desencontradas, dois tons, o rejunte atrás). */
 function tijolinhos(r: Ref, x0: number, x1: number, y0: number, y1: number, z: number): void {
-  r.caixa(x1 - x0, y1 - y0, 0.06, (x0 + x1) / 2, y0, z - 0.03, '#efdcc0', 0.01);
+  // (o rejunte um tico para dentro das beiras: rente a elas, o creme aparecia entre os biséis dos
+  // tijolos como um fio claro na quina)
+  r.caixa(x1 - x0 - 0.06, y1 - y0, 0.06, (x0 + x1) / 2, y0, z - 0.03, '#efdcc0', 0.01);
   const T = 0.3;
   const A = 0.15;
   // (5ª rodada do portão: cada fileira vai de ponta a ponta, sem o pedacinho de rejunte claro na
@@ -229,23 +231,9 @@ function vidroDoEspelho(r: Ref): void {
     p.push([-raio, -1.1], [raio, -1.1]);
     return p;
   };
+  // (5ª rodada do portão: sem os riscos de brilho no vidro. Vistos de lado, encurtados, eles viravam
+  // fios cinza no espelho, grossos ou chatos; o brilho do espelho são as estrelinhas da moldura)
   r.placa(arco(0.6), 0.02, 0, meio + 0.4, 0.06, ESPELHO);
-  // os riscos claros do brilho, chatos e rentes ao vidro (5ª rodada do portão: as barras grossas
-  // de antes, vistas de lado, mostravam as faces de sombra e viravam riscos cinza no vidro)
-  const risco = (a: [number, number], b: [number, number], w: number) => {
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const L = Math.hypot(dx, dy);
-    const [nx, ny] = [(-dy / L) * (w / 2), (dx / L) * (w / 2)];
-    const p: Array<[number, number]> = [
-      [a[0] - nx, a[1] - ny],
-      [b[0] - nx, b[1] - ny],
-      [b[0] + nx, b[1] + ny],
-      [a[0] + nx, a[1] + ny],
-    ];
-    r.placa(p, 0.006, 0, 0, 0.074, '#f7f3ff');
-  };
-  risco([-0.35, meio + 0.55], [-0.1, meio + 0.95], 0.05);
-  risco([-0.3, meio + 0.2], [-0.18, meio + 0.4], 0.035);
 }
 
 function molduraDoEspelho(r: Ref): void {
@@ -269,7 +257,7 @@ function molduraDoEspelho(r: Ref): void {
   ] as const)
     r.placa(perfilEstrela(0.1), 0.06, x, y, 0.02, C.dourado);
   r.caixa(1.6, 0.16, 0.3, 0, meio - 0.86, 0, C.dourado, 0.05);
-  // o brilho do espelho: as estrelinhas acesas em volta e um risco claro no vidro
+  // o brilho do espelho: as estrelinhas acesas em volta
   for (const [x, y] of [
     [-0.95, meio + 0.6],
     [0.95, meio + 0.2],
