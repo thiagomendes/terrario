@@ -76,7 +76,8 @@ interface Cor {
 /** Oito cores da marca, sem arco-íris (cada brasão tem uma só). */
 const CORES: Cor[] = [
   { id: 'vermelho', hex: '#e8574f', escuro: '#b3332d', m: 'Vermelho', f: 'Vermelha' },
-  { id: 'turquesa', hex: '#1cb5ae', escuro: '#0f7f7a', m: 'Turquesa', f: 'Turquesa' },
+  // (o turquesa fundo, de mar: mais escuro que o verde e o azul, para não se confundir com eles)
+  { id: 'turquesa', hex: '#0d8f8f', escuro: '#086262', m: 'Turquesa', f: 'Turquesa' },
   { id: 'laranja', hex: '#f29a0e', escuro: '#c06f00', m: 'Laranja', f: 'Laranja' },
   { id: 'azul', hex: '#3e9be0', escuro: '#2068a8', m: 'Azul', f: 'Azul' },
   { id: 'verde', hex: '#3dbe6b', escuro: '#22894a', m: 'Verde', f: 'Verde' },
@@ -226,15 +227,19 @@ function desenhoDoBicho(b: Bicho, cor: Cor): string {
         ${olho(42, 50, 3.8)}${olho(58, 50, 3.8)}${bochecha(37, 59)}${bochecha(63, 59)}
         <path d="M44 55 L56 55 L50 63 Z" fill="${MEL}" stroke-linejoin="round"/>`;
     case 'coruja':
-      // o corpo redondo com os dois tufinhos de pena (redondos e baixos: pontudos, virava gato),
-      // os olhões de óculos e o bico
-      return `<path d="M27 38 Q20 26 26 20 Q34 26 40 32 Z M73 38 Q80 26 74 20 Q66 26 60 32 Z" fill="${C}" stroke-linejoin="round"/>
-        <ellipse cx="50" cy="58" rx="29" ry="31" fill="${C}"/>
-        <path d="M30 70 Q24 56 30 46 Q36 62 34 76 Z M70 70 Q76 56 70 46 Q64 62 66 76 Z" fill="${cor.hex}" opacity=".45"/>
-        <circle cx="39" cy="47" r="11" fill="${cor.hex}" opacity=".35"/><circle cx="61" cy="47" r="11" fill="${cor.hex}" opacity=".35"/>
-        ${olho(39, 47, 5)}${olho(61, 47, 5)}
-        <path d="M45 56 L55 56 L50 64 Z" fill="${MEL}"/>
-        <path d="M42 72 Q46 69 50 72 Q54 69 58 72 M44 79 Q47 76 50 79 Q53 76 56 79" stroke="${cor.hex}" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".7"/>`;
+      // o corpo de ovo, sem orelha nenhuma (com tufinhos, virava gato): os olhões redondos de
+      // óculos (os aros na cor escura, com a pontezinha), o bico, as asinhas abertas dos lados e
+      // os pezinhos
+      return `<path d="M27 50 Q8 54 10 76 Q20 74 30 64 Z M73 50 Q92 54 90 76 Q80 74 70 64 Z" fill="${C}" stroke-linejoin="round"/>
+        <path d="M24 56 Q14 60 14 70 M76 56 Q86 60 86 70" stroke="${cor.hex}" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".6"/>
+        <ellipse cx="50" cy="58" rx="27" ry="31" fill="${C}"/>
+        <ellipse cx="42" cy="88" rx="5" ry="3" fill="${MEL}"/><ellipse cx="58" cy="88" rx="5" ry="3" fill="${MEL}"/>
+        <circle cx="38" cy="47" r="12" fill="#fff" stroke="${cor.escuro}" stroke-width="3.4"/>
+        <circle cx="62" cy="47" r="12" fill="#fff" stroke="${cor.escuro}" stroke-width="3.4"/>
+        <path d="M47 45 Q50 42 53 45" stroke="${cor.escuro}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        ${olho(38, 47, 5.6)}${olho(62, 47, 5.6)}
+        <path d="M45 58 L55 58 L50 66 Z" fill="${MEL}"/>
+        <path d="M42 74 Q46 71 50 74 Q54 71 58 74 M44 81 Q47 78 50 81 Q53 78 56 81" stroke="${cor.hex}" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".7"/>`;
     case 'polvo':
       // a cabeça de cúpula e quatro bracinhos com a pontinha enrolada
       return `<path d="M30 62 Q24 78 14 80 Q10 74 16 72 M42 66 Q40 82 32 90 M58 66 Q60 82 68 90 M70 62 Q76 78 86 80 Q90 74 84 72" stroke="${C}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -296,30 +301,34 @@ function desenhoDoBicho(b: Bicho, cor: Cor): string {
 }
 
 /** O chapeuzinho de festa: o cone azul-noite com bolinhas e o pompom em mel. */
-function desenhoChapeu(x: number, y: number, giro: number): string {
+function desenhoChapeu(x: number, y: number, giro: number, escala: number): string {
   const N = NOITE;
-  return `<g transform="translate(${x} ${y}) rotate(${giro}) scale(1.2)">
+  return `<g transform="translate(${x} ${y}) rotate(${giro}) scale(${escala})">
     <path d="M-10 0 L0 -23 L10 0 Z" fill="${N}" stroke="${CREME}" stroke-width="2" stroke-linejoin="round"/>
     <circle cx="-3" cy="-6" r="2" fill="${MEL}"/><circle cx="3" cy="-12" r="1.8" fill="${MEL}"/><circle cx="4" cy="-3" r="1.6" fill="${MEL}"/>
     <rect x="-12" y="-2.5" width="24" height="5" rx="2.5" fill="${MEL}" stroke="${N}" stroke-width="1.5"/>
     <circle cx="0" cy="-24" r="4.2" fill="${MEL}" stroke="${N}" stroke-width="1.5"/>
   </g>`;
 }
-/** O enfeite do brasão, na caixa de 120 × 120 do selo. */
-function desenhoEnfeite(e: Enfeite, b: Bicho): string {
+/**
+ * O enfeite do brasão, na caixa de 120 × 120 do selo. `pequeno` (a bandeirinha de 42 px e o
+ * mastro visto de longe): o chapéu e a estrelinha bem maiores, para lerem do tamanho de uma unha.
+ */
+function desenhoEnfeite(e: Enfeite, b: Bicho, pequeno: boolean): string {
   const N = NOITE;
   switch (e) {
     case 'nenhum':
       return '';
     case 'chapeu': {
-      // em cima da cabeça do bicho (a caixa do bicho começa em 10, 10)
+      // em cima da cabeça do bicho (a caixa do bicho começa em 10, 10); pequeno, o chapéu desce
+      // um tico para assentar na cabeça
       const [x, y, giro] = TOPO_DA_CABECA[b];
-      return desenhoChapeu(x + 10, y + 10, giro);
+      return desenhoChapeu(x + 10, y + 10 + (pequeno ? 3 : 0), giro, pequeno ? 1.75 : 1.2);
     }
     case 'laco':
       // o laço de fita creme embaixo do selo, como numa medalha
       // (grande e cheio, com as pontas de fita: pequeno, o contorno virava um nó de pretzel)
-      return `<g transform="translate(60 103)">
+      return `<g transform="translate(60 ${pequeno ? 101 : 103}) scale(${pequeno ? 1.3 : 1})">
         <path d="M-4 4 L-13 16 L-7 16 L-2 8 Z M4 4 L13 16 L7 16 L2 8 Z" fill="${CREME}" stroke="${N}" stroke-width="2.4" stroke-linejoin="round"/>
         <path d="M0 0 Q-24 -20 -29 -4 Q-31 12 0 0 Z M0 0 Q24 -20 29 -4 Q31 12 0 0 Z" fill="${CREME}" stroke="${N}" stroke-width="3" stroke-linejoin="round"/>
         <path d="M-6 -3 Q-16 -8 -21 -3 M6 -3 Q16 -8 21 -3" stroke="#e3cfa8" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -327,7 +336,7 @@ function desenhoEnfeite(e: Enfeite, b: Bicho): string {
       </g>`;
     case 'estrelinha':
       // a estrelinha dourada presa na borda, no alto à direita
-      return `<g transform="translate(101 19) rotate(12)">
+      return `<g transform="translate(${pequeno ? '98 22' : '101 19'}) rotate(12) scale(${pequeno ? 1.6 : 1})">
         <path d="M0 -15 L4.4 -5.4 L14.3 -4.6 L6.8 2.2 L8.8 12.1 L0 7 L-8.8 12.1 L-6.8 2.2 L-14.3 -4.6 L-4.4 -5.4 Z" fill="#ffd34d" stroke="${N}" stroke-width="2.6" stroke-linejoin="round"/>
         <path d="M-2 -6 L0 -10" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
       </g>`;
@@ -335,7 +344,7 @@ function desenhoEnfeite(e: Enfeite, b: Bicho): string {
 }
 
 /** O brasão: o selo redondo de brinquedo, na cor, com o bicho no meio. */
-export function svgBrasao(b: Bicho, cor: Cor, enfeite: Enfeite = 'nenhum'): string {
+export function svgBrasao(b: Bicho, cor: Cor, enfeite: Enfeite = 'nenhum', pequeno = false): string {
   // (overflow visível: o pompom do chapéu da girafa passa um tico do alto do selo)
   return `<svg class="brasao" viewBox="0 0 120 120" overflow="visible" aria-hidden="true">
     <circle cx="60" cy="64" r="54" fill="${cor.escuro}"/>
@@ -343,7 +352,7 @@ export function svgBrasao(b: Bicho, cor: Cor, enfeite: Enfeite = 'nenhum'): stri
     <circle cx="60" cy="60" r="46" fill="none" stroke="${CREME}" stroke-width="3.5" stroke-dasharray="1 7.6" stroke-linecap="round" opacity=".9"/>
     <path d="M24 40 Q40 14 70 12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/>
     <g transform="translate(10 10)">${desenhoDoBicho(b, cor)}</g>
-    ${desenhoEnfeite(enfeite, b)}
+    ${desenhoEnfeite(enfeite, b, pequeno)}
   </svg>`;
 }
 
@@ -1020,7 +1029,7 @@ export function prepararEsboco041(): void {
         (e) => `<figure class="enfeite"><div class="tres">
             <div style="width:104px;height:104px">${svgBrasao(b, c, e)}</div>
             <div class="cartao-mini"><div style="width:66px;height:66px">${svgBrasao(b, c, e)}</div></div>
-            <div class="bandeira-mini"><div class="pau"></div><div class="pano-mini"><div style="width:42px;height:42px">${svgBrasao(b, c, e)}</div></div></div>
+            <div class="bandeira-mini"><div class="pau"></div><div class="pano-mini"><div style="width:42px;height:42px">${svgBrasao(b, c, e, true)}</div></div></div>
           </div><figcaption>${NOMES_ENFEITE[e]}</figcaption></figure>`,
       ).join('');
     p.innerHTML = `
