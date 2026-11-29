@@ -1,16 +1,16 @@
 {
- "chamadas": 118,
+ "chamadas": 111,
  "sala": {
   "k": 1,
   "paredes": [
    0,
    1,
    0,
-   0
+   1
   ],
   "dentro": true,
-  "yaw": -2.7057746137557652,
-  "pitch": 0.5980935496278328,
+  "yaw": -2.7010640615743777,
+  "pitch": 0.5980925336147389,
   "espelho": null,
   "prova": null,
   "vista": 0,
@@ -39,11 +39,11 @@
   },
   "camLivre": true,
   "camOlho": [
-   -76.52320150986267,
-   81.08186904030771,
-   -132.74691634321562
+   -76.49685813931232,
+   81.08186315008845,
+   -132.75690141097922
   ],
-  "camDist": 6.594479314398173,
+  "camDist": 6.594479251477803,
   "tufinho": {
    "nome": "tufinho",
    "x": -47.5,
@@ -56,6 +56,12 @@
   "naParede": [
    {
     "x": -78.5,
+    "z": -145,
+    "ver": true,
+    "nome": "baile-porta-castelo--5,-10-parede"
+   },
+   {
+    "x": -78.5,
     "z": -138.5,
     "ver": false,
     "nome": "baile-lustre--5,-9-parede"
@@ -65,12 +71,6 @@
     "z": -138.5,
     "ver": false,
     "nome": "baile-lustre--5,-9-parede-luz"
-   },
-   {
-    "x": -78.5,
-    "z": -145,
-    "ver": true,
-    "nome": "baile-porta-castelo--5,-10-parede"
    }
   ]
  },
