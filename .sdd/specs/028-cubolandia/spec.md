@@ -94,3 +94,9 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
 ## Decisões do dono
 - 11 nov 2026: Cubolândia escolhida; reservas Montamundo e Mundaréu (ver a 020).
 - 13 nov 2026: fazer antes das contas e das lojas.
+- 29 nov 2026 (Kubitoy):
+  - a 028 entra logo depois da publicação da 027 parte 2, antes da 040 (som abafado);
+  - o jogo passa a abrir em `kubitoy.com`, e o `kubitoy.com.br` redireciona para lá; o `terrario.tmdevlab.com` deixa de existir;
+  - antes de desligar o endereço antigo, uma **mudança automática**: por umas semanas, quem abrir pelo antigo tem os mundos, as moedinhas, a lojinha e as preferências levados sozinhos para o `kubitoy.com`, sem tocar em nada, e cai lá já com tudo; depois o antigo é desligado de vez;
+  - o que a criança vê nesta spec: a tela de abertura com a turma, o logotipo e o slogan (no lugar do bloco de carregar que lembra Minecraft), o ícone A no celular e na aba, e o nome Kubitoy no título, no app instalável e nos créditos;
+  - as imagens da marca refeitas com o monstrinho novo (esboco/028-marca, 3f8661b3) e trocadas na prancha.
