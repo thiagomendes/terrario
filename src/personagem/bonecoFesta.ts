@@ -317,19 +317,20 @@ function perfilOrelhaGato(): P2[] {
 function perfilOrelhaMorcego(): P2[] {
   // (3ª rodada do portão da parte 2: a ponta arredondada e a orelha mais larga; a ponta fina, de
   // costas, virava chifrinho)
+  // (4ª rodada: mais baixa e mais redonda, quase um meio-círculo largo: de lado, a alta virava
+  // crista, e de costas, de noite, com as asas, lembrava diabinho)
   return [
-    [-0.088, -0.08],
-    [0.088, -0.08],
-    [0.092, 0.0],
-    [0.082, 0.06],
-    [0.064, 0.11],
-    [0.04, 0.148],
-    [0.014, 0.166],
-    [-0.014, 0.166],
-    [-0.04, 0.148],
-    [-0.064, 0.11],
-    [-0.082, 0.06],
-    [-0.092, 0.0],
+    [-0.092, -0.08],
+    [0.092, -0.08],
+    [0.096, -0.01],
+    [0.086, 0.04],
+    [0.066, 0.08],
+    [0.036, 0.106],
+    [0.0, 0.116],
+    [-0.036, 0.106],
+    [-0.066, 0.08],
+    [-0.086, 0.04],
+    [-0.096, -0.01],
   ];
 }
 
@@ -383,19 +384,23 @@ export function orelhasDeBichinho(pecas: Peca[], m: MedidasBoneco, tipo: 'gatinh
   for (const s of [-1, 1]) {
     // (bem nos cantos de cima da cabeça: o coque e o topete no meio ficam livres entre elas)
     // (maiores, ficam um tico mais para os cantos: o coque do meio continua livre entre elas)
-    const x = s * (m.cab.w / 2 - 0.07);
     // (3ª rodada do portão da parte 2: a de morceguinho grossa, com o miolo dos dois lados: de
     // lado, a placa fina virava um palito, e de costas, sem o miolo, chifrinhos)
+    // (4ª rodada: a de morceguinho mais para o lado e mais deitada para fora, como orelha de
+    // bichinho, e um tico mais baixa)
     const morcego = tipo === 'morceguinho';
+    const x = s * (m.cab.w / 2 - (morcego ? 0.03 : 0.07));
+    const yy = morcego ? y - 0.03 : y;
+    const giro = -s * (tipo === 'gatinho' ? 0.22 : 0.55);
     const grossa = morcego ? 0.1 : 0.05;
-    por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, grossa], [x, y, -0.02], cor, {
+    por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, grossa], [x, yy, -0.02], cor, {
       perfil,
-      rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.3)],
+      rot: [0, 0, giro],
     });
     for (const lado of morcego ? [1, -1] : [1])
-      por(pecas, `orelha-${tipo}-dentro${lado < 0 ? '-costas' : ''}${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x, y - 0.005, morcego ? -0.02 + lado * 0.058 : 0.02], dentro, {
+      por(pecas, `orelha-${tipo}-dentro${lado < 0 ? '-costas' : ''}${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x, yy - 0.005, morcego ? -0.02 + lado * 0.058 : 0.02], dentro, {
         perfil: perfil.map(([px, py]) => [px * k, py * k] as P2),
-        rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.3)],
+        rot: [0, 0, giro],
       });
   }
 }

@@ -640,7 +640,9 @@ export const FANTASIAS: readonly FantasiaDef[] = [
       cabeca: 'livre',
       pecas: [
         { tipo: 'orelhas-morceguinho', cor: 'principal' },
-        { tipo: 'capinha-morcego', cor: '#4e3470' },
+        // (4ª rodada do portão da parte 2: a asa num lilás mais claro; a escura, de costas e de
+        // noite, com as orelhas, lembrava diabinho)
+        { tipo: 'capinha-morcego', cor: '#8a6cc0' },
       ],
     }),
   },

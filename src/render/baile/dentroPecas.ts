@@ -710,10 +710,12 @@ export function escorregadorNaTorre(r: Ref, pontos: ReadonlyArray<{ x: number; y
     r.por(varrerCorte(aneis.slice(a, Math.min(aneis.length, a + FAIXA + 1)), LEITO), false, n % 2 ? C.laranja : C.dourado);
   for (const s of [-1, 1]) r.por(varrerCorte(aneis, borda(s)), false, C.roxo);
   // os postes até o chão, embaixo da borda de fora
-  for (let i = 0; i < aneis.length; i += 10) {
+  // (4ª rodada do portão da parte 2: menos postes, mais grossos e no dourado claro: os roxo-
+  // escuros, juntinhos, de noite, pareciam grade de jaula)
+  for (let i = 0; i < aneis.length; i += 18) {
     const { m, l } = aneis[i];
     const y = m[1] - 0.1;
-    if (y - chao > 0.7) r.barra([m[0] + l[0] * 0.42, chao, m[2] + l[1] * 0.42], [m[0] + l[0] * 0.42, y, m[2] + l[1] * 0.42], 0.1, C.roxoEscuro);
+    if (y - chao > 0.7) r.barra([m[0] + l[0] * 0.42, chao, m[2] + l[1] * 0.42], [m[0] + l[0] * 0.42, y, m[2] + l[1] * 0.42], 0.14, C.dourado);
   }
   // a saída: o tapetinho redondo de pousar no gramado
   const f = ps[ps.length - 1];

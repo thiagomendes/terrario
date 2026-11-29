@@ -493,13 +493,17 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
     quadro.width = 256;
     quadro.height = 320;
     const tex = new DynamicTexture(`baile-dentro-retrato-${i}`, quadro, scene, false);
+    // (4ª rodada do portão: o retrato pintado, com a luz dele mesmo, claro e quente também de
+    // noite; com a luz da sala, de noite, ficava vermelho-vinho)
     const mat = new StandardMaterial(`baile-dentro-retrato-mat-${i}`, scene);
-    mat.diffuseTexture = tex;
-    mat.emissiveColor = new Color3(0.35, 0.3, 0.4);
+    mat.emissiveTexture = tex;
+    mat.diffuseColor = Color3.Black();
     mat.specularColor = Color3.Black();
+    mat.disableLighting = true;
     const r = new Ref(desenhoNovo(), pecaEm(q.x, q.y, q.z, q.dir), 1.45);
-    const w = 0.45;
-    const h = 0.61;
+    // (um tico menor que o miolo da moldura: o retrato inteiro dentro dela, sem passar da beira)
+    const w = 0.41;
+    const h = 0.56;
     const contorno = Array.from({ length: 28 }, (_, k) => [Math.cos((k / 28) * Math.PI * 2), Math.sin((k / 28) * Math.PI * 2)] as [number, number]);
     const pts: Array<[number, number]> = [[0, 0], ...contorno];
     const vd = new VertexData();
@@ -531,8 +535,17 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
         g.fillRect(0, 0, quadro.width, quadro.height);
         if (foto.width > 1) {
           // (a foto do retrato já tem o formato do quadro: enche ele todo, o rosto no meio)
+          // (4ª rodada do portão: como pintura, as cores um tico mais macias e o pé do busto
+          // sumindo no fundo, sem o corte seco no pescoço)
           const k = Math.max(quadro.width / foto.width, quadro.height / foto.height);
+          g.filter = 'saturate(1.08) contrast(0.92) brightness(1.06)';
           g.drawImage(foto, (quadro.width - foto.width * k) / 2, (quadro.height - foto.height * k) / 2, foto.width * k, foto.height * k);
+          g.filter = 'none';
+          const pe = g.createLinearGradient(0, quadro.height * 0.72, 0, quadro.height);
+          pe.addColorStop(0, 'rgba(220, 203, 239, 0)');
+          pe.addColorStop(1, 'rgba(220, 203, 239, 1)');
+          g.fillStyle = pe;
+          g.fillRect(0, quadro.height * 0.72, quadro.width, quadro.height * 0.28);
         }
       }
       tex.update(false);
