@@ -101,6 +101,31 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
   });
 }
 
+for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
+  test(`antes de a foto chegar, a turma aparece desfocada, nunca o azul vazio (${tela})`, async ({ browser }) => {
+    test.setTimeout(60_000);
+    const ctx = await browser.newContext(TAMANHOS[tela]);
+    const page = await ctx.newPage();
+    await segurarJogo(page);
+    // a foto da turma nunca chega: só o prévio embutido no index.html
+    await page.route(/\/abertura\/.*\.webp(\?.*)?$/, () => new Promise<void>(() => undefined));
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect.poll(() => nomePronto(page), { timeout: 10_000, intervals: [25] }).toBe(true);
+    expect(await fotoPronta(page)).toBe(false);
+    const previo = await page.evaluate(() => {
+      const f = document.querySelector('#carregando .fundo');
+      return f ? getComputedStyle(f, '::before').backgroundImage : '';
+    });
+    expect(previo).toContain('data:image/webp');
+    if (process.env.FOTOS_ABERTURA) {
+      mkdirSync(PASTA, { recursive: true });
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${PASTA}/abertura-previo-${tela}.png` });
+    }
+    await ctx.close();
+  });
+}
+
 test('quando a abertura falha, o aviso aparece num cartão por cima da turma', async ({ browser }) => {
   test.setTimeout(60_000);
   const ctx = await browser.newContext(TAMANHOS.empe);
