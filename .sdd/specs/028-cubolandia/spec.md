@@ -1,7 +1,7 @@
 ---
 id: 028-cubolandia
 title: 'Nome novo: Terrário vira Kubitoy (antes das contas e das lojas)'
-status: DRAFT
+status: APPROVED
 base_branch: main
 created_at: 2026-11-13T18:00:00Z
 ---
@@ -94,34 +94,93 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - nada de "Terrário" que o jogador veja; o código, as chaves internas e o repositório continuam "terrario".
 
 ### Fase 2: o endereço novo
-- **kubitoy.com** é o endereço do jogo, com `www.kubitoy.com` levando a ele: domínio próprio no Static Web App, com os registros de DNS que o dono põe no painel onde registrou (o orquestrador passa os valores exatos).
-- **kubitoy.com.br** redireciona para `kubitoy.com`, pelo redirecionamento do painel da Locaweb.
-- **Servidor:** `https://kubitoy.com` e `https://www.kubitoy.com` entram em `TERRARIO_ORIGENS`. O `terrario.tmdevlab.com` fica na lista enquanto durar a mudança.
-- **O convite de amigos** (link e QR) usa sempre `https://kubitoy.com`, mesmo aberto pelo endereço antigo.
+- **kubitoy.com** é o endereço do jogo, como domínio próprio no Static Web App. O DNS fica na Cloudflare do dono: o TXT de validação e o CNAME achatado no apex, **com o proxy desligado** (nuvem cinza), para o certificado da Azure sair. O orquestrador passa os valores exatos.
+- **www.kubitoy.com** não entra no Static Web App, porque o plano grátis aceita só 2 domínios próprios (o antigo e o `kubitoy.com`, durante a mudança). Ele leva ao `kubitoy.com` por uma regra de redirecionamento da Cloudflare: 301, preservando o caminho e a consulta.
+- **kubitoy.com.br** redireciona para `kubitoy.com`. Se o redirecionamento da Locaweb não tiver HTTPS, o DNS do `.com.br` vai para a Cloudflare (o plano grátis aceita), com a mesma regra do `www`.
+- **Servidor:** só `https://kubitoy.com` entra em `TERRARIO_ORIGENS`, porque o `www` nunca serve a página. Os endereços antigos ficam na lista enquanto durar a mudança.
+  - O `servidor.yml` só troca a imagem, e o bicep tem a imagem de exemplo como padrão. A lista do bicep muda só para registro.
+  - No ar, a troca é um único `az containerapp update` com a imagem nova e a variável, com a permissão do dono.
+  - Um teste de unidade de `origemPermitida` lê a variável. No ar, o orquestrador confere com um WebSocket de `Origin: https://kubitoy.com` (101).
+- **Endereços antigos:** `terrario.tmdevlab.com` e o da Azure (`yellow-field-…azurestaticapps.net`), numa lista só do código. O e2e liga uma origem de teste.
+- **O convite de amigos** (link e QR) usa a origem atual, a não ser que ela seja um endereço antigo; aí usa `https://kubitoy.com`.
+- **Manifesto e metatags:**
+  - `"id": "/"` no manifesto;
+  - os ícones 192 e 512 `any`, e um 512 `maskable` à parte;
+  - `og:image` com endereço absoluto (`https://kubitoy.com/compartilhar.jpg`) e `og:url`;
+  - a resposta 404 do servidor ("Terrário: nada aqui.") troca junto.
+- **A VERSAO_REDE não sobe:** o WebSocket não muda. A paridade 36/36 roda mesmo assim, porque mexe no servidor.
 
 ### Fase 3: a mudança automática do endereço antigo
-- Por umas **4 semanas**, o `terrario.tmdevlab.com` continua servindo o mesmo jogo. Quando abre lá, o jogo mostra a abertura com um caminhãozinho de mudança, sem texto, e então:
-  1. junta tudo o que está guardado no aparelho: o `localStorage` do jogo e os mundos do IndexedDB;
-  2. manda o pacote ao servidor, que o guarda por no máximo 10 min, só na memória, com um código de uso único;
-  3. vai para `https://kubitoy.com/#mudanca-<código>`;
-  4. o jogo novo busca o pacote pelo código (o servidor apaga na hora), grava e abre já com tudo;
-  5. o endereço antigo marca "já mudou" e, das próximas vezes, só leva para o `kubitoy.com`.
-- **Se já houver coisa no endereço novo** (a criança já jogou lá): nada se perde.
-  - Os mundos dos dois ficam.
-  - Das moedinhas, vale o maior saldo.
-  - Da lojinha, ficam os itens dos dois.
-  - Do progresso das missões, fica o mais adiantado de cada uma.
-  - O boneco, a configuração e a identidade da nuvem vêm do endereço antigo só quando o novo ainda não tem.
-- **Se algo falhar** (sem internet, servidor fora, pacote grande demais): nada se apaga no endereço antigo. A criança joga ali normalmente, e a mudança tenta de novo na próxima abertura.
-- **Depois das 4 semanas:** o orquestrador tira o `terrario.tmdevlab.com` do Static Web App e da lista do servidor, e o dono apaga o registro de DNS.
-- **O ícone instalado na tela do celular** continua abrindo o endereço antigo: a mudança leva para o novo no navegador. Nos aparelhos da família, o dono instala o ícone de novo pelo `kubitoy.com`.
-- **Privacidade (LGPD):** o pacote só tem dados do jogo; a criança não digita nada. Vai por HTTPS, fica só na memória do servidor e é apagado ao ser buscado ou em 10 min.
+**Só começa depois da prova no iPhone (T00).** As crianças abrem o jogo pelo ícone no iPhone ou iPad (dono, 29 nov). No iOS, o app da tela de início guarda os dados separados do Safari, e o caminho da mudança ali precisa ser provado antes. A prova é uma página pequena nos dois endereços que já servem o jogo (o antigo e o da Azure), com o dono instalando, gravando e conferindo onde os dados aparecem. O resultado decide entre o caminho automático abaixo e um caminho com o adulto, que vai ao dono antes.
+
+- Por umas **4 semanas**, os endereços antigos continuam servindo o mesmo jogo. Quando o jogo abre lá, mostra a abertura com um caminhãozinho de mudança, sem texto, e então:
+  1. junta o que está guardado no aparelho, **por uma lista com tipo**, e não um despejo do `localStorage`:
+     - `config`, `aparencia` (com os `desbloqueios`), `identidade`, `alma` (a criança e os comprados) e `blueprints` (`brumaluz:blueprints`, as construções salvas);
+     - as lembranças pequenas: as novidades da loja, a primeira pessoa e as fantasias;
+     - os mundos do IndexedDB (`brumaluz`/`kv`: `mundos`, `formato` e cada `mundo:<id>`).
+     
+     Um teste de fronteira cai quando aparecer uma chave `terrario:` nova no `src/` sem estar marcada como "vai" ou "não vai";
+  2. manda o pacote comprimido ao **guarda-volumes** do servidor. O pacote leva `versao: 1` e o `idOrigem`, que são 128 bits gerados uma vez no antigo e guardados;
+  3. só depois de o servidor devolver o código, vai para `https://kubitoy.com/#mudanca-<código>`, preservando `?sala=` e `?mundo=`. Nunca repassa um fragmento que recebeu: só o código que ele mesmo criou;
+  4. **o antigo nunca deixa de mandar:** toda vez que abre, durante a mudança, ele manda de novo e leva ao novo. O "já mudou" só pula o caminhãozinho.
+- **No novo:**
+  - o `#mudanca-` é tratado no topo do arranque, antes de qualquer leitura do aparelho (antes do `prepararFormato` e da identidade);
+  - o jogo espera a gravação terminar;
+  - só aceita o `#mudanca-` quando o `document.referrer` é de um endereço antigo;
+  - tira o código da barra antes de buscar;
+  - grava com o cadeado da fila do repositório (`navigator.locks`) e grava também o `formato`;
+  - confirma ao servidor só depois de gravar;
+  - avisa as outras abas para recarregar e pede armazenamento persistente;
+  - abre o mundo mais recente que veio do antigo;
+  - durante a mudança, a vigia de 12 s do `index.html` fica parada, com prazo próprio de 30 s;
+  - versão de pacote desconhecida, ou qualquer falha, volta ao antigo com `#mudanca-falhou`, e a criança joga ali.
+- **Juntar sem perder nada** (dono, 29 nov: "maior saldo, uma vez só"):
+  - **Na primeira vez de cada `idOrigem`:**
+    - alma: moedinhas, nível, pontos, ganhos e gastos pelo maior; itens, pedidos e fantasias unidos; o vestido do novo, se houver;
+    - aparência do novo, se houver, com os desbloqueios unidos;
+    - construções unidas, com o teto de 20;
+    - identidade: a do antigo, a não ser que a do novo já seja dona de um mundo na nuvem que está no novo. Se os dois forem donos, fica a do antigo, e o caso vai ao relatório;
+    - um "Meu primeiro mundo" vazio, criado pelo arranque num aparelho novo, não conta.
+  - **Nas vezes seguintes:** entra só mundo com `id` que o novo não tem. A alma, a aparência e a identidade não mexem.
+  - **Mundo com o mesmo `id`:** fica o de `jogadoEm` maior.
+  - As missões moram dentro de cada mundo e viajam com ele.
+- **O guarda-volumes** (servidor, HTTP, sem mudar o WebSocket):
+  - guardar só das origens antigas; buscar e confirmar só do `https://kubitoy.com`;
+  - responde ao `OPTIONS` (CORS) com a origem exata;
+  - o código tem 16 bytes aleatórios do servidor (22 caracteres) e vai no corpo, nunca na URL nem no log;
+  - entrega até 3 vezes em 10 min e apaga ao confirmar ou no prazo;
+  - teto de 8 MB por pacote (413, cortando a leitura), 64 MB somados na memória (cheio: 503, e o antigo segue jogando), 30 s por pedido e 10 envios por endereço em 10 min;
+  - o log tem só a contagem e o tamanho;
+  - liga com `TERRARIO_MUDANCA=1`; sem ela, responde 503. Assim a mudança desliga sem publicar o site;
+  - a lógica fica num módulo puro com relógio injetado e testes, mais um teste HTTP do `OPTIONS`, do 413 e do 403.
+- **Ordem de ligar:**
+  1. `https://kubitoy.com` com cadeado;
+  2. o servidor com o guarda-volumes e as origens novas, num reinício só, com a mudança desligada;
+  3. o site;
+  4. uma conferência num aparelho de teste;
+  5. `TERRARIO_MUDANCA=1`.
+- **Depois das 4 semanas:**
+  - o orquestrador tira o `terrario.tmdevlab.com` do Static Web App e da lista do servidor, e tira do código o guarda-volumes e a recepção do `#mudanca-`;
+  - o endereço da Azure, que não se desliga, só leva ao `kubitoy.com`;
+  - o dono apaga o DNS;
+  - links e QR antigos deixam de abrir (consequência aceita).
+- **Privacidade (LGPD):** o pacote só tem dados do jogo. A criança não digita nada, mas o apelido pode ter sido escrito por um adulto: por isso vale o prazo curto e nada no log. Vai por HTTPS e fica só na memória do servidor.
 
 ## Experiência medida
-- **A abertura aparece em menos de 1 s** num celular com 4G simulado, antes de o jogo carregar; ela soma no máximo 150 KB à primeira carga.
-- **A mudança, do endereço antigo até jogar no novo com tudo:** no máximo 5 s com 3 mundos médios e nenhum toque da criança. Um teste e2e com duas origens prova que os mundos, as moedinhas, os itens e o boneco chegam iguais.
-- **Nada de "Terrário" que se veja:** um teste procura no pacote e no `index.html` o nome velho em texto visível.
-- **Três telas:** a abertura e o logotipo nas fotos em pé, deitado e no computador, de dia e de noite, com o revisor visual.
+- **A abertura:** rede simulada pelo CDP em 9 Mbps de descida e 60 ms de latência, sem cache.
+  - Do começo da navegação até a imagem da abertura pintada (`elementtiming`): no máximo 1 s, e sempre antes de o jogo ficar pronto.
+  - Soma no máximo 150 KB (`transferSize` da imagem, da fonte e do CSS, contra a `main`).
+  - O artista mediu também no 4G lento (1,6 Mbit/s, 150 ms): o nome aparece entre 0,17 e 0,53 s, e a foto entre 0,75 e 0,89 s.
+- **A mudança:**
+  - **Mundo médio:** um mundo da Vila Neon gerado pelo núcleo, com N edições (N medido na T00 num aparelho da família; sem medida, 20 mil). Rede local, sem limite.
+  - **Tempo:** da navegação ao antigo até o novo pronto, com os 3 mundos na lista: no máximo 5 s. O tamanho do pacote comprimido fica no relatório.
+  - **Chegam iguais**, comparados depois dos normalizadores: os mundos, a alma, a aparência, o `id` e a `chave` da identidade, as construções e a configuração.
+  - **Também provado:** o servidor fora, a busca que falha e volta ao antigo, o reenvio que não muda nada, duas abas, o novo já com dados e o link sem o referrer do antigo (recusado).
+- **Nada de "Terrário" que se veja:**
+  - `Terrário` e `Terrario` no `index.html` e no manifesto, sem distinguir maiúscula nem acento;
+  - `Terrário` acentuado nos `dist/assets/*.js`;
+  - um e2e lê o texto, o `title`, o `aria-label` e o `alt` da tela de título, da pausa, dos créditos e do convite.
+- **Três telas:** a abertura e o logotipo nas fotos em pé, deitado e no computador, com o revisor visual.
 
 ## Fora desta spec
 - O INPI (antes das lojas, pelo dono), as lojas (020), as contas (024) e os e-mails.
@@ -156,3 +215,7 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - antes de desligar o endereço antigo, uma **mudança automática**: por umas semanas, quem abrir pelo antigo tem os mundos, as moedinhas, a lojinha e as preferências levados sozinhos para o `kubitoy.com`, sem tocar em nada, e cai lá já com tudo; depois o antigo é desligado de vez;
   - o que a criança vê nesta spec: a tela de abertura com a turma, o logotipo e o slogan (no lugar do bloco de carregar que lembra Minecraft), o ícone A no celular e na aba, e o nome Kubitoy no título, no app instalável e nos créditos;
   - as imagens da marca refeitas com o monstrinho novo (esboco/028-marca, 3f8661b3) e trocadas na prancha.
+- 29 nov 2026 (respostas à revisão da spec):
+  - o `kubitoy.com` está na Cloudflare: o `www` redireciona por lá, e o Static Web App fica no plano grátis;
+  - as crianças abrem o jogo pelo ícone no iPhone ou iPad: a fase 3 espera a prova no iPhone (T00);
+  - moedinhas: "maior saldo, uma vez só" (na primeira mudança de cada aparelho; nas seguintes, só entram mundos novos).
