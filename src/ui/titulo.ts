@@ -239,17 +239,12 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 .entrada .bruma-titulo, .entrada .faisca { display: none; }
 .entrada .fundo-marca, .entrada .fundo-marca img { position: fixed; inset: 0; width: 100%; height: 100%; }
 .entrada .fundo-marca { overflow: hidden; pointer-events: none; }
-.entrada .fundo-marca img {
-  object-fit: cover; object-position: 50% 82%; transform-origin: 50% 0;
-  /* em pé, a foto chega um tico mais perto, devagar, ancorada no céu: a turma desce para baixo
-     dos botões */
-  animation: fundo-em-pe 1.4s ease-in-out 0.25s both;
-}
-@keyframes fundo-em-pe { from { transform: scale(1); } to { transform: scale(1.16); } }
+/* (4ª revisão: o enquadramento da foto e o prévio desfocado por baixo dela ficam no index.html,
+   os mesmos da abertura: a foto não mexe na passagem) */
 /* um degradê macio por baixo dos botões, para eles se destacarem da foto */
 .entrada .fundo-marca::after {
   content: ''; position: fixed; inset: 0;
-  background: linear-gradient(180deg, rgba(30, 42, 90, 0) 24%, rgba(30, 42, 90, 0.16) 40%, rgba(30, 42, 90, 0.16) 62%, rgba(30, 42, 90, 0) 78%);
+  background: linear-gradient(180deg, rgba(30, 42, 90, 0) 22%, rgba(30, 42, 90, 0.16) 34%, rgba(30, 42, 90, 0.16) 56%, rgba(30, 42, 90, 0) 66%);
   animation: veu-titulo-aparece 0.6s ease-out 0.2s both;
 }
 @keyframes veu-titulo-aparece { from { opacity: 0; } to { opacity: 1; } }
@@ -264,6 +259,16 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 .titulo-menu[hidden] { display: none; }
 .titulo-menu > .menu-titulo { margin-top: 3vh; animation: botoes-aparecem 0.5s ease-out 0.15s both; }
 .titulo-menu > .vitrine-temas { margin-top: 14px; animation: botoes-aparecem 0.5s ease-out 0.3s both; }
+/* em pé: o menu mais justo, para acabar acima dos rostos da turma (uns 61% da altura) */
+@media (max-aspect-ratio: 1/1) {
+  .titulo-menu > .menu-titulo { margin-top: 2.2vh; gap: 8px; }
+  .titulo-menu > .menu-titulo .dupla { gap: 8px; }
+  .titulo-menu > .menu-titulo .botao-jogo { min-height: 48px; padding: 6px 14px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 64px; }
+  .titulo-menu > .vitrine-temas { margin-top: 10px; grid-template-columns: 112px 1fr; gap: 10px; padding: 6px 8px; }
+  .titulo-menu > .vitrine-temas .lema-tema { font-size: 0.76rem; line-height: 1.25; }
+  .titulo-menu > .vitrine-temas .texto { gap: 1px; }
+}
 /* o logo é o próprio título em letras gordinhas; o canvas antigo fica guardado */
 .logo-titulo { display: none; }
 /* spec 028: o logotipo do Kubitoy, igual ao da abertura: a Baloo 2 ExtraBold, "Kubi" branco e
@@ -288,10 +293,8 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
     0 0.14em 0 #1e2a5a;
 }
 /* deitado e no computador: a foto da capa e o nome no céu do alto, menor, como na abertura; os
-   botões e o cartão numa coluna à direita, e a foto desliza devagar para a direita, para a turma
-   ficar à esquerda dos botões */
+   botões e o cartão numa coluna à direita, com a turma à esquerda dela */
 @media (min-aspect-ratio: 1/1) {
-  .entrada .fundo-marca img { object-position: 50% 70%; animation: fundo-deitado 1.4s ease-in-out 0.25s both; }
   .entrada .fundo-marca::after {
     background: linear-gradient(90deg, rgba(30, 42, 90, 0) 55%, rgba(30, 42, 90, 0.18) 72%, rgba(30, 42, 90, 0.22));
   }
@@ -303,9 +306,17 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
     position: absolute; right: max(16px, env(safe-area-inset-right)); width: min(360px, 30vw); margin: 0;
   }
   .titulo-menu > .menu-titulo { top: max(20vh, calc(env(safe-area-inset-top) + 12px)); }
-  .titulo-menu > .vitrine-temas { bottom: max(9vh, calc(env(safe-area-inset-bottom) + 48px)); }
+  /* (o cartão acima do rodapé, que agora fica na coluna) */
+  .titulo-menu > .vitrine-temas { bottom: max(124px, calc(env(safe-area-inset-bottom) + 124px)); }
+  /* o rodapé dos créditos e as teclas na coluna da direita, embaixo do cartão, numa faixa macia:
+     espalhado no pé da tela, passava por cima dos pés do dragãozinho e sumia no chão bege */
+  .entrada .rodape-titulo {
+    left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+    width: min(360px, 30vw); box-sizing: border-box; flex-direction: column; align-items: flex-end; gap: 8px;
+    padding: 10px 12px; border-radius: 16px; text-align: right;
+    background: linear-gradient(180deg, rgba(30, 42, 90, 0.3), rgba(30, 42, 90, 0.5));
+  }
 }
-@keyframes fundo-deitado { from { object-position: 50% 70%; } to { object-position: 100% 70%; } }
 /* deitado no celular (tela baixa): a coluna toda, compacta, do alto ao pé; o rodapé sai, porque
    cobria os botões */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
@@ -317,11 +328,17 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   .titulo-menu > .menu-titulo .dupla { gap: 8px; }
   .titulo-menu > .menu-titulo .botao-jogo { min-height: 44px; padding: 4px 12px; }
   .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 60px; }
-  .titulo-menu > .vitrine-temas { bottom: max(10px, env(safe-area-inset-bottom)); }
+  /* o cartão de criar mundo com a altura fixa (não muda com o nome do mundo), o nome numa linha
+     e a descrição inteira, sem reticências; 12 px de folga da borda de baixo */
+  .titulo-menu > .vitrine-temas {
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 12px)); height: 108px;
+    grid-template-columns: 96px 1fr; gap: 10px; padding: 6px 8px; align-items: center;
+  }
+  .titulo-menu > .vitrine-temas .texto { gap: 1px; }
+  .titulo-menu > .vitrine-temas .nome { font-size: 0.95rem; white-space: nowrap; }
+  .titulo-menu > .vitrine-temas .lema-tema { font-size: 0.72rem; line-height: 1.25; display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .titulo-menu > .vitrine-temas .pontos { margin-top: 2px; }
   .entrada .rodape-titulo { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .entrada .fundo-marca img { animation-duration: 0.01s; }
 }
 .menu-titulo { display: grid; gap: 14px; width: min(400px, 88vw); }
 .menu-titulo .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

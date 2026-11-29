@@ -142,10 +142,66 @@
         width: 100%;
         height: 100%;
       }
-      #carregando .fundo img {
+      #carregando .fundo {
+        overflow: hidden;
+      }
+      /*
+       * Spec 028 (4ª revisão): o enquadramento da foto da turma é um só, o mesmo na abertura e no
+       * fundo do título (`.entrada .fundo-marca`, a cópia desta foto): da abertura para o título,
+       * nada mexe e só os botões aparecem. Em pé, a foto um tico mais perto, ancorada no céu: a
+       * turma inteira, com os pés, embaixo dos botões do título.
+       */
+      #carregando .fundo img,
+      .entrada .fundo-marca img {
         object-fit: cover;
-        /* em pé, a turma fica embaixo; numa tela mais larga que a foto, o corte é no céu */
         object-position: 50% 82%;
+        transform: scale(1.08);
+        transform-origin: 50% 0;
+      }
+      /* o prévio: a mesma foto, bem pequena e desfocada, embutida aqui (aparece na hora, antes
+         da foto de verdade chegar: nunca o azul vazio) */
+      #carregando .fundo::before,
+      .entrada .fundo-marca::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url('data:image/webp;base64,UklGRjgFAABXRUJQVlA4WAoAAAAgAAAAHQAAQAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggSgMAAHAOAJ0BKh4AQQA+rT6cSaYjIqEzPVoAwBWJbAC7M6GB6SR45Aptn+ei0wDeWZ9fywhR1RDgVxfJlZMfd3QW5wPq32Cukr+2PsW/sAn/2AlKQMwYTfUx95b1fe/EM7DbHxt1bIjBsBNLFF2U9qIbubtVssYfQOxm72ybYeAA/u/DjlBQFm4dmEqvG/mairMV3xHlon2KDqr3tXiuJPxjqlgub/tSA7FMH5IQ8A5LwbQU/Fp6qdvvWQRNerfUUvGkKS6psDQjmj0QQ4VW2qwA4dZu2mg0RqLSjE8kPk/mtwFnQq0UAw6LYzB8KsyfjoHfMR31B5G96FwmPYlQWwGZnso0mMh8/7f6wh3yNpEbaZ7eA7/e809/0iT7UVwdLJ18K5Ovw0XI2UpslNOH2HunmrEbTgEhspu3r4rErNUpwgJQYADamhuVZ9J/kU4dgGS+O6z+f+cMoxKdTWf6hcTkyHJA4zfCX2kYX8nl4n87l6OSm9elpYlhA1RUhYHvTcEkOuA9/Ve+rm5KsJyIRvXuA8dDZG8kQHCOuBwBH9xZX0+i2vH5oYw3I0ZhL0H3ANiOahWYS65pS8NKbHMIvDa5Zaf84bGYtvaCSoKYxohici/ywfe8Sg8rhiyn/x+mP6RSSfzb5gKGNtiAEInJFH4o1iphDUGzWZwE74xka9iqbM4feE0eskWVHjatVIACwBX/azYmyYUMe+51Z+uhYxZ684aQAQvqDKC+56n3235+XL9JlkGdX0LiiisfcvX5EG3WXOWJHIgcxTgfdUV8ecD1qVEplmsESyd+9bxHjCviMzw9UCNo9gui1TpRvNZ7i28Y3e8rnlG1i1kbReXy+28/ZWNVWbIuALBmJYpVdU8H3oEf9rahOk+XvnEPnfrn/R6h6IK9MhN9mJJpPVIe3F/9k/nSaUQig+eAPLqubESzEVvxO65Mwl6fM7JZQ0i81cFGAYQNqvvWNuZ0iGgHK5qc0kNBVObQSCCSxRam/zOJff5/pM5/Des76yxVx3ZDoWOaqWgh5BfO5LBJGJT12ZYmSoaTRDE2bTIS7UA/1JsipOGHj+v6rXJqEZmtO1jlp8q2nvyjq7wsrc6m9AOOLHjlw7OSj/KEvAgAAAAA')
+          50% 82% / cover no-repeat;
+        transform: scale(1.12);
+        transform-origin: 50% 0;
+        filter: blur(14px);
+      }
+      /* deitado e no computador: a foto da capa, encostada à direita (a turma à esquerda da coluna
+         dos botões do título) */
+      @media (min-aspect-ratio: 1/1) {
+        #carregando .fundo img,
+        .entrada .fundo-marca img {
+          object-position: 100% 70%;
+          transform: none;
+        }
+        #carregando .fundo::before,
+        .entrada .fundo-marca::before {
+          background-image: url('data:image/webp;base64,UklGRuoEAABXRUJQVlA4WAoAAAAgAAAAPwAAHgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg/AIAAHAOAJ0BKkAAHwA+qUaXSaYkIiEz/MqowBUJbACdMoRlXzBLK1NIwFd31AbbnxVf1V93T0T7wB6AHS3/5O0O9yuJpmmUXPXHPSuXvevIN7/G1QTW6Zkx93ZCj9g3B0Nupz9wkh3x/ZRhQaZT6cVXWtwm7nAIkW82LXRLEgAA/vmB6B7IwJuPGTzHhGPFW2vsx3beNq3agH7Bk/+cOzcYepf9Uyv3nouIoUOzoUVTcYz/WuF/uxH/ItzK7wF/jKwz3P6t2d3B/8MpXzekjcWCf+xeGbuF3ts/NGt74Mn8YRp6bxC8OaCM82/b54b+W79rbTQ7Q+stIS2WC4CD2srhc+3yBJbF+UfDs/gULZVDLo5OJrvgvOOrBZSHzeKp2gvfp/ygY23nWjfCV8dAkUaiS3OaTej1aPljZqQW1zCdrkdRL7KkRycRzPHKgSrJc5QLQ4NN0NGqDjqcFnA2S/9/8vOuAISZFa5xFcOxQcXoEUl/hMw32KZvEwnTlIgV8DP2S0gdUw/0iLlrPx9p3PNMbI9yMgMKOZwUAEA88Mncq5FmV7kzGOUb1e4qipiParZRXsHPQwrTY6WsfpvMW58Rdyw5Hudr5+kcI7ujXGX1YDhD6wVAHoKKwEjxpLSD/7wwQoY+QmCUoXKleyOtC6jwkE8xq2QUWck3Z1+7D/WkdSmywFXRN3MQpqwpcEDIcaZs9RTHglZqq7lH7S2c2/Y0YHWDYSM/nI3iFUT4+hxOUrvSESYHJ/NpJcjzvRWDg6rE5rgNkLpfrJGWl/fqIM892rreqPU/jeP4s19+gF3ePtxaIIvq2avTSuC9z5w3mmJu+NYERzCwxd5/sYNMXaNvu5iEC8tGekX9vI39C+yKpbiCvJwzbdtYZN0hndO1pvwiwI8GYtN+Bok96zAAU/8y95VZMC1eGhruJb4d7P7CLBvd6ZXaaoHQ8YNyANTr8fcIUbdXOWu9RV7MIpIMkqCVm97ActnlbQq8mZfJmv7BmEMfKEW3DSy71zKpTsAA');
+          background-position: 100% 70%;
+          transform: scale(1.06);
+          transform-origin: 50% 50%;
+        }
+      }
+      /* deitado no celular (tela baixa e larga): a foto um tico mais perto e para a esquerda, a
+         turma toda à esquerda da coluna dos botões; a beira da direita some macia no prévio
+         desfocado, que segue a cena por trás */
+      @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+        #carregando .fundo img,
+        .entrada .fundo-marca img {
+          transform: translateX(-14%) scale(1.1);
+          transform-origin: 100% 95%;
+          -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent);
+          mask-image: linear-gradient(90deg, #000 84%, transparent);
+        }
+        #carregando .fundo::before,
+        .entrada .fundo-marca::before {
+          background-position: 50% 70%;
+        }
       }
       #carregando .marca {
         position: absolute;
@@ -207,7 +263,8 @@
         position: absolute;
         left: 0;
         right: 0;
-        bottom: max(4.5vh, calc(env(safe-area-inset-bottom) + 16px));
+        /* (em pé, no céu, logo abaixo do slogan: embaixo, ficavam nos pés do dragãozinho) */
+        top: max(25vh, calc(env(safe-area-inset-top) + 190px));
         display: flex;
         justify-content: center;
         gap: 12px;
@@ -248,9 +305,6 @@
       }
       /* deitado e no computador: a foto da capa, o nome no céu do alto, menor */
       @media (min-aspect-ratio: 1/1) {
-        #carregando .fundo img {
-          object-position: 50% 70%;
-        }
         #carregando .marca {
           top: max(3vh, calc(env(safe-area-inset-top) + 8px));
           gap: 0.2vh;
@@ -262,6 +316,7 @@
           font-size: min(3.8vh, 2.6vw);
         }
         #carregando .bolinhas {
+          top: auto;
           bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px));
         }
         #carregando .bolinhas i {
