@@ -40,13 +40,26 @@ No botão do título e no selo da lista, igual nos dois, na peça verde-água do
 
 As pranchas do fluxo ganharam as fotos novas do título e da lista.
 
-## Os brasões
-8 bichos (girafa, peixe, dragão, tartaruga, coelho, passarinho, elefante, caracol) × 6 cores da
-marca (laranja, azul, verde, lilás, rosa, amarelo), selo redondo de brinquedo, sem arco-íris e sem
-rosto de personagem conhecido; nenhum repete entre os mundos abertos. Na lista, nenhum rosto de
+## Os brasões (`brasoes.png`, com `FOTOS_041_BRASOES=1`)
+16 bichos × 8 cores × 4 enfeites = 512 (spec aprovada), com os ids de `src/rede/brasao.ts`:
+- **Bichos:** girafa, peixe, dragao, tartaruga, coelho, passarinho, elefante, caracol, urso, gato,
+  cachorro, leao, pinguim, joaninha, polvo e coruja. Os 8 novos seguem o traço dos 8 do esboço
+  (creme com os detalhes em azul-noite e um toque da cor do selo).
+- **Cores:** vermelho, laranja, amarelo, verde, turquesa, azul, lilas e rosa; uma por brasão.
+- **Enfeites:** nenhum; o chapeuzinho de festa (cone azul-noite com bolinhas e pompom em mel) em
+  cima da cabeça do bicho; o laço de fita creme embaixo do selo, como numa medalha; a estrelinha
+  dourada presa na borda, no alto à direita. Cada um num lugar diferente, para ler pequeno.
+- A prancha: os 16 bichos em azul, as 8 cores no urso e os 4 enfeites na girafa laranja e no
+  pinguim rosa, cada um grande, no cartão (66 px) e na bandeirinha (42 px).
+
+Selo redondo de brinquedo, sem arco-íris e sem rosto de personagem conhecido; nenhum repete
+entre os mundos abertos. Na lista, nenhum rosto de
 quem está lá (decisão do dono); só o cartão do dono mostra quem bateu.
 
 ## O que ficou fraco
+- Brasões: na bandeirinha de 42 px, a estrelinha e o chapéu ficam miúdos (leem, mas por pouco);
+  o turquesa fica perto do verde e do azul quando aparecem longe um do outro; a coruja ainda
+  lembra um pouco o gato pelos tufinhos.
 - Deitado, no recusado, o botão de voltar encosta no degrau da porta.
 - Os amigos da marca são pequenos no botão (uns 50 px de altura em pé, 36 deitado): os rostos se
   leem, mas o cabelo de bloco do menino parece um bonezinho.
