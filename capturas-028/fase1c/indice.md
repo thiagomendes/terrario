@@ -23,6 +23,15 @@ Fotos pelo `e2e/abertura-028.spec.ts` (`FOTOS_ABERTURA=1`) e pelo `e2e/nome-028.
 - **A abertura:** o slogan ganhou o mesmo contorno azul-noite firme do slogan do título.
 - **Sombra e véu:** a sombra borrada do nome e o véu escuro atrás dele saíram.
 
+## Ajustes finais (aprovados pelo orquestrador)
+- **O rodapé dos créditos** fica só no computador; em pé, passava por cima do dragãozinho. Os créditos continuam em Configurações.
+- **O mundo escondido atrás da arte** desenha só um quadro a cada 0,4 s enquanto o título está na tela; a lógica segue a cada quadro.
+  - Medido no celular em pé (`e2e/desempenho-titulo-028.spec.ts`, `MEDIR_JOGAR=1`, 3 + 5 + 5 rodadas alternadas contra o `feat/028-kubitoy`).
+  - O mundo no título: de 220 a 240 limpezas de tela por segundo para 10 a 11.
+  - O "Jogar", do toque até 10 quadros do jogo: medianas de 290 a 324 ms, contra 272 a 300 ms; uns 20 a 30 ms a mais, menos de 2 quadros.
+  - O maior tranco, 67 ms nos dois.
+  - Parte das rodadas dividiu a placa com contêineres de outra pessoa.
+
 ## O que ficou fraco
-- **Em pé:** o rodapé dos créditos passa por cima do queixo do dragãozinho, e o rosto da fantasminha encosta na beira direita.
+- **Em pé:** o rosto da fantasminha encosta na beira direita.
 - **Deitado:** o cartão de criar mundo tapa o menino da moto e o unicórnio, à direita.

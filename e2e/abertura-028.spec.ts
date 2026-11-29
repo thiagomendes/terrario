@@ -32,7 +32,9 @@ async function segurarJogo(page: Page): Promise<() => void> {
 
 /** O nome já na letra dele e a foto da turma já desenhada. */
 const nomePronto = (page: Page) =>
-  page.evaluate(() => document.fonts.check('800 40px "Baloo 2"') && document.fonts.status === 'loaded');
+  // (só a letra do nome: o `document.fonts.status` também espera outras letras da página, e
+  // na primeira abertura do servidor ficou em "loading" além dos 10 s)
+  page.evaluate(() => document.fonts.check('800 40px "Baloo 2"'));
 const fotoPronta = (page: Page) =>
   page.evaluate(() => {
     const i = document.querySelector<HTMLImageElement>('#carregando .fundo img');
