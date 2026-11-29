@@ -21,3 +21,15 @@ só o `index.html`, como no primeiro instante da página).
 - **As bolinhas** ganharam um aro da cor Noite: no chão claro do parque, a bolinha branca sozinha sumia.
 - **O "Carregando o mundo…"** fica só para o leitor de tela; quando a abertura falha, o aviso aparece num cartão creme.
 - **O ícone A** (`icone-3.png`): `icone-48.png` (favicon), `icone-180.png` (atalho do iPhone), `icone-192.png` e `icone-512.png` (manifesto), `icone-recortavel-512.png` (a turma em 84% do quadro, com as beiradas sumindo no céu, para o recorte redondo não comer rosto) e `compartilhar.jpg` (o ícone, o nome e o slogan, 1200 × 630). O `icone.svg` do Terrário saiu.
+
+# 028, fase 1: o nome na interface (T03 e T04, desenvolvedor)
+
+Fotos pelo `e2e/nome-028.spec.ts` na placa, com `FOTOS_NOME=1`, nas três telas (`empe` 390 × 844,
+`deitado` 844 × 390 e `computador` 1280 × 720), em `<tela>/`.
+
+| Arquivo | O que é |
+|---|---|
+| `nome-abertura.jpg` | a abertura, com o módulo do jogo segurado (o nome, o slogan e as bolinhas) |
+| `nome-titulo.jpg` | a tela de título: o logotipo Kubitoy na letra da abertura, com o "toy" em mel, o slogan e o rodapé |
+| `nome-pausa.jpg` | a pausa, dentro do jogo |
+| `nome-creditos.jpg` | Configurações → Áudio → Créditos, com a letra do nome (a Baloo 2 e a licença OFL) |

@@ -422,15 +422,20 @@ export function criarInterface(
   menu.className = 'titulo-menu';
   const titulo = document.createElement('h1');
   titulo.className = 'titulo-oculto';
-  titulo.textContent = 'Terrário';
+  // spec 028: o nome é Kubitoy, com o "toy" em mel, como na abertura e no ícone
+  titulo.setAttribute('aria-label', 'Kubitoy');
+  const toy = document.createElement('span');
+  toy.textContent = 'toy';
+  titulo.append('Kubi', toy);
   const logo = document.createElement('canvas');
   logo.className = 'logo-titulo';
   logo.setAttribute('role', 'img');
-  logo.setAttribute('aria-label', 'Terrário');
-  desenharLogo(logo, 'TERRÁRIO');
+  logo.setAttribute('aria-label', 'Kubitoy');
+  desenharLogo(logo, 'KUBITOY');
   const sub = document.createElement('p');
   sub.className = 'lema';
-  sub.textContent = 'Explore, construa e descubra mundos';
+  // (o slogan da marca, como na abertura)
+  sub.textContent = 'Vida em modo brinquedo';
   const botaoJogo = (rotulo: string, nomeIcone: NomeIcone, attr: string, classe = '') => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -515,7 +520,7 @@ export function criarInterface(
   const versao = document.createElement('span');
   // spec 019: a música e as vozes agora são gravadas (créditos em Configurações → Áudio)
   versao.textContent =
-    'Terrário · arte e efeitos por código, música e vozes gravadas (créditos em Configurações → Áudio)';
+    'Kubitoy · arte e efeitos por código, música e vozes gravadas (créditos em Configurações → Áudio)';
   const lista = document.createElement('ul');
   for (const [tecla, acao] of TECLAS) {
     const item = document.createElement('li');

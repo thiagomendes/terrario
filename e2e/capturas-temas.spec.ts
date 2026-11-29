@@ -4,7 +4,8 @@ import { temasPedidos, type IdTemaE2e } from './temas';
 
 /**
  * Matriz de capturas por tema (spec 007, critério 5), as prévias dos cartões de tema
- * (public/temas/<id>.jpg), a imagem de compartilhar (public/compartilhar.jpg) e as fotos do
+ * (public/temas/<id>.jpg), a tela de título no tamanho da imagem de compartilhar
+ * (capturas-028/compartilhar-titulo.jpg; o public/compartilhar.jpg é o do ícone, spec 028) e as fotos do
  * cartão de criação de mundo (capturas-034/previas/). Pesado: só roda com CAPTURAS_TEMAS=1.
  *   CAPTURAS_TEMAS=1 npx playwright test e2e/capturas-temas.spec.ts -g "prévia do cartão"
  * CAPTURAS_TEMAS=<id> roda só um tema; -g escolhe o grupo ("prévia do cartão", "a imagem de
@@ -458,7 +459,10 @@ async function compartilhar({ page }: { page: Page }) {
     });
   });
   await page.waitForTimeout(4000);
-  await page.screenshot({ path: 'public/compartilhar.jpg', type: 'jpeg', quality: 86 });
+  // (spec 028: o `public/compartilhar.jpg` é o do artista, com o ícone A; a tela de título vai para
+  // as capturas, sem regravar o dele)
+  mkdirSync('capturas-028', { recursive: true });
+  await page.screenshot({ path: 'capturas-028/compartilhar-titulo.jpg', type: 'jpeg', quality: 86 });
 }
 
 /** Spec 034: o cartão de criação de mundo com as cinco prévias, nos três tamanhos. */

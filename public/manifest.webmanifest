@@ -1,6 +1,7 @@
 {
-  "name": "Terrário",
-  "short_name": "Terrário",
+  "id": "/",
+  "name": "Kubitoy",
+  "short_name": "Kubitoy",
   "description": "Explore, construa e descubra mundos",
   "start_url": "/",
   "scope": "/",

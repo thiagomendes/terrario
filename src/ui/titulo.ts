@@ -66,7 +66,7 @@ const css = (c: Rgb, f = 1) =>
  */
 export function desenharLogo(
   canvas: HTMLCanvasElement,
-  texto = 'TERRÁRIO',
+  texto = 'KUBITOY',
   cores: CoresLogo = tema().cores.logo,
 ): void {
   const c = 12;
@@ -213,16 +213,23 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 /* o logo é o próprio título em letras gordinhas; o canvas antigo fica guardado */
 .logo-titulo { display: none; }
 @keyframes logo-flutua { 50% { transform: translateY(-6px); } }
+/* spec 028: o logotipo do Kubitoy, como na abertura: a Baloo 2 ExtraBold, "Kubi" branco e "toy" em
+   mel, com o contorno azul-noite (a fonte vem com o jogo, declarada no index.html) */
 .titulo-oculto {
   margin: 0; white-space: nowrap;
-  font: 700 clamp(3.2rem, 13vw, 8.6rem)/0.95 var(--display); letter-spacing: 0.02em;
-  background: linear-gradient(to bottom, #fff3b0 0%, #ffd24a 35%, #ff9b2f 75%, #f0742a 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 4px 0 #b8541b) drop-shadow(0 6px 0 #8a3c13) drop-shadow(0 14px 12px rgba(60, 25, 5, 0.35));
+  /* (pela largura e pela altura: deitado, pela largura só, o nome tomava meia tela e empurrava os
+     botões para baixo do rodapé) */
+  font: 800 clamp(2.6rem, min(17vw, 15vh), 8.6rem)/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif;
+  letter-spacing: -0.01em; color: #fff;
+  text-shadow: 0.04em 0 0 #1e2a5a, -0.04em 0 0 #1e2a5a, 0 0.04em 0 #1e2a5a, 0 -0.04em 0 #1e2a5a,
+    0.028em 0.028em 0 #1e2a5a, -0.028em 0.028em 0 #1e2a5a, 0.028em -0.028em 0 #1e2a5a, -0.028em -0.028em 0 #1e2a5a,
+    0 0.1em 0 #1e2a5a, 0 0.2em 0.18em rgba(20, 30, 70, 0.35);
   animation: logo-flutua 5s ease-in-out infinite;
 }
+.titulo-oculto span { color: #ffc23d; }
 .lema {
-  margin: -4px 0 clamp(4px, 2vh, 18px); max-width: 92vw; text-align: center;
+  /* (spec 028: um tico abaixo do nome, que tem a sombra de baixo do contorno) */
+  margin: 4px 0 clamp(4px, 2vh, 18px); max-width: 92vw; text-align: center;
   font-size: clamp(0.95rem, 2.6vw, 1.15rem); font-weight: 800; letter-spacing: 0.01em; color: #fff;
   text-shadow: 0 2px 0 rgba(40, 60, 90, 0.45), 0 0 12px rgba(40, 60, 90, 0.35);
 }

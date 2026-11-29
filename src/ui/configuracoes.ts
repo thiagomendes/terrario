@@ -356,7 +356,8 @@ export function criarPainelConfig(raiz: HTMLElement, g: GerenciadorConfig) {
     d.className = 'creditos-sons';
     d.dataset.creditosSons = '';
     const s = document.createElement('summary');
-    s.textContent = 'Créditos dos sons';
+    // (spec 028: e a letra do nome; o título fica só "Créditos")
+    s.textContent = 'Créditos';
     const lista = document.createElement('div');
     lista.className = 'lista-creditos';
     for (const g of CREDITOS_SONS) {

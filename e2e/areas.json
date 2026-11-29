@@ -544,6 +544,7 @@
       ],
       "suites": [
         "abertura-028.spec.ts",
+        "nome-028.spec.ts",
         "barra.spec.ts",
         "fumaca-telas.spec.ts",
         "fumaca.spec.ts",
