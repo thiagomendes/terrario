@@ -192,72 +192,136 @@ export function desenharPrevia(
   }
 }
 
+/**
+ * 3ª revisão da 028: o fundo do título, a mesma foto da abertura do index.html. Copia a `<picture>`
+ * de lá (as mesmas fontes, o mesmo `sizes`: o navegador escolhe o mesmo arquivo, que já está na
+ * memória); sem a abertura (num teste que monta o título sozinho), a mesma marcação.
+ */
+export function fundoDaMarca(): HTMLElement {
+  const daAbertura = document.querySelector<HTMLElement>('#carregando .fundo');
+  let fundo: HTMLElement;
+  if (daAbertura) fundo = daAbertura.cloneNode(true) as HTMLElement;
+  else {
+    fundo = document.createElement('picture');
+    const fonte = document.createElement('source');
+    fonte.media = '(min-aspect-ratio: 1/1)';
+    fonte.type = 'image/webp';
+    fonte.srcset = '/abertura/turma-paisagem-1024.webp 1024w, /abertura/turma-paisagem-1600.webp 1600w';
+    fonte.sizes = 'max(100vw, 205vh)';
+    const img = document.createElement('img');
+    img.src = '/abertura/turma-retrato-720.webp';
+    img.srcset = '/abertura/turma-retrato-720.webp 720w, /abertura/turma-retrato-1080.webp 1080w';
+    img.sizes = 'max(100vw, 46vh)';
+    img.alt = '';
+    fundo.append(fonte, img);
+  }
+  fundo.className = 'fundo-marca';
+  fundo.setAttribute('aria-hidden', 'true');
+  return fundo;
+}
+
 export const CSS_TITULO = `
 body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-fundo) { visibility: hidden !important; }
 /* o mundo atrás fica claro como no esboço: só um véu leve embaixo, para o rodapé ler bem */
+/*
+ * 3ª revisão da 028 (pedido do dono): o fundo do título é a arte da marca, a mesma foto da
+ * abertura do index.html (em pé a do carrossel, deitado e no computador a da capa, no mesmo
+ * arquivo), e o nome e o slogan ficam no mesmo lugar e no mesmo tamanho dela: da abertura para
+ * o título, a foto e o nome ficam parados e só os botões aparecem. O mundo 3D continua por baixo
+ * (o "Jogar" entra na hora), mas não aparece no título.
+ */
 .entrada {
   position: fixed; inset: 0; z-index: 5; overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
-  cursor: pointer; color: #fff; font-family: var(--jogo);
-  background: linear-gradient(180deg, rgba(120, 170, 230, 0.12), rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0) 75%, rgba(40, 30, 60, 0.35));
+  cursor: pointer; color: #fff; font-family: var(--jogo); background: #5bb6f0;
 }
 .entrada[hidden] { display: none; }
 /* bruma e faíscas eram do visual antigo: o céu de brinquedo fica limpo */
 .entrada .bruma-titulo, .entrada .faisca { display: none; }
+.entrada .fundo-marca, .entrada .fundo-marca img { position: fixed; inset: 0; width: 100%; height: 100%; }
+.entrada .fundo-marca { overflow: hidden; pointer-events: none; }
+.entrada .fundo-marca img {
+  object-fit: cover; object-position: 50% 82%; transform-origin: 50% 0;
+  /* em pé, a foto chega um tico mais perto, devagar, ancorada no céu: a turma desce para baixo
+     dos botões */
+  animation: fundo-em-pe 1.4s ease-in-out 0.25s both;
+}
+@keyframes fundo-em-pe { from { transform: scale(1); } to { transform: scale(1.16); } }
+/* um degradê macio por baixo dos botões, para eles se destacarem da foto */
+.entrada .fundo-marca::after {
+  content: ''; position: fixed; inset: 0;
+  background: linear-gradient(180deg, rgba(30, 42, 90, 0) 24%, rgba(30, 42, 90, 0.16) 40%, rgba(30, 42, 90, 0.16) 62%, rgba(30, 42, 90, 0) 78%);
+  animation: veu-titulo-aparece 0.6s ease-out 0.2s both;
+}
+@keyframes veu-titulo-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes botoes-aparecem { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .titulo-menu {
   position: relative; min-height: 100%; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: clamp(10px, 2.2vh, 22px); padding: clamp(16px, 5vh, 56px) 16px clamp(64px, 10vh, 96px);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  /* (o nome no mesmo lugar do da abertura: o alto em 7,5% da tela) */
+  padding: max(7.5vh, calc(env(safe-area-inset-top) + 12px)) 16px clamp(64px, 10vh, 96px);
 }
 .titulo-menu[hidden] { display: none; }
+.titulo-menu > .menu-titulo { margin-top: 3vh; animation: botoes-aparecem 0.5s ease-out 0.15s both; }
+.titulo-menu > .vitrine-temas { margin-top: 14px; animation: botoes-aparecem 0.5s ease-out 0.3s both; }
 /* o logo é o próprio título em letras gordinhas; o canvas antigo fica guardado */
 .logo-titulo { display: none; }
-@keyframes logo-flutua { 50% { transform: translateY(-6px); } }
-/* spec 028: o logotipo do Kubitoy, como na abertura: a Baloo 2 ExtraBold, "Kubi" branco e "toy" em
-   mel, com o contorno azul-noite (a fonte vem com o jogo, declarada no index.html) */
+/* spec 028: o logotipo do Kubitoy, igual ao da abertura: a Baloo 2 ExtraBold, "Kubi" branco e
+   "toy" em mel, com o contorno azul-noite e a sombra limpa de brinquedo (a fonte vem com o jogo,
+   declarada no index.html). Parado, como na abertura */
 .titulo-oculto {
-  margin: 0; white-space: nowrap;
-  /* (pela largura e pela altura: deitado, pela largura só, o nome tomava meia tela e empurrava os
-     botões para baixo do rodapé) */
-  font: 800 clamp(2.6rem, min(17vw, 15vh), 8.6rem)/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif;
+  margin: 0; white-space: nowrap; position: relative;
+  font: 800 min(18.5vw, 9vh)/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif;
   letter-spacing: -0.01em; color: #fff;
   text-shadow: 0.04em 0 0 #1e2a5a, -0.04em 0 0 #1e2a5a, 0 0.04em 0 #1e2a5a, 0 -0.04em 0 #1e2a5a,
     0.028em 0.028em 0 #1e2a5a, -0.028em 0.028em 0 #1e2a5a, 0.028em -0.028em 0 #1e2a5a, -0.028em -0.028em 0 #1e2a5a,
-    0 0.1em 0 #1e2a5a, 0 0.2em 0.18em rgba(20, 30, 70, 0.35);
-  animation: logo-flutua 5s ease-in-out infinite;
-  position: relative; isolation: isolate;
+    0 0.1em 0 #1e2a5a;
 }
 .titulo-oculto span { color: #ffc23d; }
-/* (portão da 028: um véu azul-noite suave atrás do nome e do slogan: sem ele, o nome caía em cima do
-   letreiro neon da Vila e o slogan sumia na treliça do fundo) */
-.titulo-oculto::before {
-  content: ''; position: absolute; z-index: -1; inset: -30% -16% -75%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(30, 42, 90, 0.5), rgba(30, 42, 90, 0.3) 55%, rgba(30, 42, 90, 0));
-}
 .lema {
-  /* (spec 028: o slogan como na abertura, na letra do nome, com o contorno azul-noite e a sombra de
-     baixo, um tico abaixo do nome) */
-  position: relative; margin: 4px 0 clamp(4px, 2vh, 18px); max-width: 92vw; text-align: center;
-  font: 800 clamp(1rem, 2.8vw, 1.3rem)/1.2 'Baloo 2', var(--jogo), ui-rounded, system-ui, sans-serif;
+  /* (o slogan colado no nome, como na abertura, com o mesmo contorno azul-noite firme) */
+  position: relative; margin: 0.4vh 0 0; max-width: 92vw; text-align: center;
+  font: 800 min(5.4vw, 2.6vh)/1.2 'Baloo 2', var(--jogo), ui-rounded, system-ui, sans-serif;
   letter-spacing: 0.01em; color: #fff;
   text-shadow: 0.06em 0 0 #1e2a5a, -0.06em 0 0 #1e2a5a, 0 0.06em 0 #1e2a5a, 0 -0.06em 0 #1e2a5a,
     0.045em 0.045em 0 #1e2a5a, -0.045em 0.045em 0 #1e2a5a, 0.045em -0.045em 0 #1e2a5a, -0.045em -0.045em 0 #1e2a5a,
     0 0.14em 0 #1e2a5a;
 }
-/* (portão da 028: no celular deitado e nas telas baixas, duas colunas: o nome, o slogan e o cartão
-   de criar mundo à esquerda e os botões à direita, tudo à vista; o rodapé sai, porque cobria os
-   botões; com a tela mais baixa ainda, a coluna rola) */
-@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
-  .titulo-menu {
-    display: grid; grid-template-columns: minmax(0, 1fr) min(400px, 46vw); grid-template-rows: auto auto auto;
-    column-gap: clamp(16px, 4vw, 40px); row-gap: 8px; align-content: center; align-items: center;
-    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+/* deitado e no computador: a foto da capa e o nome no céu do alto, menor, como na abertura; os
+   botões e o cartão numa coluna à direita, e a foto desliza devagar para a direita, para a turma
+   ficar à esquerda dos botões */
+@media (min-aspect-ratio: 1/1) {
+  .entrada .fundo-marca img { object-position: 50% 70%; animation: fundo-deitado 1.4s ease-in-out 0.25s both; }
+  .entrada .fundo-marca::after {
+    background: linear-gradient(90deg, rgba(30, 42, 90, 0) 55%, rgba(30, 42, 90, 0.18) 72%, rgba(30, 42, 90, 0.22));
   }
-  .titulo-oculto { grid-column: 1; grid-row: 1; justify-self: center; font-size: clamp(2.6rem, min(9vw, 19vh), 5.2rem); }
-  .lema { grid-column: 1; grid-row: 2; justify-self: center; margin: 0; }
-  .menu-titulo { grid-column: 2; grid-row: 1 / span 3; width: 100%; gap: 10px; }
-  .titulo-menu > .vitrine-temas { grid-column: 1; grid-row: 3; justify-self: center; width: min(360px, 100%); }
+  .titulo-menu { padding: 0; min-height: 100%; }
+  .titulo-oculto, .lema { position: absolute; left: 0; right: 0; text-align: center; margin: 0; }
+  .titulo-oculto { top: max(3vh, calc(env(safe-area-inset-top) + 8px)); font-size: min(10vh, 7vw); }
+  .lema { top: calc(max(3vh, calc(env(safe-area-inset-top) + 8px)) + min(10vh, 7vw) + 0.2vh); font-size: min(3.8vh, 2.6vw); max-width: none; }
+  .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas {
+    position: absolute; right: max(16px, env(safe-area-inset-right)); width: min(360px, 30vw); margin: 0;
+  }
+  .titulo-menu > .menu-titulo { top: max(20vh, calc(env(safe-area-inset-top) + 12px)); }
+  .titulo-menu > .vitrine-temas { bottom: max(9vh, calc(env(safe-area-inset-bottom) + 48px)); }
+}
+@keyframes fundo-deitado { from { object-position: 50% 70%; } to { object-position: 100% 70%; } }
+/* deitado no celular (tela baixa): a coluna toda, compacta, do alto ao pé; o rodapé sai, porque
+   cobria os botões */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  /* (estreita: mais larga, o "Jogar" tapava a ponta do slogan) */
+  .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas { width: min(310px, 36vw); }
+  .titulo-menu > .menu-titulo .dupla .botao-jogo { padding: 4px 8px; font-size: 0.98rem; }
+  .titulo-menu > .menu-titulo .dupla .linha { gap: 6px; }
+  .titulo-menu > .menu-titulo { top: max(10px, env(safe-area-inset-top)); gap: 8px; }
+  .titulo-menu > .menu-titulo .dupla { gap: 8px; }
+  .titulo-menu > .menu-titulo .botao-jogo { min-height: 44px; padding: 4px 12px; }
+  .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 60px; }
+  .titulo-menu > .vitrine-temas { bottom: max(10px, env(safe-area-inset-bottom)); }
   .entrada .rodape-titulo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entrada .fundo-marca img { animation-duration: 0.01s; }
 }
 .menu-titulo { display: grid; gap: 14px; width: min(400px, 88vw); }
 .menu-titulo .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
