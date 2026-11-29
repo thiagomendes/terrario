@@ -31,7 +31,7 @@ import {
   USOS_BANDA,
   USOS_POCAO,
 } from '../../jogo/baile';
-import { ALCANCE_TORRE } from '../../jogo/torreBaile';
+import { caminhoDaTorre, lugarNaTorre, pertoDoPeDaTorre, SUBIDA_TORRE } from '../../jogo/torreBaile';
 
 const RAIO_TOQUE = 60;
 /**
@@ -215,6 +215,57 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     dica.mostrar({ chave: b.chave, t, figura: figuraDoItem(b.item), texto: 'Toque para comprar' });
   };
   e.cenaBabylon?.().onBeforeRenderObservable.add(dicaDeComprar);
+
+  // ---------------------------------------------------------------- a torre do castelinho
+  // Conserto da torre (decisão do dono, 29 nov): a escada e o escorregador são só desenho, sem
+  // colisão, e a criança que andava até a escada atravessava os degraus.
+  // - **O toque:** vale nos pontos da escada inteira e do vão (a subida do trilho, de meio em meio
+  //   segundo, um pouco acima dos pés), com o alcance do núcleo.
+  // - **Entrou no vão, sobe:** andando para dentro do vão ou do poço, o mesmo comando do toque,
+  //   uma vez por entrada (de novo só depois de sair), nunca no passeio nem logo ao acabar.
+  const caminhoTorre = caminhoDaTorre(plano);
+  const pontosDaEscada: [number, number, number][] = [];
+  for (let f = 0; f <= SUBIDA_TORRE; f += 0.5) {
+    const l = lugarNaTorre(caminhoTorre, f);
+    pontosDaEscada.push([l.x, l.y + 0.6, l.z]);
+  }
+  const torre = plano.dentro.torre;
+  const poco = plano.dentro.torreDentro;
+  /** O vão da sala para a escada e o poço (as células, mundo). */
+  const noVao = (x: number, y: number, z: number) => {
+    const fx = Math.floor(x);
+    const fz = Math.floor(z);
+    return (
+      fx >= Math.min(poco.porta[0], poco.x0) &&
+      fx <= poco.x1 &&
+      fz >= poco.z0 &&
+      fz <= poco.z1 &&
+      y >= torre.pe[1] - 0.5 &&
+      y <= torre.piso + 1.5
+    );
+  };
+  /** Pode subir ao entrar (sai do vão para valer de novo). */
+  let armada = true;
+  /** Quando o último passeio acabou (s da tela): logo depois, nada de subir de novo. */
+  let passeioAcabouEm = -Infinity;
+  let noPasseio = false;
+  e.cenaBabylon?.().onBeforeRenderObservable.add(() => {
+    const pes = e.jogadorPes?.();
+    if (!pes) return;
+    const agora = performance.now() / 1000;
+    const passeio = !!e.baileDentro?.passeio();
+    if (noPasseio && !passeio) passeioAcabouEm = agora;
+    noPasseio = passeio;
+    const dentroDoVao = noVao(pes[0], pes[1], pes[2]);
+    if (!dentroDoVao) {
+      armada = true;
+      return;
+    }
+    if (!armada || passeio || agora - passeioAcabouEm < 2 || !noJogo()) return;
+    if (!pertoDoPeDaTorre(plano, pes[0], pes[1], pes[2])) return;
+    armada = false;
+    e.baileDentro?.torre();
+  });
   e.dicaBaile = () => dica.estado();
 
   window.addEventListener(
@@ -324,13 +375,11 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       conferir(og.x, og.y + 1.1, og.z, ALCANCE_ORGAO - 0.5, () => e.baileDentro?.orgao());
       dentro.quadros.forEach((q, i) => conferir(q.x, q.y, q.z, 4, () => e.baileToque?.({ a: 'quadro', i })));
       // (T28) a escada no vão da sala do castelinho: um toque leva lá em cima e desce no
-      // escorregador (o dedo no meio da escada; o perto, do pé dela, como no núcleo)
-      if (!e.baileDentro?.passeio()) {
-        const [tx, ty, tz] = dentro.torre.pe;
-        const [cx, cz] = dentro.torre.centro;
-        if (perto(tx, tz, ALCANCE_TORRE - 0.5))
-          conferir((tx + cx) / 2, ty + 1.2, (tz + cz) / 2, ALCANCE_TORRE + 2, () => e.baileDentro?.torre());
-      }
+      // escorregador. (Conserto da torre, decisão do dono: o dedo vale em qualquer ponto da escada
+      // e do vão, e o alcance é o mesmo do núcleo, 3 blocos do pé dela e até 1,5 de altura; antes,
+      // um ponto só de 60 px, e de dentro do poço nenhum)
+      if (!e.baileDentro?.passeio() && pertoDoPeDaTorre(plano, pes[0], pes[1], pes[2]))
+        for (const [qx, qy, qz] of pontosDaEscada) conferir(qx, qy, qz, Infinity, () => e.baileDentro?.torre());
       // T14: o docinho, a caneca ou a surpresa de uva no balcão: um toque e a entrega acontece
       // (com 3 do mesmo, ou no meio da entrega, quem vende só acena)
       balcoes.forEach((b, i) =>
