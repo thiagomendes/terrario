@@ -901,9 +901,11 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
         b(u2, topo + 1 + hCh + k, v2, Bloco.TIJOLOS);
       }
     }
-    // a teia de barbante na quina de cima da frente
+    // a teia de barbante na quina de cima da frente, aberta para dentro da parede (o +x da peça
+    // anda para o sx que diminui: na quina sx = 0 ela abre para −x; na da Vovó, sx = w − 1, para
+    // +x. 5ª rodada do portão: com o sinal trocado, ela saía da quina e ficava pendurada no ar)
     const [tu, tv] = q(c.vovo ? c.w - 1 : 0, f0 - 1);
-    peca('teia', tu + 0.5, tv + 0.5, dir, c.vovo ? -1 : 1, topo - 0.05);
+    peca('teia', tu + 0.5, tv + 0.5, dir, c.vovo ? 1 : -1, topo - 0.05);
     if (!c.vovo) {
       // o lampião de abóbora do lado da porta, virado para a rua
       const [lu, lv] = q(meio + 2, f0 - 1);
