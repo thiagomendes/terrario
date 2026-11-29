@@ -166,3 +166,28 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - as crianças abrem o jogo pelo ícone no iPhone ou iPad: a fase 3 espera a prova no iPhone (T00);
   - moedinhas: "maior saldo, uma vez só" (na primeira mudança de cada aparelho; nas seguintes, só entram mundos novos).
 - 29 nov 2026: **"big bang"**. Sem mudança automática; todos começam do zero no `kubitoy.com`, e os endereços antigos só redirecionam.
+- 29 nov 2026, depois da publicação: o dono pediu para **trazer as moedinhas, os itens e o boneco do filho** (tablet Android, pelo ícone) do endereço antigo. Os mundos ficam para trás. Ver "Fase 3b".
+
+### Fase 3b: trazer o pequeno do endereço antigo (dono, 29 nov, depois da publicação)
+- **O que vai:**
+  - a alma: as moedinhas, o nível, os pontos, os itens da lojinha, os pedidos e as fantasias;
+  - a aparência, com os desbloqueios;
+  - as construções salvas (`brumaluz:blueprints`, até 20);
+  - a configuração;
+  - as lembranças pequenas.
+- **O que não vai:** os mundos (grandes demais) e a identidade da nuvem (segurança: ela nunca viaja num link).
+- **Como:** o script de redirecionamento do `index.html` no endereço antigo lê essas chaves do `localStorage` e as põe, comprimidas, no fragmento do endereço novo (`#trazer=…`), com um `idOrigem` gerado uma vez no antigo. O fragmento antigo, se havia, vai guardado dentro do pacote.
+  - Sem servidor e sem mudar o protocolo.
+  - Se o pacote passar de um teto seguro de tamanho de URL, as construções saem do pacote.
+- **No novo:**
+  - O pacote é tratado no topo do arranque, antes de qualquer leitura, e só quando o `document.referrer` é de um endereço antigo.
+  - O jogo tira o pacote da barra (`history.replaceState`), devolvendo o fragmento original.
+  - Junta sem perder nada, por "maior saldo, uma vez só" (dono):
+    - na primeira vez de cada `idOrigem`: as moedinhas, o nível, os pontos, os ganhos e os gastos pelo maior; os itens, os pedidos, as fantasias e os desbloqueios unidos; a aparência e a configuração do antigo só se o novo não tiver; as construções unidas, com o teto de 20;
+    - nas vezes seguintes: nada muda;
+    - tudo passa pelos normalizadores que já existem.
+- **No Android pelo ícone:** o ícone antigo abre o endereço antigo, que leva ao `kubitoy.com` numa aba do Chrome. Ela usa o mesmo armazenamento do Chrome, e o ícone novo, instalado pelo Chrome no `kubitoy.com`, enxerga os dados. O roteiro da família:
+  1. abrir o ícone antigo uma vez;
+  2. na aba que abrir, instalar o ícone novo;
+  3. apagar o antigo.
+- **Antes de apagar o DNS antigo (T12):** a família precisa ter aberto o ícone antigo pelo menos uma vez depois desta publicação.
