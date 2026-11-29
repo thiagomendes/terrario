@@ -114,10 +114,22 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     expect(await noPasseio(page)).toBe(false);
     mkdirSync(pasta, { recursive: true });
     await page.screenshot({ path: `${pasta}/torre-antes.jpg`, type: 'jpeg', quality: 86 });
-    // o dedo num degrau da escada desenhada (o primeiro do poço, na entrada do vão)
-    const degrau: P3 = [Math.floor(t.centro[0]) - 1.4, t.piso + 0.6, t.centro[1] + 0.4];
+    // o dedo num degrau da escada desenhada, já subindo no caracol (um quarto da subida, como a
+    // conta de `jogo/torreBaile.ts`): longe do ponto único de antes, entre o pé e o meio do poço,
+    // que era o único que valia
+    const k = 0.25;
+    const ang = Math.PI + 1.75 * Math.PI * 2 * k;
+    const degrau: P3 = [t.centro[0] + Math.cos(ang) * 0.7, t.piso + 0.05 + (t.alto - t.piso - 0.05) * k + 0.6, t.centro[1] + Math.sin(ang) * 0.7];
     const p = await page.evaluate(([x, y, z]) => window.__brumaluz!.telaDoPonto!(x, y, z), degrau);
     expect(p, 'o degrau à vista na tela').not.toBeNull();
+    const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+    expect(p!.x > 0 && p!.x < w && p!.y > 0 && p!.y < h, 'o degrau dentro da tela').toBe(true);
+    // (longe do ponto único de antes: mais que o raio do dedo, 60 px)
+    const antigo = await page.evaluate(
+      ([x, y, z]) => window.__brumaluz!.telaDoPonto!(x, y, z),
+      [(t.pe[0] + t.centro[0]) / 2, t.pe[1] + 1.2, (t.pe[2] + t.centro[1]) / 2] as P3,
+    );
+    expect(Math.hypot(p!.x - antigo!.x, p!.y - antigo!.y), 'longe do ponto de antes').toBeGreaterThan(60);
     if (tela === 'pc') await page.mouse.click(p!.x, p!.y);
     else await page.touchscreen.tap(p!.x, p!.y);
     await passeioInteiro(page, t, pasta);
