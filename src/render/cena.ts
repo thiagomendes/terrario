@@ -7261,7 +7261,8 @@ export function criarCena(
     // ficavam entre a câmera e ela, cortando o rosto)
     if (renderBaile) {
       const t = naTorreAgora();
-      renderBaile.cortarEscada(t?.fase === 'sobe' ? t.y + 0.3 : null);
+      // (t38: saindo pela janela, a escada inteira some: o degrau e o corrimão passavam rente à lente)
+      renderBaile.cortarEscada(t?.fase === 'sobe' ? (salaBaile?.saindoDaTorre() ? -1e9 : t.y + 0.3) : null);
       // (e o espelho mágico some enquanto a câmera dele passa por ele, de frente para a criança)
       renderBaile.esconderEspelho(salaBaile?.rostoNoEspelho() != null);
       // (t33: e a tela inteira vira o espelho, com a moldura dourada em volta)

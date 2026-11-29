@@ -164,6 +164,8 @@ const ZOOM_TORRE = 7;
 /** Na descida, a câmera fica sempre deste tanto para o leste (o lado livre do escorregador). */
 const LESTE_MINIMO = 0.85;
 const PITCH_TORRE = 0.65;
+/** t38: saindo pela janela do alto da torre para o escorregador. */
+const PITCH_SAINDO = 0.95;
 /** Na subida, por dentro do poço (com o corte): mais perto, a criança grande e a escada em volta. */
 // (t36: de cima, dentro do poço: de lado, a câmera ficava presa na parede da torre, que tapava
 // metade da tela em pé e deitado; de cima, ela fica no meio do poço, olhando a criança na escada,
@@ -341,7 +343,12 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     const atras = Math.cos(d.camera.pitch()) * d.camera.zoom() + 1.2;
     const cx = j.x - Math.sin(yaw) * atras;
     const cz = j.z - Math.cos(yaw) * atras;
-    return [cz < s.z0 + PERTO, cz > s.z1 + 1 - PERTO, cx < s.x0 + PERTO, cx > s.x1 + 1 - PERTO];
+    // (t38: só a parede que fica atrás da câmera, a que ela olha de costas: a do lado, perto dela num
+    // canto, saía também, e pelo buraco se via o lado de fora da loja, na arara)
+    const [vx, vz] = [Math.sin(yaw), Math.cos(yaw)];
+    const atrasDela = [vz > 0.3, vz < -0.3, vx > 0.3, vx < -0.3];
+    const perto = [cz < s.z0 + PERTO, cz > s.z1 + 1 - PERTO, cx < s.x0 + PERTO, cx > s.x1 + 1 - PERTO];
+    return perto.map((p, i) => p && atrasDela[i]);
   }
 
   /**
@@ -583,6 +590,8 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       return v.a;
     },
     /** No espelho, o rumo do corpo (de frente para ele); null fora dele. */
+    /** t38: saindo pela janela do alto da torre (a escada inteira some: ela passava rente à lente). */
+    saindoDaTorre: (): boolean => saindoDaTorre,
     rostoNoEspelho: (): number | null => (espelho ? espelho.rosto : null),
     /**
      * Portão da parte 2: a festa do palco desta criança (`yaw`: o rumo da câmera, de frente para
@@ -698,7 +707,13 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         const kk = Math.min(1, q.dt * 3);
         gira *= kk;
         const p = d.camera.pitch();
-        const [alvoP, alvoZ] = subindo && !saindoDaTorre ? [PITCH_SUBIDA, ZOOM_SUBIDA] : [PITCH_TORRE, ZOOM_TORRE];
+        // (t38: saindo pela janela, mais de cima: a parede do corpo do castelinho, do lado, tapava
+        // meia criança; de cima, ela aparece inteira em cima da calha)
+        const [alvoP, alvoZ] = saindoDaTorre
+          ? [PITCH_SAINDO, ZOOM_TORRE]
+          : subindo
+            ? [PITCH_SUBIDA, ZOOM_SUBIDA]
+            : [PITCH_TORRE, ZOOM_TORRE];
         d.camera.apontar(y + gira, p + (alvoP - p) * kk);
         if (Math.abs(d.camera.zoom() - alvoZ) > 0.05) d.camera.definirZoom(alvoZ);
       }
