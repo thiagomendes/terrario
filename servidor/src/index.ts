@@ -4,8 +4,7 @@
  * - PORT: porta (padrão 8080);
  * - TERRARIO_CONTA: Storage Account (sem ela, guarda em memória: desenvolvimento);
  * - TERRARIO_ORIGENS: sites que podem conectar, separados por vírgula;
- * - TERRARIO_DEPURACAO=1: aceita os atalhos de teste do núcleo (só em testes);
- * - TERRARIO_MUDANCA=1: liga o guarda-volumes da mudança de endereço (spec 028); sem ela, 503.
+ * - TERRARIO_DEPURACAO=1: aceita os atalhos de teste do núcleo (só em testes).
  */
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -14,10 +13,7 @@ import { armazemMemoria } from './armazem';
 import { armazemAzure } from './armazemAzure';
 import { criarLimitador, MAX_POR_SEGUNDO } from './limitador';
 import { ipDe, lerOrigens, origemPermitida as origemNaLista } from './origens';
-import { criarGuardaVolumes } from './guardaVolumes';
-import { tratarMudanca, type ContextoMudanca } from './rotaMudanca';
 import { PASSO } from '../../src/nucleo/protocolo';
-import { ENDERECO_NOVO, ENDERECOS_ANTIGOS } from '../../src/rede/enderecos';
 
 const PORTA = Number(process.env.PORT ?? 8080);
 const ORIGENS = lerOrigens();
@@ -31,18 +27,7 @@ const salas = criarGerenciador({ armazem, depuracao: process.env.TERRARIO_DEPURA
 
 const origemPermitida = (req: IncomingMessage) => origemNaLista(req.headers.origin, ORIGENS);
 
-// spec 028: o guarda-volumes da mudança (guardar dos antigos; buscar e confirmar do novo)
-const guarda = criarGuardaVolumes();
-const mudanca: ContextoMudanca = {
-  guarda,
-  ligada: () => process.env.TERRARIO_MUDANCA === '1',
-  antigas: ENDERECOS_ANTIGOS,
-  nova: [ENDERECO_NOVO],
-  log,
-};
-
 const http = createServer((req, res) => {
-  if (tratarMudanca(req, res, mudanca)) return;
   if (req.url === '/saude') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, ...salas.resumo }));
@@ -179,11 +164,8 @@ process.on('uncaughtException', (e) => {
 setInterval(() => {
   const r = salas.resumo;
   const mem = Math.round(process.memoryUsage().rss / 1e6);
-  // spec 028: o guarda-volumes também sai do prazo aqui (o que ninguém buscou libera a memória)
-  guarda.varrer();
-  const g = guarda.resumo;
   log(
-    `metricas salas=${r.salas} jogadores=${r.jogadores} passoMs=${r.passoMs} passoMaxMs=${r.passoMaxMs} memMB=${mem} mudancas=${g.pacotes} mudancaMB=${(g.bytes / 1e6).toFixed(1)}`,
+    `metricas salas=${r.salas} jogadores=${r.jogadores} passoMs=${r.passoMs} passoMaxMs=${r.passoMaxMs} memMB=${mem}`,
   );
   salas.zerarPior();
 }, 60_000);
