@@ -329,7 +329,7 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   .titulo-menu > .vitrine-temas { bottom: max(166px, calc(env(safe-area-inset-bottom) + 166px)); grid-template-columns: 112px 1fr; gap: 10px; }
   /* (no computador, o ícone de cada botão maior: pequeno, a massinha juntava os bracinhos do
      bonequinho e ele virava um naipe de paus) */
-  .titulo-menu > .menu-titulo .botao-jogo .icone { font-size: 1.4em; }
+  .titulo-menu > .menu-titulo .botao-jogo .icone { font-size: 1.6em; }
   .titulo-menu > .menu-titulo .linha { gap: 7px; }
   /* o rodapé dos créditos e as teclas na coluna da direita, embaixo do cartão, numa faixa macia:
      espalhado no pé da tela, passava por cima dos pés do dragãozinho e sumia no chão bege; entra
@@ -337,10 +337,14 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   .entrada .rodape-titulo {
     left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
     width: min(300px, 26vw); box-sizing: border-box; flex-direction: column; align-items: flex-end; gap: 8px;
-    padding: 10px 12px; border-radius: 16px; text-align: right;
-    background: linear-gradient(180deg, rgba(30, 42, 90, 0.3), rgba(30, 42, 90, 0.5));
+    padding: 10px 12px; border-radius: 18px; text-align: right;
+    /* (retoques da 5ª revisão: o acabamento do painel creme dos botões, arredondado e com a
+       sombra macia; a faixa cinza translúcida destoava) */
+    background: #fff8ec; color: var(--tinta); text-shadow: none;
+    box-shadow: 0 4px 0 #e3c98f, 0 10px 22px rgba(40, 25, 10, 0.22);
     animation: botoes-aparecem 0.5s ease-out 0.15s both;
   }
+  .entrada .rodape-titulo kbd { box-shadow: 0 2px 0 #e3c98f; background: #fff; }
 }
 /* deitado no celular (tela baixa): a coluna toda, compacta, do alto ao pé; o rodapé sai, porque
    cobria os botões */
@@ -351,16 +355,15 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
   .entrada .fundo-marca::after { background: none; }
   .titulo-oculto, .lema { right: 10vw; }
   .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas { width: min(310px, 36vw); }
-  .titulo-menu > .menu-titulo { top: max(8px, env(safe-area-inset-top)); gap: 6px; grid-template-columns: 1fr 1fr; }
-  .titulo-menu > .menu-titulo > .primario, .titulo-menu > .menu-titulo > .dupla { grid-column: 1 / -1; }
+  /* (retoques da 5ª revisão da 028: pelo menos 12 px da borda, além da área segura; o
+     "Configurações" e o "Entrar com código" um embaixo do outro, com a mesma letra do "Mundos" e
+     do "Personagem": lado a lado, a letra deles ficava menor) */
+  .titulo-menu > .menu-titulo { top: calc(env(safe-area-inset-top, 0px) + 12px); gap: 6px; }
+  .titulo-menu > .menu-titulo, .titulo-menu > .vitrine-temas { right: calc(env(safe-area-inset-right, 0px) + 12px); }
   .titulo-menu > .menu-titulo .dupla { gap: 6px; }
   .titulo-menu > .menu-titulo .botao-jogo { min-height: 42px; padding: 3px 8px; font-size: 0.92rem; }
   .titulo-menu > .menu-titulo .botao-jogo.primario { min-height: 56px; font-size: 1.5rem; }
   .titulo-menu > .menu-titulo .linha { gap: 6px; }
-  /* (o "Configurações" e o "Entrar com código" lado a lado, numa linha cada, letra menor) */
-  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) { padding: 3px 6px; }
-  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) .linha { gap: 4px; font-size: 0.78rem; }
-  .titulo-menu > .menu-titulo > .botao-jogo:not(.primario) .icone { font-size: 1em; }
   /* o cartão de criar mundo com a altura fixa (não muda com o nome do mundo), o nome numa linha
      e a descrição inteira, sem reticências; 12 px de folga da borda de baixo */
   .titulo-menu > .vitrine-temas {
@@ -384,7 +387,8 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 .botao-jogo .sub { font-size: 0.76rem; font-weight: 700; color: var(--tinta); opacity: 0.75; }
 .botao-jogo.primario { min-height: 76px; font: 700 1.7rem/1.05 var(--display); letter-spacing: 0.02em; }
 .botao-jogo.primario .sub { font-family: var(--jogo); font-size: 0.8rem; }
-.botao-jogo .icone { font-size: 1.1em; }
+/* (retoques da 5ª revisão: o ícone maior perto do texto, para a criança achar o botão pela figura) */
+.botao-jogo .icone { font-size: 1.45em; }
 .botao-jogo .linha { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 @media (max-width: 420px) { .menu-titulo .dupla .botao-jogo { font-size: 0.98rem; padding: 8px 10px; } .menu-titulo .dupla .linha { gap: 6px; } }
 .rodape-titulo {

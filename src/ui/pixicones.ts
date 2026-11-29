@@ -638,6 +638,37 @@ export const PIXICONES = {
     '............',
     '............',
   ],
+  // (retoques do título, 5ª revisão da 028: cada botão com uma figura própria) "Mundos": uma
+  // ilhazinha com a casinha e a árvore, em cima da água
+  ilha: [
+    '.....##.....',
+    '....####....',
+    '...######...',
+    '..########..',
+    '...##..##...',
+    '...##..##...',
+    '............',
+    '.##########.',
+    '############',
+    '..########..',
+    '............',
+    '+.++.++.++.+',
+  ],
+  // "Entrar com código": a chave (a argola, a haste e os dentes)
+  chave: [
+    '............',
+    '............',
+    '.####.......',
+    '######......',
+    '##..########',
+    '##..########',
+    '######.##.##',
+    '.####..##.##',
+    '.......##...',
+    '............',
+    '............',
+    '............',
+  ],
 } as const;
 
 export type NomeIcone = keyof typeof PIXICONES;
