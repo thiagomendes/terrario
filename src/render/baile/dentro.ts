@@ -537,9 +537,11 @@ export function criarDentroBaile(scene: Scene, plano: PlanoBaile, op: OpcoesDent
           // (a foto do retrato já tem o formato do quadro: enche ele todo, o rosto no meio)
           // (4ª rodada do portão: como pintura, as cores um tico mais macias e o pé do busto
           // sumindo no fundo, sem o corte seco no pescoço)
-          const k = Math.max(quadro.width / foto.width, quadro.height / foto.height);
+          // (5ª rodada do portão: a foto um tanto menor, assentada no pé do quadro, para a cabeça
+          // inteira, com o chapéu, caber no oval; enchendo o quadro, a moldura cortava o rosto)
+          const k = Math.max(quadro.width / foto.width, quadro.height / foto.height) * 0.76;
           g.filter = 'saturate(1.08) contrast(0.92) brightness(1.06)';
-          g.drawImage(foto, (quadro.width - foto.width * k) / 2, (quadro.height - foto.height * k) / 2, foto.width * k, foto.height * k);
+          g.drawImage(foto, (quadro.width - foto.width * k) / 2, quadro.height - foto.height * k, foto.width * k, foto.height * k);
           g.filter = 'none';
           const pe = g.createLinearGradient(0, quadro.height * 0.72, 0, quadro.height);
           pe.addColorStop(0, 'rgba(220, 203, 239, 0)');

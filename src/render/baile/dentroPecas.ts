@@ -33,15 +33,29 @@ function tijolinhos(r: Ref, x0: number, x1: number, y0: number, y1: number, z: n
   r.caixa(x1 - x0, y1 - y0, 0.06, (x0 + x1) / 2, y0, z - 0.03, '#efdcc0', 0.01);
   const T = 0.3;
   const A = 0.15;
+  // (5ª rodada do portão: cada fileira vai de ponta a ponta, sem o pedacinho de rejunte claro na
+  // beira (o tijolo curto da ponta se junta ao vizinho), e a última fileira chega ao alto: as
+  // pontas de rejunte desencontradas viravam uma borda branca serrilhada na quina da chaminé)
   let k = 0;
-  for (let y = y0 + 0.01; y + A <= y1 + 0.001; y += A + 0.02, k++) {
+  for (let y = y0 + 0.01; y + 0.06 <= y1; y += A + 0.02, k++) {
+    const h = Math.min(A, y1 - y);
     const desl = k % 2 ? T / 2 : 0;
-    for (let x = x0 - desl; x < x1 - 0.02; x += T + 0.02) {
+    const fila: Array<[number, number, number]> = [];
+    for (let x = x0 - desl; x < x1; x += T + 0.02) {
       const a = Math.max(x0, x);
       const b = Math.min(x1, x + T);
-      if (b - a < 0.06) continue;
+      if (b > a) fila.push([a, b, x]);
+    }
+    // a pontinha curta (ou o vão de rejunte) de cada ponta vai para o tijolo vizinho
+    if (fila.length > 1 && fila[0][1] - fila[0][0] < 0.06) fila.splice(0, 1);
+    if (fila.length > 1 && fila[fila.length - 1][1] - fila[fila.length - 1][0] < 0.06) fila.pop();
+    if (fila.length) {
+      fila[0][0] = x0;
+      fila[fila.length - 1][1] = x1;
+    }
+    for (const [a, b, x] of fila) {
       const cor = (Math.round(x * 7) + k) % 3 === 0 ? '#b4552c' : '#c96a3a';
-      r.caixa(b - a, A, 0.05, (a + b) / 2, y, z + 0.02, cor, 0.015);
+      r.caixa(b - a, h, 0.05, (a + b) / 2, y, z + 0.02, cor, 0.015);
     }
   }
 }
@@ -216,8 +230,22 @@ function vidroDoEspelho(r: Ref): void {
     return p;
   };
   r.placa(arco(0.6), 0.02, 0, meio + 0.4, 0.06, ESPELHO);
-  r.barra([-0.35, meio + 0.55, 0.085], [-0.1, meio + 0.95, 0.085], 0.05, '#f7f3ff');
-  r.barra([-0.3, meio + 0.2, 0.085], [-0.18, meio + 0.4, 0.085], 0.035, '#f7f3ff');
+  // os riscos claros do brilho, chatos e rentes ao vidro (5ª rodada do portão: as barras grossas
+  // de antes, vistas de lado, mostravam as faces de sombra e viravam riscos cinza no vidro)
+  const risco = (a: [number, number], b: [number, number], w: number) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const L = Math.hypot(dx, dy);
+    const [nx, ny] = [(-dy / L) * (w / 2), (dx / L) * (w / 2)];
+    const p: Array<[number, number]> = [
+      [a[0] - nx, a[1] - ny],
+      [b[0] - nx, b[1] - ny],
+      [b[0] + nx, b[1] + ny],
+      [a[0] + nx, a[1] + ny],
+    ];
+    r.placa(p, 0.006, 0, 0, 0.074, '#f7f3ff');
+  };
+  risco([-0.35, meio + 0.55], [-0.1, meio + 0.95], 0.05);
+  risco([-0.3, meio + 0.2], [-0.18, meio + 0.4], 0.035);
 }
 
 function molduraDoEspelho(r: Ref): void {
@@ -306,7 +334,7 @@ export function araraDeLencois(r: Ref): void {
     r.caixa(0.26, 0.05, 0.11, x, 1.58, 0, C.laranja, 0.02);
   }
 }
-/** Os tufos do Monstrinho (o macacão de pelúcia pendurado: o corpo de bolinhas e os chifrinhos). */
+/** A arara do Monstrinho (o macacão de pelúcia pendurado e o capuz com olhinhos e dentinhos). */
 export function araraDeTufos(r: Ref): void {
   arara(r, 2.0);
   // (redesenho do monstrinho, 28 nov: o macacão fofinho de pelúcia lisa no cabide, com a barriga
@@ -317,13 +345,15 @@ export function araraDeTufos(r: Ref): void {
     cabide(r, x);
     r.caixa(0.46, 0.86, 0.12, x, 0.62, 0, cor, 0.06);
     bolinha(r, x, 1.0, 0.06, 0.13, '#f4ecc8', [1, 1.3, 0.3], undefined, 0, 8);
-    // o capuz pendurado no gancho, com os olhinhos e as orelhinhas
+    // o capuz pendurado no gancho, como o vestido (5ª rodada do portão): os olhinhos bordados na
+    // frente, os dentinhos de feltro na beira e as orelhinhas redondas em cima
     r.caixa(0.36, 0.26, 0.14, x, 1.5, 0, cor, 0.1);
     for (const s of [-1, 1]) {
-      bolinha(r, x + s * 0.08, 1.8, 0.04, 0.05, '#ffffff', [1, 1, 0.7], undefined, 0, 6);
-      bolinha(r, x + s * 0.08, 1.79, 0.08, 0.025, '#22163a', [1, 1, 0.5], undefined, 0, 6);
-      bolinha(r, x + s * 0.2, 1.68, 0, 0.05, cor, [0.6, 1, 0.8], undefined, 0, 6);
+      bolinha(r, x + s * 0.075, 1.67, 0.07, 0.05, '#ffffff', [1, 1.05, 0.35], undefined, 0, 8);
+      bolinha(r, x + s * 0.079, 1.663, 0.085, 0.029, '#22163a', [1, 1.1, 0.35], undefined, 0, 6);
+      bolinha(r, x + s * 0.14, 1.77, -0.01, 0.05, cor, [1, 1, 0.6], undefined, 0, 6);
     }
+    for (const dx of [-0.12, -0.04, 0.04, 0.12]) bolinha(r, x + dx, 1.56, 0.07, 0.028, '#fffaf0', [1, 1.2, 0.4], undefined, 0, 6);
   });
 }
 /**

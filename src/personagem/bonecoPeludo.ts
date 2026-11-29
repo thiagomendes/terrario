@@ -230,20 +230,46 @@ export function capuzMonstroFofinho(pecas: Peca[], m: MedidasBoneco, cor: string
     peca(`monstro-lado${s}`, 'caixa', [0.12, hLado, capD * 0.66], [s * (capW / 2 - 0.057), yLado, -capD / 2 + capD * 0.33 - 0.01], cor, {
       raio: 0.06,
     });
+  // (5ª rodada do portão: os dois olhos saltados em cima, sobre montinhos, liam como fantasia de
+  // sapo. Agora o capuz tem a cara de monstrinho de pelúcia: os olhinhos bordados, chatos, juntos
+  // na testa do capuz; a fileira de dentinhos de feltro, brancos e redondos, na beira; e as
+  // pintinhas claras espalhadas)
+  const zFrente = capD / 2 - 0.03;
   for (const s of [-1, 1]) {
-    // os olhinhos de monstro em cima do capuz: o montinho, o branco, a pupila grande e o brilho
-    const ox = s * 0.17;
-    const oy = cima + 0.02;
-    const oz = capD / 2 - 0.16;
-    peca(`monstro-montinho${s}`, 'esfera', [0.1, 0.09, 0.1], [ox, oy - 0.03, oz - 0.02], cor);
-    peca(`monstro-olho${s}`, 'esfera', [0.085, 0.09, 0.07], [ox, oy + 0.01, oz + 0.04], '#ffffff', { brilho: 0.3 });
-    peca(`monstro-pupila${s}`, 'esfera', [0.048, 0.055, 0.03], [ox + s * 0.004, oy, oz + 0.095], '#22163a', { brilho: 0.4 });
-    peca(`monstro-brilhinho${s}`, 'esfera', [0.016, 0.016, 0.01], [ox + s * 0.016, oy + 0.024, oz + 0.118], '#ffffff', { brilho: 0.2 });
+    // os olhinhos bordados na frente do capuz, de pupila grande e brilho (chatos, sem montinho)
+    const ox = s * 0.125;
+    // (logo acima dos dentinhos, onde a frente do capuz ainda é quase reta)
+    const oy = capY + 0.04;
+    const oz = zFrente - 0.01;
+    peca(`monstro-olho${s}`, 'esfera', [0.078, 0.085, 0.03], [ox, oy, oz], '#ffffff', { brilho: 0.3 });
+    peca(`monstro-pupila${s}`, 'esfera', [0.046, 0.054, 0.02], [ox + s * 0.006, oy - 0.008, oz + 0.022], '#22163a', { brilho: 0.4 });
+    peca(`monstro-brilhinho${s}`, 'esfera', [0.015, 0.015, 0.008], [ox + s * 0.02, oy + 0.018, oz + 0.04], '#ffffff', { brilho: 0.2 });
     // as orelhinhas redondas em cima, atrás dos olhinhos, de frente, com o miolo claro (como de
     // ursinho: redondas, nunca pontudas; no meio do lado, liam como fone de ouvido)
     peca(`monstro-orelha${s}`, 'esfera', [0.085, 0.085, 0.045], [s * (capW / 2 - 0.07), cima + 0.03, -0.16], cor);
     peca(`monstro-orelha-miolo${s}`, 'esfera', [0.05, 0.05, 0.02], [s * (capW / 2 - 0.07), cima + 0.025, -0.12], claro);
   }
+  // os dentinhos de feltro na beira do capuz, por cima da testa: quatro gotinhas brancas e
+  // redondas, nunca pontudas (o capuz vira a boca sorridente do monstrinho)
+  for (const x of [-0.21, -0.07, 0.07, 0.21])
+    peca(`monstro-dente${x}`, 'esfera', [0.042, 0.05, 0.02], [x, 0.18, 0.342], '#fffaf0', { brilho: 0.05 });
+  // as pintinhas claras: no alto do capuz (na cúpula) e na nuca, chatas, como remendos de feltro
+  const cup = { c: [0, capY + 0.02, -0.08], r: [capW / 2, capH * 0.62, capD * 0.46] };
+  const noAlto = (x: number, z: number) =>
+    cup.c[1] + cup.r[1] * Math.sqrt(Math.max(0, 1 - (x / cup.r[0]) ** 2 - ((z - cup.c[2]) / cup.r[2]) ** 2));
+  const alto: Array<[number, number, number]> = [
+    [0.15, -0.02, 0.05],
+    [-0.13, -0.2, 0.045],
+    [-0.02, 0.1, 0.03],
+  ];
+  alto.forEach(([x, z, r], i) => peca(`monstro-pinta-alto${i}`, 'esfera', [r, 0.012, r], [x, noAlto(x, z) - 0.004, z], claro));
+  const zNuca = -capD / 2 + 0.14 - 0.17;
+  const nuca: Array<[number, number, number]> = [
+    [0.14, 0.14, 0.05],
+    [-0.15, 0.02, 0.04],
+    [0.04, -0.09, 0.035],
+  ];
+  nuca.forEach(([x, y, r], i) => peca(`monstro-pinta-nuca${i}`, 'esfera', [r, r, 0.012], [x, y, zNuca - 0.002], claro));
 }
 
 /**

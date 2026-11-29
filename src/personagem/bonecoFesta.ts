@@ -393,15 +393,22 @@ export function orelhasDeBichinho(pecas: Peca[], m: MedidasBoneco, tipo: 'gatinh
     const yy = morcego ? y - 0.03 : y;
     const giro = -s * (tipo === 'gatinho' ? 0.22 : 0.55);
     const grossa = morcego ? 0.1 : 0.05;
+    // (5ª rodada: a de morceguinho também virada um tanto para fora, como concha: de costas e de
+    // lado, as duas de quina, uma atrás da outra, viravam um palito roxo, como antena; viradas,
+    // mostram a orelha inteira de qualquer lado)
+    const vira = morcego ? s * 0.62 : 0;
     por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, grossa], [x, yy, -0.02], cor, {
       perfil,
-      rot: [0, 0, giro],
+      rot: [0, vira, giro],
     });
-    for (const lado of morcego ? [1, -1] : [1])
-      por(pecas, `orelha-${tipo}-dentro${lado < 0 ? '-costas' : ''}${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x, yy - 0.005, morcego ? -0.02 + lado * 0.058 : 0.02], dentro, {
+    for (const lado of morcego ? [1, -1] : [1]) {
+      // (o miolo encostado nas duas faces da orelha virada)
+      const f = morcego ? lado * 0.058 : 0.04;
+      por(pecas, `orelha-${tipo}-dentro${lado < 0 ? '-costas' : ''}${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x + f * Math.sin(vira), yy - 0.005, -0.02 + f * Math.cos(vira)], dentro, {
         perfil: perfil.map(([px, py]) => [px * k, py * k] as P2),
-        rot: [0, 0, giro],
+        rot: [0, vira, giro],
       });
+    }
   }
 }
 
