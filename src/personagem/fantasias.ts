@@ -590,9 +590,9 @@ export const FANTASIAS: readonly FantasiaDef[] = [
     grupo: 'temas',
     tema: 'noite-das-fantasias',
     nomes: { feminino: 'Monstrinho Peludo', masculino: 'Monstrinho Peludo' },
-    // o verde-musgo do Bento primeiro; o roxo e o laranja do mundo (nunca azul: não lembra
-    // nenhum monstro peludo conhecido)
-    cores: ['#6b7444', '#7a5aa8', '#c87a3a'],
+    // o verde do Bento primeiro (redesenho de 28 nov: um verde vivo e alegre, no lugar do
+    // verde-musgo); o roxo e o laranja do mundo (nunca azul: não lembra nenhum monstro conhecido)
+    cores: ['#5cb84a', '#7a5aa8', '#c87a3a'],
     corEmblema: '#d9863c',
     visual: mesmo({
       roupa: { camisa: 'principal', manga: 'principal', calca: 'principal', sapato: 'principal' },
@@ -760,14 +760,15 @@ export const FANTASIAS_DE_MORADOR: readonly FantasiaDef[] = [
       ],
     }),
   },
-  // spec 027: o Bento, o monstrinho peludo grandão da Noite das Fantasias (o macacão de tufos
-  // verde-musgo, o capuz de monstro com os chifrinhos e os pezões); o pelo é o da versão em uso
+  // spec 027: o Bento, o monstrinho grandão da Noite das Fantasias (redesenho de 28 nov, decisão
+  // do dono: o macacão fofinho verde vivo, o capuz de rosto à mostra com os olhinhos e as
+  // orelhinhas de monstro em cima, e os pezões; sem tufos nem chifrinhos)
   {
     id: 'bento-peludo',
     grupo: 'temas',
     tema: 'noite-das-fantasias',
     nomes: { feminino: 'Monstrinho Peludo', masculino: 'Monstrinho Peludo' },
-    cores: ['#6b7444'],
+    cores: ['#5cb84a'],
     corEmblema: '#d9863c',
     visual: mesmo({
       roupa: { camisa: 'principal', manga: 'principal', calca: 'principal', sapato: 'principal' },

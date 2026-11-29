@@ -309,13 +309,21 @@ export function araraDeLencois(r: Ref): void {
 /** Os tufos do Monstrinho (o macacão de pelúcia pendurado: o corpo de bolinhas e os chifrinhos). */
 export function araraDeTufos(r: Ref): void {
   arara(r, 2.0);
-  const cores = [PALETA.oliva, PALETA.laranja, PALETA.oliva];
+  // (redesenho do monstrinho, 28 nov: o macacão fofinho de pelúcia lisa no cabide, com a barriga
+  // clara, e o capuz pendurado em cima, com os olhinhos e as orelhinhas redondas; sem tufos)
+  const cores = ['#5cb84a', PALETA.laranja, '#5cb84a'];
   cores.forEach((cor, i) => {
     const x = -0.6 + i * 0.6;
     cabide(r, x);
-    for (let k = 0; k < 6; k++) bolinha(r, x + ((k % 2) - 0.5) * 0.2, 0.75 + Math.floor(k / 2) * 0.32, 0, 0.17, cor, [1, 1, 0.55], undefined, 0, 8);
-    // (um topetinho só, no meio: duas bolinhas redondas em cima lembravam orelhas de ratinho)
-    bolinha(r, x, 1.72, 0, 0.08, cor, [1.2, 0.8, 0.8], undefined, 0, 6);
+    r.caixa(0.46, 0.86, 0.12, x, 0.62, 0, cor, 0.06);
+    bolinha(r, x, 1.0, 0.06, 0.13, '#f4ecc8', [1, 1.3, 0.3], undefined, 0, 8);
+    // o capuz pendurado no gancho, com os olhinhos e as orelhinhas
+    r.caixa(0.36, 0.26, 0.14, x, 1.5, 0, cor, 0.1);
+    for (const s of [-1, 1]) {
+      bolinha(r, x + s * 0.08, 1.8, 0.04, 0.05, '#ffffff', [1, 1, 0.7], undefined, 0, 6);
+      bolinha(r, x + s * 0.08, 1.79, 0.08, 0.025, '#22163a', [1, 1, 0.5], undefined, 0, 6);
+      bolinha(r, x + s * 0.2, 1.68, 0, 0.05, cor, [0.6, 1, 0.8], undefined, 0, 6);
+    }
   });
 }
 /**

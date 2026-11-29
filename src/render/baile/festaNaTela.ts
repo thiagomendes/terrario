@@ -136,6 +136,11 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
   function montarMacas(baixo: number): TransformNode {
     const raiz = new TransformNode('festa-macas', scene);
     const lugares: [number, number, number][] = [];
+    // (4ª rodada do portão: só encostadas numa folha de verdade da copa, de fora, com ar onde a
+    // maçã fica. A copa entra na parede da Vovó de um lado, e lá a maçã ficava solta dentro da
+    // casa; as penduradas debaixo da copa, sem galho, saíram)
+    const ehBloco = (x: number, y: number, z: number, b: number) =>
+      !op.bloco || op.bloco(Math.floor(x), Math.floor(y), Math.floor(z)) === b;
     for (const [nx, nz] of [
       [1, 0],
       [-1, 0],
@@ -145,15 +150,14 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       for (const [lado, alto] of [
         [-0.9, 0.55],
         [0.7, 1.35],
-      ] as const)
-        lugares.push([nx !== 0 ? nx * 2.6 : lado, baixo + alto, nz !== 0 ? nz * 2.6 : lado]);
-    for (const [px, pz] of [
-      [1.4, 1.0],
-      [-1.3, 1.2],
-      [1.0, -1.4],
-      [-1.2, -0.9],
-    ] as const)
-      lugares.push([px, baixo - 0.17, pz]);
+      ] as const) {
+        const x = nx !== 0 ? nx * 2.6 : lado;
+        const z = nz !== 0 ? nz * 2.6 : lado;
+        const y = baixo + alto;
+        const folhaAtras = ehBloco(mx + x - nx * 0.4, y, mz + z - nz * 0.4, Bloco.FOLHAGEM);
+        const arNaFrente = ehBloco(mx + x + nx * 0.1, y, mz + z + nz * 0.1, Bloco.AR);
+        if (folhaAtras && arNaFrente) lugares.push([x, y, z]);
+      }
     lugares.forEach(([x, y, z], i) => {
       const m = preparar(esfera(`festa-maca-${i}`, scene, 0.2, corMaca, [1, 0.9, 1], 10));
       m.position.set(mx + x, y, mz + z);

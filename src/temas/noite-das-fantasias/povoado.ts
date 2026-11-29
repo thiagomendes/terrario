@@ -127,7 +127,8 @@ const POR_MORADOR: NonNullable<PovoadoTema['porMorador']> = {
     nome: 'Bento',
     genero: 'm',
     titulo: 'Monstrinho',
-    pecas: corpoDe('#9a6844', '#2e2018', '#6b7444', '#6b7444', '#6b7444'),
+    // (o verde vivo do monstrinho redesenhado, 28 nov)
+    pecas: corpoDe('#9a6844', '#2e2018', '#5cb84a', '#5cb84a', '#5cb84a'),
     fantasia: { id: 'bento-peludo', cor: 0 },
     cabelo: 0,
     // (portão da parte 2: o rosto clássico fixo; o sorteado podia sair de barba, e a faixa escura
