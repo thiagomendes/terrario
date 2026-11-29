@@ -223,6 +223,8 @@ export function sanear(c: unknown): Comando | null {
         return { t: 'vila', a: 'prenda', i: o.i } as unknown as Comando;
       if (o.a === 'feno' || o.a === 'cocho' || o.a === 'fita')
         return { t: 'vila', a: o.a } as unknown as Comando;
+      // (28 nov 2026: soltar o balão de presente da Dona Flor; nada mais vai junto)
+      if (o.a === 'soltarBalao') return { t: 'vila', a: 'soltarBalao' } as unknown as Comando;
       // spec 032: comprar o lanche de uma barraca (o índice do lugar de comprar)
       if (o.a === 'comprar' && inteiro(o.i, 0, 15))
         return { t: 'vila', a: 'comprar', i: o.i } as unknown as Comando;
@@ -252,6 +254,18 @@ export function sanear(c: unknown): Comando | null {
         return { t: 'baile', a: 'carinha', c: o.c } as unknown as Comando;
       if (o.a === 'lulu' || o.a === 'horta' || o.a === 'lampiao' || o.a === 'tufinho' || o.a === 'uva')
         return { t: 'baile', a: o.a } as unknown as Comando;
+      // spec 027, parte 2: o cabide da arara 0 a 5 da Loja e o pé da escada da torre
+      if (o.a === 'cabide' && inteiro(o.i, 0, 5))
+        return { t: 'baile', a: 'cabide', i: o.i } as unknown as Comando;
+      if (o.a === 'torre') return { t: 'baile', a: 'torre' } as unknown as Comando;
+      // (e a nota 0 a 7 do órgão do castelinho)
+      if (o.a === 'orgao' && inteiro(o.i, 0, 7))
+        return { t: 'baile', a: 'orgao', i: o.i } as unknown as Comando;
+      // (T29: as n6 a n8: a hortelã, a maçã, o caldeirão, o espelho e o instrumento 0 a 2)
+      if (o.a === 'hortela' || o.a === 'maca' || o.a === 'caldeirao' || o.a === 'espelho')
+        return { t: 'baile', a: o.a } as unknown as Comando;
+      if (o.a === 'instrumento' && inteiro(o.i, 0, 2))
+        return { t: 'baile', a: 'instrumento', i: o.i } as unknown as Comando;
       return null;
     case 'pularPerto':
       // spec 021: só o id de um amigo (texto curto)

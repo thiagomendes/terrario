@@ -19,6 +19,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { Material } from '@babylonjs/core/Materials/material';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -125,6 +127,75 @@ export function modeloCaldeirao(): VertexData {
   return juntarComBrilho(d.corpo, d.luz, U_POCAO);
 }
 
+/**
+ * Spec 027, parte 2 (portão visual, t33): o pedaço colado na lente some (a menos de `raio` do olho
+ * da câmera), aos pedacinhos na beirada, como a parede cortada. Vai nas peças da Noite das
+ * Fantasias (`render/baile/index.ts`) e nas abóboras de lampião: de perto, elas enchiam a tela,
+ * enormes e borradas. `raio` 0 desliga.
+ */
+export class PluginPertoDaLente extends MaterialPluginBase {
+  raio = 0;
+  constructor(
+    material: Material,
+    private readonly olho: () => { x: number; y: number; z: number } | null,
+  ) {
+    super(material, 'PertoDaLente', 231, { PERTO_DA_LENTE: false });
+    this._enable(true);
+  }
+  override getClassName(): string {
+    return 'PluginPertoDaLente';
+  }
+  override isCompatible(): boolean {
+    return true;
+  }
+  override prepareDefines(defines: Record<string, unknown>): void {
+    defines['PERTO_DA_LENTE'] = true;
+  }
+  override getUniforms() {
+    return { ubo: [{ name: 'pertoLente', size: 4, type: 'vec4' }], fragment: 'uniform vec4 pertoLente;' };
+  }
+  override bindForSubMesh(uniformBuffer: { updateFloat4(nome: string, x: number, y: number, z: number, w: number): void }): void {
+    const o = this.raio > 0 ? this.olho() : null;
+    if (o) uniformBuffer.updateFloat4('pertoLente', o.x, o.y, o.z, this.raio);
+    else uniformBuffer.updateFloat4('pertoLente', 0, 0, 0, 0);
+  }
+  override getCustomCode(tipo: string): Record<string, string> | null {
+    if (tipo !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_MAIN_BEGIN:
+        '#ifdef PERTO_DA_LENTE\n' +
+        'if (pertoLente.w > 0.0) {\n' +
+        '  float hL = fract(sin(dot(floor(vPositionW * 6.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n' +
+        '  if (distance(vPositionW, pertoLente.xyz) < pertoLente.w * (0.72 + 0.28 * hL)) discard;\n' +
+        '}\n' +
+        '#endif\n',
+    };
+  }
+}
+
+/**
+ * Spec 027, parte 2 (desempenho): a pergunta "esta caixa fica escondida?" (no chão, de (x0, z0) a
+ * (x1, z1), e na altura de y0 a y1, quando se sabe), de `dentroNaCena.atrasDasParedes`.
+ */
+export type CaixaAtras = (x0: number, z0: number, x1: number, z1: number, y0?: number, y1?: number) => boolean;
+
+/**
+ * Esconde (pela máscara de camadas: a câmera não desenha, e nada mais muda na malha) as malhas que
+ * `atras` diz que ficam escondidas, pela caixa de cada uma no mundo; null mostra todas.
+ */
+export function esconderMalhas(malhas: Iterable<Mesh>, atras: CaixaAtras | null): void {
+  for (const m of malhas) {
+    let fora = false;
+    if (atras) {
+      const b = m.getBoundingInfo().boundingBox;
+      const [a, z] = [b.minimumWorld, b.maximumWorld];
+      fora = atras(a.x, a.z, z.x, z.z, a.y, z.y);
+    }
+    const mascara = fora ? 0 : 0x0fffffff;
+    if (m.layerMask !== mascara) m.layerMask = mascara;
+  }
+}
+
 export interface Lampioes {
   /**
    * Refaz as instâncias do chunk (depois que a malha dele mudou): `base` são os blocos gerados
@@ -135,6 +206,12 @@ export interface Lampioes {
   soltar(cx: number, cz: number): void;
   /** Quantas instâncias e malhas vivas (testes e medida). */
   contagem(): { malhas: number; lampioes: number; caldeiroes: number };
+  /**
+   * Spec 027, parte 2 (desempenho): as malhas cuja caixa `atras` diz que fica escondida (atrás das
+   * paredes da sala onde a criança está, ou da parede do fundo do palco na festa) não são
+   * desenhadas; null desenha todas.
+   */
+  esconder(atras: CaixaAtras | null): void;
   descartar(): void;
 }
 
@@ -166,6 +243,8 @@ export function criarLampioes(
   // soma a cor que brilha da textura
   mat.emissiveColor = new Color3(0.32, 0.32, 0.32);
   mat.emissiveTexture = tex;
+  // (3ª rodada do portão da parte 2: a abóbora colada na lente some, como as peças da festa)
+  const pertoDaLente = new PluginPertoDaLente(mat, () => scene.activeCamera?.globalPosition ?? null);
   const modelos: Record<number, VertexData> = {
     [Bloco.LAMPIAO_ABOBORA]: modeloLampiao(rosto),
     [Bloco.CALDEIRAO]: modeloCaldeirao(),
@@ -232,6 +311,11 @@ export function criarLampioes(
       contas.set(k, [achados[Bloco.LAMPIAO_ABOBORA].length / 16, achados[Bloco.CALDEIRAO].length / 16]);
     },
     soltar,
+    esconder(atras) {
+      for (const malhas of vivos.values()) esconderMalhas(malhas, atras);
+      // (só a Noite das Fantasias chama: lá, a abóbora colada na lente some)
+      pertoDaLente.raio = 1.5;
+    },
     contagem() {
       let malhas = 0;
       let lampioes = 0;

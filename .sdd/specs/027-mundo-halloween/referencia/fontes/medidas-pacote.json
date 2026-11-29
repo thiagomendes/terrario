@@ -284,12 +284,12 @@
   }
  },
  "vozes": {
-  "pacoteBytes": 477556,
+  "pacoteBytes": 636319,
   "totais": {
-   "arquivos": 96,
-   "kb": 466.4,
-   "segundos": 79.6,
-   "decodificadoMB22k": 6.69,
+   "arquivos": 118,
+   "kb": 621.4,
+   "segundos": 106.0,
+   "decodificadoMB22k": 8.92,
    "porSecao": {
     "bichos": {
      "arquivos": 44,
@@ -304,16 +304,16 @@
      "decodificadoMB22k": 0.95
     },
     "festa": {
-     "arquivos": 21,
-     "kb": 151.2,
-     "segundos": 25.8,
-     "decodificadoMB22k": 2.17
+     "arquivos": 37,
+     "kb": 243.4,
+     "segundos": 41.5,
+     "decodificadoMB22k": 3.49
     },
     "ambiente": {
-     "arquivos": 15,
-     "kb": 116.0,
-     "segundos": 19.8,
-     "decodificadoMB22k": 1.67
+     "arquivos": 21,
+     "kb": 178.9,
+     "segundos": 30.5,
+     "decodificadoMB22k": 2.57
     }
    }
   },
@@ -364,6 +364,28 @@
     "centroideHz": 1086,
     "acima4k": 0.0
    },
+   "ambiente.chaleira.0": {
+    "seg": 1.907,
+    "alvoDb": -27.0,
+    "rmsDb": -27.0,
+    "picoDb": -8.9,
+    "lufsMomentaneoMax": -25.3,
+    "bytes": 11441,
+    "cortes": 0,
+    "centroideHz": 667,
+    "acima4k": 0.0
+   },
+   "ambiente.chaleira.1": {
+    "seg": 1.933,
+    "alvoDb": -27.0,
+    "rmsDb": -27.0,
+    "picoDb": -11.3,
+    "lufsMomentaneoMax": -25.0,
+    "bytes": 11598,
+    "cortes": 0,
+    "centroideHz": 676,
+    "acima4k": 0.0
+   },
    "ambiente.corujinha.0": {
     "seg": 0.705,
     "alvoDb": -27.0,
@@ -384,6 +406,50 @@
     "bytes": 4232,
     "cortes": 0,
     "centroideHz": 661,
+    "acima4k": 0.0
+   },
+   "ambiente.crepitar.0": {
+    "seg": 1.802,
+    "alvoDb": -27.0,
+    "rmsDb": -27.0,
+    "picoDb": -3.3,
+    "lufsMomentaneoMax": -26.1,
+    "bytes": 10814,
+    "cortes": 0,
+    "centroideHz": 1350,
+    "acima4k": 0.002
+   },
+   "ambiente.crepitar.1": {
+    "seg": 1.802,
+    "alvoDb": -27.0,
+    "rmsDb": -27.0,
+    "picoDb": -3.1,
+    "lufsMomentaneoMax": -25.9,
+    "bytes": 10814,
+    "cortes": 0,
+    "centroideHz": 1403,
+    "acima4k": 0.002
+   },
+   "ambiente.eco.0": {
+    "seg": 1.75,
+    "alvoDb": -27.0,
+    "rmsDb": -27.0,
+    "picoDb": -9.2,
+    "lufsMomentaneoMax": -21.9,
+    "bytes": 10501,
+    "cortes": 0,
+    "centroideHz": 609,
+    "acima4k": 0.0
+   },
+   "ambiente.eco.1": {
+    "seg": 1.541,
+    "alvoDb": -27.0,
+    "rmsDb": -27.0,
+    "picoDb": -17.0,
+    "lufsMomentaneoMax": -23.6,
+    "bytes": 9247,
+    "cortes": 0,
+    "centroideHz": 899,
     "acima4k": 0.0
    },
    "ambiente.grilo.0": {
@@ -1024,6 +1090,50 @@
     "centroideHz": 1420,
     "acima4k": 0.0
    },
+   "festa.arara.0": {
+    "seg": 0.967,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -11.5,
+    "lufsMomentaneoMax": -19.0,
+    "bytes": 5799,
+    "cortes": 0,
+    "centroideHz": 1860,
+    "acima4k": 0.001
+   },
+   "festa.arara.1": {
+    "seg": 0.967,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -11.3,
+    "lufsMomentaneoMax": -18.7,
+    "bytes": 5799,
+    "cortes": 0,
+    "centroideHz": 2040,
+    "acima4k": 0.001
+   },
+   "festa.blub.0": {
+    "seg": 1.123,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -7.0,
+    "lufsMomentaneoMax": -20.4,
+    "bytes": 6739,
+    "cortes": 0,
+    "centroideHz": 443,
+    "acima4k": 0.0
+   },
+   "festa.blub.1": {
+    "seg": 1.123,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -7.4,
+    "lufsMomentaneoMax": -20.3,
+    "bytes": 6739,
+    "cortes": 0,
+    "centroideHz": 488,
+    "acima4k": 0.0
+   },
    "festa.campainha.0": {
     "seg": 1.776,
     "alvoDb": -23.0,
@@ -1067,6 +1177,50 @@
     "cortes": 0,
     "centroideHz": 2863,
     "acima4k": 0.031
+   },
+   "festa.escorregador.0": {
+    "seg": 1.045,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -8.6,
+    "lufsMomentaneoMax": -21.2,
+    "bytes": 6269,
+    "cortes": 0,
+    "centroideHz": 1331,
+    "acima4k": 0.0
+   },
+   "festa.escorregador.1": {
+    "seg": 1.045,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -7.4,
+    "lufsMomentaneoMax": -20.9,
+    "bytes": 6269,
+    "cortes": 0,
+    "centroideHz": 1482,
+    "acima4k": 0.0
+   },
+   "festa.espelho.0": {
+    "seg": 0.967,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -11.1,
+    "lufsMomentaneoMax": -18.7,
+    "bytes": 5799,
+    "cortes": 0,
+    "centroideHz": 2600,
+    "acima4k": 0.004
+   },
+   "festa.espelho.1": {
+    "seg": 0.967,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -11.0,
+    "lufsMomentaneoMax": -18.4,
+    "bytes": 5799,
+    "cortes": 0,
+    "centroideHz": 2809,
+    "acima4k": 0.009
    },
    "festa.lanterna.0": {
     "seg": 1.358,
@@ -1121,6 +1275,94 @@
     "bytes": 5329,
     "cortes": 0,
     "centroideHz": 1100,
+    "acima4k": 0.0
+   },
+   "festa.orgao.0": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -16.8,
+    "lufsMomentaneoMax": -22.0,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 915,
+    "acima4k": 0.0
+   },
+   "festa.orgao.1": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -15.9,
+    "lufsMomentaneoMax": -21.7,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 992,
+    "acima4k": 0.0
+   },
+   "festa.orgao.2": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -16.5,
+    "lufsMomentaneoMax": -21.8,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 1181,
+    "acima4k": 0.0
+   },
+   "festa.orgao.3": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -16.6,
+    "lufsMomentaneoMax": -21.8,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 1165,
+    "acima4k": 0.0
+   },
+   "festa.orgao.4": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -15.7,
+    "lufsMomentaneoMax": -21.3,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 1471,
+    "acima4k": 0.0
+   },
+   "festa.orgao.5": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -16.7,
+    "lufsMomentaneoMax": -21.4,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 1601,
+    "acima4k": 0.0
+   },
+   "festa.orgao.6": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -17.4,
+    "lufsMomentaneoMax": -21.3,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 1780,
+    "acima4k": 0.0
+   },
+   "festa.orgao.7": {
+    "seg": 0.94,
+    "alvoDb": -23.0,
+    "rmsDb": -23.0,
+    "picoDb": -17.0,
+    "lufsMomentaneoMax": -21.1,
+    "bytes": 5642,
+    "cortes": 0,
+    "centroideHz": 1820,
     "acima4k": 0.0
    },
    "festa.risadinha.0": {
@@ -1379,13 +1621,13 @@
   }
  },
  "indice": {
-  "bytes": 107094,
-  "temaBytes": 12628,
+  "bytes": 108196,
+  "temaBytes": 13730,
   "totalGeralVozes": {
-   "arquivos": 587,
-   "kb": 2371.3,
-   "segundos": 404.6,
-   "decodificadoMB22k": 34.03
+   "arquivos": 609,
+   "kb": 2526.3,
+   "segundos": 431.0,
+   "decodificadoMB22k": 36.25
   }
  }
 }

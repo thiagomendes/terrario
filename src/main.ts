@@ -257,6 +257,8 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (esboco === 'amigos') (await import('./esboco/amigos')).prepararEsbocoAmigos();
   // esboço 014d (só com ?esboco=estetica): a estética firme dos veículos ao lado da de hoje
   if (esboco === 'estetica') (await import('./esboco/veiculosEstetica')).prepararEsbocoEstetica();
+  // esboço da 027, parte 2 (só com ?esboco=027b): a Casa da Vovó, a Loja e o Castelinho por dentro
+  if (esboco === '027b') (await import('./esboco/fantasiasDentro')).prepararEsboco027b();
   // spec 023 (T14): a lojinha premium na roda do menu, de qualquer mundo (a roda é montada
   // com a cena; a alma, que abre a lojinha, vem depois e ouve o pedido)
   // spec 030: o quadro de missões (só onde há missões) e o baú moram na roda do menu
@@ -302,6 +304,17 @@ async function iniciar(app: HTMLElement): Promise<void> {
       visivel: () => !!window.__brumaluz?.personagem?.aparencia().skate,
       semTela: true,
       aoEscolher: () => window.__brumaluz?.vilaSkate?.(false),
+    });
+  // 28 nov 2026 (dono: "solta e pega outro"): "Soltar balão" na roda, só enquanto a criança leva
+  // o balão de presente da Dona Flor (a f6); ele sobe embora, e a Dona Flor dá outro
+  if (temaMundo.id === 'vila-neon' && !EXTRAS_RODA.some((x) => x.id === 'soltar-balao'))
+    EXTRAS_RODA.push({
+      id: 'soltar-balao',
+      nome: 'Soltar balão',
+      icone: arteAlma('soltarBalao'),
+      visivel: () => !!window.__brumaluz?.vilaMissoes?.comBalao(),
+      semTela: true,
+      aoEscolher: () => window.__brumaluz?.vilaMissoes?.comando({ a: 'soltarBalao' }),
     });
   // spec 026 (parte 2): "Sair do brinquedo" na roda, só enquanto a criança está sentada num
   // brinquedo do parque (a mesma regra dos patins: o item só aparece quando serve)

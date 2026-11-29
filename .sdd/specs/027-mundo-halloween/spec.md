@@ -164,6 +164,15 @@ Branch `esboco/027-noite-das-fantasias`, `?esboco=fantasias`, fotos e vídeos em
   5. a varinha faz brilho e uma florzinha que some sozinha em ~4 s, sem criar bloco;
   6. três partes, cada uma publicada inteira.
 
+- **28 nov 2026, a folha da parte 2 (T25, pergunta 3)**, pelas fotos em `capturas-027/parte2/t25/` (as recomendadas nas quatro):
+  - **Casa da Vovó:** versão A, com papel lilás de luas e estrelinhas, meia-parede de madeira, lareira de tijolinho com cornija e fogo manso de brinquedo, e o sofá roxo de estrelinhas;
+  - **Loja de Fantasias:** versão A, com papel creme de listras lilás e espelho em arco com a lua em cima. Ela ainda ganha mais cabides, capas, lençóis e máscaras, porque nas fotos parecia vazia;
+  - **Castelinho:** versão A, com papel roxo de losangos, órgão de canos roxos e dourados e quadros ovais;
+  - **o Tufinho muda para o sofá de dentro.** Fica um Tufinho só, e na varanda fica o banquinho com uma almofadinha.
+- **28 nov 2026, as duas perguntas da revisão da parte 2** (as recomendadas):
+  - **o cabide:** cada arara veste uma fantasia do tema inteira, e entram duas fantasias novas de máscara de bichinho (gatinho e morceguinho);
+  - **a torre:** um toque no pé da escada leva a criança lá em cima sozinha, e ela desce direto no escorregador.
+
 **Decisões do orquestrador na revisão (21 nov), para o boletim:**
 - este mundo não usa os blocos de rua da Cidade e da Vila: tem janela, toldinho e caminho próprios;
 - o lampião de abóbora posto vira a peça arredondada em todos os mundos, com o rosto de cada tema (o Rancho mantém a carinha de festa junina; os outros ganham o sorriso de olhos redondos); toca o Rancho: uma linha para o dono, sem tirar nada;
@@ -290,9 +299,9 @@ Planejador puro `src/world/noiteFantasias.ts`, no caminho de `vilaNeon.ts`: o ma
 | **1. Praça da Abóbora** | a abóbora gigante sorridente (malha de brinquedo arredondada, rosto que acende de noite), o palco de tábua roxa com bandeirinhas roxas e laranja, as barracas, mesinhas, bancos e lanternas; chão de pedrinha lilás | comprar e comer nas barracas; **tocar na abóbora gigante** (ela pisca os olhos e dá uma risadinha); subir no palco; dançar (gestos da 015) | a música da festa mais cheia; o burburinho alegre | 1 |
 | **2. Rua das Casinhas Tortas** | casinhas de tábua musgo e tijolo torto com telhado roxo torto, janelas tortas acesas de cortina, teias de barbante nas quinas, lampiões de abóbora nas portas, toldinhos listrados | **tocar a campainha** de cada porta (ding-dong; a porta abre e um morador acena); doces ou travessuras | campainhas, risadinhas de fantasminha, grilo de noite | 1 |
 | **3. Casa da Vovó Zuleica** | por fora (parte 1): a varanda com o caldeirão borbulhando, o porta-vassouras e o Tufinho no banquinho. Por dentro (parte 2): a sala com o sofá, o caldeirão grande, a vassoura na parede, prateleiras de potinhos, o relógio de lua | (parte 2) **mexer o caldeirão** (bolhas e o "blub"), pôr as frutas, sentar no sofá, fazer carinho no Tufinho (ronrona) | o borbulhar, o ronrom, a chaleira | 1 e 2 |
-| **4. Loja de Fantasias** | por fora (parte 1): a vitrine **só com cabides e chapéus nos suportes** (sem manequim). Por dentro (parte 2): cabides por tipo (chapéu, capa, lençol, máscara de bichinho), o provador e o **espelho mágico** de moldura dourada | (parte 2) tocar no cabide veste a peça; tocar no espelho: a câmera vira para a criança, que se vê com brilhinho; tocar de novo volta | o "plim" de vestir, o brilho do espelho | 1 e 2 |
+| **4. Loja de Fantasias** | por fora (parte 1): a vitrine **só com cabides e chapéus nos suportes** (sem manequim). Por dentro (parte 2): cabides por tipo (chapéu, capa, lençol, máscara de bichinho), o provador e o **espelho mágico** de moldura dourada | (parte 2) cada arara veste uma fantasia do tema inteira; tocar no espelho: a câmera vira para a criança, que se vê com brilhinho; tocar de novo volta | o "plim" de vestir, o brilho do espelho | 1 e 2 |
 | **5. Bosque das Lanternas** | o caminho de pedrinha lilás entre árvores laranja e douradas, lanternas de poste, vaga-lumes, os morceguinhos dormindo de cabeça para baixo num galho, a corujinha | **acender cada lanterna com um toque** (fica acesa); tocar nos morceguinhos (eles se espreguiçam e voltam a dormir) | grilo, a corujinha de leve, o "plim" da lanterna acendendo | 1 |
-| **6. Castelinho do Vampirinho** | por fora (parte 1): castelinho de brinquedo de tábua roxa e tijolo torto, com a torre, bandeirinhas e janelas redondas acesas. Por dentro (parte 2): o **órgão** de canos, os **quadros** (retratos dos moradores sorrindo, feitos com `render/fotoBoneco.ts`), a escada da torre e o **escorregador em espiral** que desce por fora dela | (parte 2) encostar no órgão toca notas alegres (sempre afinadas, escala maior); **tocar no quadro, ele pisca um olho** (só ao toque); subir a escada e escorregar | as notas do órgão, o "uiii" do escorregador | 1 e 2 |
+| **6. Castelinho do Vampirinho** | por fora (parte 1): castelinho de brinquedo de tábua roxa e tijolo torto, com a torre, bandeirinhas e janelas redondas acesas. Por dentro (parte 2): o **órgão** de canos, os **quadros** (retratos dos moradores sorrindo, feitos com `render/fotoBoneco.ts`), a escada da torre e o **escorregador em espiral** que desce por fora dela | (parte 2) encostar no órgão toca notas alegres (sempre afinadas, escala maior); **tocar no quadro, ele pisca um olho** (só ao toque); um toque no pé da escada leva lá em cima, e a criança desce pelo escorregador | as notas do órgão, o "uiii" do escorregador | 1 e 2 |
 | **7. Horta do Seu Jerônimo** | a horta cercada com abóboras de brinquedo, as abóboras saltitantes, a bancada de abóboras com carinha, a parreirinha de uva e o canteiro de hortelã, o regador | plantar, regar, colher e escolher a carinha (n4); **colher uva na parreirinha a qualquer hora, desde a parte 1** (um toque, a uva vai para a mão; é a comida do sapinho); colher hortelã (n6) | o regador, as abóboras pulando ("pof") | 1 |
 
 **Cuidados com os lugares:**
@@ -441,7 +450,7 @@ De graça, como todas as fantasias dos temas, só na aba deste mundo (`NOMES_TEM
 - **Vampirinha / Vampirinho:** a `capa` de gola alta com forro laranja, colete e gravatinha; sem presas;
 - **Fantasminha:** o lençol de capuz com o rosto à mostra (peça nova), a barra ondulada;
 - **Monstrinho Peludo:** o macacão de tufos com chifrinhos e pezões (o pelo escolhido para o Bento).
-- **Máscaras de bichinho** (a `mascara`, de gatinho e de morceguinho, olhos grandes e sorriso) nos cabides da loja; nenhuma máscara de cara feia.
+- **Máscaras de bichinho:** duas fantasias de máscara, gatinho e morceguinho, com olhos grandes e sorriso. São de graça, só deste mundo, com o teste de encaixe da 017, e ficam nas araras da loja (parte 2). Nenhuma máscara tem cara feia.
 - O teste de encaixe da 017 (nada solto, nada atravessando) com todas as peças novas, em todos os modelos, corpos e cabelos.
 
 ### 15. Música e sons
@@ -471,7 +480,7 @@ De graça, como todas as fantasias dos temas, só na aba deste mundo (`NOMES_TEM
 ## Impacto no multijogador
 - **Servidor autoritativo:** tudo o que muda o mundo ou a alma passa pelo núcleo (`src/nucleo/`), igual no aparelho e na nuvem, com o estado novo em `extras.baile` (opcional nos mundos antigos):
   - parte 1: as portas de cada criança, as lanternas acesas, o passo da Lulu de cada criança, a planta de cada criança e o lampião da porta, o Tufinho (onde está, quem ele segue), as compras, o abraço (evento) e a varinha (evento);
-  - parte 2: o caldeirão, as peças vestidas na loja, os instrumentos e a banda, o órgão (as notas tocam para todos na sala), o escorregador (um trilho do núcleo, como a rampa de skate);
+  - parte 2: o caldeirão; o toque no cabide (comando `baile {a:'cabide'}`; a fantasia vai pela `aparencia`); os instrumentos e a banda; o órgão (as notas tocam para todos na sala); a subida da torre e o escorregador (trilho do núcleo, como a rampa de skate);
   - parte 3: as cadeiras do trem, do carrossel e do balanço, e onde estão.
 - **Comando `baile`** com saneamento em `saneamento.ts`, limite de toques por segundo e teste no modo nuvem (`confiar: false`), no caminho do comando `vila`. O que é generalizado (comprar, sentar no brinquedo) não muda o comando `vila` da Vila Neon.
 - **A previsão no cliente** usa a mesma função do núcleo, para nada piscar.
@@ -535,6 +544,81 @@ Medido no computador do dono, na placa de vídeo (`scripts/e2e-gpu.sh`), em cada
 - **Bichos:** o bicho de domar é o sapinho de chapeuzinho (não um gato), e a coruja tem modelo próprio.
 - **Moradores novos:** dois vendedores (Tia Filó e Seu Olavo) e os moradores das casinhas, porque barraca que vende precisa de alguém que entrega.
 - **A Loja** tem a vitrine só com cabides e chapéus, sem manequim.
+
+### Parte 2: o que mudou desde a aprovação (28 nov 2026)
+Entre a parte 1 (22 nov) e a parte 2, foram publicadas a 036, a 037, a 038 e a 039, inteira. A parte 2 se apoia nelas. **Onde esta seção e o texto de cima divergirem, vale esta.**
+Os pontos abaixo já trazem os ajustes da revisão de 28 nov (um `engenheiro-nucleo-rede` novo, que comparou com o código de hoje) e as duas decisões do dono que ela pediu.
+
+**Os lugares e o que se toca**
+- **O sofá é o da 039.** O sofá da Vovó é o `Bloco.SOFA` gerado pelo planejador: duas células, direção e partes no metadado, protegido. Ele usa o sentar e o deitar da 039 sem código novo, e deitar nele à noite conta para o dormir, como na 039.
+  - **A pele do tema:** é roxa com estrelinhas douradas e vale para todo sofá deste mundo, porque o metadado do móvel não tem bits livres para uma pele por sofá. As cores ficam no modelo, sem repintar o tile `la_vermelha` (isso mudaria o atlas e a lã vermelha), e nada entra no objeto dos cinco temas. Se entrar um campo no tema da festa, o `resto` do hash muda, e isso vai para a lista da T31.
+  - **Os outros móveis da sala** (a mesinha do chá, o relógio de lua, as prateleiras e a lareira) são cenário deste mundo, desenhados como os móveis da 039. Não ganham toque novo além do caldeirão e do Tufinho.
+- **O Tufinho muda para o sofá** (dono, 28 nov) e fica num dos assentos.
+  - Quando alguém senta no assento dele ou deita no sofá, ele pula para o braço do sofá e volta quando o sofá fica livre. É só desenho, lido de quem está sentado no quadro: o Tufinho não é corpo no núcleo.
+  - O posto da Vovó fica fora das células dos assentos e da frente do sofá.
+  - Na varanda fica o banquinho com uma almofadinha.
+- **A n5 muda de lugar.** A missão "Tufinho já em casa", da parte 1, passa a entregar no sofá. Mudam a entrega (`pertoDaVovo`, hoje a 6 blocos de `p.varanda`), o alvo do guia e a cópia que segue a criança porta adentro. Os testes de dois jogadores da n5 e o e2e de 3 minutos rodam de novo. Essa mudança da parte 1 entra na lista do que a parte 2 muda de propósito, mesmo não estando em nenhum hash.
+- **As portas** dos três lugares ficam abertas, encostadas para dentro, sem caixa de colisão (o mesmo plano no núcleo e na tela) e sem estado novo.
+  - O balanço ao passar é só desenho.
+  - Na n1, a campainha da Vovó continua tocando e a Vovó acena da sala.
+  - O lampião da n4 fica ao lado do vão, sem tapar a passagem.
+- **A Loja: cada arara veste uma fantasia do tema inteira** (dono, 28 nov). A aparência do jogo só conhece a fantasia inteira; não existe peça avulsa.
+  - Os chapéus vestem a Bruxinha, as capas o Vampirinho, os lençóis a Fantasminha e os tufos o Monstrinho.
+  - **Duas fantasias novas do tema, de máscara de bichinho:** gatinho e morceguinho. São de graça, como as outras do tema, e ficam só neste mundo.
+  - O toque no cabide é o comando `baile {a:'cabide', i}`: o núcleo confere o alcance, conta o passo "vestir" da n7 e o aparelho veste. Assim a moedinha não se forja com o comando `aparencia`.
+  - Tocar de novo tira a fantasia e volta o que estava antes. O premium comprado nunca sai do perfil.
+  - As peças são 20 a 30% maiores que o natural e há mais araras, para a sala de 13 × 13 não parecer vazia.
+  - A troca de roupa do guarda-roupa da 039 não entra aqui.
+- **O espelho mágico** é uma superfície clara com brilho. O "reflexo" é a câmera virando para a criança.
+  - Se a criança estiver em 1ª pessoa (037), o espelho passa para a 3ª pessoa enquanto está virado.
+  - A câmera precisa de pelo menos 2 blocos entre a criança e o espelho; o toque de muito perto vira a câmera de lado.
+- **O Castelinho:**
+  - **A torre se sobe com um toque** (dono, 28 nov). Tocar no pé da escada leva a criança escada acima sozinha, num trilho do núcleo, em uns 4 s, com a câmera de fora em 3/4. Lá em cima ela segue direto pelo escorregador: subir e descer é um passeio só, de uns 10 s, sem andar dentro do poço da torre. A escada em caracol aparece no vão aberto da sala, como cenário do caminho.
+  - **O escorregador desce só pelo lado livre da torre** (norte e leste), sem passar pelo corpo do castelinho, e cabe inteiro no lote `castelo`. O esboço passava por dentro do corpo e saía do lote ao norte. O raio, as voltas e a saída são medidos contra os blocos do plano num teste puro. Se não couber, o lote cresce, e a mudança de `zonas` entra na lista do hash com o motivo (`zonas` vai inteiro para o hash do `plano`).
+  - **O sósia de longe** da torre ganha o escorregador, para ele não aparecer de repente quando o pedaço chega.
+  - **O órgão toca para todos na sala.** O quadro pisca só na tela de quem tocou.
+
+**A câmera e a luz de dentro**
+- **A câmera nunca fica dentro de parede.** O telhado que some e a câmera que sobe, da Casa anos 80 (`render/vila/casaNaCena.ts`, hoje presos ao `PlanoVila`), se generalizam para os três lugares, com uma função pura `dentroDoBaile(p, x, y, z)`. A vassoura da parte 3 e o som de ambiente também a usam.
+- **A luz de dentro** segue a luz mínima de dentro da 039 (`noiteDentro`): de noite, nunca escuro.
+  - Os lampiões de abóbora acendem; os móveis não brilham (o portão da T25 pegou o halo, que já saiu do esboço).
+  - O teto do castelinho, que de noite quase sumia, tem que aparecer.
+
+**As missões n6 a n8, com amigos**
+- **n6, as frutas.** Com a n6 aberta, tocar na parreira, na hortelã ou na macieira acende a bolinha daquela fruta. A macieira é um ponto novo no lote `vovo`, onde já está a árvore em (42, 4).
+  - O caldeirão aceita sem a fruta na mochila, como a bancada da n4.
+  - Cada criança tem as frutas dela.
+  - A uva continua sendo item de verdade, fora da missão.
+- **n7, o desfile:**
+  - "Fantasiada" é estar com qualquer fantasia vestida, deste tema ou de outro, inclusive o premium de fantasia.
+  - O passo do palco conta para quem está no palco com a n7 aberta no último passo. Quem está num passo anterior vê a festa e continua o dele, como na n4.
+  - Os moradores do desfile são cópias na tela de quem desfila. Os de verdade (a Lulu da n3, o Dudu da n2) ficam no posto.
+  - Uma festa por vez no palco. Quem termina durante a outra entra nela sem recomeçar.
+- **n8, a banda:**
+  - O toque no instrumento põe a cópia na mão e acende a bolinha, como a f10 (`nucleo/casaMissoes.ts`). O que a criança solta não conta para outra criança.
+  - Quem está no palco com os três instrumentos faz o show junto; os outros veem.
+  - Dançam os moradores à vista do palco, cada um no seu lugar. Nenhum morador sai do posto.
+
+**O mundo e a rede**
+- **As paredes protegidas da parte 1.** A parte 2 abre o que precisa, como o vão da sala do castelinho para a escada da torre. Isso muda o mundo de propósito nesses lotes, e a lista dos blocos que mudam vai no hash da T31.
+- **Os mundos já salvos.** Tudo o que a parte 2 põe fora das paredes da parte 1 é ar gerado e vira `PASSAGEM`, inclusive o volume do trilho do escorregador e da subida. Desde 22 nov, porém, uma criança no criativo pode ter construído nessas células. Por isso entra uma conversão de uma vez por mundo, como a `nucleo/camas.ts`, marcada em `extras.baile`: ela tira as edições que caem nessas células e devolve os blocos à mochila do dono.
+- **O hash da T23:**
+  - os pontos novos da parte 2 usam os formatos que o filtro dos lotes entende (`[x,y,z]`, `[x,z]` ou `{x,z}`);
+  - na T31, a lista diz o que pode ser regravado de propósito: as `vozes` e o `resto`, pelos sons e pelas fantasias novas;
+  - os `textos` de hoje nunca mudam, e o `atlas` nunca muda nas 142 células de hoje.
+- **`VERSAO_REDE` 21**, porque a 039 usou o 19 e o 20. Ela sobe na primeira tarefa que muda o protocolo e vale para a parte inteira. A parte 3 fica com o 22.
+  - Cada comando novo (cabide, espelho, órgão, a subida da torre) passa pelo `saneamento.ts`, com teste no modo nuvem (`confiar: false`), já nas T26 a T28.
+  - O servidor sai junto: o `servidor.yml` dispara por `src/rede`, `src/nucleo`, `src/jogo`, `src/world` e `src/temas`.
+- **O esboço da T25** (`src/esboco/fantasiasDentro.ts`, `?esboco=027b`) é a referência visual das T26 a T28. Ele sai do código quando a parte 3 fechar, como diz a Ordem.
+
+**Experiência medida da parte 2**
+- **A torre:**
+  - a subida em uns 4 s e o escorregador de 3 a 5 s, nunca acima de 14 blocos/s (a régua `VEL_MAX` da nuvem);
+  - nenhum dano de queda na sobrevivência, e mexer no controle no meio não solta no ar;
+  - quem cai da rede no meio volta ao pé da torre;
+  - dois amigos descem com pelo menos 1,5 s entre um e outro.
+- **O cabide e o espelho** respondem em até 100 ms, e a câmera vira em até 0,5 s.
+- **As n6 a n8** passam em até 3 minutos cada, como na parte 1.
 
 ## Fora desta spec
 - Mudar os outros mundos, salvo a generalização de comprar e de sentar no brinquedo (que deixa a Vila igual) e o lampião arredondado (seção 13).

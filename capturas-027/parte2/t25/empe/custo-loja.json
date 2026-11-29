@@ -1,0 +1,39 @@
+{
+ "sala": {
+  "meio": [
+   4.5,
+   76,
+   -178.5
+  ],
+  "F": [
+   1,
+   0
+  ],
+  "W": 13,
+  "D": 13,
+  "pe": 5,
+  "porta": [
+   3,
+   3
+  ],
+  "fora": [
+   -4,
+   -179
+  ]
+ },
+ "chamadas": 200,
+ "esboco": {
+  "vovo": {
+   "malhas": 7,
+   "triangulos": 44736
+  },
+  "loja": {
+   "malhas": 3,
+   "triangulos": 43532
+  },
+  "castelo": {
+   "malhas": 0,
+   "triangulos": 0
+  }
+ }
+}

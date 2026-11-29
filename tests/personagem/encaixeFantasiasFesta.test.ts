@@ -9,7 +9,7 @@ import {
 } from '../../src/personagem/aparencia';
 import { planoBoneco } from '../../src/personagem/boneco';
 import { definirPeloDeTeste, ESTILOS_PELO } from '../../src/personagem/bonecoPeludo';
-import { FANTASIAS_DE_MORADOR } from '../../src/personagem/fantasias';
+import { FANTASIAS, FANTASIAS_DE_MORADOR, fantasiaPorId } from '../../src/personagem/fantasias';
 import { conferirEncaixe, conferirMembros, girosDaPose, posesDeTeste } from './encaixe';
 
 /**
@@ -35,11 +35,15 @@ const NOVAS = [
 ];
 
 describe('as peças de fantasia da Noite das Fantasias (spec 027, T09)', () => {
-  it('existem no catálogo dos moradores, todas do tema', () => {
+  it('existem no catálogo (dos moradores, ou da criança), todas do tema', () => {
+    // (parte 2, T27: a Gatinha e o Morceguinho das vizinhas passaram para as fantasias da
+    // criança, nas araras da Loja; as vizinhas continuam com elas)
+    const daCrianca = new Set(['gatinho-festa', 'morceguinho-festa']);
     for (const id of NOVAS) {
-      const f = FANTASIAS_DE_MORADOR.find((x) => x.id === id);
+      const f = (daCrianca.has(id) ? FANTASIAS : FANTASIAS_DE_MORADOR).find((x) => x.id === id);
       expect(f, id).toBeDefined();
       expect(f!.tema).toBe('noite-das-fantasias');
+      expect(fantasiaPorId(id)).toBe(f);
     }
   });
 

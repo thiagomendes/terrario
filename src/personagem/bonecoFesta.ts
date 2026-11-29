@@ -315,18 +315,22 @@ function perfilOrelhaGato(): P2[] {
  * redonda de antes parecia de rato ou de coelho).
  */
 function perfilOrelhaMorcego(): P2[] {
+  // (3ª rodada do portão da parte 2: a ponta arredondada e a orelha mais larga; a ponta fina, de
+  // costas, virava chifrinho)
+  // (4ª rodada: mais baixa e mais redonda, quase um meio-círculo largo: de lado, a alta virava
+  // crista, e de costas, de noite, com as asas, lembrava diabinho)
   return [
-    [-0.08, -0.08],
-    [0.08, -0.08],
-    [0.078, -0.01],
-    [0.062, 0.06],
-    [0.04, 0.12],
-    [0.016, 0.17],
-    [0.0, 0.19],
-    [-0.016, 0.17],
-    [-0.04, 0.12],
-    [-0.062, 0.06],
-    [-0.078, -0.01],
+    [-0.092, -0.08],
+    [0.092, -0.08],
+    [0.096, -0.01],
+    [0.086, 0.04],
+    [0.066, 0.08],
+    [0.036, 0.106],
+    [0.0, 0.116],
+    [-0.036, 0.106],
+    [-0.066, 0.08],
+    [-0.086, 0.04],
+    [-0.096, -0.01],
   ];
 }
 
@@ -380,16 +384,59 @@ export function orelhasDeBichinho(pecas: Peca[], m: MedidasBoneco, tipo: 'gatinh
   for (const s of [-1, 1]) {
     // (bem nos cantos de cima da cabeça: o coque e o topete no meio ficam livres entre elas)
     // (maiores, ficam um tico mais para os cantos: o coque do meio continua livre entre elas)
-    const x = s * (m.cab.w / 2 - 0.07);
-    por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, 0.05], [x, y, -0.02], cor, {
+    // (3ª rodada do portão da parte 2: a de morceguinho grossa, com o miolo dos dois lados: de
+    // lado, a placa fina virava um palito, e de costas, sem o miolo, chifrinhos)
+    // (4ª rodada: a de morceguinho mais para o lado e mais deitada para fora, como orelha de
+    // bichinho, e um tico mais baixa)
+    const morcego = tipo === 'morceguinho';
+    const x = s * (m.cab.w / 2 - (morcego ? 0.03 : 0.07));
+    const yy = morcego ? y - 0.03 : y;
+    const giro = -s * (tipo === 'gatinho' ? 0.22 : 0.55);
+    const grossa = morcego ? 0.1 : 0.05;
+    // (5ª rodada: a de morceguinho também virada um tanto para fora, como concha: de costas e de
+    // lado, as duas de quina, uma atrás da outra, viravam um palito roxo, como antena; viradas,
+    // mostram a orelha inteira de qualquer lado)
+    const vira = morcego ? s * 0.62 : 0;
+    por(pecas, `orelha-${tipo}${s}`, 'cabeca', 'cabeca', 'placa', [0.2 * g, 0.3 * g, grossa], [x, yy, -0.02], cor, {
       perfil,
-      rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.35)],
+      rot: [0, vira, giro],
     });
-    por(pecas, `orelha-${tipo}-dentro${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x, y - 0.005, 0.02], dentro, {
-      perfil: perfil.map(([px, py]) => [px * k, py * k] as P2),
-      rot: [0, 0, -s * (tipo === 'gatinho' ? 0.22 : 0.35)],
-    });
+    for (const lado of morcego ? [1, -1] : [1]) {
+      // (o miolo encostado nas duas faces da orelha virada)
+      const f = morcego ? lado * 0.058 : 0.04;
+      por(pecas, `orelha-${tipo}-dentro${lado < 0 ? '-costas' : ''}${s}`, 'cabeca', 'cabeca', 'placa', [0.12 * g, 0.18 * g, 0.02], [x + f * Math.sin(vira), yy - 0.005, -0.02 + f * Math.cos(vira)], dentro, {
+        perfil: perfil.map(([px, py]) => [px * k, py * k] as P2),
+        rot: [0, vira, giro],
+      });
+    }
   }
+}
+
+/**
+ * Parte 2 (portão visual): o rabinho e o bigodinho da Gatinha, para ela ser lida de longe. O rabo
+ * de gomos que sai do pé das costas, vai para trás e sobe (na junta do rabo, que balança sozinha,
+ * como o do dragãozinho), com a ponta clara; e dois risquinhos de cada lado do nariz, por cima
+ * das bochechas, sem chegar nos olhos.
+ */
+export function rabinhoEBigodeDeGatinho(pecas: Peca[], m: MedidasBoneco, cor: string, ponta: string): void {
+  const gomos = 6;
+  for (let i = 0; i < gomos; i++) {
+    const u = i / (gomos - 1);
+    const r = 0.06 - u * 0.016;
+    const z = -0.04 - Math.sin(u * 1.4) * 0.2;
+    const y = -0.16 + u * 0.36;
+    por(pecas, `gatinha-rabo${i}`, 'rabo', 'tronco', 'esfera', [r, r, r], [0, y, z], i === gomos - 1 ? ponta : cor, { brilho: 0.25 });
+  }
+  const escuro = '#4e3a5e';
+  for (const s of [-1, 1])
+    for (const [dy, inc] of [
+      [-0.085, 0.14],
+      [-0.115, -0.06],
+    ] as const)
+      por(pecas, `gatinha-bigode${s}${dy}`, 'cabeca', 'cabeca', 'caixa', [0.13, 0.014, 0.014], [s * 0.27, dy, m.zRosto + 0.008], escuro, {
+        raio: 0.006,
+        rot: [0, 0, s * inc],
+      });
 }
 
 // ------------------------------------------------------------------ os moradores (T10)
@@ -458,9 +505,11 @@ export function oculosRedondos(pecas: Peca[], m: MedidasBoneco, cor: string): vo
  */
 export function sobrancelhas(pecas: Peca[], m: MedidasBoneco, cor: string): void {
   for (const s of [-1, 1])
-    por(pecas, `sobrancelha${s}`, 'cabeca', 'cabeca', 'caixa', [0.12, 0.034, 0.03], [s * 0.15, 0.085, m.zRosto - 0.004], cor, {
+    // (3ª rodada do portão da parte 2: a ponta de fora mais baixa que a de dentro, e um tico mais
+    // alto na testa; o giro de antes subia a ponta de fora, e a Vovó lia como brava)
+    por(pecas, `sobrancelha${s}`, 'cabeca', 'cabeca', 'caixa', [0.12, 0.034, 0.03], [s * 0.15, 0.095, m.zRosto - 0.004], cor, {
       raio: 0.014,
-      rot: [0, 0, s * 0.16],
+      rot: [0, 0, -s * 0.14],
     });
 }
 

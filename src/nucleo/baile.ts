@@ -11,12 +11,60 @@
  *   (quem, com qual morador, onde), para todos: o amigo perto vê os dois abraçados. Um abraço
  *   por vez; outra criança espera o fim (e mais 0,3 s). Nada prende a criança: quem anda mais
  *   que um tico desde o começo solta na hora, e todos recebem o "soltou".
+ * - **O cabide da Loja** (parte 2, T27): cada arara veste uma fantasia do tema inteira. O núcleo
+ *   confere o alcance, manda à dona a fantasia que o aparelho veste (tocar de novo volta a de
+ *   antes) e conta a chave `vestiu:cabide` (o passo "vestir" da n7, na T29). Vestir pela
+ *   aparência não conta: assim a moedinha não se forja com o comando `aparencia`.
+ * - **A torre num toque** (parte 2, T28): o toque no pé da escada põe a criança no passeio da
+ *   torre (a subida e o escorregador, `jogo/torreBaile.ts`), com 1,5 s entre uma criança e a
+ *   outra. Onde ela está é conta do relógio; quem vai para longe por outro caminho solta. Quem
+ *   sai do mundo no meio volta ao pé da escada, e a queda do passeio não machuca.
  */
 import type { PlanoBaile, PostoBaile } from '../world/noiteFantasias';
 import type { Profissao } from '../world/povoado';
 import type { Criatura, TipoSer } from '../jogo/criaturas';
-import { ABRACO, DURACAO_ABRACO, N_BAILE, POVOADO_BAILE, VARINHA, VIZINHOS_DA_RUA } from '../jogo/baile';
-import { temVarinha } from '../personagem/fantasias';
+import {
+  ABRACO,
+  DURACAO_ABRACO,
+  M_DESFILE,
+  N_BAILE,
+  POVOADO_BAILE,
+  VARINHA,
+  VIZINHOS_DA_RUA,
+  pertoNoChao,
+  ALCANCE_CABIDE,
+  ALCANCE_ORGAO,
+  NOTAS_ORGAO,
+} from '../jogo/baile';
+import { temVarinha, type FantasiaVestida } from '../personagem/fantasias';
+import {
+  ESPACO_TORRE,
+  FOLGA_QUEDA_TORRE,
+  LONGE_DA_TORRE,
+  caminhoDaTorre,
+  celulasDoTubo,
+  lugarNaTorre,
+  pertoDoPeDaTorre,
+} from '../jogo/torreBaile';
+import type { BaileVista } from '../jogo/baile';
+import { VERSAO_DENTRO_BAILE } from './baileDentro';
+
+/**
+ * De cada item, no máximo tantos esperando o dono (um mundo salvo mexido não enche o chão); cabem
+ * alguns baús cheios do mesmo bloco (27 pilhas de 64 cada um).
+ */
+export const MAX_DEVOLVER = 10_000;
+
+/** A fantasia vestida da aparência como chega do perfil (só o id, a cor e as peças tiradas). */
+function fantasiaVestida(a: unknown): FantasiaVestida | null {
+  const f = (a as { fantasia?: unknown } | null | undefined)?.fantasia as
+    | { id?: unknown; cor?: unknown; sem?: unknown }
+    | undefined;
+  if (!f || typeof f.id !== 'string') return null;
+  const cor = Number.isInteger(f.cor) ? (f.cor as number) : 0;
+  const sem = Array.isArray(f.sem) ? (f.sem.filter((x) => typeof x === 'string') as FantasiaVestida['sem']) : undefined;
+  return { id: f.id, cor, ...(sem && sem.length ? { sem } : {}) };
+}
 import { balcoesDoBaile } from '../jogo/compra';
 import { TOQUES_POR_SEGUNDO } from '../jogo/show';
 import { criarComprasDaVila, type EventoCompras, type JogadorCompra } from './vilaCompras';
@@ -26,6 +74,7 @@ import {
   type EventoMissoesBaile,
   type JogadorMissoesBaile,
 } from './baileMissoes';
+import { criarFestaDoBaile, type ComandoFesta, type EventoFesta, type JogadorFesta } from './baileFesta';
 
 export { POVOADO_BAILE };
 
@@ -85,6 +134,11 @@ export interface CtxBaile {
   espalhar(e: EventoBaile | EventoCompras): void;
   /** O estado mudou: a tela precisa do quadro novo. */
   sujar(): void;
+  /**
+   * T26: o item existe e é deste tema (a devolução salva só aceita o que o mundo aceitaria). Sem
+   * ele, só blocos (`bloco:N`) passam.
+   */
+  itemValido?(item: string): boolean;
 }
 
 export type EventoBaile =
@@ -95,15 +149,35 @@ export type EventoBaile =
   /** T16: a varinha de `quem` fez nascer uma florzinha no chão em x, y, z (some sozinha). */
   | { e: 'baileFlor'; quem: string; x: number; y: number; z: number }
   /** T18: as missões n1 a n5 (as portas, as lanternas, a Lulu, a horta, o Tufinho). */
-  | EventoMissoesBaile;
+  | EventoMissoesBaile
+  /**
+   * Parte 2 (T27): o cabide da arara `i` da Loja vestiu (ou tirou) a fantasia de `quem`. `f` é a
+   * fantasia que o aparelho dela veste agora (null: sem fantasia, como estava antes); o aparelho
+   * veste e manda a aparência como sempre. Só a dona aplica; os amigos veem pela aparência dela.
+   */
+  | { e: 'baileCabide'; quem: string; i: number; f: FantasiaVestida | null; tirou?: true }
+  /**
+   * Parte 2 (T28): `quem` tocou a nota `i` (grau da escala maior, 0 a 7) no órgão do castelinho:
+   * todos na sala ouvem, e os canos balançam.
+   */
+  | { e: 'baileOrgao'; quem: string; i: number }
+  /** T29: as n6 a n8 (as frutas, o caldeirão, os instrumentos e a festa do palco). */
+  | EventoFesta;
 
 /**
  * O comando `baile`: comprar o lanche `i` de `balcoesDoBaile` (T14); a varinha no ponto x, y, z
- * do chão tocado (T16); os toques das missões (T18).
+ * do chão tocado (T16); os toques das missões (T18); o cabide da arara `i` da Loja (T27) e o pé
+ * da escada da torre (T28).
  */
 export type ComandoBaile =
   | { a: 'comprar'; i: number }
   | { a: 'varinha'; x: number; y: number; z: number }
+  | { a: 'cabide'; i: number }
+  | { a: 'torre' }
+  /** Parte 2 (T28): a nota `i` (0 a 7) no órgão do castelinho. */
+  | { a: 'orgao'; i: number }
+  /** T29: as n6 a n8 (a hortelã, a maçã, o caldeirão, o espelho e o instrumento `i`). */
+  | ComandoFesta
   | ComandoMissoesBaile;
 
 /** O abraço de agora (um por vez). */
@@ -236,6 +310,137 @@ export function criarBaile(ctx: CtxBaile) {
     ctx.espalhar({ e: 'baileFlor', quem: j.id, x: r(c.x), y: r(c.y), z: r(c.z) });
   }
 
+  // ------------------------------------------------------------------ o cabide da Loja (T27)
+  /**
+   * A fantasia que cada criança vestia antes do primeiro cabide (tocar de novo volta ela). Vai
+   * salva com o mundo (`ac`): recarregar não esquece o que ela vestia antes.
+   */
+  const antesDoCabide = new Map<string, FantasiaVestida | null>();
+  {
+    const ac = (ctx.salvo as { ac?: unknown } | undefined)?.ac;
+    if (ac && typeof ac === 'object')
+      for (const [id, f] of Object.entries(ac as Record<string, unknown>).slice(0, 256)) {
+        if (id.length > 64) continue;
+        antesDoCabide.set(id, f === null ? null : fantasiaVestida({ fantasia: f }));
+      }
+  }
+  const daArara = (f: FantasiaVestida | null) =>
+    !!f && ctx.plano.dentro.araras.some((a) => a.fantasia === f.id);
+  function cabide(j: JogadorBaile, i: number): void {
+    const a = ctx.plano.dentro.araras[i];
+    if (!a || !pertoNoChao(a, j.x, j.y, j.z, ALCANCE_CABIDE)) return;
+    const atual = fantasiaVestida(ctx.aparencia?.(j.id));
+    if (atual?.id === a.fantasia) {
+      // a mesma arara de novo: tira, e volta o que estava antes do primeiro cabide
+      const f = antesDoCabide.get(j.id) ?? null;
+      antesDoCabide.delete(j.id);
+      ctx.espalhar({ e: 'baileCabide', quem: j.id, i, f, tirou: true });
+      return;
+    }
+    // (de uma arara para outra, o "antes" continua o de antes da primeira)
+    if (!antesDoCabide.has(j.id) || !daArara(atual)) antesDoCabide.set(j.id, atual);
+    if (antesDoCabide.size > 256) antesDoCabide.delete(antesDoCabide.keys().next().value as string);
+    ctx.espalhar({ e: 'baileCabide', quem: j.id, i, f: { id: a.fantasia, cor: 0 } });
+    // (o passo "vestir" da n7 vem só daqui: vestir pela aparência não conta)
+    festa.vestiu(j.id);
+  }
+
+  // ------------------------------------------------------------------ a torre num toque (T28)
+  const caminho = caminhoDaTorre(ctx.plano);
+  /** Quem está no passeio da torre e desde quando (relógio do núcleo). */
+  const naTorre = new Map<string, number>();
+  /** Quando cada criança desceu (a queda logo depois do passeio não machuca). */
+  const desceu = new Map<string, number>();
+  /** O começo do último passeio (a próxima criança começa pelo menos 1,5 s depois). */
+  let ultimaTorre = -Infinity;
+  function subirNaTorre(j: JogadorBaile): void {
+    if (naTorre.has(j.id) || !pertoDoPeDaTorre(ctx.plano, j.x, j.y, j.z)) return;
+    const desde = Math.max(ctx.agora(), ultimaTorre + ESPACO_TORRE);
+    ultimaTorre = desde;
+    naTorre.set(j.id, Math.round(desde * 1000) / 1000);
+    ctx.sujar();
+  }
+  function largarDaTorre(id: string): void {
+    const desde = naTorre.get(id);
+    if (desde === undefined) return;
+    naTorre.delete(id);
+    // (só quem já tinha começado ganha a folga da queda; quem esperava a vez nem saiu do chão)
+    if (desde <= ctx.agora()) {
+      desceu.set(id, ctx.agora());
+      if (desceu.size > 256) desceu.delete(desceu.keys().next().value as string);
+    } else devolverAVez();
+    ctx.sujar();
+  }
+  /**
+   * Quem esperava a vez saiu da fila: quem vinha depois anda para a frente (cada um pelo menos
+   * 1,5 s depois de quem já começou ou de quem está na frente).
+   */
+  function devolverAVez(): void {
+    const t = ctx.agora();
+    let antes = -Infinity;
+    const esperando: [string, number][] = [];
+    for (const [id, desde] of naTorre)
+      if (desde <= t) antes = Math.max(antes, desde);
+      else esperando.push([id, desde]);
+    esperando.sort((a, b) => a[1] - b[1]);
+    for (const [id] of esperando) {
+      antes = Math.round(Math.max(t, antes + ESPACO_TORRE) * 1000) / 1000;
+      naTorre.set(id, antes);
+    }
+    ultimaTorre = antes;
+  }
+  function cuidarDaTorre(): void {
+    if (!naTorre.size) return;
+    const t = ctx.agora();
+    for (const [id, desde] of [...naTorre]) {
+      const j = ctx.jogador(id);
+      const f = t - (naTorre.get(id) ?? desde);
+      if (!j || j.morto || f >= caminho.duracao) {
+        largarDaTorre(id);
+        continue;
+      }
+      // esperando a vez, saiu de perto do pé da escada: sai da fila e devolve a vez
+      if (f < 0) {
+        if (!pertoDoPeDaTorre(ctx.plano, j.x, j.y, j.z)) largarDaTorre(id);
+        continue;
+      }
+      // foi para longe por outro caminho (pulou para um amigo): solta
+      const l = lugarNaTorre(caminho, f);
+      if (f > 1 && Math.hypot(j.x - l.x, j.z - l.z) > LONGE_DA_TORRE) largarDaTorre(id);
+    }
+  }
+  /** As células do tubo (mundo), para quem volta ao mundo no meio do passeio. */
+  const tubo = new Set(celulasDoTubo(ctx.plano).map(([x, y, z]) => `${x},${y},${z}`));
+
+  // ------------------------------------------------------------------ a devolução (T26)
+  /**
+   * O que a conversão dos mundos de antes tirou do caminho da parte 2 (os blocos e o que estava
+   * dentro dos baús, fornalhas, geladeiras e fogões), esperando o dono voltar ao mundo (o id; ''
+   * é o dono do mundo). Vai salvo até ele entrar: `[item, qtd]`, ou `[item, qtd, dur]` (a
+   * ferramenta gasta volta como estava). A chave junta o item e o desgaste.
+   */
+  const devolver = new Map<string, Map<string, { item: string; qtd: number; dur?: number }>>();
+  /** O item vale neste mundo (existe e é deste tema): um salvamento mexido não cria nada. */
+  const valido = (item: string) => ctx.itemValido?.(item) ?? /^bloco:\d{1,3}$/.test(item);
+  function porNaDevolucao(dono: string, item: string, qtd: number, dur?: number): void {
+    if (!(qtd > 0) || !valido(item)) return;
+    let m = devolver.get(dono);
+    if (!m) devolver.set(dono, (m = new Map()));
+    const k = dur === undefined ? item : `${item}#${dur}`;
+    const t = m.get(k);
+    m.set(k, { item, qtd: Math.min((t?.qtd ?? 0) + qtd, MAX_DEVOLVER), ...(dur !== undefined ? { dur } : {}) });
+  }
+  const s0 = (ctx.salvo ?? {}) as { v?: unknown; dv?: unknown };
+  if (s0.dv && typeof s0.dv === 'object')
+    for (const [dono, lista] of Object.entries(s0.dv as Record<string, unknown>).slice(0, 256)) {
+      if (!Array.isArray(lista) || dono.length > 64) continue;
+      for (const t of lista.slice(0, 256))
+        if (Array.isArray(t) && typeof t[0] === 'string' && Number.isInteger(t[1]) && t[1] > 0)
+          porNaDevolucao(dono, t[0], Math.min(t[1], MAX_DEVOLVER), Number.isInteger(t[2]) && t[2] > 0 ? t[2] : undefined);
+    }
+  /** A conversão da parte 2 já rodou neste mundo? */
+  let convertido = s0.v === VERSAO_DENTRO_BAILE;
+
   // ------------------------------------------------------------------ as missões n1 a n5 (T18)
   const missoes = criarMissoesDoBaile({
     plano: ctx.plano,
@@ -243,6 +448,25 @@ export function criarBaile(ctx: CtxBaile) {
     agora: ctx.agora,
     jogadores: () => ctx.jogadoresMissoes?.() ?? [],
     jogador: (id) => ctx.jogadorMissoes?.(id),
+    evento: (id, chave) => ctx.evento?.(id, chave),
+    espalhar: ctx.espalhar,
+    sujar: ctx.sujar,
+  });
+
+  // ------------------------------------------------------------------ as missões n6 a n8 (T29)
+  const comConta = (j: JogadorMissoesBaile): JogadorFesta => ({
+    ...j,
+    progresso: (m: string) => j.progresso?.(m) ?? 0,
+  });
+  const festa = criarFestaDoBaile({
+    plano: ctx.plano,
+    agora: ctx.agora,
+    jogadores: () => (ctx.jogadoresMissoes?.() ?? []).map(comConta),
+    jogador: (id) => {
+      const j = ctx.jogadorMissoes?.(id);
+      return j ? comConta(j) : undefined;
+    },
+    aparencia: (id) => ctx.aparencia?.(id),
     evento: (id, chave) => ctx.evento?.(id, chave),
     espalhar: ctx.espalhar,
     sujar: ctx.sujar,
@@ -269,24 +493,119 @@ export function criarBaile(ctx: CtxBaile) {
       cuidarDoAbraco();
       compras.passo();
       missoes.passo(n);
+      festa.passo(n);
+      cuidarDaTorre();
     },
-    /** O comando `baile` (já saneado): comprar numa barraca da festa; a varinha; as missões. */
+    /**
+     * O comando `baile` (já saneado): comprar numa barraca da festa; a varinha; as missões; o
+     * cabide da Loja e o pé da escada da torre.
+     */
     comando(id: string, c: ComandoBaile): void {
       const j = ctx.jogador(id);
       if (!j || j.morto || !podeTocar(id)) return;
       if (c.a === 'comprar') compras.comando(id, c);
       else if (c.a === 'varinha') varinha(j, c);
-      else missoes.comando(id, c);
+      else if (c.a === 'cabide') cabide(j, c.i);
+      else if (c.a === 'torre') subirNaTorre(j);
+      else if (c.a === 'orgao') {
+        // (de perto do órgão; o limite de toques por segundo já passou)
+        if (Number.isInteger(c.i) && c.i >= 0 && c.i < NOTAS_ORGAO && pertoNoChao(ctx.plano.dentro.orgao, j.x, j.y, j.z, ALCANCE_ORGAO))
+          ctx.espalhar({ e: 'baileOrgao', quem: j.id, i: c.i });
+      }
+      // (T29: as frutas, o caldeirão, o espelho e os instrumentos das n6 a n8)
+      else if (c.a === 'hortela' || c.a === 'maca' || c.a === 'caldeirao' || c.a === 'espelho') festa.comando(id, { a: c.a });
+      else if (c.a === 'instrumento') festa.comando(id, { a: 'instrumento', i: c.i });
+      else {
+        missoes.comando(id, c as ComandoMissoesBaile);
+        // (a uva da parreirinha vai para a mão como sempre; com a n6, acende a bolinha dela)
+        if (c.a === 'uva') festa.uva(id);
+      }
     },
     /** T18: a missão foi escolhida (ou escolhida de novo): o que é dela volta ao lugar. */
     preparar: (id: string, missao: string | null) => missoes.preparar(id, missao),
-    /** T18: o que a tela desta criança sabe da festa (o quadro). */
-    vistaDe: (id: string) => missoes.vistaDe(id),
-    /** T18: o que vai salvo com o mundo (`extras.baile`). */
+    /** T18: o que a tela desta criança sabe da festa (o quadro); T28: quem está na torre. */
+    vistaDe: (id: string): BaileVista => {
+      const v = missoes.vistaDe(id);
+      const fs = festa.vista();
+      // (T29: o passo da n7 desta criança, para o guia e o cartão)
+      const jm = ctx.jogadorMissoes?.(id);
+      const dp = jm?.aberta(M_DESFILE) ? (jm.progresso?.(M_DESFILE) ?? 0) : undefined;
+      return {
+        ...v,
+        ...(naTorre.size ? { tr: Object.fromEntries(naTorre) } : {}),
+        ...(fs ? { fs } : {}),
+        ...(dp !== undefined ? { dp } : {}),
+      };
+    },
+    /**
+     * T18: o que vai salvo com o mundo (`extras.baile`): as missões; T26: a marca da conversão
+     * da parte 2 e os blocos esperando o dono.
+     */
     salvar: () => {
       const m = missoes.salvar();
-      return Object.keys(m).length ? { m } : {};
+      return {
+        ...(Object.keys(m).length ? { m } : {}),
+        ...(convertido ? { v: VERSAO_DENTRO_BAILE } : {}),
+        ...(antesDoCabide.size ? { ac: Object.fromEntries(antesDoCabide) } : {}),
+        ...(devolver.size
+          ? {
+              dv: Object.fromEntries(
+                [...devolver].map(([d, l]) => [d, [...l.values()].map((t) => (t.dur === undefined ? [t.item, t.qtd] : [t.item, t.qtd, t.dur]))]),
+              ),
+            }
+          : {}),
+      };
     },
+    // ---------------------------------------------------------------- a parte 2 (T26 a T28)
+    /** T26: a conversão dos mundos de antes já rodou? */
+    convertido: () => convertido,
+    /**
+     * T26: a conversão rodou; o que ela tirou espera o dono (`dono`: o id, '' o dono do mundo):
+     * os blocos e o que estava dentro dos contêineres (com o desgaste das ferramentas).
+     */
+    converteu(tirados: readonly { dono: string; item: string; qtd: number; dur?: number }[]): void {
+      convertido = true;
+      for (const t of tirados) porNaDevolucao(t.dono, t.item, t.qtd, t.dur);
+    },
+    /**
+     * T26: o que espera por quem entrou (e sai da espera): o que é dele e, se ele é o dono do
+     * mundo, o que é do dono do mundo.
+     */
+    entregar(id: string, donoDoMundo: boolean): { item: string; qtd: number; dur?: number }[] {
+      const out: { item: string; qtd: number; dur?: number }[] = [];
+      for (const k of donoDoMundo ? [id, ''] : [id]) {
+        const m = devolver.get(k);
+        if (!m) continue;
+        devolver.delete(k);
+        out.push(...m.values());
+      }
+      return out;
+    },
+    /** T28: a criança está no passeio da torre (ou acabou de descer: a queda não machuca)? */
+    naTorre(id: string): boolean {
+      // (quem ainda espera a vez está no chão, ao pé da escada: a queda machuca como sempre)
+      const desde = naTorre.get(id);
+      if (desde !== undefined) return ctx.agora() >= desde;
+      const d = desceu.get(id);
+      return d !== undefined && ctx.agora() - d < FOLGA_QUEDA_TORRE;
+    },
+    /** T28: onde fica quem sai do mundo no meio do passeio (o pé da escada), ou null. */
+    voltaDaTorre(id: string): [number, number, number] | null {
+      return naTorre.has(id) ? ctx.plano.dentro.torre.pe : null;
+    },
+    /** T28: a posição salva cai no caminho da torre (no ar)? Então volta ao pé da escada. */
+    noTuboDaTorre(x: number, y: number, z: number): [number, number, number] | null {
+      const pe = ctx.plano.dentro.torre.pe;
+      // (só no ar: no chão da sala e no gramado da saída, ela fica onde estava)
+      if (y < pe[1] + 0.75) return null;
+      return tubo.has(`${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`) ? pe : null;
+    },
+    /** T28: quem sai do mundo deixa o passeio (o "antes" do cabide fica, salvo com o mundo). */
+    saiu(id: string): void {
+      naTorre.delete(id);
+    },
+    /** Testes: quem está na torre. */
+    torre: () => new Map(naTorre),
     /** Testes: as compras (os lanches a caminho). */
     compras,
     /** Testes: as missões (as portas abertas, o Tufinho e as cópias). */

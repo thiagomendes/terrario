@@ -140,7 +140,7 @@ describe('o ambiente por lugar', () => {
   });
 
   it('cruza em ~1,5 s e nunca deixa dois lugares altos ao mesmo tempo', () => {
-    const pesos: Record<LugarFesta, number> = { praca: 1, rua: 0, bosque: 0, horta: 0 };
+    const pesos: Record<LugarFesta, number> = { praca: 1, rua: 0, bosque: 0, horta: 0, casaVovo: 0, lojaDentro: 0, castelinho: 0 };
     let t = 0;
     while (t < CRUZA_S + 0.2) {
       andarPesos(pesos, 'rua', 0.05);
@@ -151,7 +151,7 @@ describe('o ambiente por lugar', () => {
     expect(pesos.rua).toBe(1);
     expect(pesos.praca).toBe(0);
     // no meio da cruzada, quem toca é um lugar só, com o volume do peso dele
-    const meio: Record<LugarFesta, number> = { praca: 0.6, rua: 0.4, bosque: 0, horta: 0 };
+    const meio: Record<LugarFesta, number> = { praca: 0.6, rua: 0.4, bosque: 0, horta: 0, casaVovo: 0, lojaDentro: 0, castelinho: 0 };
     expect(lugarQueToca(meio)).toEqual({ lugar: 'praca', peso: 0.6 });
   });
 
@@ -180,6 +180,56 @@ describe('o ambiente por lugar', () => {
     for (let i = 0; i < 300; i++) sb.quadro(0.1, { x: 80, z: 80 }, 1);
     expect(tocou.filter((q) => q.v > 0.05).length).toBeLessThanOrEqual(1);
     expect(sb.info().lugar).toBeNull();
+  });
+
+  it('parte 2 (T31): dentro vale a sala, não a zona; a Vovó tem a chaleira e o fogo, a loja nada, o castelinho o eco', () => {
+    const tocou: { chave: string; v: number }[] = [];
+    let sala: 'vovo' | 'loja' | 'castelo' | null = 'vovo';
+    const sb = criarSomBaile({
+      zonas: ZONAS,
+      extra: (_s, chave, v) => {
+        tocou.push({ chave, v });
+        return true;
+      },
+      dentro: () => sala,
+      natureza: () => 1,
+      rng: criarGerador(11),
+    });
+    // (a sala da Vovó fica dentro da zona da rua: a sala ganha)
+    for (let i = 0; i < 600; i++) sb.quadro(0.1, { x: 32, z: 5 }, 1);
+    expect(sb.info().lugar).toBe('casaVovo');
+    expect(new Set(tocou.map((q) => q.chave))).toEqual(new Set(['chaleira', 'crepitar']));
+    tocou.length = 0;
+    sala = 'loja';
+    for (let i = 0; i < 600; i++) sb.quadro(0.1, { x: 5, z: 5 }, 1);
+    // (os primeiros segundos ainda são o fim da Vovó, cruzando)
+    expect(tocou.filter((q) => q.chave !== 'chaleira' && q.chave !== 'crepitar')).toEqual([]);
+    expect(tocou.length).toBeLessThanOrEqual(1);
+    tocou.length = 0;
+    sala = 'castelo';
+    for (let i = 0; i < 600; i++) sb.quadro(0.1, { x: 5, z: 25 }, 1);
+    expect(tocou.length).toBeGreaterThan(2);
+    expect(tocou.every((q) => q.chave === 'eco')).toBe(true);
+  });
+
+  it('parte 2 (T31): a nota do órgão vai com o índice dela (sempre a nota certa)', () => {
+    const indices: (number | undefined)[] = [];
+    let agora = 0;
+    const sb = criarSomBaile({
+      zonas: ZONAS,
+      extra: (_s, chave, _v, _g, indice) => {
+        if (chave === 'orgao') indices.push(indice);
+        return true;
+      },
+      natureza: () => 1,
+      rng: criarGerador(5),
+      agora: () => agora,
+    });
+    for (const i of [0, 2, 4, 5, 7]) {
+      sb.tocar('orgao', null, null, 1, i);
+      agora += ESPERA_FESTA.orgao + 1;
+    }
+    expect(indices).toEqual([0, 2, 4, 5, 7]);
   });
 });
 

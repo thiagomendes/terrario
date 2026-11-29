@@ -78,6 +78,28 @@ export function ligarDicaComer(e: EstadoDepuracao, scene: Scene): void {
       !e.pertoDeComprar?.() &&
       vista < A_VISTA &&
       agora - desde >= ESPERA;
+    // spec 027, parte 2: perto do caldeirão com a n6 aberta, comer a uva era o gesto errado: a
+    // dica cala, e com as três frutas ela é a de pôr no caldeirão (a mãozinha toca nele e o
+    // balão, em cima dele, mostra o caldeirão)
+    const caldeirao = comida ? (e.dicaCaldeirao?.() ?? null) : null;
+    if (caldeirao) {
+      const ok = caldeirao !== 'calar' && pode && boaParaDica(caldeirao, innerWidth, innerHeight);
+      if (ok) vista += dt;
+      dica.mostrar(
+        ok
+          ? {
+              chave: 'caldeirao',
+              t: { x: caldeirao.x, y: caldeirao.y },
+              balaoEm: caldeirao.balaoEm,
+              // (t34: o balão ao lado do caldeirão, e a mãozinha nele)
+              balaoAoLado: true,
+              figura: arte('caldeiraoVovo'),
+              texto: 'Ponha no caldeirão',
+            }
+          : null,
+      );
+      return;
+    }
     // a mãozinha toca na comida da mão; se ali não dá (no celular deitado a mão fica baixa, perto
     // dos botões), toca na boca (qualquer toque na tela come)
     const t = pode

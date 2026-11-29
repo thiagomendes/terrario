@@ -36,15 +36,25 @@ import { CELULA } from '../../src/art/atlas';
 export const MUDA_NA_PARTE_2: readonly { o_que: string; motivo: string }[] = [
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote da Casa da Vovó',
-    motivo: 'T26: a sala por dentro (o sofá, o caldeirão grande, a vassoura, os potinhos), a porta que abre, a Vovó e o Tufinho na sala',
+    motivo:
+      'T26: a sala de ar (PASSAGEM), o forro de pinho e a fresta do telhado fechada, a parede oeste por onde a copa da macieira entrava, o `Bloco.SOFA` da 039, os lampiões, a lareira e o cenário; a porta aberta sem colisão; o posto da Vovó na sala (era a varanda) e o Tufinho no sofá',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote da Loja de Fantasias',
-    motivo: 'T27: os cabides por tipo, o provador, o espelho mágico e a porta que abre',
+    motivo: 'T27: a sala de ar, o forro e a fresta, os lampiões dos cantos (as duas lanternas penduradas da parte 1 saíram: de cima, a câmera as via tapando a sala), as seis araras (uma fantasia inteira cada), o espelho, o provador e o cenário; a porta aberta sem colisão',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote do Castelinho',
-    motivo: 'T28: o órgão, os quadros, a escada da torre e o escorregador em espiral por fora dela',
+    motivo:
+      'T28: a sala de ar, os lampiões, o órgão, os quadros e o cenário; o vão da sala para a torre (u 19 e 20, v 92 e 93), o poço inteiro (a parede do corpo que passava por dentro dele saiu) e a boca do escorregador na face sul do alto; o escorregador na faixa livre a leste do corpo (dentro do lote: o lote não cresceu); a porta aberta sem colisão',
+  },
+  {
+    o_que: 'o campo novo `dentro` do plano (as salas, o sofá, as araras, o espelho, o órgão, os quadros e a torre)',
+    motivo: 'T26 a T28: a leitura do plano o deixa de fora; o teste confere que todos os pontos e as quinas dele caem nos lotes',
+  },
+  {
+    o_que: 'a n5 (o Tufinho), que é da parte 1 e não entra em nenhum hash',
+    motivo: 'T26: a entrega passa a ser perto da Vovó na sala (era a varanda), o guia leva até ela e a cópia segue a criança porta adentro',
   },
   {
     o_que: 'os blocos, os metadados, as peças e os pontos dentro do lote do gramado da festa',
@@ -52,7 +62,8 @@ export const MUDA_NA_PARTE_2: readonly { o_que: string; motivo: string }[] = [
   },
   {
     o_que: 'os sons do mundo (o pacote de vozes, o índice e a trilha)',
-    motivo: 'T31: os sons de dentro (o caldeirão, o órgão, o escorregador) e a banda da n8',
+    motivo:
+      'T31: os sons de dentro no pacote de vozes e no índice (festa: o "blub" do caldeirão, as oito notas do órgão em Dó maior, o "uiii" do escorregador, o "plim" da arara e o brilho do espelho; lugar: a chaleira e o fogo manso da Vovó e o eco do castelinho; a loja fica em silêncio). Só entra o que é novo: os 96 sons da parte 1 saem iguais, byte a byte (as receitas novas sorteiam de geradores próprios), a música não muda, e a banda da n8 vem depois',
   },
   {
     o_que: 'as chaves novas dos textos (os itens, os blocos e as missões que a parte 2 traz)',
@@ -104,23 +115,29 @@ const ESPERADO: Hashes = {
   // (regravado no portão da T24: a roupa da vizinha Celeste, de gatinha, de grafite para cinza
   // claro; nada mais do povoado mudou. Regravado de novo na rodada do revisor visual: o rosto
   // fixo, sem cílios, sardas nem barba, da Celeste, da Dalva, da Lulu e do Nestor, e a fantasia
-  // do Nestor sem a faixa nos olhos, de orelhas pontudas e capinha de asa)
-  povoado: '05ccdaeef0881e19',
+  // do Nestor sem a faixa nos olhos, de orelhas pontudas e capinha de asa. E na 2ª rodada do
+  // portão da parte 2: o Conde Dudu de cabelo roxo de topete e rosto fixo, e o Bento de rosto fixo;
+  // na 3ª, a Vovó de rosto fixo, de sorriso; e na 4ª, o Bento no verde vivo do monstrinho
+  // redesenhado, decisão do dono)
+  povoado: 'e81ce7cea0cd6eb0',
   atlas: '6ed5a6453b4cacde',
   mapaEmissivo: '06cd38bd102431a9',
   emissivos: '98a32cdc9f6a5e29',
   ceu: '79fc1f280d7d24ab',
   quadrosCeu: 'cbf44b22558945de',
   // (regravado na rodada do revisor visual da T24: o sapinho de olhos de frente, com o brilho,
-  // e a boca em curva de sorriso)
-  criaturas: '0c7e1fb4eab334c9',
+  // e a boca em curva de sorriso; e na 3ª rodada do portão da parte 2, a abóbora saltitante mais
+  // clara, com um tico de luz própria)
+  criaturas: '40e3c16383efb8eb',
   movimento: 'dacd063760735de4',
   vozes: 'c3f0935da623a647',
   mundo: '7aee8a78a6d0dbfb',
   textos: '6e1454340067bc28',
   // (regravado no portão da T24, pela mesma roupa da Celeste, que o tema inteiro também leva; e
-  // de novo na rodada do revisor visual, pelas mesmas mudanças do povoado e do sapinho)
-  resto: '1d0c3dfd6247208f',
+  // de novo na rodada do revisor visual, pelas mesmas mudanças do povoado e do sapinho; e na 2ª
+  // rodada do portão da parte 2, pelo Dudu e pelo Bento; na 3ª, pela Vovó e pela abóbora saltitante;
+  // na 4ª, pelo monstrinho redesenhado)
+  resto: 'a7cc134c78dca6d4',
 };
 
 async function sha(partes: (Uint8Array | Uint8ClampedArray | string)[]): Promise<string> {
@@ -186,6 +203,31 @@ function semOsLotes(v: unknown, lotes: RetanguloVila[]): unknown {
     return r;
   }
   return v;
+}
+
+/**
+ * Todos os pontos de um valor, numa lista de `[x, z]`: os pontos (`[x, y, z]`, `[x, z]`, objetos
+ * com `x` e `z`) e as quinas dos retângulos (`x0, z0, x1, z1`).
+ */
+function pontosDe(v: unknown): [number, number][] {
+  const out: [number, number][] = [];
+  const andar = (w: unknown) => {
+    if (Array.isArray(w)) {
+      if (w.length >= 2 && w.length <= 3 && w.every((n) => typeof n === 'number'))
+        out.push(w.length === 3 ? [w[0], w[2]] : [w[0], w[1]]);
+      else w.forEach(andar);
+      return;
+    }
+    if (!w || typeof w !== 'object') return;
+    const o = w as Record<string, unknown>;
+    if (typeof o.x === 'number' && typeof o.z === 'number') out.push([o.x, o.z]);
+    if ([o.x0, o.z0, o.x1, o.z1].every((n) => typeof n === 'number'))
+      out.push([o.x0 as number, o.z0 as number], [o.x1 as number, o.z1 as number]);
+    // (o `fundo` de uma sala é um eixo, e não um ponto)
+    for (const [k, x] of Object.entries(o)) if (k !== 'fundo') andar(x);
+  };
+  andar(v);
+  return out;
 }
 
 /** O jogo do zero com a Noite das Fantasias ativa (como uma página nova). */
@@ -280,7 +322,11 @@ async function hashSemente(j: Jogo, semente: number): Promise<[string, string]> 
     lotes.reduce((s, r) => s + (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1), 0),
   );
 
-  const { pontos, pecas, ...resto } = p;
+  // (parte 2: o lado de dentro, `dentro`, fica fora da leitura; tudo dele cai nos lotes: os
+  // pontos, as salas e o caminho da torre)
+  const { pontos, pecas, dentro, ...resto } = p;
+  expect(pontosDe(dentro).length).toBeGreaterThan(20);
+  expect(semOsLotes(pontosDe(dentro), lotes)).toEqual([]);
   const pecasFora = semOsLotes(pecas, lotes) as unknown[];
   expect(pecasFora.length).toBeLessThan(pecas.length);
   expect(pecasFora.length).toBeGreaterThan(pecas.length / 2);

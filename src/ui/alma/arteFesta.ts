@@ -174,6 +174,115 @@ export const ARTE_FESTA: Record<string, string> = {
   tufinho: svg(tufinho),
   patinhas: svg(`${patinha(20, 46, 1.4)}${patinha(44, 22, 1.4)}`),
   tufinhoColo: svg(`${tufinho}${dentro(coracao, 40, 0, 24)}`),
+  // ---------------------------------------------------------------- parte 2 (T29): n6 a n8
+  // (os desenhos do cartão no jeito da parte 1; o acabamento fino é da T30)
+  /** n6: o caldeirão da Vovó borbulhando (as bolhas roxas e laranja, nunca em arco-íris). */
+  // (T30: o caldeirão do jeito do da lareira: o bojo roxo, a borda escura, a poção lilás, as
+  // bolhas roxas e douradas, e o fogo manso de brinquedo embaixo)
+  caldeiraoVovo: svg(`
+    ${sombra(32, 60, 20)}
+    <path d="M22 58 Q20 52 25 50 Q24 55 28 56 Q28 50 32 48 Q34 53 37 55 Q40 51 39 50 Q44 52 42 58 Z" fill="#ffb02e" ${s(2)}/>
+    <circle cx="24" cy="14" r="4.5" fill="${ROXO}" ${s(2)}/>
+    <circle cx="35" cy="8" r="3.5" fill="#ffc93d" ${s(2)}/>
+    <circle cx="42" cy="17" r="3" fill="#ffc93d" ${s(2)}/>
+    <path d="M10 25 H54 Q57 50 32 52 Q7 50 10 25 Z" fill="#6a46a4" ${s()}/>
+    <ellipse cx="32" cy="25" rx="22" ry="6" fill="#4a2f78" ${s()}/>
+    <ellipse cx="32" cy="25" rx="16" ry="3.4" fill="#c9a2f0"/>
+    <path d="M16 32 Q17 42 22 47" fill="none" stroke="#a585dc" stroke-width="3" stroke-linecap="round"/>`),
+  /**
+   * n6: a poção pronta (3ª rodada do portão da parte 2: desenhada, limpa como os cartões da n7 e
+   * da n8; a miniatura do item, ampliada no cartão, saía serrilhada e com halo): o vidrinho
+   * redondo de suco de uva, o anel dourado no gargalo, a rolha e as bolhinhas.
+   */
+  pocaoUva: svg(`
+    ${sombra(32, 60, 16)}
+    <rect x="26" y="8" width="12" height="9" rx="3" fill="#a9743f" ${s(2.5)}/>
+    <rect x="25" y="16" width="14" height="6" rx="2.5" fill="#ffc93d" ${s(2.5)}/>
+    <circle cx="32" cy="40" r="18" fill="#8a52cc" ${s()}/>
+    <path d="M16 42 Q32 50 48 42 Q46 55 32 57 Q18 55 16 42 Z" fill="#6a3aa8"/>
+    <path d="M22 32 Q24 26 30 25" fill="none" stroke="#e6d4ff" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="38" cy="36" r="2.6" fill="#c9a2f0"/>
+    <circle cx="27" cy="45" r="2" fill="#c9a2f0"/>
+    <circle cx="35" cy="49" r="1.6" fill="#c9a2f0"/>`),
+  /** n6: a hortelã (o raminho de folhas verdes do canteiro). */
+  hortela: svg(`
+    ${sombra(32, 59, 12)}
+    <path d="M32 58 V20" stroke="#4a6a2a" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M32 44 Q14 44 12 30 Q28 28 32 42 Z" fill="#6bbf5a" ${s(2.5)}/>
+    <path d="M32 36 Q50 36 52 22 Q36 20 32 34 Z" fill="#6bbf5a" ${s(2.5)}/>
+    <path d="M32 24 Q22 18 24 8 Q36 10 32 22 Z" fill="#8ad46e" ${s(2.5)}/>
+    <path d="M16 31 Q22 36 30 41 M48 23 Q42 28 34 33" fill="none" stroke="#3f8a34" stroke-width="1.8" stroke-linecap="round"/>`),
+  /** n6: as três frutas da poção juntas (a uva, a folha de hortelã e a maçã). */
+  frutasPocao: svg(`
+    ${sombra(32, 59, 22)}
+    <circle cx="16" cy="40" r="5" fill="${ROXO}" ${s(2)}/><circle cx="24" cy="40" r="5" fill="${ROXO}" ${s(2)}/>
+    <circle cx="20" cy="48" r="5" fill="${ROXO}" ${s(2)}/><circle cx="20" cy="32" r="5" fill="${ROXO}" ${s(2)}/>
+    <path d="M44 22 Q30 22 28 10 Q42 8 44 22 Z" fill="#6bbf5a" ${s(2.5)}/>
+    <circle cx="44" cy="44" r="12" fill="#e8303a" ${s()}/>
+    <path d="M44 32 V27" stroke="#6a4a2a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M38 40 Q39 36 42 35" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`),
+  /** n7: o espelho mágico (a moldura dourada em arco com a lua em cima). */
+  // (T30: do jeito do da Loja: o arco dourado, o vidro lilás-prata com o risco de brilho e a lua
+  // crescente em cima, com as duas estrelinhas)
+  espelhoMagico: svg(`
+    ${sombra(32, 60, 16)}
+    <path d="M14 58 V28 Q14 12 32 12 Q50 12 50 28 V58 Z" fill="#ffc93d" ${s()}/>
+    <path d="M19 54 V29 Q19 17 32 17 Q45 17 45 29 V54 Z" fill="#e4dbf6" ${s(2)}/>
+    <path d="M25 28 L33 42 M30 25 L37 37" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.95"/>
+    <path d="M30 2 A6 6 0 1 0 36 9 A4.5 4.5 0 1 1 30 2 Z" fill="#ffc93d" ${s(1.8)}/>
+    <path d="M10 10 l1.4 2.8 l3 .5 l-2.2 2 l.5 3 l-2.7 -1.4 l-2.7 1.4 l.5 -3 l-2.2 -2 l3 -.5 Z" fill="#ffc93d" ${s(1.2)}/>
+    <path d="M54 10 l1.4 2.8 l3 .5 l-2.2 2 l.5 3 l-2.7 -1.4 l-2.7 1.4 l.5 -3 l-2.2 -2 l3 -.5 Z" fill="#ffc93d" ${s(1.2)}/>`),
+  /** n7: o cabide com a capa (vestir na arara da Loja). */
+  cabideFantasia: svg(`
+    ${sombra(32, 59, 16)}
+    <path d="M32 14 Q32 6 38 8 Q42 10 38 14" fill="none" stroke="${C}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M10 26 L32 14 L54 26 Z" fill="#c8863a" ${s()}/>
+    <path d="M16 26 Q14 46 20 56 H44 Q50 46 48 26 Z" fill="${ROXO}" ${s()}/>
+    <path d="M24 26 Q32 34 40 26" fill="${LARANJA}" ${s(2.5)}/>
+    <path d="M22 32 Q21 44 24 52" fill="none" stroke="#b58ae6" stroke-width="3" stroke-linecap="round"/>`),
+  /**
+   * n7: o desfile no palco: a criança vestida de bruxinha com a cara dos nossos bonecos (a cabeça
+   * quadrada de cantos redondos, os olhões com o brilho, as bochechas e a franja), o chapéu de
+   * bruxa da fantasia (a fita verde e a bolinha laranja na ponta caída) e as estrelinhas.
+   */
+  desfile: svg(`
+    <rect x="4" y="50" width="56" height="10" rx="3" fill="#7a4fa8" ${s()}/>
+    <path d="M4 50 H60" stroke="${LARANJA}" stroke-width="3"/>
+    <rect x="23" y="38" width="18" height="13" rx="4" fill="${ROXO}" ${s(2.5)}/>
+    <rect x="18" y="39" width="6" height="9" rx="3" fill="${ROXO}" ${s(2)}/>
+    <rect x="40" y="39" width="6" height="9" rx="3" fill="${ROXO}" ${s(2)}/>
+    <rect x="18" y="17" width="28" height="23" rx="7" fill="#f6d2b4" ${s()}/>
+    <path d="M18 25 Q18 17 26 17 H38 Q46 17 46 25 Q40 21 32 23 Q24 21 18 25 Z" fill="#6a4028" ${s(2)}/>
+    <ellipse cx="26.5" cy="29" rx="2.8" ry="3.6" fill="${C}"/><ellipse cx="37.5" cy="29" rx="2.8" ry="3.6" fill="${C}"/>
+    <circle cx="27.4" cy="27.6" r="1.1" fill="#fff"/><circle cx="38.4" cy="27.6" r="1.1" fill="#fff"/>
+    <circle cx="22.5" cy="34" r="2.4" fill="#ff9aa8" opacity="0.75"/><circle cx="41.5" cy="34" r="2.4" fill="#ff9aa8" opacity="0.75"/>
+    <path d="M29 35 Q32 38 35 35" fill="none" stroke="${C}" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="32" cy="17" rx="18" ry="3.6" fill="${ROXO_ESCURO}" ${s(2.5)}/>
+    <path d="M23 16 Q26 6 32 3 Q38 2 44 7 Q39 7 38 11 L41 16 Z" fill="${ROXO}" ${s(2.5)}/>
+    <path d="M24 14 Q32 11.5 40.6 14" fill="none" stroke="#5f7d34" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="45" cy="8" r="2.8" fill="#ef8a2c" ${s(1.6)}/>
+    <path d="M8 24 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>
+    <path d="M53 22 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>`),
+  /** n8: o bumbo do Bento (o tambor grande de lado, com a baqueta). */
+  // (T30: do jeito do do palco: o aro dourado, o corpo roxo, a pele creme com a estrela)
+  bumbo: svg(`
+    ${sombra(32, 59, 20)}
+    <ellipse cx="32" cy="34" rx="23" ry="21" fill="#ffc93d" ${s()}/>
+    <ellipse cx="32" cy="34" rx="19" ry="17" fill="${ROXO}" ${s(2)}/>
+    <ellipse cx="32" cy="34" rx="14" ry="12.5" fill="#f4ead8" ${s(2.5)}/>
+    <path d="M32 26 l2.4 4.8 l5.2 .8 l-3.8 3.6 l.9 5.2 l-4.7 -2.5 l-4.7 2.5 l.9 -5.2 l-3.8 -3.6 l5.2 -.8 Z" fill="#ffc93d" ${s(1.5)}/>
+    <path d="M48 6 L40 18" stroke="#8a5a2a" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="39" cy="19" r="4" fill="#f4ead8" ${s(2)}/>`),
+  /** n8: a banda tocando no palco (o bumbo, as notinhas e as estrelinhas). */
+  bandaShow: svg(`
+    <rect x="4" y="48" width="56" height="10" rx="3" fill="#7a4fa8" ${s()}/>
+    <ellipse cx="22" cy="34" rx="13" ry="12" fill="#ffc93d" ${s(2.5)}/>
+    <ellipse cx="22" cy="34" rx="10.5" ry="9.5" fill="${ROXO}" ${s(1.5)}/>
+    <ellipse cx="22" cy="34" rx="7" ry="6" fill="#f4ead8" ${s(2)}/>
+    <path d="M40 30 V14 L54 10 V26" fill="none" stroke="${ROXO_ESCURO}" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="37" cy="31" rx="4" ry="3" fill="${ROXO_ESCURO}"/><ellipse cx="51" cy="27" rx="4" ry="3" fill="${ROXO_ESCURO}"/>
+    <path d="M44 44 l2 4 l4 1 l-3 3 l1 4 l-4 -2 l-4 2 l1 -4 l-3 -3 l4 -1 Z" fill="#ffd45a" ${s(1.5)}/>
+    <path d="M8 12 l1.5 3 l3 .8 l-2.2 2.2 l.6 3 l-2.9 -1.5 l-2.9 1.5 l.6 -3 l-2.2 -2.2 l3 -.8 Z" fill="${LARANJA}" ${s(1.2)}/>`),
   /** O mundo no baú (as habilidades que a festa alimenta): a abóbora de carinha no roxo. */
   mundoFesta: svg(`
     <rect x="6" y="6" width="52" height="52" rx="12" fill="${ROXO_ESCURO}" ${s()}/>

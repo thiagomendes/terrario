@@ -93,15 +93,22 @@ const POR_MORADOR: NonNullable<PovoadoTema['porMorador']> = {
     ],
     fantasia: { id: 'vovo-zuleica', cor: 0 },
     cabelo: 6,
+    // (3ª rodada do portão da parte 2: o rosto clássico, de sorriso; o sorteado, de boca de
+    // pontinho, com as sobrancelhas, lia como brava)
+    rosto: 0,
     semTrocas: true,
   },
   [`baile:${N_BAILE.dudu}`]: {
     nome: 'Conde Dudu',
     genero: 'm',
     titulo: 'Vampirinho',
-    pecas: corpoDe('#e8b896', '#2a2234', '#f4ead8', '#3a2c50', '#2a2232'),
+    // (portão da parte 2: o cabelo roxo de topete, como na parte 1, e o rosto clássico fixo. O
+    // cabelo quase preto de franja de lado e o rosto sorteado, que podia sair de bigodinho, liam de
+    // longe como uma caricatura que não pode aparecer)
+    pecas: corpoDe('#e8b896', '#5a3a8a', '#f4ead8', '#3a2c50', '#2a2232'),
     fantasia: { id: 'conde-dudu', cor: 0 },
-    cabelo: 1,
+    cabelo: 0,
+    rosto: 0,
     semTrocas: true,
   },
   [`baile:${N_BAILE.lulu}`]: {
@@ -120,9 +127,13 @@ const POR_MORADOR: NonNullable<PovoadoTema['porMorador']> = {
     nome: 'Bento',
     genero: 'm',
     titulo: 'Monstrinho',
-    pecas: corpoDe('#9a6844', '#2e2018', '#6b7444', '#6b7444', '#6b7444'),
+    // (o verde vivo do monstrinho redesenhado, 28 nov)
+    pecas: corpoDe('#9a6844', '#2e2018', '#5cb84a', '#5cb84a', '#5cb84a'),
     fantasia: { id: 'bento-peludo', cor: 0 },
     cabelo: 0,
+    // (portão da parte 2: o rosto clássico fixo; o sorteado podia sair de barba, e a faixa escura
+    // na boca lia como mordaça)
+    rosto: 0,
     semTrocas: true,
     escala: ESCALA_BENTO,
   },

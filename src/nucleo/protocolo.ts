@@ -229,6 +229,11 @@ type ComandoSemSeq =
   | { t: 'vila'; a: 'balao' | 'prenda'; i: number }
   | { t: 'vila'; a: 'feno' | 'cocho' | 'fita' }
   /**
+   * Soltar o balão de presente da Dona Flor (a roda, só enquanto leva ele; dono, 28 nov 2026):
+   * ele sobe embora para todos verem e sai do que vai salvo. Sem balão, nada.
+   */
+  | { t: 'vila'; a: 'soltarBalao' }
+  /**
    * Spec 032: comprar o lanche `i` (o índice em `balcoesDaVila`: os três do balcão da Bia, a
    * vitamina da lanchonete, a pipoca e o algodão-doce do parque, a pipoca da pracinha). O núcleo
    * confere o alcance, uma compra por vez, os 3 de cada lanche e a barrinha.
@@ -254,6 +259,23 @@ type ComandoSemSeq =
   | { t: 'baile'; a: 'campainha' | 'lanterna'; i: number }
   | { t: 'baile'; a: 'carinha'; c: number }
   | { t: 'baile'; a: 'lulu' | 'horta' | 'lampiao' | 'tufinho' | 'uva' }
+  /**
+   * Spec 027, parte 2: o cabide da arara `i` da Loja de Fantasias (0 a 5; T27) e o pé da escada
+   * da torre do Castelinho (T28). O núcleo confere o alcance e o limite por segundo; o cabide
+   * responde à dona com a fantasia que o aparelho veste (`baileCabide`), e a torre põe a criança
+   * no passeio (a vista `tr` do quadro da festa).
+   */
+  | { t: 'baile'; a: 'cabide'; i: number }
+  | { t: 'baile'; a: 'torre' }
+  /** Spec 027, parte 2 (T28): a nota `i` (0 a 7, grau da escala maior) no órgão do castelinho. */
+  | { t: 'baile'; a: 'orgao'; i: number }
+  /**
+   * Spec 027, parte 2 (T29): as missões n6 a n8. A hortelã e a maçã (a uva é o toque de sempre),
+   * o caldeirão da sala da Vovó, o espelho mágico da Loja e o instrumento `i` (0 o pandeiro, 1 o
+   * chocalho, 2 o xilofone). O núcleo confere a missão aberta, o passo, o alcance e o limite.
+   */
+  | { t: 'baile'; a: 'hortela' | 'maca' | 'caldeirao' | 'espelho' }
+  | { t: 'baile'; a: 'instrumento'; i: number }
   /**
    * Spec 026 (parte 3): na Casa anos 80, trocar o canal da TV, pôr a fita da locadora no
    * videocassete, ligar e desligar o disco e pegar um brinquedo do baú; na pista de skate, pedir

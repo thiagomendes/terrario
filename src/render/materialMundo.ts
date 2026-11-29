@@ -57,6 +57,21 @@ export class PluginMundo extends MaterialPluginBase {
    */
   readonly casaParede = new Float32Array(20).fill(0);
   readonly casaParedeK = new Float32Array(8);
+  /**
+   * Spec 027 (parte 2): quanto a luz do dia que entra na sala sem telhado baixa de noite (0 = nada,
+   * a Casa anos 80 de sempre). Nas salas da Noite das Fantasias, de noite a sala sem telhado
+   * ficava clara como de dia; com isto ela fica de noite, morna dos lampiões, nunca escura.
+   */
+  casaNoite = 0;
+  /** Spec 027 (parte 2): lá dentro, quanto a rua de fora das paredes da sala escurece (0 = nada). */
+  casaFora = 0;
+  /**
+   * Spec 027 (parte 2, 3ª rodada do portão): o pedaço de bloco colado na lente some (x, y, z do
+   * olho da câmera e o raio; raio 0 = nada), só acima de `pisoLente` (o chão nunca abre): a copa
+   * laranja, de perto, enchia a tela, enorme e borrada.
+   */
+  readonly lente = new Float32Array(4);
+  pisoLente = 1e9;
 
   /** Desenha as juntas entre blocos (quina macia e um friso), só no material sólido. */
   private readonly juntas: boolean;
@@ -114,11 +129,15 @@ export class PluginMundo extends MaterialPluginBase {
         { name: 'casaY', size: 4, type: 'vec4' },
         { name: 'casaParede', size: 4, type: 'vec4', arraySize: 5 },
         { name: 'casaParedeK', size: 4, type: 'vec4', arraySize: 2 },
+        { name: 'casaNoite', size: 1, type: 'float' },
+        { name: 'casaFora', size: 1, type: 'float' },
+        { name: 'lenteMundo', size: 4, type: 'vec4' },
+        { name: 'pisoLente', size: 1, type: 'float' },
       ],
       vertex:
         'uniform float ventoFolhas;\nuniform float tempoMundo;\nuniform vec4 blocosOcultos[8];',
       fragment:
-        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];',
+        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];\nuniform float casaNoite;\nuniform float casaFora;\nuniform vec4 lenteMundo;\nuniform float pisoLente;',
     };
   }
 
@@ -157,6 +176,10 @@ export class PluginMundo extends MaterialPluginBase {
     uniformBuffer.updateFloat4('casaY', this.casaY[0], this.casaY[1], this.casaY[2], this.casaY[3]);
     uniformBuffer.updateFloatArray('casaParede', this.casaParede);
     uniformBuffer.updateFloatArray('casaParedeK', this.casaParedeK);
+    uniformBuffer.updateFloat('casaNoite', this.casaNoite);
+    uniformBuffer.updateFloat('casaFora', this.casaFora);
+    uniformBuffer.updateFloat4('lenteMundo', this.lente[0], this.lente[1], this.lente[2], this.lente[3]);
+    uniformBuffer.updateFloat('pisoLente', this.pisoLente);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -216,6 +239,12 @@ export class PluginMundo extends MaterialPluginBase {
           // vértices: o vértice na divisa de dois blocos é dos dois, e encolher os blocos
           // entortava a parede em rampa.
           vec3 dC = floor(vBlocoMundo - normalize(vNormalW) * 0.45);
+          // spec 027 (parte 2, 3ª rodada do portão): o bloco colado na lente some aos pedacinhos,
+          // só acima do chão de quem anda (a copa de perto enchia a tela)
+          if (lenteMundo.w > 0.0 && vPositionW.y > pisoLente) {
+            float hL = hashMundo(floor(vBlocoMundo * 6.0)) * 0.28 + 0.72;
+            if (distance(vPositionW, lenteMundo.xyz) < lenteMundo.w * hL) discard;
+          }
           if (dC.y >= casaY.x + 1.02 && dC.x >= casaCorte.x && dC.x < casaCorte.z && dC.z >= casaCorte.y
               && dC.z < casaCorte.w) {
             float hC = hashMundo(floor(vBlocoMundo * 6.0)) * 0.98 + 0.01;
@@ -237,6 +266,15 @@ export class PluginMundo extends MaterialPluginBase {
             vec4 cM = casaParede[4];
             if (dC.x >= cM.x && dC.x < cM.z && dC.z >= cM.y && dC.z < cM.w
                 && length(dC.xz + 0.5 - casaParedeK[1].yz) < casaParedeK[1].w) discard;
+          }
+          // spec 027 (parte 2, 4ª rodada do portão): lá dentro de uma sala da Noite das Fantasias, o
+          // topo da fileira de baixo das paredes (rente ao chão da sala, à vista onde a parede foi
+          // cortada) no tom liso da madeira do rodapé: a pedra clara e granulada virava uma listra
+          // branca na beira do corte
+          if (casaFora > 0.0 && vNormalW.y > 0.5 && dC.y > casaY.x - 0.5 && dC.y < casaY.x + 1.02
+              && dC.x >= casaDentro.x - 1.02 && dC.x < casaDentro.z + 1.0
+              && dC.z >= casaDentro.y - 1.02 && dC.z < casaDentro.w + 1.0) {
+            baseColor.rgb = vec3(0.55, 0.36, 0.22);
           }
           vec3 blocoM = floor(vBlocoMundo - normalize(vNormalW) * 0.02);
           float hM = hashMundo(blocoM);
@@ -299,12 +337,20 @@ export class PluginMundo extends MaterialPluginBase {
           vec3 bcC = vBlocoMundo;
           float naCasa = step(casaDentro.x, bcC.x) * step(bcC.x, casaDentro.z) * step(casaDentro.y, bcC.z)
             * step(bcC.z, casaDentro.w) * step(casaY.x, bcC.y) * step(bcC.y, casaY.y);
-          fCeu = mix(fCeu, max(fCeu, 0.9), naCasa);
+          fCeu = mix(fCeu, max(fCeu, 0.9 - casaNoite), naCasa);
           float fBloco = blocoL > 0.001 ? pow(0.86, (1.0 - blocoL) * 15.0) * smoothstep(0.15, 0.55, blocoL) : 0.0;
           vec3 corTocha = vec3(1.0, 0.72, 0.42) * fBloco * 2.4 * luzBlocos;
           color.rgb = color.rgb * fCeu + baseColor.rgb * corTocha * (1.0 - fCeu * 0.6) + baseColor.rgb * 0.03;
           // e de noite o abajur deixa a sala morna (nunca o escuro da rua)
           color.rgb += baseColor.rgb * vec3(1.0, 0.8, 0.58) * 0.42 * casaY.w * naCasa;
+          // spec 027 (parte 2, portão visual): lá dentro, a rua de fora das paredes fica na
+          // penumbra, aos poucos (a sala se destaca como uma casinha de bonecas; pela parede
+          // cortada, a rua clara disputava com a sala)
+          if (casaFora > 0.0) {
+            float dxF = max(max(casaDentro.x - 1.0 - bcC.x, bcC.x - casaDentro.z - 1.0), 0.0);
+            float dzF = max(max(casaDentro.y - 1.0 - bcC.z, bcC.z - casaDentro.w - 1.0), 0.0);
+            color.rgb *= 1.0 - casaFora * smoothstep(0.0, 3.0, max(dxF, dzF));
+          }
           // spec 039: de noite, debaixo de teto (a luz do céu não chega direto: dentro de casa),
           // nunca o escuro total. Debaixo da copa das árvores (uma ou duas folhas) e ao ar livre, nada
           if (noiteDentro > 0.0)

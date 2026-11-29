@@ -361,6 +361,19 @@ async function baloes(page: Page, t: Tamanho): Promise<void> {
     await page.evaluate(() => window.__brumaluz!.vilaMissoes!.estado().comBalao.length),
   ).toBe(1);
   await foto(page, `${t}-f6-5-balao-de-presente`);
+  // (28 nov 2026, o dono: "solta e pega outro") a roda tem "Soltar balão" só com ele na mão: ele
+  // sobe embora com o brilhinho e some no céu, e sai do que vai salvo
+  await escolherNaRoleta(page, 'soltar-balao');
+  await page.waitForFunction(
+    (eu) => !window.__brumaluz!.vilaEstado!()?.balao?.includes(eu),
+    eu,
+    { timeout: 10_000 },
+  );
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__brumaluz!.vilaMissoes!.estado().subindo)).toBe(1);
+  await foto(page, `${t}-f6-6-balao-subindo`);
+  await page.waitForTimeout(3100);
+  expect(await page.evaluate(() => window.__brumaluz!.vilaMissoes!.estado())).toMatchObject({ subindo: 0, comBalao: [] });
   await page.evaluate(() => window.__brumaluz!.controleDireto!.zoom(1 / 1.6));
 }
 

@@ -667,7 +667,7 @@ describe('alma: o ritmo (experiência medida)', () => {
     }
   });
 
-  it('spec 027: a Noite das Fantasias dá 22 moedinhas na parte 1 (n1 a n5), sem fantasia', () => {
+  it('spec 027: a Noite das Fantasias dá 22 + 15 = 37 moedinhas nas partes 1 e 2 (n1 a n8), sem fantasia', () => {
     const n = missoesDoMundo('noite-das-fantasias');
     expect(n.map((m) => [m.id, m.moedas])).toEqual([
       ['n1', 5],
@@ -675,16 +675,20 @@ describe('alma: o ritmo (experiência medida)', () => {
       ['n3', 4],
       ['n4', 5],
       ['n5', 4],
+      // (parte 2, T29: a poção, o desfile e a banda)
+      ['n6', 5],
+      ['n7', 5],
+      ['n8', 5],
     ]);
-    expect(moedasDoMundo('noite-das-fantasias')).toBe(22);
+    expect(moedasDoMundo('noite-das-fantasias')).toBe(22 + 15);
     for (const m of n) {
       expect(m.fantasia, m.id).toBeUndefined();
       if (m.desenho.tipo === 'arte') expect(m.desenho.resultado).not.toBe(m.desenho.principal);
     }
-    // de lugares (não voltam no bis): n1, n3, n4 e n5; de ação: a n2
-    expect(missoesDeBis('noite-das-fantasias').map((m) => m.id)).toEqual(['n2']);
-    // cada porta, esconderijo e passo é uma bolinha
-    expect(n.map((m) => metaDa(m))).toEqual([5, 5, 3, 3, 2]);
+    // de lugares (não voltam no bis): n1, n3, n4, n5, n6 e n8; de ação: a n2 e a n7
+    expect(missoesDeBis('noite-das-fantasias').map((m) => m.id)).toEqual(['n2', 'n7']);
+    // cada porta, esconderijo e passo é uma bolinha (a n7: vestir, o espelho e o palco)
+    expect(n.map((m) => metaDa(m))).toEqual([5, 5, 3, 3, 2, 4, 3, 4]);
     // as habilidades que a festa alimenta mostram o mundo no baú
     for (const m of n)
       expect(HABILIDADES.find((h) => h.id === m.habilidade)!.mundos).toContain(

@@ -221,3 +221,96 @@ test('T21: a trilha e os sons da festa na saída do jogo, a régua de -12 LUFS e
   for (const [nome, m] of Object.entries(medidas)) expect(m, nome).toBeLessThanOrEqual(-12);
   await page.context().close();
 });
+
+/**
+ * Parte 2 (T31): os sons de dentro, na saída do jogo e na mesma régua: o "blub", a musiquinha do
+ * órgão (as notas da `MELODIA_ORGAO`, cada uma com a sua gravação), o "uiii" do escorregador, o
+ * "plim" da arara e o brilho do espelho, cada um a 2 blocos e gravado; e o ambiente de cada sala:
+ * a chaleira e o fogo na Vovó, nada na loja, o eco no castelinho. As gravações ficam em
+ * `capturas-027/parte2/t31/` (para ouvir).
+ */
+test('T31: os sons de dentro na régua de -12 LUFS e o ambiente de cada sala', async ({ browser }) => {
+  const pasta = 'capturas-027/parte2/t31';
+  mkdirSync(pasta, { recursive: true });
+  const page = await abrirMundo(browser, { id: 'som-027b', tema: 'noite-das-fantasias', tamanho: 'pc' });
+  await assentar(page);
+  await ligarSom(page);
+  const plano = await page.evaluate(() => {
+    const b = window.__brumaluz!.baile!() as unknown as {
+      nascimento: { x: number; z: number; olhar: number };
+      dentro: { salas: Record<'vovo' | 'loja' | 'castelo', { x0: number; z0: number; x1: number; z1: number; y: number }> };
+    };
+    return { nasce: b.nascimento, salas: b.dentro.salas };
+  });
+  await page.evaluate(() => {
+    const e = window.__brumaluz!;
+    e.pausarDia = true;
+    e.hora = 0.86;
+  });
+  const medidas: Record<string, number> = {};
+  const gravar = async (nome: string, segundos: number, depois?: () => Promise<unknown>) => {
+    const p = page.evaluate((s) => window.__brumaluz!.gravarSom!(s), segundos);
+    await page.waitForTimeout(150);
+    if (depois) await depois();
+    const g = (await p) as Gravado | null;
+    expect(g, nome).not.toBeNull();
+    salvarWav(g!, `${pasta}/${nome}.wav`);
+    const { l, r } = canais(g!);
+    medidas[nome] = Math.round(lufsMomentaneoMax(l, r, g!.taxa) * 10) / 10;
+    console.log(`LUFS ${nome} ${medidas[nome]}`);
+  };
+  const tocados = () => page.evaluate(() => window.__brumaluz!.sonsTocados!());
+
+  // ------------------------------------------------ cada som de dentro a 2 blocos
+  await ir(page, plano.nasce.x, plano.nasce.z, plano.nasce.olhar);
+  await page.waitForTimeout(2500);
+  for (const som of ['blub', 'escorregador', 'arara', 'espelho'] as const) {
+    const antes = (await tocados()).length;
+    await gravar(`dentro-${som}`, 3.2, () =>
+      page.evaluate(({ som, x, z }) => window.__brumaluz!.tocarFesta!(som, { x: x + 2, z }), { som, x: plano.nasce.x, z: plano.nasce.z }),
+    );
+    expect((await tocados()).slice(antes), som).toContain(`festa:${som}`);
+  }
+  // a musiquinha do órgão: as 12 notas, uma a cada 0,35 s (o ritmo de quem toca de verdade)
+  const melodia = [0, 2, 4, 5, 7, 5, 4, 2, 0, 4, 7, 4];
+  const antesOrgao = (await tocados()).length;
+  await gravar('dentro-orgao-melodia', 5.5, async () => {
+    for (const i of melodia) {
+      await page.evaluate(({ i, x, z }) => window.__brumaluz!.tocarFesta!('orgao', { x: x + 2, z }, i), { i, x: plano.nasce.x, z: plano.nasce.z });
+      await page.waitForTimeout(350);
+    }
+  });
+  expect((await tocados()).slice(antesOrgao).filter((s) => s === 'festa:orgao').length).toBe(melodia.length);
+
+  // ------------------------------------------------ o ambiente de cada sala
+  const naSala = (s: { x0: number; z0: number; x1: number; z1: number; y: number }) =>
+    page.evaluate(
+      ({ x, y, z }) => {
+        const e = window.__brumaluz!;
+        e.voar?.(false);
+        e.teleportar!(x, z, y);
+      },
+      { x: (s.x0 + s.x1 + 1) / 2, y: s.y + 0.05, z: (s.z0 + s.z1 + 1) / 2 },
+    );
+  const esperado = { vovo: 'casaVovo', loja: 'lojaDentro', castelo: 'castelinho' } as const;
+  for (const sala of ['vovo', 'loja', 'castelo'] as const) {
+    await naSala(plano.salas[sala]);
+    // (a cruzada de ~1,5 s: conta depois dela)
+    await page.waitForTimeout(2500);
+    const antes = (await tocados()).length;
+    await gravar(`sala-${sala}`, 18);
+    const info = await page.evaluate(() => window.__brumaluz!.somBaile!()!);
+    expect(info.lugar, sala).toBe(esperado[sala]);
+    const soltos = (await tocados()).slice(antes).filter((s) => s.startsWith('ambiente:'));
+    console.log(`SONS ${sala} ${soltos.join(' ')}`);
+    if (sala === 'loja') expect(soltos, 'a loja fica em silêncio').toEqual([]);
+    else {
+      expect(soltos.length, sala).toBeGreaterThan(0);
+      expect(soltos.every((s) => s.startsWith(`ambiente:${esperado[sala]}:`)), sala).toBe(true);
+    }
+  }
+
+  writeFileSync(`${pasta}/medidas-lufs.json`, JSON.stringify(medidas, null, 1));
+  for (const [nome, m] of Object.entries(medidas)) expect(m, nome).toBeLessThanOrEqual(-12);
+  await page.context().close();
+});

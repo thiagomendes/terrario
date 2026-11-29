@@ -100,8 +100,24 @@ import type { ObraSalva } from '../nucleo/saneamento';
  * publicação: um navegador 19 não conhece os ids novos nem o contêiner novo, e um servidor 19
  * recusaria a transação da geladeira. O servidor publica antes do site. A 027 (partes 2 e 3)
  * fica com a 21 e a 22.
+ *
+ * 21: spec 027, parte 2 (a Noite das Fantasias por dentro). O plano da festa ganhou o lado de
+ * dentro (as salas de ar, o `Bloco.SOFA` da Vovó, o vão e a janela da torre, as portas da Vovó,
+ * da Loja e do Castelinho sem colisão); o comando `baile` ganhou o `cabide` (a arara 0 a 5), a
+ * `torre` (o pé da escada) e o `orgao` (a nota 0 a 7); os eventos ganharam o `baileCabide` e o
+ * `baileOrgao`; na T29 (as missões n6 a n8), o `baile` ganhou a `hortela`, a `maca`, o
+ * `caldeirao`, o `espelho` e o `instrumento` (0 a 2), os eventos o `baileFruta`, o
+ * `baileCaldeirao`, o `baileInstrumento` e o `baileFesta`, e a vista o `fs` (a festa do palco) e o
+ * `dp` (o passo da n7); a vista da festa ganhou o `tr`
+ * (quem está no passeio da torre); a n5 entrega na sala; e os mundos da parte 1 passam pela
+ * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
+ * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20
+ * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 22.
+ * Vai junto, na mesma versão, o conserto do balão de presente da Dona Flor (Vila Neon, f6): o
+ * comando `vila` ganhou o `soltarBalao`, os eventos ganharam o `vilaBalaoSolto` e o
+ * `vilaBalaoNovo` (o toque na Dona Flor dá outro a quem já fez a f6).
  */
-export const VERSAO_REDE = 20;
+export const VERSAO_REDE = 21;
 /** Jogadores por mundo. */
 export const MAX_JOGADORES = 8;
 

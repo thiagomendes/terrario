@@ -398,7 +398,13 @@ for (const [hora, nome] of [
     await cameraFixa(page);
     const c = await page.evaluate(() => {
       const pl = window.__brumaluz!.baile!()!;
-      return { horta: pl.pontos.tufinhoHorta, varanda: pl.pontos.varanda, portao: pl.pontos.portaoHorta };
+      // (parte 2, T26: a entrega é perto da Vovó lá dentro da sala, e não mais na varanda)
+      const s = (pl as unknown as { dentro: { salas: { vovo: { x0: number; z0: number; x1: number; z1: number } } } }).dentro.salas.vovo;
+      return {
+        horta: pl.pontos.tufinhoHorta,
+        sala: [(s.x0 + s.x1 + 1) / 2, (s.z0 + s.z1 + 1) / 2] as [number, number],
+        portao: pl.pontos.portaoHorta,
+      };
     });
     const [hx, , hz] = c.horta;
     await ir(page, hx + 1.5, hz - 1.5, hx, hz);
@@ -448,14 +454,15 @@ for (const [hora, nome] of [
     await camera(page, [gx + 3.5, Y + 2.2, gz + 3], [gx, Y + 0.5, gz]);
     await page.waitForTimeout(300);
     await foto(page, 't19-n5-tufinho-seguindo');
-    // de volta à Vovó: ele volta para o banquinho
-    const [vx, , vz] = c.varanda;
+    // de volta à Vovó, lá dentro da sala: ele volta para o sofá
+    const [sx, sz] = c.sala;
     await camera(page, null);
-    await ir(page, vx, vz + 2, vx, vz);
+    // (olhando para o fundo da sala, em -z)
+    await ir(page, sx, sz, sx, sz - 3);
     await page.waitForFunction(() => window.__brumaluz!.baileEstado!()!.tf.o === 'casa', undefined, { timeout: 15_000 });
     await fecharFesta(page);
-    await camera(page, [vx + 3, Y + 2.4, vz + 5], [vx, Y + 0.8, vz]);
-    await page.waitForTimeout(300);
+    // (a câmera do jogo, de dentro da sala: o telhado some)
+    await page.waitForTimeout(800);
     await foto(page, 't19-n5-tufinho-em-casa');
     // o quadro de missões nunca abriu sozinho (nem na missão acabada)
     expect(await page.locator('[data-alma-quadro]').count()).toBe(0);
@@ -774,7 +781,10 @@ test('T20: duas amigas na nuvem, na n2 (a lanterna da Ana conta para a Bia), na 
   for (const p of [ana, bia]) await p.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
   const pl = await ana.evaluate(() => {
     const b = window.__brumaluz!.baile!()!;
-    return { lanternas: b.pontos.lanternas, portas: b.pontos.portas, es: b.pontos.esconderijos, canteiro: b.pontos.canteiro, bancada: b.pontos.bancada, horta: b.pontos.tufinhoHorta, varanda: b.pontos.varanda };
+    // (parte 2, T26: a entrega do Tufinho é perto da Vovó lá dentro da sala, e não mais na varanda)
+    const s = (b as unknown as { dentro: { salas: { vovo: { x0: number; z0: number; x1: number; z1: number } } } }).dentro.salas.vovo;
+    const sala: [number, number] = [(s.x0 + s.x1 + 1) / 2, (s.z0 + s.z1 + 1) / 2];
+    return { lanternas: b.pontos.lanternas, portas: b.pontos.portas, es: b.pontos.esconderijos, canteiro: b.pontos.canteiro, bancada: b.pontos.bancada, horta: b.pontos.tufinhoHorta, sala };
   });
   const vista = (p: Page) => p.evaluate(() => window.__brumaluz!.baileEstado!()!);
   const feitas = (p: Page) =>
@@ -888,8 +898,8 @@ test('T20: duas amigas na nuvem, na n2 (a lanterna da Ana conta para a Bia), na 
   await ana.waitForTimeout(1200);
   await toque(ana, { a: 'tufinho' });
   await ana.waitForFunction(() => window.__brumaluz!.baileEstado!()!.tf.o === 'segue', undefined, { timeout: 10_000 });
-  const [vx, , vz] = pl.varanda;
-  await irPara(ana, vx, vz + 2);
+  const [vx, vz] = pl.sala;
+  await irPara(ana, vx, vz);
   await ana.waitForFunction(() => window.__brumaluz!.baileEstado!()!.tf.o === 'casa', undefined, { timeout: 15_000 });
   // o de verdade está com a Vovó; a Bia, que estava longe, tem a cópia fugida na horta
   await bia.waitForFunction(() => window.__brumaluz!.baileEstado!()!.tc === 'horta', undefined, { timeout: 15_000 });

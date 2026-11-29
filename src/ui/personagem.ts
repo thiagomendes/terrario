@@ -694,6 +694,16 @@ export function criarPainelPersonagem(pai: HTMLElement, opcoes: OpcoesPainel) {
       mudou(vestirFantasia(aparencia, id), true);
     },
     /**
+     * Spec 027 (parte 2): o cabide da Loja de Fantasias vestiu (ou tirou, `null`) a fantasia, como
+     * se a criança escolhesse na aba: veste e grava no aparelho (recarregar não tira a roupa).
+     */
+    vestirDoMundo(f: { id: string; cor: number; sem?: string[] } | null) {
+      const proxima = { ...aparencia } as Aparencia;
+      if (f) proxima.fantasia = { ...f } as Aparencia['fantasia'];
+      else delete proxima.fantasia;
+      mudou(proxima);
+    },
+    /**
      * Spec 014: a criança ganhou uma peça no canteiro da cidade. Grava junto da aparência e a
      * aba Fantasias passa a mostrar a peça colorida; não veste sozinha. Devolve se era nova.
      */

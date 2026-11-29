@@ -1,0 +1,39 @@
+Spec 027, parte 2 (T31): o pior caso por dentro e na festa no palco (28 nov 2026, 16h05 a 16h32)
+main b08de8ba (worktree ../mb-027b-main) contra o ramo 2fd54b38 (worktree limpo ../mb-027b-ramo)
+Suíte e2e/desempenho-027b.spec.ts, placa, 1 trabalhador, sem vsync, celular em pé 390x844, toque,
+CPU 4x, ?escala=0.75, de noite (0,86), distância 3, semente 1337. As mesmas posições nos dois
+lados (na main não há o lado de dentro nem o show). Cada lugar: quatro rumos de 3 s parada; vale o
+pior (as chamadas e os triângulos mais altos, os quadros mais baixos). main e ramo alternados, três
+vezes; 3 rodadas descartadas e repetidas por outro contêiner na placa (as fotos da t32 do artista).
+
+Por rodada: chamadas / triângulos (mil) / quadros (pior rumo)
+lugar     lado  r1               r2               r3
+vovo      main  223 / 470 / 49,4  223 / 470 / 46,4  221 / 465 / 42,9
+vovo      ramo  271 / 635 / 43,5  273 / 639 / 36,7  270 / 635 / 24,9
+loja      main  139 / 376 / 64,6  143 / 380 / 57,6  135 / 376 / 65,4
+loja      ramo  192 / 722 / 49,7  190 / 722 / 40,2  189 / 719 / 38,5
+castelo   main  106 / 364 / 52,2  106 / 364 / 74,8  106 / 364 / 49,4
+castelo   ramo  153 / 577 / 60,6  152 / 577 / 46,7  150 / 577 / 38,3
+palco     main  139 / 606 / 50,9  140 / 625 / 64,9  133 / 603 / 53,2
+palco     ramo  169 / 604 / 43,3  172 / 612 / 47,0  171 / 609 / 39,3   (com o show)
+
+Medianas e a diferença
+lugar     chamadas main → ramo   triângulos main → ramo   quadros main → ramo
+vovo      223 → 271 (+48)        470 mil → 635 mil (+165)  46,4 → 36,7 (−21%)
+loja      139 → 190 (+51)        376 mil → 722 mil (+346)  64,6 → 40,2 (−38%)
+castelo   106 → 152 (+46)        364 mil → 577 mil (+213)  52,2 → 46,7 (−11%)
+palco     139 → 171 (+32)        606 mil → 609 mil (+3)    53,2 → 43,3 (−19%)
+
+As metas da parte 1 (spec, "Experiência medida"): no pior caso até 250 chamadas e 450 mil
+triângulos; no celular com a CPU 4×, 45 quadros no pior caso e 60 nos outros lugares.
+- Chamadas: a Vovó passa (271 > 250); a loja, o castelinho e o palco ficam dentro.
+- Triângulos: a Vovó, a loja e o castelinho passam de 450 mil no ramo (a loja quase dobra a
+  main). Nesta medida, a main já passa de 450 mil na Vovó e no palco: o pior rumo daqui é mais
+  pesado que o pior caso da T22 (outra câmera). Por isso, vale a diferença contra a main.
+- Quadros: o ramo fica abaixo da main nas três rodadas na Vovó, na loja e no palco (no castelinho,
+  em duas de três), e abaixo das metas (Vovó 36,7, loja 40,2 e castelinho 46,7, contra 60 nos
+  lugares; o palco com o show 43,3, contra 45 no pior caso). Os quadros têm ruído nesta máquina
+  (a 039 mostrou de 31 a 69 na mesma cena), mas as chamadas e os triângulos não: o lado de dentro
+  pesa de verdade. Conferir no aparelho, e ver primeiro de onde vêm os triângulos da loja.
+
+Tempo: 27 min (9 rodadas de uns 110 s, 3 descartadas).

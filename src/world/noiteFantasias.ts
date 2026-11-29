@@ -28,6 +28,7 @@
  */
 import { Bloco } from './blocks';
 import { hash2 } from './noise';
+import { metaDoMovel } from '../jogo/moveis';
 import type { RelevoVila, RetanguloVila } from './vilaNeon';
 
 /** Tamanho da vila da festa (o mapa). */
@@ -108,7 +109,102 @@ export type TipoPecaBaile =
   /** O canteiro marcado da n4 (a plaquinha de abóbora). */
   | 'canteiro-marcado'
   /** O poleiro da corujinha do bosque. */
-  | 'poleiro';
+  | 'poleiro'
+  // spec 027, parte 2 (T26 a T28): o lado de dentro (o y é o dos pés, mais a altura da peça)
+  /** A Casa da Vovó: a lareira (o meio da frente da pedra, com o caldeirão grande), a prateleira de potinhos, o relógio de lua, a mesinha do chá, a vassoura na parede, o tapete redondo (`n`: o diâmetro em décimos) e a luminária (no teto). */
+  | 'lareira'
+  | 'prateleiras'
+  | 'relogio-lua'
+  | 'mesinha-cha'
+  | 'vassoura-parede'
+  | 'tapete-redondo'
+  | 'luminaria'
+  /** A Loja: as araras (`n`: qual, a fantasia em `dentro.araras[n]`), o espelho, o provador, as estantes, o balcão e os pufes. */
+  | 'arara'
+  | 'estante-chapeus'
+  | 'espelho'
+  | 'provador'
+  | 'balcao-loja'
+  | 'pufe'
+  /** A Loja (a folha pediu mais coisas): as prateleiras de chapéus da parede do espelho (`n`: 0 a da esquerda, 1 a da direita) e a mesa redonda de fantasias do meio. */
+  | 'parede-chapeus'
+  | 'mesa-fantasias'
+  /** O Castelinho: o órgão, os quadros (`n`: qual, o morador em `dentro.quadros[n]`), o lustre (no teto), a passadeira (`n`: o comprimento em décimos), a escada em caracol da torre e o escorregador (o eixo; a forma sai de `jogo/torreBaile.ts`). */
+  | 'orgao'
+  | 'quadro'
+  | 'lustre'
+  | 'passadeira'
+  | 'escada-caracol'
+  | 'escorregador';
+
+/** Os três lugares com lado de dentro (parte 2). */
+export type LugarDentroBaile = 'vovo' | 'loja' | 'castelo';
+
+/**
+ * Uma sala de dentro (mundo): as células de dentro, a altura dos pés, o primeiro bloco de cima
+ * (o forro ou o teto), a célula do vão da porta e o eixo da porta para o fundo.
+ */
+export interface SalaBaile extends RetanguloVila {
+  y: number;
+  teto: number;
+  porta: [number, number];
+  fundo: [number, number];
+}
+
+/** Um ponto com a frente (0 +z, 1 +x, 2 -z, 3 -x). */
+export interface PontoComFrente {
+  x: number;
+  y: number;
+  z: number;
+  dir: number;
+}
+
+/**
+ * Spec 027, parte 2: o lado de dentro da Casa da Vovó, da Loja e do Castelinho (mundo). Tudo
+ * cai nos lotes `vovo`, `loja` e `castelo` (o hash da parte 1 não lê este campo; o teste confere
+ * que nada dele sai dos lotes).
+ */
+export interface DentroBaile {
+  salas: Record<LugarDentroBaile, SalaBaile>;
+  /** O poço da torre do castelinho (conta como `castelo`; o teto é o alto da torre). */
+  torreDentro: SalaBaile;
+  /** A âncora do `Bloco.SOFA` da Vovó (a outra célula em +z) e a direção do móvel. */
+  sofa: PontoComFrente;
+  /** O meio do assento do Tufinho (a âncora do sofá), nos pés. */
+  tufinho: [number, number, number];
+  /** O caldeirão grande da lareira (n6) e a macieira do quintal (n6). */
+  caldeirao: [number, number, number];
+  macieira: [number, number, number];
+  /** As araras da loja: cada uma veste uma fantasia do tema inteira (o id do registro). */
+  araras: (PontoComFrente & { fantasia: string })[];
+  espelho: PontoComFrente;
+  orgao: PontoComFrente;
+  /** Os quadros do castelinho (o meio do quadro) e o morador de cada um. */
+  quadros: (PontoComFrente & { quem: PostoBaile })[];
+  /**
+   * T29 (n8): os três instrumentos da banda, um em cada lugar de dentro (o pandeiro na Casa da
+   * Vovó, o chocalho de abóbora no balcão da Loja, o xilofone no Castelinho). São cópias na tela
+   * de cada criança: só aparecem para quem ainda não pegou aquele (o y é onde ele fica).
+   */
+  instrumentos: (PontoComFrente & { qual: 'pandeiro' | 'chocalho' | 'xilofone' })[];
+  /**
+   * A torre num toque (decisão do dono, 28 nov): o pé da escada (o toque que leva lá em cima), o
+   * meio do poço e a altura dos pés no piso dele e no alto, a janela do alto (a saída para o
+   * escorregador) e o escorregador em espiral (o eixo, o raio, as voltas e onde se desce, no chão).
+   * O trilho sai daqui (`jogo/torreBaile.ts`).
+   */
+  torre: {
+    pe: [number, number, number];
+    centro: [number, number];
+    piso: number;
+    alto: number;
+    janela: [number, number, number];
+    eixo: [number, number];
+    raio: number;
+    voltas: number;
+    saida: [number, number, number];
+  };
+}
 
 /** Postos dos moradores da festa (o núcleo põe cada um no seu; T10). */
 export type PostoBaile =
@@ -204,6 +300,8 @@ export interface PlanoBaile {
   pecas: PecaBaile[];
   /** Colunas do laguinho do bosque (o chão desce 2). */
   lago: RetanguloVila;
+  /** Spec 027, parte 2: o lado de dentro dos três lugares. */
+  dentro: DentroBaile;
 }
 
 // ------------------------------------------------------------------------ guardado
@@ -376,6 +474,28 @@ export function zonaDoBaile(p: PlanoBaile, wx: number, wz: number): keyof PlanoB
   for (const [k, r] of Object.entries(p.zonas))
     if (dentro(r, wx, wz)) return k as keyof PlanoBaile['zonas'];
   return null;
+}
+
+/**
+ * Spec 027, parte 2: em que lado de dentro está o ponto (mundo; `y` nos pés): a Casa da Vovó, a
+ * Loja ou o Castelinho (o poço da torre conta como castelinho), com a sala (o `teto` para a tela
+ * sumir o telhado e segurar a câmera), ou null fora deles. Puro.
+ */
+export function dentroDoBaile(
+  p: PlanoBaile,
+  x: number,
+  y: number,
+  z: number,
+): { lugar: LugarDentroBaile; sala: SalaBaile } | null {
+  const fx = Math.floor(x);
+  const fz = Math.floor(z);
+  const naSala = (s: SalaBaile) => dentro(s, fx, fz) && y >= s.y - 0.5 && y < s.teto;
+  for (const lugar of ['vovo', 'loja', 'castelo'] as const) {
+    const s = p.dentro.salas[lugar];
+    if (naSala(s)) return { lugar, sala: s };
+  }
+  const t = p.dentro.torreDentro;
+  return naSala(t) ? { lugar: 'castelo', sala: t } : null;
 }
 
 // ------------------------------------------------------------------------ a montagem
@@ -781,9 +901,11 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
         b(u2, topo + 1 + hCh + k, v2, Bloco.TIJOLOS);
       }
     }
-    // a teia de barbante na quina de cima da frente
+    // a teia de barbante na quina de cima da frente, aberta para dentro da parede (o +x da peça
+    // anda para o sx que diminui: na quina sx = 0 ela abre para −x; na da Vovó, sx = w − 1, para
+    // +x. 5ª rodada do portão: com o sinal trocado, ela saía da quina e ficava pendurada no ar)
     const [tu, tv] = q(c.vovo ? c.w - 1 : 0, f0 - 1);
-    peca('teia', tu + 0.5, tv + 0.5, dir, c.vovo ? -1 : 1, topo - 0.05);
+    peca('teia', tu + 0.5, tv + 0.5, dir, c.vovo ? 1 : -1, topo - 0.05);
     if (!c.vovo) {
       // o lampião de abóbora do lado da porta, virado para a rua
       const [lu, lv] = q(meio + 2, f0 - 1);
@@ -1275,6 +1397,180 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
       arvore(lu, lv, naBeira && s(u, v, 6) < 0.35 ? Bloco.FOLHAGEM : folhaDoBosque(lu, lv));
     }
 
+  // ============================================================== o lado de dentro (parte 2)
+  // Spec 027, T26 a T28 (a versão A da folha da T25, aprovada em 28 nov). Vem depois da moldura
+  // (a copa da macieira entrava na parede oeste da Vovó) e só mexe nos lotes `vovo`, `loja` e
+  // `castelo`. As células de dentro são escritas como ar: a proteção as marca como PASSAGEM
+  // (ninguém constrói dentro das casas da festa); os móveis e os lampiões vêm por cima.
+  const arDentro = (u0: number, v0: number, u1: number, v1: number, y0: number, y1: number) => {
+    for (let u = u0; u <= u1; u++)
+      for (let v = v0; v <= v1; v++) for (let y = y0; y <= y1; y++) b(u, y, v, Bloco.AR);
+  };
+  /** A volta de uma sala (a parede), na altura y. */
+  const anel = (u0: number, v0: number, u1: number, v1: number, y: number, id: number) => {
+    for (let u = u0; u <= u1; u++)
+      for (let v = v0; v <= v1; v++)
+        if (u === u0 || u === u1 || v === v0 || v === v1) b(u, y, v, id);
+  };
+  const forro = (u0: number, v0: number, u1: number, v1: number, y: number, id: number) => {
+    for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) b(u, y, v, id);
+  };
+  const salaDe = (
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    teto: number,
+    porta: [number, number],
+    fundo: [number, number],
+    piso = 0,
+  ): SalaBaile => ({
+    ...ret(u0, v0, u1, v1),
+    y: Y + piso,
+    teto: h + teto,
+    porta: [X(porta[0]), Z(porta[1])],
+    fundo,
+  });
+  const comFrente = (u: number, v: number, dir: number, y = 0): PontoComFrente => {
+    const [x, yy, z] = p3(u, y, v);
+    return { x, y: yy, z, dir };
+  };
+
+  // ---------------------------------------------- a Casa da Vovó (a sala de 9 × 5, a porta ao sul)
+  // (a casa: u 44 a 54, v 0 a 6; a frente em v 6, a porta em u 48 a 50; as paredes até y 4)
+  arDentro(45, 1, 53, 5, 1, 4);
+  // o forro de pinho logo acima das paredes e a fresta entre a parede e o telhado torto fechada
+  forro(45, 1, 53, 5, 5, Bloco.TABUAS_PINHO);
+  anel(44, 0, 54, 6, 5, Bloco.TIJOLO_TORTO);
+  // a parede oeste por onde a copa da macieira entrava (as janelas ficam em y 2)
+  for (let v = 1; v <= 5; v++) for (let y = 3; y <= 4; y++) b(44, y, v, Bloco.TIJOLO_TORTO);
+  // o sofá da 039 (duas células, a frente para o meio da sala, o encosto na parede oeste)
+  const SOFA_DIR = 3;
+  b(45, 1, 3, Bloco.SOFA, metaDoMovel(SOFA_DIR, 0));
+  b(45, 1, 4, Bloco.SOFA, metaDoMovel(SOFA_DIR, 1));
+  // os lampiões de abóbora dos cantos do lado da vassoura (de noite, nunca escuro)
+  lampiao(53, 1, 'o');
+  lampiao(53, 5, 'o');
+  peca('lareira', 49.5, 1.55, DIR.s);
+  peca('prateleiras', 52.6, 1.25, DIR.s);
+  peca('relogio-lua', 46.0, 1.3, DIR.s);
+  peca('vassoura-parede', 53.95, 3.05, DIR.o);
+  peca('tapete-redondo', 49.3, 3.8, DIR.s, 12);
+  peca('mesinha-cha', 45.7, 5.25, DIR.l);
+  peca('luminaria', 49.5, 3.5, DIR.s, undefined, 4);
+
+  // ---------------------------------------------- a Loja de Fantasias (13 × 13, a porta a oeste)
+  {
+    const { u0, v0, u1, v1 } = LOJA;
+    // (as duas lanternas penduradas da parte 1 saem com o ar: com a criança lá dentro, a câmera de
+    // cima as via como duas caixas acesas tapando a sala; a luz de dentro são os lampiões dos cantos)
+    arDentro(u0 + 1, v0 + 1, u1 - 1, v1 - 1, 1, 5);
+    forro(u0 + 1, v0 + 1, u1 - 1, v1 - 1, 6, Bloco.TABUA_ROXA);
+    anel(u0, v0, u1, v1, 6, Bloco.TABUA_MUSGO);
+    // (os lampiões: os dois cantos da frente e os dois lados da porta, virados para dentro; os
+    // cantos do fundo são das araras e do provador)
+    lampiao(u0 + 1, v1 - 1, 'l');
+    lampiao(u0 + 2, v0 + 1, 'l');
+    lampiao(u0 + 1, ((v0 + v1) >> 1) - 2, 'l');
+    lampiao(u0 + 1, ((v0 + v1) >> 1) + 2, 'l');
+  }
+  /**
+   * As araras, uma por fantasia do tema (o desenho de cada uma pelo `n`; 2,5 de comprido e 0,6 de
+   * fundo, com 0,8 de folga entre elas). Na parede norte, as capas, os lençóis e os chapéus (este
+   * na quina do fundo); na sul, as máscaras e os tufos (perto da quina do fundo, onde fica o
+   * provador). A parede do fundo é do espelho e das prateleiras de chapéus.
+   */
+  const ARARAS: readonly [number, number, number, string][] = [
+    [102.5, 52.2, DIR.s, 'bruxinha-festa'],
+    [95.9, 52.2, DIR.s, 'vampirinho-festa'],
+    [99.2, 52.2, DIR.s, 'fantasminha-festa'],
+    [98.95, 62.8, DIR.n, 'monstrinho-peludo'],
+    [95.6, 63.94, DIR.n, 'gatinho-festa'],
+    [93.1, 63.94, DIR.n, 'morceguinho-festa'],
+  ];
+  ARARAS.forEach(([u, v, d], i) => peca('arara', u, v, d, i));
+  peca('espelho', 103.7, 57.5, DIR.o);
+  peca('provador', 102.2, 62.9, DIR.n);
+  peca('estante-chapeus', 95.1, 60.3, DIR.o);
+  peca('estante-chapeus', 99.7, 60.1, DIR.o);
+  peca('balcao-loja', 92.6, 53.4, DIR.s);
+  peca('pufe', 97.7, 56.5, DIR.o);
+  peca('pufe', 98.5, 58.3, DIR.o);
+  peca('tapete-redondo', 98.1, 57.5, DIR.o, 20);
+  // (a folha: "a Loja parece vazia") as prateleiras de chapéus dos dois lados do espelho, rasas,
+  // na parede; a mesa redonda de fantasias do meio, fora do caminho reto da porta ao espelho; e
+  // mais dois pufes em volta do tapete, também fora do caminho
+  peca('parede-chapeus', 103.79, 60.3, DIR.o, 0);
+  peca('parede-chapeus', 103.79, 54.7, DIR.o, 1);
+  peca('mesa-fantasias', 97.5, 55.0, DIR.o);
+  peca('pufe', 99.4, 55.9, DIR.o);
+  peca('pufe', 96.9, 59.2, DIR.o);
+
+  // ---------------------------------------------- o Castelinho (11 × 12, a porta ao norte)
+  // (o corpo: u 8 a 20, v 91 a 104, o teto em y 6; a torre de 5 × 5 na quina do nordeste, u 19 a
+  // 23 e v 90 a 94, com o poço de 3 × 3 em u 20 a 22 e v 91 a 93)
+  arDentro(9, 92, 19, 103, 1, 3);
+  arDentro(9, 92, 18, 103, 4, 5);
+  arDentro(19, 94, 19, 103, 4, 5);
+  // o poço da torre inteiro (a parede do corpo que passava por dentro dele sai) e a janela do alto,
+  // na face sul, por onde se sai para o escorregador
+  arDentro(20, 91, 22, 93, 2, 13);
+  // (de 9 a 11: a boca da calha passa no peitoril)
+  arDentro(22, 94, 22, 94, 9, 11);
+  lampiao(9, 103, 'n');
+  lampiao(19, 103, 'n');
+  lampiao(9, 92, 's');
+  lampiao(19, 95, 'o');
+  peca('orgao', 14.5, 103.3, DIR.n);
+  peca('passadeira', 14.5, 97.4, DIR.n, 96);
+  peca('lustre', 14.5, 97.5, DIR.n, undefined, 5);
+  const QUADROS: readonly [number, number, number, PostoBaile][] = [
+    [9.06, 96.4, DIR.l, 'dudu'],
+    [9.06, 99.8, DIR.l, 'vovo'],
+    [19.94, 97.8, DIR.o, 'lulu'],
+    [19.94, 100.6, DIR.o, 'bento'],
+  ];
+  QUADROS.forEach(([u, v, d], i) => peca('quadro', u, v, d, i, 2.1));
+  peca('escada-caracol', 21.5, 92.5, DIR.s, 90, 1);
+  /** O escorregador sobre a faixa livre a leste do corpo (u 21 a 25): o eixo e a medida. */
+  const ESCORREGADOR = { eixo: [23.4, 97.5] as [number, number], raio: 1.8, voltas: 1.25 };
+  peca('escorregador', ESCORREGADOR.eixo[0], ESCORREGADOR.eixo[1], DIR.s);
+
+  const dentroPlano: DentroBaile = {
+    salas: {
+      vovo: salaDe(45, 1, 53, 5, 5, [49, 6], [0, -1]),
+      loja: salaDe(LOJA.u0 + 1, LOJA.v0 + 1, LOJA.u1 - 1, LOJA.v1 - 1, 6, [LOJA.u0, (LOJA.v0 + LOJA.v1) >> 1], [1, 0]),
+      castelo: salaDe(9, 92, 19, 103, 6, [14, 91], [0, 1]),
+    },
+    torreDentro: salaDe(20, 91, 22, 93, 14, [19, 92], [1, 0], 1),
+    sofa: comFrente(45, 3, SOFA_DIR),
+    tufinho: p3(45.5, 0, 3.5),
+    caldeirao: p3(49.5, 0, 2.0),
+    macieira: p3(42.5, 0, 4.5),
+    araras: ARARAS.map(([u, v, d, fantasia]) => ({ ...comFrente(u, v, d), fantasia })),
+    espelho: comFrente(103.7, 57.5, DIR.o),
+    orgao: comFrente(14.5, 103.3, DIR.n),
+    quadros: QUADROS.map(([u, v, d, quem]) => ({ ...comFrente(u, v, d, 2.1), quem })),
+    instrumentos: [
+      // (o pandeiro no banquinho perto da porta da sala; o chocalho no balcão; o xilofone no chão,
+      // do lado do órgão)
+      { ...comFrente(50.5, 4.9, DIR.s, 0.45), qual: 'pandeiro' },
+      { ...comFrente(92.6, 53.4, DIR.s, 1.0), qual: 'chocalho' },
+      { ...comFrente(11.6, 102.6, DIR.n, 0), qual: 'xilofone' },
+    ],
+    torre: {
+      pe: p3(18.6, 0, 93.0),
+      centro: [X(21.5), Z(92.5)],
+      piso: Y + 1,
+      alto: Y + 9,
+      janela: p3(22.5, 9, 94.5),
+      eixo: [X(ESCORREGADOR.eixo[0]), Z(ESCORREGADOR.eixo[1])],
+      raio: ESCORREGADOR.raio,
+      voltas: ESCORREGADOR.voltas,
+      saida: p3(25.2, 0, 99.6),
+    },
+  };
+
   // ============================================================== pontos de cada coisa
   const nasceX = X(NASCE.u);
   const nasceZ = Z(NASCE.v);
@@ -1361,7 +1657,8 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     // (no caminho de terra entre as leiras, perto do portão: as abóboras saltitantes da horta)
     tufinhoHorta: p3(HORTA.u0 + 9.5, 0, HORTA.v0 + 7.5),
     postos: {
-      vovo: varanda,
+      // (parte 2: na sala, ao lado do caldeirão, fora dos assentos e da frente do sofá)
+      vovo: p3(51.3, 0, 3.0),
       dudu: p3(TRILHA_BOSQUE[0][0] - 2.5, 0, TRILHA_BOSQUE[0][1] - 2.5),
       lulu: p3(RUA.u0 - 1.5, 0, 22.5),
       bento: p3(meioPalco + 0.5, 1, PALCO.v0 + 3.5),
@@ -1402,6 +1699,7 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     pontos,
     pecas,
     lago: ret(LAGO.u0, LAGO.v0, LAGO.u1, LAGO.v1),
+    dentro: dentroPlano,
   };
   return { plano, piso, largura, porChunk };
 }

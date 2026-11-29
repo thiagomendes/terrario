@@ -9,6 +9,7 @@ import {
   SACOLA_VAZIA,
   SACOLA_DOCES,
   LAMPIOES_CARINHA,
+  INSTRUMENTOS_BANDA,
   CACHORRO_QUENTE,
   COLHER_PEDREIRO,
   CUBO_CORES,
@@ -848,24 +849,26 @@ function registrarComidasDaFesta(): void {
     ],
   });
   registrarItem({ id: POCAO_UVA, nome: 'Poção de uva', tipo: 'comida', pilha: 16, comida: { fome: 3, saturacao: 2 } });
+  // (portão da parte 2: o vidrinho redondo de rolha, igual ao da mão; o copinho de canudo lia
+  // como picolé ou vela)
   registrarDesenho(POCAO_UVA, {
-    paleta: { k: '#4a2a6e', g: '#e8d8ff', p: '#8a4ec8', P: '#b07ae0', q: '#6a32a0', s: '#ff9a3a' },
+    paleta: { k: '#4a2a6e', g: '#e8eef8', p: '#8a4ec8', P: '#c49af0', q: '#6a32a0', b: '#b07a48', B: '#7a4e2a', d: '#e8b23a' },
     linhas: [
-      '..........s.....',
-      '.........s......',
-      '........s.......',
-      '.......s........',
-      '...kkkkskkkkk...',
-      '...kgggsggggk...',
-      '...kpppsppppk...',
-      '...kpPpsppppk...',
-      '...kpPpppppqk...',
-      '....kpPppppk....',
-      '....kpppppqk....',
-      '....kpppppqk....',
-      '....kgggggk.....',
+      '......bbbb......',
+      '......bBBb......',
       '.....kkkkkk.....',
-      '................',
+      '......kggk......',
+      '.....kddddk.....',
+      '......kggk......',
+      '....kkggggkk....',
+      '...kggggggggk...',
+      '..kppppppppppk..',
+      '..kpPPpppppppk..',
+      '..kpPpppppppqk..',
+      '..kpppppppppqk..',
+      '...kppppppppk...',
+      '....kqqqqqqk....',
+      '.....kkkkkk.....',
       '................',
     ],
   });
@@ -944,6 +947,75 @@ function registrarCoisasDasMissoesDaFesta(): void {
   rostos.forEach(([nome, olhos, boca], i) => {
     registrarItem({ id: LAMPIOES_CARINHA[i], nome, tipo: 'material', pilha: 1 });
     registrarDesenho(LAMPIOES_CARINHA[i], { paleta, linhas: lampiao(olhos, boca) });
+  });
+  // parte 2 (T29): os instrumentos da banda da n8 (a paleta do mundo: roxo, laranja, musgo e
+  // dourado; nunca na ordem do arco-íris)
+  const [PANDEIRO, CHOCALHO, XILOFONE] = INSTRUMENTOS_BANDA;
+  registrarItem({ id: PANDEIRO, nome: 'Pandeiro', tipo: 'material', pilha: 1 });
+  registrarDesenho(PANDEIRO, {
+    paleta: { k: '#4a2a14', m: '#c8863a', p: '#f4ead8', d: '#ffd45a', r: '#8a4fc8' },
+    linhas: [
+      '................',
+      '.....kkkkkk.....',
+      '...kkmmmmmmkk...',
+      '..kmdppppppdmk..',
+      '..kmppppppppmk..',
+      '.kmdpppppppppmk.',
+      '.kmppprrrppppmk.',
+      '.kmppprrrppppmk.',
+      '.kmdpppppppppmk.',
+      '..kmppppppppmk..',
+      '..kmdppppppdmk..',
+      '...kkmmmmmmkk...',
+      '.....kkkkkk.....',
+      '................',
+      '................',
+      '................',
+    ],
+  });
+  registrarItem({ id: CHOCALHO, nome: 'Chocalho de abóbora', tipo: 'material', pilha: 1 });
+  registrarDesenho(CHOCALHO, {
+    paleta: { k: '#7a3a10', o: '#ff9a3a', O: '#ffb86a', y: '#ffd84a', g: '#5f8a34', m: '#8a5a2a' },
+    linhas: [
+      '.......g........',
+      '......gg........',
+      '....kkkkkk......',
+      '...kOooooOk.....',
+      '..kOoyoyooOk....',
+      '..koooooooook...',
+      '..kooyyyyoook...',
+      '..kOoooooooOk...',
+      '...kOooooOkk....',
+      '....kkkkkkm.....',
+      '..........mm....',
+      '...........mm...',
+      '............mm..',
+      '.............m..',
+      '................',
+      '................',
+    ],
+  });
+  registrarItem({ id: XILOFONE, nome: 'Xilofone', tipo: 'material', pilha: 1 });
+  registrarDesenho(XILOFONE, {
+    paleta: { k: '#3a2416', r: '#8a4fc8', o: '#ff9a3a', g: '#6b7444', d: '#e8b83a', m: '#8a5a2a', w: '#f4ead8' },
+    linhas: [
+      '................',
+      '................',
+      '..rr............',
+      '..rr.oo.........',
+      '..rr.oo.gg......',
+      '..rr.oo.gg.dd...',
+      '..rr.oo.gg.dd.rr',
+      '..rr.oo.gg.dd.rr',
+      '..rr.oo.gg.dd.rr',
+      '.mmmmmmmmmmmmmmm',
+      '.m.............m',
+      '.m.....w.......m',
+      '......w.........',
+      '.....w..........',
+      '................',
+      '................',
+    ],
   });
 }
 

@@ -590,9 +590,9 @@ export const FANTASIAS: readonly FantasiaDef[] = [
     grupo: 'temas',
     tema: 'noite-das-fantasias',
     nomes: { feminino: 'Monstrinho Peludo', masculino: 'Monstrinho Peludo' },
-    // o verde-musgo do Bento primeiro; o roxo e o laranja do mundo (nunca azul: não lembra
-    // nenhum monstro peludo conhecido)
-    cores: ['#6b7444', '#7a5aa8', '#c87a3a'],
+    // o verde do Bento primeiro (redesenho de 28 nov: um verde vivo e alegre, no lugar do
+    // verde-musgo); o roxo e o laranja do mundo (nunca azul: não lembra nenhum monstro conhecido)
+    cores: ['#5cb84a', '#7a5aa8', '#c87a3a'],
     corEmblema: '#d9863c',
     visual: mesmo({
       roupa: { camisa: 'principal', manga: 'principal', calca: 'principal', sapato: 'principal' },
@@ -601,6 +601,48 @@ export const FANTASIAS: readonly FantasiaDef[] = [
         { tipo: 'macacao-tufos', cor: 'principal' },
         { tipo: 'capuz-monstro', cor: 'principal' },
         { tipo: 'pezoes', cor: 'principal' },
+      ],
+    }),
+  },
+  // spec 027, parte 2 (T27; decisão do dono, 28 nov): as duas fantasias de bichinho das araras
+  // da Loja de Fantasias, de graça como as outras do tema. São as das vizinhas da rua (que
+  // continuam com elas), passadas para a criança. O rosto do boneco fica inteiro à vista: no
+  // portão da T24, a faixa e a máscara nos olhos pareciam de ladrão
+  {
+    id: 'gatinho-festa',
+    grupo: 'temas',
+    tema: 'noite-das-fantasias',
+    nomes: { feminino: 'Gatinha', masculino: 'Gatinho' },
+    // (portão da T24: o macacão grafite com a máscara de pontinhas nos olhos lembrava a ladra
+    // de máscara dos quadrinhos; agora a gatinha cinza clara de orelhinhas, sem máscara, o rosto
+    // à mostra). A primeira cor é a das vizinhas; as outras duas, do mundo (creme e laranja),
+    // para a criança escolher
+    cores: ['#a79db8', '#f4ead8', '#d9863c'],
+    corEmblema: '#f4b6c8',
+    visual: mesmo({
+      roupa: { camisa: 'principal', manga: 'principal', calca: 'principal' },
+      cabeca: 'livre',
+      pecas: [{ tipo: 'orelhas-gatinho', cor: 'principal' }],
+    }),
+  },
+  {
+    id: 'morceguinho-festa',
+    grupo: 'temas',
+    tema: 'noite-das-fantasias',
+    nomes: { feminino: 'Morceguinha', masculino: 'Morceguinho' },
+    // (portão da T24: a faixa nos olhos parecia máscara de bandido; agora o rosto do boneco
+    // inteiro à vista, as orelhas pontudas de morcego e a capinha de asa nas costas). A primeira
+    // cor é a das vizinhas; as outras duas, do mundo (o roxo de noite e o verde-musgo)
+    cores: ['#6a3e9c', '#3a2850', '#5f7d34'],
+    corEmblema: '#b9a0e0',
+    visual: mesmo({
+      roupa: { camisa: 'principal', manga: 'principal', calca: '#46305e' },
+      cabeca: 'livre',
+      pecas: [
+        { tipo: 'orelhas-morceguinho', cor: 'principal' },
+        // (4ª rodada do portão da parte 2: a asa num lilás mais claro; a escura, de costas e de
+        // noite, com as orelhas, lembrava diabinho)
+        { tipo: 'capinha-morcego', cor: '#8a6cc0' },
       ],
     }),
   },
@@ -720,14 +762,15 @@ export const FANTASIAS_DE_MORADOR: readonly FantasiaDef[] = [
       ],
     }),
   },
-  // spec 027: o Bento, o monstrinho peludo grandão da Noite das Fantasias (o macacão de tufos
-  // verde-musgo, o capuz de monstro com os chifrinhos e os pezões); o pelo é o da versão em uso
+  // spec 027: o Bento, o monstrinho grandão da Noite das Fantasias (redesenho de 28 nov, decisão
+  // do dono: o macacão fofinho verde vivo, o capuz de rosto à mostra com os olhinhos e as
+  // orelhinhas de monstro em cima, e os pezões; sem tufos nem chifrinhos)
   {
     id: 'bento-peludo',
     grupo: 'temas',
     tema: 'noite-das-fantasias',
     nomes: { feminino: 'Monstrinho Peludo', masculino: 'Monstrinho Peludo' },
-    cores: ['#6b7444'],
+    cores: ['#5cb84a'],
     corEmblema: '#d9863c',
     visual: mesmo({
       roupa: { camisa: 'principal', manga: 'principal', calca: 'principal', sapato: 'principal' },
@@ -850,40 +893,8 @@ export const FANTASIAS_DE_MORADOR: readonly FantasiaDef[] = [
       ],
     }),
   },
-  {
-    id: 'gatinho-festa',
-    grupo: 'temas',
-    tema: 'noite-das-fantasias',
-    nomes: { feminino: 'Gatinha', masculino: 'Gatinho' },
-    // (portão da T24: o macacão grafite com a máscara de pontinhas nos olhos lembrava a ladra
-    // de máscara dos quadrinhos; agora a gatinha cinza clara de orelhinhas, sem máscara, o rosto
-    // à mostra)
-    cores: ['#a79db8'],
-    corEmblema: '#f4b6c8',
-    visual: mesmo({
-      roupa: { camisa: 'principal', manga: 'principal', calca: 'principal' },
-      cabeca: 'livre',
-      pecas: [{ tipo: 'orelhas-gatinho', cor: 'principal' }],
-    }),
-  },
-  {
-    id: 'morceguinho-festa',
-    grupo: 'temas',
-    tema: 'noite-das-fantasias',
-    nomes: { feminino: 'Morceguinha', masculino: 'Morceguinho' },
-    // (portão da T24: a faixa nos olhos parecia máscara de bandido; agora o rosto do boneco
-    // inteiro à vista, as orelhas pontudas de morcego e a capinha de asa nas costas)
-    cores: ['#6a3e9c'],
-    corEmblema: '#b9a0e0',
-    visual: mesmo({
-      roupa: { camisa: 'principal', manga: 'principal', calca: '#46305e' },
-      cabeca: 'livre',
-      pecas: [
-        { tipo: 'orelhas-morceguinho', cor: 'principal' },
-        { tipo: 'capinha-morcego', cor: '#4e3470' },
-      ],
-    }),
-  },
+  // (a Gatinha e o Morceguinho das vizinhas da rua viraram fantasias da criança na parte 2: as
+  // araras da Loja de Fantasias; estão na lista de cima, e as vizinhas continuam com elas)
   // spec 026 (o público do show): a turma da grade, quatro jeitos da época, só nos moradores.
   // Vistos de trás na plateia: o colete de brim com remendos, o boné (para a frente ou para
   // trás), a jaqueta de tachinhas e a faixa na testa; nada de rosa (é da dançarina)

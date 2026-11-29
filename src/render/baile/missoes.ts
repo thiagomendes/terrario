@@ -472,7 +472,10 @@ export function criarMissoesNaTela(op: OpcoesMissoesNaTela) {
   // ------------------------------------------------------------------ n5: onde o Tufinho fica
   /** Onde o Tufinho está nesta tela (anda macio até o lugar que a vista pede). */
   let gato: { x: number; z: number; yaw: number; anda: number } | null = null;
-  const banco = plano.pecas.find((q) => q.tipo === 'banquinho');
+  // (parte 2: a casa dele é o sofá da Vovó, na sala; antes, o banquinho da varanda)
+  const assento = (plano as { dentro?: { tufinho?: [number, number, number] } }).dentro?.tufinho;
+  const pecaBanco = plano.pecas.find((q) => q.tipo === 'banquinho');
+  const banco = assento ? { x: assento[0], z: assento[2] } : pecaBanco;
   function lugarDoTufinho(t: number, dt: number): { x: number; y: number; z: number; yaw: number; anda: number; brinca: boolean } | null {
     const v = op.estado();
     // a cópia fugida desta criança manda na tela dela; senão, o Tufinho de verdade

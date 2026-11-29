@@ -35,11 +35,14 @@ function aboboraSaltitante(): PecaCriatura[] {
     b.caixa([0.06, 0.14, 0.06], [s * 0.085, 0.07, 0], COR_BAILE.oliva, 0.03, { papel });
     b.bola(0.045, COR_BAILE.olivaEscuro, [1, 0.65, 1.4], [s * 0.085, 0.02, 0.03], { papel });
   }
-  b.bola(0.19, '#e07c1e', [1.15, 0.84, 1.1], [0, 0.3, 0]);
+  // (3ª rodada do portão da parte 2: um laranja mais claro, com um tico de luz própria: de noite, na
+  // calçada, a abóbora escura de perninhas lia como um bichinho marrom)
+  b.bola(0.19, '#f08a2c', [1.15, 0.84, 1.1], [0, 0.3, 0], { brilho: 0.15 });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    b.bola(0.135, i % 2 ? '#f28c26' : '#e4801f', [0.62, 0.98, 1], [Math.sin(a) * 0.1, 0.3, Math.cos(a) * 0.1], {
+    b.bola(0.135, i % 2 ? '#ff9a36' : '#f28c26', [0.62, 0.98, 1], [Math.sin(a) * 0.1, 0.3, Math.cos(a) * 0.1], {
       rot: [0, a, 0],
+      brilho: 0.15,
     });
   }
   // o cabinho e a folhinha balançam com a cabeça (a abóbora inteira é o corpo)

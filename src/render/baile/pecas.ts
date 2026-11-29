@@ -755,17 +755,21 @@ function campainha(r: Ref): void {
  */
 function teia(r: Ref, raio: number, lado: number): void {
   const raios = 4;
+  // (5ª rodada do portão: rente à parede, como a janelinha; a peça fica no meio do bloco da
+  // frente, e a teia solta no ar, meio bloco à frente da parede, vista de lado, virava uma
+  // ferragem cinza com uma haste laranja torta saindo da casa)
+  const z = -0.5 + 0.03;
   const ponta = (k: number, f: number): V3 => {
     const a = (k / (raios - 1)) * (Math.PI / 2);
-    return [Math.cos(a) * raio * f * lado, -Math.sin(a) * raio * f, 0.05];
+    return [Math.cos(a) * raio * f * lado, -Math.sin(a) * raio * f, z];
   };
-  for (let k = 0; k < raios; k++) r.barra([0, 0, 0.05], ponta(k, 1), 0.035, CORES.creme);
+  for (let k = 0; k < raios; k++) r.barra([0, 0, z], ponta(k, 1), 0.035, CORES.creme);
   const cores = [CORES.lilas, CORES.laranja];
   [0.45, 0.85].forEach((f, j) => {
     for (let k = 0; k < raios - 1; k++) {
       const a = ponta(k, f);
       const b = ponta(k + 1, f);
-      const m: V3 = [(a[0] + b[0]) * 0.46, (a[1] + b[1]) * 0.46, 0.05];
+      const m: V3 = [(a[0] + b[0]) * 0.46, (a[1] + b[1]) * 0.46, z];
       r.barra(a, m, 0.034, cores[j]);
       r.barra(m, b, 0.034, cores[j]);
     }
@@ -991,6 +995,11 @@ function parreira(r: Ref): void {
   for (let i = 0; i < 7; i++) {
     const x = -W / 2 + 0.55 + (i * (W - 1.1)) / 6;
     bolinha(r, x, 2.38, 0.1, 0.4, i % 2 ? '#5f8a34' : '#6f9a3a', [1.3, 0.35, 1.6]);
+    // (5ª rodada do portão: o cabinho do cacho até a folhagem, e a folhinha em cima do cacho; sem
+    // eles, as uvas ficavam soltas no ar)
+    const zc = i % 2 ? 0.3 : -0.25;
+    r.barra([x, 1.86, zc], [x, 2.36, zc * 0.6 + 0.04], 0.04, '#6b5a2a');
+    bolinha(r, x + 0.06, 1.92, zc, 0.1, '#6f9a3a', [1.2, 0.35, 0.9]);
     // o cachinho de uva roxa (bolinhas em triângulo)
     for (const [dx, dy] of [
       [0, 0],

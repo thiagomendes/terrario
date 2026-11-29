@@ -22,9 +22,42 @@ import {
   passoDaLulu,
   passoEmOrdem,
   pontosDasMissoes,
+  ALCANCE_CABIDE,
+  ALCANCE_ORGAO,
+  ALCANCE_PARTE2,
+  M_BANDA,
+  M_DESFILE,
+  M_POCAO,
+  USOS_BANDA,
+  USOS_POCAO,
 } from '../../jogo/baile';
+import { ALCANCE_TORRE } from '../../jogo/torreBaile';
 
 const RAIO_TOQUE = 60;
+/**
+ * Parte 2: o cartão da n6 espera o "blub" e as estrelinhas da poção (ms); o da n7 e o da n8, a
+ * festa do palco acabar, no máximo `MAX_ESPERA_FESTA` (a missão já foi dada pelo núcleo: só a
+ * tela espera); se a festa não aparece em `FESTA_APARECE`, o cartão vem logo.
+ */
+export const ESPERA_POCAO = 1500;
+export const MAX_ESPERA_FESTA = 15_000;
+const FESTA_APARECE = 4000;
+
+/** Resolve quando a festa do palco desta tela acaba (ou não vem, ou passa do máximo). */
+function esperarFestaDoPalco(e: EstadoDepuracao): Promise<void> {
+  const t0 = performance.now();
+  let viu = false;
+  return new Promise((ok) => {
+    const olhar = () => {
+      const agora = performance.now() - t0;
+      const f = e.festaDoPalco?.() ?? null;
+      if (f) viu = true;
+      if ((viu && !f) || (!viu && agora > FESTA_APARECE) || agora > MAX_ESPERA_FESTA) ok();
+      else setTimeout(olhar, 150);
+    };
+    olhar();
+  });
+}
 /** Até onde (blocos) a dica de comprar aparece, e quanto a criança se afasta para ela voltar. */
 const PERTO_DA_DICA = 3.6;
 const LONGE_DA_DICA = 6;
@@ -46,11 +79,88 @@ function figuraDoItem(id: string): string {
 export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const plano = e.baile?.();
   if (!plano) return;
+  // parte 2: a festa do palco é a recompensa e o cartão vem depois, como fechamento (o caldeirão
+  // espera o "blub"; o desfile e o show, a festa acabar)
+  ui?.festas.definirEsperaDaMissao((id) => {
+    if (id === M_POCAO) return new Promise<void>((ok) => setTimeout(ok, ESPERA_POCAO));
+    if (id === M_DESFILE || id === M_BANDA) return esperarFestaDoPalco(e);
+    return null;
+  });
   // T18: as missões abertas e os lugares já vistos de cada uma (a vista da alma)
   const pontos = pontosDasMissoes(plano);
   const aberta = (id: string) => !!ui?.vista()?.abertas.some((a) => a.id === id);
   const usosDe = (id: string) => ui?.vista()?.abertas.find((a) => a.id === id)?.usos ?? [];
   const tela = (x: number, y: number, z: number) => e.telaDoPonto?.(x, y, z) ?? null;
+  // parte 2 (portão visual): com a n6 aberta, a dica de comer cala; perto do caldeirão, com as três
+  // frutas, ela vira a de pôr no caldeirão (o mesmo ponto do toque dele)
+  // (t32: e continua calada depois que a poção sai, até a criança se afastar do caldeirão: a n6
+  // fechava no "blub" e a dica de comer a uva voltava em cima dela, no blub e na poção)
+  let n6Perto = false;
+  e.dicaCaldeirao = () => {
+    const pes = e.jogadorPes?.();
+    const [kx, ky, kz] = plano.dentro.caldeirao;
+    const perto = !!pes && Math.hypot(pes[0] - kx, pes[2] - kz) <= ALCANCE_PARTE2.caldeirao + 1;
+    if (!perto) n6Perto = false;
+    if (!aberta(M_POCAO)) return n6Perto ? 'calar' : null;
+    // (t33, decisão do orquestrador: com a n6 aberta, a dica de comer cala a missão inteira, na
+    // parreira, na hortelã e na macieira também: ela tapava a criança colhendo; volta quando a n6
+    // fecha)
+    if (!perto) return 'calar';
+    n6Perto = true;
+    const usos = usosDe(M_POCAO);
+    if (!USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) || usos.includes(USOS_POCAO[3])) return 'calar';
+    // (a mãozinha no caldeirão; o balão sobe acima da beira dele, para não tapar o caldeirão)
+    // (t36: na beira do caldeirão do lado de fora, longe da criança na tela: a mãozinha, que fica
+    // embaixo da ponta do dedo, caía em cima do boneco)
+    // (t38: na barriga do panelão, que fica dentro da boca da lareira, uns 0,7 para o fundo do
+    // ponto do toque: ali, a ponta do dedo caía no chão da frente, nas pernas da criança)
+    const [px, pz] = [kx, kz - 0.7];
+    const meio = tela(px, ky + 0.8, pz);
+    const crianca = pes ? tela(pes[0], pes[1] + 1, pes[2]) : null;
+    const lados = [
+      [0.4, 0],
+      [-0.4, 0],
+      [0, 0.4],
+      [0, -0.4],
+    ].map(([dx, dz]) => tela(px + dx, ky + 0.75, pz + dz));
+    const t =
+      crianca && meio
+        ? lados.reduce<{ x: number; y: number } | null>(
+            // (só os pontos bem dentro da tela: na beira, a dica não aparece)
+            (m, q) =>
+              q && q.x > 80 && q.x < innerWidth - 80 && (!m || Math.abs(q.x - crianca.x) > Math.abs(m.x - crianca.x)) ? q : m,
+            meio,
+          )
+        : meio;
+    if (!t) return 'calar';
+    const beira = tela(px, ky + 1.5, pz);
+    return { x: t.x, y: t.y, balaoEm: beira ? beira.y - 6 : undefined };
+  };
+  // (t34: perto do caldeirão com as três frutas, a câmera vira de lado e o caldeirão aparece ao lado
+  // da criança: de trás dela, ele ficava atrás da cabeça)
+  // (t36: e continua no blub e na poção, até a criança sair de perto: a n6 fecha no blub, e a câmera
+  // virava para o outro lado bem na hora da festa do caldeirão)
+  let focoPerto = false;
+  e.focoCaldeirao = () => {
+    const pes = e.jogadorPes?.();
+    const [kx, , kz] = plano.dentro.caldeirao;
+    if (!pes || Math.hypot(pes[0] - kx, pes[2] - kz) > ALCANCE_PARTE2.caldeirao + 1) {
+      focoPerto = false;
+      return false;
+    }
+    if (focoPerto) return true;
+    if (!aberta(M_POCAO)) return false;
+    const usos = usosDe(M_POCAO);
+    focoPerto = USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) && !usos.includes(USOS_POCAO[3]);
+    return focoPerto;
+  };
+  // (t35: perto da macieira, com a n6 aberta e a maçã ainda por colher, a câmera olha a copa de fora)
+  e.focoMacieira = () => {
+    if (!aberta(M_POCAO) || usosDe(M_POCAO).includes(USOS_POCAO[2])) return false;
+    const pes = e.jogadorPes?.();
+    const [mx, , mz] = plano.dentro.macieira;
+    return !!pes && Math.hypot(pes[0] - mx, pes[2] - mz) <= ALCANCE_PARTE2.fruta;
+  };
   // T14: os lugares de comprar (a mesma lista do núcleo, na mesma ordem)
   const balcoes = balcoesDoBaile(plano);
   let tocouParaComprar = -Infinity;
@@ -182,6 +292,45 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // inclina a cabecinha e ronrona (desenho e som só desta tela)
       if (!naHorta && gato) conferir(gato.x, gato.y + 0.3, gato.z, 5, () => e.baileToque?.({ a: 'tufinho' }));
       conferir(...pm.parreira, MISSOES_BAILE.parreira - 0.5, () => e.baileMissao?.({ a: 'uva' }));
+      // parte 2 (T27): o cabide de cada arara da loja veste a fantasia inteira (o núcleo confere e
+      // responde; tocar de novo volta a de antes); o espelho mágico vira a câmera (só desenho)
+      const dentro = plano.dentro;
+      dentro.araras.forEach((a, i) =>
+        conferir(a.x, a.y + 1.3, a.z, ALCANCE_CABIDE - 0.5, () => e.baileDentro?.cabide(i)),
+      );
+      const es = dentro.espelho;
+      // (T29: o espelho também é o passo da n7: o núcleo confere)
+      conferir(es.x, es.y + 1.9, es.z, 4, () => {
+        e.baileToque?.({ a: 'espelho' });
+        e.baileDentro?.tocar('espelho');
+      });
+      // (T29) a n6: a hortelã do canteiro, a maçã da macieira e o caldeirão da sala (mexer
+      // sempre faz as bolhas; com as três frutas, sai o copo); a n8: os instrumentos (a cópia de
+      // cada criança: some quando ela pega)
+      const [hx, hy, hz] = plano.pontos.hortela;
+      conferir(hx, hy + 0.4, hz, ALCANCE_PARTE2.fruta - 0.5, () => e.baileDentro?.tocar('hortela'));
+      const [mx, my, mz] = dentro.macieira;
+      conferir(mx, my + 3.2, mz, ALCANCE_PARTE2.fruta + 1, () => e.baileDentro?.tocar('maca'));
+      const [kx, ky, kz] = dentro.caldeirao;
+      conferir(kx, ky + 0.8, kz, ALCANCE_PARTE2.caldeirao - 0.5, () => e.baileDentro?.tocar('caldeirao'));
+      const pegos = new Set(usosDe(M_BANDA));
+      dentro.instrumentos.forEach((q, i) => {
+        if (!pegos.has(USOS_BANDA[i]))
+          conferir(q.x, q.y + 0.3, q.z, ALCANCE_PARTE2.instrumento - 0.5, () => e.baileDentro?.instrumento(i));
+      });
+      // (T28) o órgão: cada toque, a nota seguinte da musiquinha (todos na sala ouvem); os quadros
+      // dos moradores: o pulinho e o brilho, só nesta tela (o rosto não segue a criança)
+      const og = dentro.orgao;
+      conferir(og.x, og.y + 1.1, og.z, ALCANCE_ORGAO - 0.5, () => e.baileDentro?.orgao());
+      dentro.quadros.forEach((q, i) => conferir(q.x, q.y, q.z, 4, () => e.baileToque?.({ a: 'quadro', i })));
+      // (T28) a escada no vão da sala do castelinho: um toque leva lá em cima e desce no
+      // escorregador (o dedo no meio da escada; o perto, do pé dela, como no núcleo)
+      if (!e.baileDentro?.passeio()) {
+        const [tx, ty, tz] = dentro.torre.pe;
+        const [cx, cz] = dentro.torre.centro;
+        if (perto(tx, tz, ALCANCE_TORRE - 0.5))
+          conferir((tx + cx) / 2, ty + 1.2, (tz + cz) / 2, ALCANCE_TORRE + 2, () => e.baileDentro?.torre());
+      }
       // T14: o docinho, a caneca ou a surpresa de uva no balcão: um toque e a entrega acontece
       // (com 3 do mesmo, ou no meio da entrega, quem vende só acena)
       balcoes.forEach((b, i) =>

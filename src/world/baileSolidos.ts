@@ -49,15 +49,20 @@ function caixasLocais(tipo: TipoPecaBaile, n: number): readonly Local[] {
       return [B(-0.31, 0.31, 0, 0.38, -0.31, 0.31), B(-0.13, 0.13, 0, 2, -0.13, 0.13)];
     case 'lanterna-bosque':
       return [B(-0.31, 0.31, 0, 0.38, -0.31, 0.31), B(-0.14, 0.14, 0, 2.1, -0.14, 0.14), B(-0.3, 0.3, 2.1, 3.3, -0.3, 0.3)];
-    // as portas fechadas enchem o vão (ninguém entra antes da parte 2)
+    // as portas fechadas das casinhas enchem o vão (só a da Vovó tem lado de dentro); a da Vovó,
+    // a da Loja e a do Castelinho ficam abertas desde a parte 2 (encostadas para dentro, sem
+    // colisão e sem estado: o balanço ao passar é só desenho)
     case 'porta':
       return [B(-0.5, 0.5, 0, 2.0, -0.2, 0.06)];
-    case 'porta-vovo':
-      return [B(-1.5, 1.5, 0, 3.0, -0.2, 0.06)];
-    case 'porta-loja':
-      return [B(-1.5, 1.5, 0, 3.0, -0.16, 0.1)];
-    case 'porta-castelo':
-      return [B(-1.5, 1.5, 0, 3.0, -0.12, 0.12)];
+    // parte 2 (a Loja): a mesa redonda de fantasias (raio 1,0; duas caixas em cruz, como a
+    // abóbora) e os pufes (baixinhos, mas no meio da sala: a criança dá a volta)
+    case 'mesa-fantasias':
+      return [B(-0.7, 0.7, 0, 1.0, -1.0, 1.0), B(-1.0, 1.0, 0, 1.0, -0.7, 0.7)];
+    case 'pufe':
+      return [B(-0.38, 0.38, 0, 0.45, -0.38, 0.38)];
+    // as araras de chão (2,5 de comprido e 0,6 de fundo); as de máscara (4 e 5) são de parede
+    case 'arara':
+      return n < 4 ? [B(-1.25, 1.25, 0, 1.8, -0.3, 0.3)] : [];
     case 'porta-vassouras':
       return [B(-0.5, 0.5, 0, 1.8, -0.52, -0.2)];
     case 'banquinho':

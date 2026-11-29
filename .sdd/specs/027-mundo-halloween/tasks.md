@@ -74,14 +74,14 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 | # | Tarefa | Entrega | Fecha com | Tamanho |
 |---|---|---|---|---|
 | T25 | **Folha para o dono** | fachada e lado de dentro da Casa da Vovó, da Loja e do Castelinho, de dia e de noite, no padrão do jogo | o dono aprova (pergunta 3); mudança pedida entra aqui | P |
-| T26 | **Casa da Vovó por dentro** | a sala, o sofá, o caldeirão grande, a vassoura na parede, os potinhos na paleta fixa, o Tufinho no sofá; sentar no sofá; a porta que abre | fotos; a conta da noite por dentro; teste de colisão; a câmera não atravessa parede | M |
-| T27 | **Loja de Fantasias** | cabides por tipo (um toque veste), o provador, o espelho mágico (a câmera vira para a criança e volta) | teste de tela: vestir e tirar cada tipo; a peça vestida vai pela aparência que já existe | M |
-| T28 | **Castelinho** | o órgão (canos na paleta fixa, notas afinadas para todos na sala), os quadros feitos com `render/fotoBoneco.ts` que piscam só ao toque e não seguem a criança com o olho, a escada da torre e o escorregador em espiral (trilho do núcleo, como a rampa de skate) | testes do núcleo do trilho (dois amigos, sair no meio); a conta da noite por dentro; foto e vídeo da descida | G |
+| T26 | **Casa da Vovó por dentro** | a sala na versão A da folha; o sofá é o `Bloco.SOFA` gerado, com a pele roxa do tema e o sentar e o deitar da 039; o caldeirão grande, a lareira, a vassoura na parede, os potinhos na paleta fixa; o Tufinho no sofá, pulando para o braço quando alguém senta ou deita; a n5 entregando no sofá (a entrega, o guia, a cópia); as portas abertas sem colisão; a câmera com o `dentroDoBaile` nos três lugares; a conversão de uma vez dos mundos salvos (`extras.baile`). Tudo conforme "Parte 2: o que mudou desde a aprovação" na spec | fotos; a conta da noite por dentro; teste de colisão; a câmera não atravessa parede | M |
+| T27 | **Loja de Fantasias** | a versão A; cada arara veste uma fantasia do tema inteira, com o comando `baile {a:'cabide', i}` conferido no núcleo (o alcance, o passo da n7), e tocar de novo volta a roupa de antes; as fantasias novas de gatinho e de morceguinho; o provador; o espelho mágico (a câmera vira para a criança e volta; a 1ª pessoa passa para a 3ª; de muito perto, de lado); `VERSAO_REDE` 21 aqui, se ainda não subiu | teste de tela: vestir e tirar cada tipo; a fantasia vestida vai pelo campo `fantasia` da aparência; o passo "vestir" só conta pelo comando `cabide`, com teste no modo nuvem | M |
+| T28 | **Castelinho** | a versão A; o órgão (canos na paleta fixa, notas afinadas, para todos na sala), os quadros feitos com `render/fotoBoneco.ts` que piscam só na tela de quem tocou e não seguem a criança com o olho; **a torre num toque**: o pé da escada leva a criança lá em cima (trilho do núcleo, uns 4 s) e ela desce direto pelo escorregador em espiral, só pelo lado livre da torre e dentro do lote `castelo`; o vão da sala com a escada em caracol como cenário; o escorregador no sósia de longe | testes do núcleo do trilho (dois amigos, sair no meio); a conta da noite por dentro; foto e vídeo da descida | G |
 
 ## Fase 8: missões n6 a n8
 | # | Tarefa | Entrega | Fecha com | Tamanho |
 |---|---|---|---|---|
-| T29 | **Núcleo e alma** | n6 (frutas no caldeirão, o copo de poção), n7 (vestir, espelho, palco; sozinha com os moradores, com amigos todos no palco juntos), n8 (três instrumentos, cada um uma cópia na tela de cada criança; o show com todos dançando); `VERSAO_REDE` 21 (a 19 ficou com a 039 e a 20 com a 039b) | testes do núcleo e do modo nuvem; **testes de dois jogadores**: o desfile dá a missão aos dois, cada um com as suas moedinhas; na n6, as frutas de cada um; na n8, o instrumento que um pega não some para o outro; `alma.test.ts` | G |
+| T29 | **Núcleo e alma** | n6 (frutas no caldeirão, o copo de poção), n7 (vestir, espelho, palco; sozinha com os moradores, com amigos todos no palco juntos), n8 (três instrumentos, cada um uma cópia na tela de cada criança; o show com todos dançando); `VERSAO_REDE` 21 (já subiu na T27; a 19 ficou com a 039 e a 20 com a 039b) | testes do núcleo e do modo nuvem; **testes de dois jogadores**: o desfile dá a missão aos dois no último passo, cada um com as suas moedinhas; na n6, as frutas de cada um; na n8, o instrumento que um pega não some para o outro; `alma.test.ts` | G |
 | T30 | **Na tela, guia e testes de tela** | as bolhas na paleta fixa, a festa do desfile, a banda (o Bento no bumbo) e a dança; os alvos no guia; os desenhos; e2e das três, deitado e em pé | os três passam em até 3 minutos cada | M |
 
 ## Fase 9: fechamento da parte 2
@@ -107,14 +107,86 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 
 **Ordem:** uma fase por vez, na ordem acima. O esboço sai de vez quando a parte 3 fecha (o branch `esboco/027-noite-das-fantasias` fica só como histórico).
 
-## Situação (23 nov 2026)
+## Situação (28 nov 2026)
 | Parte | Estado |
 |---|---|
 | Esboço | aprovado pelo dono em 20 nov (`esboco/027-noite-das-fantasias`; fotos, vídeos e sons em `capturas-027/esboco/`) |
 | Spec | aprovada pelo dono em 21 nov (APPROVED), com as recomendadas nas seis perguntas |
 | 1. A vila da festa (T00 a T24) | **publicada em 22 nov, 22h31, e conferida no ar** (ver "Parte 1, passo a passo"); falta a rodada em família |
-| 2. Por dentro (T25 a T31) | não começou |
+| 2. Por dentro (T25 a T31) | **começou em 28 nov** no ramo `feat/027-parte-2` (worktree `mb-027b`, saído da `main` com a 039 inteira). **T25 feita:** esboço no mundo de verdade (`?esboco=027b`), com fotos em `capturas-027/parte2/t25/`. Na 1ª volta, o orquestrador pediu papel de parede, lareira de tijolinho, a luz só nos lampiões e o sofá de perto. **O dono escolheu a versão A dos três lugares e o Tufinho no sofá** (28 nov). A spec ganhou "Parte 2: o que mudou desde a aprovação". Revisada por um `engenheiro-nucleo-rede` novo: 3 altos, 8 médios e 5 baixos, todos com texto; os dois altos que eram do dono foram decididos por ele (a arara veste a fantasia inteira; a torre num toque). **Aprovada na releitura em 28 nov** |
+| Parte 2, portão visual, 1ª rodada (28 nov) | **não liberou.** Altos: a torre se desfaz na subida (o corte voltando); a escada atravessa o rosto da criança; a criança some, translúcida, ao entrar nos três lugares; as fotos de fora do Castelinho com a câmera dentro de uma moita. Médios: as folhas da porta soltas no ar; as orelhas redondas na arara da Gatinha; o espelho e a prova da arara cortados ou de perfil; a dica "Toque para comer" no caldeirão ensinando a comer a uva; a poção que lê como picolé; o desfile e o show de costas; os retratos com enquadramentos diferentes; os lençóis da arara que de longe lembram caveiras; o cartão do desfile chapado. Consertos com o artista |
 | 3. Os passeios (T32 a T37) | não começou |
+
+### Parte 2, passo a passo
+- **T26 a T28, o plano, o núcleo e a rede (28 nov; `engenheiro-nucleo-rede`).** O desenho e a tela são do `artista-voxel`, no mesmo ramo.
+  - **Fase A (c2aa2eeb): o lado de dentro no plano.** As três salas são de ar (PASSAGEM: ninguém constrói dentro das casas da festa; aprovado pelo orquestrador, porque na parte 1 elas estavam fechadas). O sofá é o `Bloco.SOFA` da 039, gerado e protegido. As portas da Vovó, da Loja e do Castelinho perderam a colisão. Os pontos de dentro ficam no campo novo `p.dentro`. A n5 entrega perto da Vovó na sala. O hash da parte 1 ficou igual: a leitura deixa o `dentro` de fora e confere que ele cai nos lotes.
+  - **Desvio da spec, aprovado pelo orquestrador (28 nov): o escorregador desce só pelo leste.** Ao norte da torre sobra 1 bloco até a beira do lote; a leste do corpo do castelinho, uma faixa de 5. Ele sai por uma janela aberta na face sul do alto da torre e desce em espiral (raio de 1,8 e 1,25 volta) sobre essa faixa. O lote não cresceu. O teste puro (`tests/world/baileDentro.test.ts`) confere, em 3 sementes, que o corpo e a calha não tocam bloco do plano e ficam no lote.
+  - **Fase B (9a5817e6, 66778f35): o núcleo e a rede.**
+    - **O cabide:** a fantasia inteira pela arara, conferida no núcleo; tocar de novo volta a de antes, que vai salva com o mundo.
+    - **A torre num toque:** a vez de cada um, a queda que não machuca e quem sai no meio volta ao pé da escada.
+    - **O órgão:** a nota vai para todos na sala.
+    - **A conversão de uma vez dos mundos da parte 1:** o bloco volta ao dono, mesmo fora da sala, e o móvel que encosta no caminho sai inteiro.
+    - **`VERSAO_REDE` 21.**
+  - **Junto, na mesma 21 (e05e7bda):** o conserto do balão da Dona Flor (Vila), que se solta pela roda e a Dona Flor dá outro.
+  - **A fantasia do cabide gravada no aparelho (364e7667):** recarregar não tira a roupa. A aparência guardada agora vai ao núcleo na entrada; no servidor local, ninguém mandava, e a varinha e o cabide não sabiam da fantasia depois de recarregar.
+- **T29 (96eff05e, 3a5bf756): as n6 a n8 no núcleo e na alma, 15 moedinhas (o mundo fica com 37).**
+  - **n6 (de lugares):** as três frutas, em qualquer ordem, e o caldeirão, que aceita sem item e dá o copo de poção.
+  - **n7 (de ação, volta no bis):**
+    - os passos são o cabide (vestir pela aba não conta), o espelho e a ponta do palco;
+    - quem já chega fantasiada faz o vestir e o espelho de uma vez;
+    - o palco conta para todos os fantasiados no palco no último passo;
+    - sozinha, a Lulu, o Dudu e o Bento desfilam como cópias só na tela dela.
+  - **n8 (de lugares):** o instrumento é uma cópia de cada uma e vai para a mão, como a f10; com os três no palco, o show, com os moradores à vista dançando no lugar deles.
+  - **Uma festa por vez no palco:** quem termina durante a outra entra nela.
+  - **Para a tela:** o guia das três, o passo da n7 na vista (`dp`) e a festa de agora (`fs`).
+  - **Os testes:**
+    - `tests/nucleo/baileFesta.test.ts`, no aparelho e na nuvem, com dois e três jogadores;
+    - `alma.test.ts` e `guiaBaile.test.ts`;
+    - `e2e/festa-027b.spec.ts`, de ponta a ponta pela cola.
+- **T31, a conferência e o desempenho (28 nov; `testador`).**
+  - **A conferência:** `node scripts/conferir.ts --base main` no worktree limpo do 2fd54b38, em **118 min**. As áreas foram 12, mais a paridade.
+    - Passaram: Vitest 2694/2694 (3 pulados; 7 min), build, fumaça 26/26 (12 min), **paridade 36/36** (9 min). Na quarentena, 5 de 8; ela não segura a entrega.
+    - Nas áreas, 7 caíram (86 min). Repetidas sozinhas no ramo e na `main` (23 min):
+      - **`noite-fantasias.spec.ts:142` (T19, no entardecer e de noite) e `:745` (T20): os testes mudaram.** A T26 passou a entrega do Tufinho da varanda para perto da Vovó, lá dentro da sala, e os testes ainda levavam a criança à varanda. Agora vão ao meio da sala da Vovó (`dentro.salas.vovo`, a até 6 blocos dela). A foto do Tufinho em casa sai com a câmera do jogo, de dentro. 3/3 no ramo;
+      - **`vila-patins.spec.ts:295`** (na Vila Neon em pé, a plaquinha do "sair" encosta no minimapa e no botão da mochila) **já cai na `main`**, sozinho;
+      - **`audio.spec.ts:22`** (a página não ficou pronta em 120 s), **`fantasias-aba.spec.ts:263`** (o "Error compiling effect" do Babylon) e **`guia-missao.spec.ts:317`** (a distância do convite) passaram sozinhos: instáveis com a placa dividida, uma queda só cada, por isso não vão para a quarentena.
+  - **O desempenho por dentro** (`e2e/desempenho-027b.spec.ts`, nova, na área `desempenho`, só com `MEDIR_027B=1`). A `main` e o ramo alternados três vezes, em pé, CPU 4×, de noite, com as mesmas posições. O pior dos quatro rumos, nas medianas:
+    - **a Vovó:** 223 → **271** chamadas; 470 mil → **635 mil** triângulos; 46,4 → **36,7** quadros;
+    - **a loja:** 139 → 190 chamadas; 376 mil → **722 mil** triângulos; 64,6 → **40,2** quadros;
+    - **o castelinho:** 106 → 152 chamadas; 364 mil → **577 mil** triângulos; 52,2 → **46,7** quadros;
+    - **o palco com o show:** 139 → 171 chamadas; 606 mil → 609 mil triângulos; 53,2 → **43,3** quadros.
+  - **Contra as metas da parte 1:** a Vovó passa das 250 chamadas; a Vovó, a loja e o castelinho passam dos 450 mil triângulos. A `main` também passa dos 450 mil na Vovó e no palco nesta medida, que é mais pesada que a da T22; por isso vale a diferença contra a `main`. Os quadros do ramo ficam abaixo da `main` em quase todas as rodadas, e abaixo das metas (60 nos lugares; 45 no palco). Os números estão em `capturas-027/parte2/t31-desempenho/medidas.txt`. **A conferir no aparelho**, e a ver primeiro de onde vêm os triângulos da loja. Tempo: 27 min, com 3 rodadas descartadas pelas fotos da t32 na placa.
+  - **A sala de teste da nuvem**, em `e2e-nuvem/baile-027b.spec.ts`.
+    - **A fase de antes foi feita** (28 nov, 13h46, servidor 20), na sala **TROMPA-CAJU-74**. A Ana levou para a nuvem um mundo da festa (semente 1337). Na saída do escorregador, a leste do castelinho, ela pôs 3 tábuas roxas, um baú com 20 tijolos tortos e um sofá com uma parte no caminho e a outra fora; depois saiu. A sala e a identidade de teste estão em `capturas-027/parte2/t31-nuvem/sala.json`.
+    - No ar, o servidor não aceita o teleporte de uma vez: o teste anda em passinhos de 3 blocos a cada 150 ms. Quatro tentativas, antes do acerto, deixaram salas de teste sem uso.
+    - **Falta a fase de depois**, com o servidor 21 e o site da parte 2 no ar: `E2E_ENV="-u 1000:1000 -e HOME=/tmp -e NUVEM_027B=depois" scripts/e2e-gpu.sh -c playwright.nuvem.config.ts e2e-nuvem/baile-027b.spec.ts --trace off`. Ela confere três coisas: nada do que a Ana pôs ficou no caminho; a mochila ganhou 3 tábuas, 20 tijolos, 1 baú e 1 sofá só; e o passeio da torre sobe até o alto e desce.
+
+- **t33, o portão visual na câmera, na interface e nas dicas (28 nov; `desenvolvedor-jogo`).** Fotos e índice em `capturas-027/parte2/t33/`.
+  - **Instável, a investigar:** `e2e/dentro-027b.spec.ts:149` ("a torre nunca se desfaz") caiu uma vez, com o corte em 0 numa amostra da subida. O teste lê o `k` do último quadro logo depois de `passeio()` dar `sobe`. Rodado de novo sozinho (`--repeat-each 2`), passou nas duas. Não foi para a quarentena; fica para a conferência do `testador`.
+- **A conferência da parte 2 depois da 5ª revisão (29 nov; `desenvolvedor-jogo`).** `node scripts/conferir.ts --base main` no worktree `mb-027b` (de5cc384), em **110 min 44 s**, mais 9 min para repetir sozinhas as que caíram (no ramo e na `main`).
+  - Passaram: build, **paridade 36/36**; quarentena 5 de 8 (as 3 que caíram já estavam lá: `guia-chegada` c6, `premium-presentes` e `som-veiculos`).
+  - **Vitest (1 caiu), nosso, consertado:** a suíte `desempenho-027b-detalhe.spec.ts` estava sem área no `e2e/areas.json` (`tests/e2e-areas.test.ts`). Entrou na área de desempenho (687eae89).
+  - **Fumaça, `lojinha.spec.ts:107` (lojinha premium em pé):** as figuras em 4,5 s, e o limite é 3 s. Sozinha, passou no ramo e na `main`: carga da placa, sem mudar o limite.
+  - **Áreas (205 passaram, 4 caíram):**
+    - `vila-patins.spec.ts:295` **já cai na `main`**, sozinha (como na T31);
+    - `entrada-nuvem.spec.ts:381` e `vila-missoes.spec.ts:515` passaram sozinhas no ramo e na `main`: carga;
+    - `dentro-027b.spec.ts:149` (a torre nunca se desfaz) era **do teste**: ele lia a fase do passeio na hora e o corte do último quadro desenhado; no quadro em que a subida começa, a criança ainda está no pé da escada, fora do poço. O estado da sala agora traz a fase do mesmo quadro (`subindo`), e o teste só conta a amostra quando os dois concordam; a conta do corte não mudou, e o mínimo de mais de 3 amostras contadas na subida continua. 3 de 3 sozinha.
+  - **A área noite-das-fantasias de novo, depois dos médios de câmera (50f499df):** 25 passaram, 16 pulados (as fotos, só com variável), 1 caiu, em 17 min: `lampioes-027.spec.ts:89` (cem lampiões, 4 chamadas a mais, o limite é 2). Sozinha, 2 de 2; nada que ela desenha mudou desde a conferência inteira, onde passou: carga da placa.
+- **t33, a arte e o desempenho (28 nov; `artista-voxel`).** Fotos e índice em `capturas-027/parte2/t33/artista/`. Commits `6f92729d`, `ba7dc3c0` e `91728bdb`.
+  - **Desempenho (T31):** medianas de 9 rodadas alternadas contra a `main`, em quadros: vovó -2%, loja +6%, castelo -2%, palco -19%. No palco, a `main` mede sem show; em pé, a câmera da festa continua a 7. Mesmo assim o palco passa do piso de 45 da parte 1, e o orquestrador aceitou.
+  - **Pendência pequena: a mesa roxa da loja** ainda enche o pé da tela em `loja-dentro-outro-lado`, em pé. O corte das peças perto da lente só vai até 1,5 bloco, e a câmera de dentro fica a uns 4 ou 5 blocos da mesa. O corte reto do primeiro plano foi testado e saiu: deixava a mesa e os pufes cortados ao meio, ocos. A ideia é pôr as peças grandes da loja em malhas próprias que viram vulto, como os moradores (`opacidadeDeMorador`). Aceita assim nesta parte (decisão do orquestrador).
+  - **Pendência pequena: o show em pé.** No `n8-4-show`, o Bento fica cortado na beirada esquerda. A câmera mira sempre a criança e não tem deslocamento de lado, só o de altura (`baixarVista`). Mirar entre a criança e a banda pede esse deslocamento na câmera (`player/camera.ts`), e por isso ficou anotado.
+  - **Baixos não feitos** (sem o detalhe na mão e sem tempo): as sobrancelhas da Vovó, a rolha no cartão da poção, os brilhos da vitrine virando estrelinhas e o tijolo solto acima da Loja.
+- **t38, os baixos de arte da 5ª revisão do portão (29 nov; `artista-voxel`).** Fotos em `capturas-027/parte2/t38/arte2/`. Commits `de5cc384`, `91cff357` e `d713a335`.
+  - **Feitos:**
+    - o capuz do monstrinho sem cara de sapo (olhinhos bordados na frente e dentinhos de feltro na beira; aprovado pelo orquestrador), sem a borda mordida, e a baqueta longe do olho;
+    - as orelhas de morceguinho viradas para fora;
+    - as uvas com cabinho;
+    - a teia de barbante das casinhas aberta para dentro da parede: o sinal no plano estava trocado, e ela ficava pendurada no ar fora da quina;
+    - o retrato do castelinho com o rosto inteiro no oval;
+    - os tijolinhos da chaminé sem a borda branca.
+  - **Pendência baixa: os fios cinza no vidro do espelho da loja** (`loja/deitado/loja-dentro-outro-lado-dia.jpg`). Os riscos de brilho saíram do vidro e os fios ficaram: a causa é outra, talvez a própria placa do vidro vista de lado. Não segura a publicação.
+  - **Pendência baixa: os riscos brancos dentro da Vovó de noite** (`vovo/empe/vovo-dentro-outro-lado-noite.jpg`, à esquerda, sobre a grama). Não é malha: o clique no pixel atravessa. A hipótese é o mapa do brilho, que não passa pelo corte das paredes: as janelas acesas da parede cortada brilhariam soltas no ar. Talvez seja também a mancha de luz sob a porta. O conserto seria no brilho, em `render/cena.ts`. Não segura a publicação.
 
 ### Parte 1, passo a passo
 - **T00 (21 nov): feita.** Medidas na placa de vídeo (`MEDIR_027=1`, `e2e/partida-027.spec.ts`), em `capturas-027/partida/`:

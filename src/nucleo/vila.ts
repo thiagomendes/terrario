@@ -163,6 +163,11 @@ export const PERTO_DO_ESTOJO = 1.6;
 export const PERTO_DO_FESTIVAL = 6;
 /** Perto da lhama (blocos): o feno aparece na mão. */
 export const PERTO_DA_LHAMA = 4;
+/**
+ * Até onde o toque na Dona Flor dá o balão de presente de novo (blocos): o alcance de tocar num
+ * bicho no núcleo (`ALCANCE_CRIATURA`), mais que a mira da tela.
+ */
+export const PERTO_DA_FLOR = 7;
 /** O presente do vocalista: a parede de pôster (bloco 108) da banda inventada. */
 export const PRESENTE_VOCALISTA = { item: 'bloco:108', qtd: 4 } as const;
 /**
@@ -250,6 +255,8 @@ export interface JogadorVila {
   cabeNaBarra?(item: string): boolean;
   /** Spec 032: põe um na barrinha (e avisa a tela); falso se não coube. */
   porNaBarra?(item: string): boolean;
+  /** A missão já foi feita alguma vez neste mundo (a f6: a Dona Flor dá outro balão)? */
+  fez?(missao: string): boolean;
 }
 
 export interface CtxVila {
@@ -505,8 +512,18 @@ export function criarVila(ctx: CtxVila) {
     }
   }
 
-  /** Um toque no vocalista: o pôster da banda, uma vez por mundo para cada criança. */
+  /**
+   * Um toque no vocalista: o pôster da banda, uma vez por mundo para cada criança. Um toque na
+   * Dona Flor, com a f6 já feita e sem o balão de presente na mão: outro, de graça (28 nov 2026).
+   */
   function falou(id: string, c: Criatura): void {
+    if (c.morador?.povoado === POVOADO_VILA && c.morador.n === VENDEDORA_DE_BALOES) {
+      // (de perto dela, e no limite de toques da Vila: a tela não pede balão de longe)
+      const j = ctx.jogador(id);
+      if (!j || Math.hypot(j.x - c.x, j.z - c.z) > PERTO_DA_FLOR || Math.abs(j.y - c.y) > 3) return;
+      if (podeTocar(id)) missoes.balaoDaFlor(id);
+      return;
+    }
     if (c.morador?.povoado !== POVOADO_VILA || c.morador.n !== VOCALISTA || poster.has(id)) return;
     const j = ctx.jogador(id);
     if (!j || j.morto) return;

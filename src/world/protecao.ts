@@ -48,6 +48,7 @@ import {
   type PlanoPovoado,
 } from './povoado';
 import { lavouraDoBloco } from '../jogo/plantio';
+import { celulasDoTubo } from '../jogo/torreBaile';
 import { distanciaDaCidade, passagensDaCidade } from './cidade';
 import { construirVila, distanciaDaVila } from './vilaNeon';
 import { construirBaile, distanciaDoBaile } from './noiteFantasias';
@@ -294,6 +295,10 @@ export function protecaoDoChunk(
         passagem(wx, y + 2, wz);
       }
     });
+    // spec 027 (parte 2): o tubo da torre num toque (a subida e o escorregador) fica livre:
+    // ninguém constrói no caminho de quem vai nele
+    for (const [wx, y, wz] of celulasDoTubo(p))
+      if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
   } else if (e.tipo === 'canto') {
     // spec 031: o canto das missões. O chão das peças não se cava; as passagens ficam vazias;
     // as células do bolo são de obra (só o bloco certo entra; cheias, não quebram)

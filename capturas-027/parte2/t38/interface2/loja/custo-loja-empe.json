@@ -1,0 +1,118 @@
+{
+ "chamadas": 90,
+ "sala": {
+  "k": 1,
+  "paredes": [
+   1,
+   0,
+   0,
+   0
+  ],
+  "dentro": true,
+  "yaw": -0.4586375238155087,
+  "pitch": 0.5,
+  "espelho": null,
+  "prova": null,
+  "subindo": false,
+  "vista": 0,
+  "dentroDe": {
+   "x0": -2,
+   "z0": -185,
+   "x1": 10,
+   "z1": -173,
+   "y": 76,
+   "teto": 81,
+   "porta": [
+    -3,
+    -179
+   ],
+   "fundo": [
+    1,
+    0
+   ]
+  },
+  "malhas": {
+   "salas": [
+    "loja"
+   ],
+   "malhas": 11,
+   "triangulos": 19916
+  },
+  "camLivre": true,
+  "camOlho": [
+   6.687154305009875,
+   79.47535747757934,
+   -181.92275538742715
+  ],
+  "camDist": 4.465562648277853,
+  "tufinho": {
+   "nome": "tufinho",
+   "x": -47.5,
+   "y": 76.64,
+   "z": -232.5,
+   "vivo": true,
+   "emPe": false,
+   "patas": []
+  },
+  "naParede": [
+   {
+    "x": -3,
+    "z": -178.5,
+    "ver": true,
+    "nome": "baile-porta-loja--1,-12-parede"
+   },
+   {
+    "x": -1.5,
+    "z": -182.5,
+    "ver": true,
+    "nome": "baile-vitrine--1,-12-parede"
+   },
+   {
+    "x": -3.5,
+    "z": -185.5,
+    "ver": false,
+    "nome": "baile-teia--1,-12-parede"
+   },
+   {
+    "x": -1.5,
+    "z": -174.5,
+    "ver": true,
+    "nome": "baile-vitrine--1,-11-parede"
+   }
+  ]
+ },
+ "pecas": {
+  "chunks": 23,
+  "malhas": 58,
+  "triangulos": 334690,
+  "sosias": 1,
+  "semChao": 0,
+  "sosiasLista": [
+   {
+    "nome": "torre",
+    "caixa": {
+     "x0": -75.5,
+     "z0": -147.5,
+     "x1": -67.5,
+     "z1": -139.5
+    },
+    "visivel": true
+   },
+   {
+    "nome": "abobora",
+    "caixa": {
+     "x0": -36.5,
+     "z0": -190.5,
+     "x1": -12.5,
+     "z1": -166.5
+    },
+    "visivel": false
+   }
+  ],
+  "sosiaEmDobro": [],
+  "animando": {
+   "abobora": 0,
+   "portas": []
+  }
+ }
+}

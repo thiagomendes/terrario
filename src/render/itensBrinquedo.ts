@@ -192,7 +192,8 @@ export function modeloNaMao(
             [0.05, 0.09, 0.004, '#8a4ec8'],
           ] as const)
             add(bo(`fruta${x}${y}`, 0.03, cor, [1, 1.08, 1], 0.6), x, y, z);
-          add(ci('cabinho-uva', 0.05, 0.007, 0.009, '#6a4a2a'), 0, 0.14, 0);
+          // (portão da parte 2: o cabinho mais grosso e comprido; fino, ele sumia e o cacho lia solto)
+          add(ci('cabinho-uva', 0.075, 0.014, 0.016, '#6a4a2a'), 0, 0.15, 0);
           const folha = add(bo('folha-uva', 0.04, '#5f8a34', [1.4, 0.35, 1], 0.3), 0.035, 0.155, 0);
           folha.rotation.z = -0.4;
           break;
@@ -470,13 +471,15 @@ export function modeloNaMao(
         break;
       }
       case 'pocao_uva': {
-        // spec 027 (T15): o copinho de poção de uva (o copo transparente, a poção roxa que
-        // desce a cada gole e o canudinho laranja)
-        add(ci('pocao', 0.12, 0.052, 0.044, '#8a4ec8'), 0, 0.066, 0);
-        add(vidro('copo', 0.15, 0.058, 0.048), 0, 0.075, 0);
-        add(bo('bolha', 0.012, '#c8a0f0', [1, 1, 1], 0.6), 0.02, 0.12, 0.018);
-        const canudo = add(ci('canudo', 0.16, 0.009, 0.009, '#ff9a3a'), 0.02, 0.16, 0);
-        canudo.rotation.z = -0.25;
+        // spec 027 (T15; portão da parte 2): o vidrinho de poção de uva, redondo, com a poção roxa
+        // dentro (desce a cada gole), o gargalo, a fitinha dourada e a rolha (o copinho de
+        // canudo lia como picolé ou vela)
+        add(bo('pocao', 0.062, '#8a4ec8', [1, 0.92, 1], 0.35), 0, 0.064, 0);
+        add(esfera(`${prefixo}-bulbo`, scene, 0.075, mats.cor('#eef6ff', 0.7, 0.24), [1, 0.95, 1], gomosDoItem(0.075)), 0, 0.068, 0);
+        add(vidro('gargalo', 0.065, 0.026, 0.026), 0, 0.15, 0);
+        add(ci('fita', 0.014, 0.03, 0.03, '#e8b23a'), 0, 0.135, 0);
+        add(ci('rolha', 0.045, 0.028, 0.023, '#b07a48'), 0, 0.195, 0);
+        add(bo('bolha', 0.013, '#d8b8f8', [1, 1, 1], 0.7), 0.026, 0.09, 0.032);
         break;
       }
       case 'algodao_doce': {
@@ -498,6 +501,74 @@ export function modeloNaMao(
         for (const x of [-0.045, 0.045])
           add(bo(`carretel${x}`, 0.019, '#f4ecdc', [1, 1, 0.22], 0.4), x, 0.05, 0.0245);
         add(cx('rotulo-costas', 0.2, 0.1, 0.006, 0.002, '#f4ecdc'), 0, 0.085, -0.021);
+        break;
+      }
+      // spec 027, parte 2 (T30, n8): os instrumentos da banda da festa, de brinquedo, na paleta
+      // fixa (roxo, laranja, oliva e dourado)
+      case 'pandeiro': {
+        // o pandeiro da Vovó: o aro roxo de pé, a pele creme com a estrela dourada e as
+        // platinelas douradas em volta
+        const partes: Mesh[] = [];
+        const aro = add(ci('pandeiro-aro', 0.05, 0.12, 0.12, '#7a4cae'), 0, 0.14, 0);
+        aro.rotation.x = Math.PI / 2;
+        // (portão da parte 2: a pele passa do aro dos dois lados, com a estrela na frente e atrás:
+        // a miniatura da barrinha via o pandeiro por trás, um disco roxo)
+        const pele = add(ci('pandeiro-pele', 0.06, 0.108, 0.108, '#f4ead8'), 0, 0.14, 0);
+        pele.rotation.x = Math.PI / 2;
+        partes.push(aro, pele);
+        for (const z of [0.032, -0.032]) partes.push(add(bo('pandeiro-estrela', 0.03, '#e8b23a', [1, 1, 0.3]), 0, 0.14, z));
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          const p = add(ci(`pandeiro-plat${k}`, 0.012, 0.022, 0.022, '#e8b23a'), Math.cos(a) * 0.12, 0.14 + Math.sin(a) * 0.12, 0);
+          p.rotation.x = Math.PI / 2;
+          partes.push(p);
+        }
+        // (portão da parte 2: virado de leve contra o giro da miniatura, a pele creme com a estrela
+        // fica de frente na barrinha e na mão; um oitavo de volta, somado ao giro da miniatura,
+        // deixava o pandeiro de lado, só o aro roxo)
+        const giro = new TransformNode(`${prefixo}-pandeiro-giro`, scene);
+        giro.parent = no;
+        giro.rotation.y = -0.5;
+        for (const m of partes) m.parent = giro;
+        break;
+      }
+      case 'chocalho_abobora': {
+        // o chocalho de abóbora da Loja: a abobrinha laranja de gomos com o rostinho sorrindo, o
+        // cabo de madeira e o lacinho roxo
+        // (3ª rodada do portão da parte 2: o cabo mais comprido, com a ponta redonda, e o anel de
+        // contas douradas em volta da abobrinha: de cabo curto, parecia um enfeite de abóbora)
+        const sobe = 0.08;
+        add(ci('chocalho-cabo', 0.14 + sobe, 0.02, 0.024, '#8a5530'), 0, 0.07 + sobe / 2, 0);
+        add(bo('chocalho-cabo-ponta', 0.03, '#8a5530'), 0, 0, 0);
+        add(cx('chocalho-laco', 0.08, 0.03, 0.03, 0.012, '#7a4cae'), 0, 0.145 + sobe, 0);
+        add(bo('chocalho-bola', 0.075, '#f08a2c', [1, 0.86, 1]), 0, 0.21 + sobe, 0);
+        for (const a of [-0.9, -0.3, 0.3, 0.9]) add(bo(`chocalho-gomo${a}`, 0.03, '#e07a20', [0.5, 1.6, 0.5]), Math.sin(a) * 0.06, 0.21 + sobe, Math.cos(a) * 0.04);
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          // (no pé da abobrinha, abaixo do sorriso)
+          add(bo(`chocalho-conta${k}`, 0.014, '#e8b23a'), Math.cos(a) * 0.058, 0.165 + sobe, Math.sin(a) * 0.058);
+        }
+        add(ci('chocalho-talo', 0.03, 0.012, 0.014, '#5e7d34'), 0, 0.28 + sobe, 0);
+        for (const s of [-1, 1]) add(bo(`chocalho-olho${s}`, 0.011, '#3a2a4c'), s * 0.025, 0.225 + sobe, 0.066);
+        // (o sorriso: dois tracinhos subindo para os lados, nunca a boca reta)
+        for (const s of [-1, 1]) {
+          const b = add(cx(`chocalho-boca${s}`, 0.026, 0.008, 0.006, 0.003, '#3a2a4c'), s * 0.011, 0.193 + sobe, 0.07);
+          b.rotation.z = s * 0.45;
+        }
+        break;
+      }
+      case 'xilofone': {
+        // o xilofone do Castelinho: as teclas da maior para a menor, nas quatro cores da paleta,
+        // na base de madeira, e a baquetinha de bolinha dourada
+        add(cx('xilo-base', 0.3, 0.03, 0.14, 0.012, '#8a5530'), 0, 0.03, 0);
+        const cores = ['#7a4cae', '#f08a2c', '#6b7a2e', '#e8b23a', '#7a4cae', '#f08a2c'];
+        cores.forEach((c, i) => {
+          const comp = 0.13 - i * 0.012;
+          add(cx(`xilo-tecla${i}`, 0.04, 0.02, comp, 0.006, c), -0.125 + i * 0.05, 0.055, 0);
+        });
+        const b = add(ci('xilo-baqueta', 0.2, 0.008, 0.008, '#c8a070'), 0.04, 0.1, 0.09);
+        b.rotation.z = Math.PI / 2.4;
+        add(bo('xilo-bolinha', 0.02, '#e8b23a'), 0.12, 0.13, 0.09);
         break;
       }
       case 'ioio': {

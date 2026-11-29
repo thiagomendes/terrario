@@ -38,7 +38,7 @@ import {
 import { celulasDoTapete, type CamadaTapetes } from '../../jogo/tapetes';
 import { criarPlasticos } from '../formas';
 import { criarPaletaLuz } from '../vila/luzes';
-import { EDREDOM, almofadaDeitada, montarModeloMovel, type ModeloMovel, type ParteModelo } from './pecas';
+import { EDREDOM, almofadaDeitada, montarModeloMovel, type ModeloMovel, type ParteModelo, type PeleSofa } from './pecas';
 import { formaDaCoberta, montarCoberta, type CaixaCorpo } from './coberta';
 import { criarLigados } from './ligados';
 import type { MovelLigado } from '../../nucleo/protocolo';
@@ -77,6 +77,8 @@ export interface OpcoesMoveis {
   aoCriar?(m: Mesh): void;
   /** Spec 039b: os móveis ligados perto, como o núcleo mandou (`estado.ligados` da tela). */
   ligados?(): { lista: readonly MovelLigado[]; relogio: number };
+  /** Spec 027 (parte 2): a pele dos sofás deste mundo (na Noite das Fantasias, a roxa de estrelinhas). */
+  peleSofa?: PeleSofa;
 }
 
 export interface RenderMoveis {
@@ -231,7 +233,7 @@ export function criarRenderMoveis(scene: Scene, op: OpcoesMoveis): RenderMoveis 
     const k = `${bloco}:${curtinha ? 1 : 0}`;
     let m = modelos.get(k);
     if (!m) {
-      m = montarModeloMovel(bloco, curtinha);
+      m = montarModeloMovel(bloco, curtinha, op.peleSofa);
       modelos.set(k, m);
     }
     return m;
@@ -553,7 +555,7 @@ export function criarRenderMoveis(scene: Scene, op: OpcoesMoveis): RenderMoveis 
       const alto = Math.max(0.05, cab[1] + 0.025 - f.base);
       const w = f.eixo === 'x' ? Math.min(0.42, cab[3] - cab[0] + 0.04) : cab[3] - cab[0] + 0.12;
       const d = f.eixo === 'x' ? Math.min(f.c1 - f.c0 - 0.06, cab[5] - cab[2] + 0.12) : Math.min(0.42, cab[5] - cab[2] + 0.04);
-      const al = almofadaDeitada(w, alto, d);
+      const al = almofadaDeitada(w, alto, d, op.peleSofa);
       const cx = (cab[0] + cab[3]) / 2;
       const cz = f.eixo === 'x' ? Math.min(Math.max((cab[2] + cab[5]) / 2, f.c0 + d / 2), f.c1 - d / 2) : (cab[2] + cab[5]) / 2;
       const P = al.positions as number[];

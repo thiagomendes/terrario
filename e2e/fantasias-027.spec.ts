@@ -15,7 +15,13 @@ test.setTimeout(600_000);
 
 type V3 = [number, number, number];
 const PASTA = process.env.FANTASIAS_PASTA ?? 'capturas-027/parte1/fantasias-crianca';
-const IDS = ['bruxinha-festa', 'vampirinho-festa', 'fantasminha-festa', 'monstrinho-peludo'];
+const TODAS = ['bruxinha-festa', 'vampirinho-festa', 'fantasminha-festa', 'monstrinho-peludo'];
+/**
+ * FANTASIAS_SO=<id>: só essa fantasia, na primeira cor, com as tomadas de perto, de perfil e de
+ * costas (sem vizinho nem fila de trás no meio).
+ */
+const SO = process.env.FANTASIAS_SO;
+const IDS = SO ? TODAS.filter((id) => id === SO) : TODAS;
 
 test('as fantasias da festa na criança, de dia e de noite', async ({ browser }) => {
   const page = await (await browser.newContext(TAMANHOS.pc)).newPage();
@@ -71,7 +77,7 @@ test('as fantasias da festa na criança, de dia e de noite', async ({ browser })
   // as quatro na menina e no menino (a primeira cor), e a fila de trás com a segunda e a terceira
   const lista = IDS.flatMap((id, i) =>
     (['feminino', 'masculino'] as const).flatMap((corpo, k) =>
-      [0, 1, 2].map((cor) => ({
+      (SO ? [0] : [0, 1, 2]).map((cor) => ({
         id: `${id}-${corpo[0]}-${cor}`,
         aparencia: { corpo, cabeloEstilo: k ? 0 : 5, pele: (i + k + cor) % 4, fantasia: { id, cor } },
         x: base.x - 5.1 + i * 3.4 + (k ? 0.6 : -0.6) + (cor ? (cor === 1 ? -0.3 : 0.3) : 0),
@@ -103,6 +109,12 @@ test('as fantasias da festa na criança, de dia e de noite', async ({ browser })
       const x = base.x - 5.1 + i * 3.4;
       tomadas.push([`${id}-frente`, [x, y + 1.6, z - 3.2], [x, y + 1.05, z + 0.4]]);
       tomadas.push([`${id}-lado`, [x - 2.4, y + 1.7, z - 2.0], [x, y + 1.05, z + 0.4]]);
+      if (SO) {
+        // (a menina na frente, x − 0,6; o menino atrás, x + 0,6 e z + 0,9)
+        tomadas.push([`${id}-perto`, [x - 0.6, y + 1.45, z - 1.7], [x - 0.6, y + 1.3, z]]);
+        tomadas.push([`${id}-perfil`, [x - 3.0, y + 1.4, z], [x - 0.6, y + 1.25, z]]);
+        tomadas.push([`${id}-costas`, [x, y + 1.9, z + 4.0], [x, y + 1.1, z + 0.4]]);
+      }
     });
     for (const [t, p, a] of tomadas) {
       await page.evaluate(({ p, a }) => {

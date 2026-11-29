@@ -11,7 +11,7 @@
  */
 import type { Corpo } from './aparencia';
 import { asasDragao, capuzDragao, corpoDragao, patasDragao } from './bonecoPremium';
-import { capuzDeMonstro, macacaoDeTufos, pezoes } from './bonecoPeludo';
+import { capuzMonstroFofinho, macacaoFofinho, pezoes } from './bonecoPeludo';
 import {
   chapeuDeBruxa,
   golaAlta,
@@ -22,6 +22,7 @@ import {
   oculosRedondos,
   orelhasDeBichinho,
   perfilAsaDeMorcego,
+  rabinhoEBigodeDeGatinho,
   sobrancelhas,
   xale,
 } from './bonecoFesta';
@@ -1340,12 +1341,14 @@ export function vestirFantasia(
       case 'patas-dragao':
         patasDragao(pecas, m, c);
         break;
-      // spec 027: o monstrinho peludo (peças em bonecoPeludo.ts, o pelo da versão em uso)
+      // spec 027: o monstrinho (peças em bonecoPeludo.ts). Redesenhado em 28 nov (decisão do
+      // dono): o macacão fofinho e o capuz de rosto à mostra, sem tufos nem chifrinhos. Os nomes
+      // das peças da fantasia ficam os mesmos (as aparências salvas continuam valendo)
       case 'macacao-tufos':
-        macacaoDeTufos(pecas, m, c);
+        macacaoFofinho(pecas, m, c);
         break;
       case 'capuz-monstro':
-        capuzDeMonstro(pecas, m, c);
+        capuzMonstroFofinho(pecas, m, c);
         // o capuz cobre o alto e a nuca: o cabelo de cima fica guardado dentro dele
         sobreCabelo('capuz');
         break;
@@ -1366,9 +1369,12 @@ export function vestirFantasia(
         break;
       case 'orelhas-gatinho':
         orelhasDeBichinho(pecas, m, 'gatinho', c, '#f4b6c8');
+        // (portão da parte 2: o rabinho e o bigodinho, para a Gatinha ser lida de longe)
+        rabinhoEBigodeDeGatinho(pecas, m, c, '#f4ead8');
         break;
       case 'orelhas-morceguinho':
-        orelhasDeBichinho(pecas, m, 'morceguinho', c, '#b9a0e0');
+        // (3ª rodada do portão da parte 2: o miolo rosa, que lê como orelha de qualquer lado)
+        orelhasDeBichinho(pecas, m, 'morceguinho', c, '#f2a9c6');
         break;
       case 'capinha-morcego':
         // portão da T24: a capinha de asa de morcego, presa nos ombros como a capa
