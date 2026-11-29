@@ -498,7 +498,8 @@ export function criarInterface(
       pararComAmigos: opMundo.pararComAmigos,
       salaAberta: opMundo.salaAberta,
     });
-    const bMundos = botaoJogo('Mundos', 'globo', 'data-abrir-mundos');
+    // (retoques do título: cada botão com uma figura própria; o globo e o do código eram iguais)
+    const bMundos = botaoJogo('Mundos', 'ilha', 'data-abrir-mundos');
     abrirMundos = () => void painelMundos.abrir();
     bMundos.addEventListener('click', abrirMundos);
     dupla.appendChild(bMundos);
@@ -508,7 +509,7 @@ export function criarInterface(
     });
   }
   // entrar no mundo de um amigo pelo código que ele mandou
-  const bCodigo = botaoJogo('Entrar com código', 'globo', 'data-entrar-com-codigo');
+  const bCodigo = botaoJogo('Entrar com código', 'chave', 'data-entrar-com-codigo');
   bCodigo.addEventListener('click', () =>
     window.dispatchEvent(new CustomEvent('brumaluz:entrarCodigo')),
   );
