@@ -117,13 +117,21 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   };
   // (t34: perto do caldeirão com as três frutas, a câmera vira de lado e o caldeirão aparece ao lado
   // da criança: de trás dela, ele ficava atrás da cabeça)
+  // (t36: e continua no blub e na poção, até a criança sair de perto: a n6 fecha no blub, e a câmera
+  // virava para o outro lado bem na hora da festa do caldeirão)
+  let focoPerto = false;
   e.focoCaldeirao = () => {
-    if (!aberta(M_POCAO)) return false;
     const pes = e.jogadorPes?.();
     const [kx, , kz] = plano.dentro.caldeirao;
-    if (!pes || Math.hypot(pes[0] - kx, pes[2] - kz) > ALCANCE_PARTE2.caldeirao + 1) return false;
+    if (!pes || Math.hypot(pes[0] - kx, pes[2] - kz) > ALCANCE_PARTE2.caldeirao + 1) {
+      focoPerto = false;
+      return false;
+    }
+    if (focoPerto) return true;
+    if (!aberta(M_POCAO)) return false;
     const usos = usosDe(M_POCAO);
-    return USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) && !usos.includes(USOS_POCAO[3]);
+    focoPerto = USOS_POCAO.slice(0, 3).every((u) => usos.includes(u)) && !usos.includes(USOS_POCAO[3]);
+    return focoPerto;
   };
   // (t35: perto da macieira, com a n6 aberta e a maçã ainda por colher, a câmera olha a copa de fora)
   e.focoMacieira = () => {

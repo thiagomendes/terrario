@@ -81,6 +81,8 @@ const PITCH_PROVA = 0.22;
 const ZOOM_PROVA = 2.9;
 /** O caldeirão ao lado: o quanto a câmera gira de lado da linha da criança até ele (rad, uns 43°). */
 const GIRO_DO_FOCO = 0.75;
+/** t36: a inclinação da câmera mostrando o caldeirão (menos de cima que o resto da sala). */
+const PITCH_FOCO = 0.46;
 /**
  * t35: parada lá dentro, a câmera dá a volta devagar até ver o rosto de três quartos: este tanto de
  * lado da frente dela (rad, uns 35°), depois de `PARADA_ANTES` s parada, e na taxa `TAXA_ROSTO` (uns
@@ -161,8 +163,11 @@ const ZOOM_TORRE = 7;
 const LESTE_MINIMO = 0.85;
 const PITCH_TORRE = 0.65;
 /** Na subida, por dentro do poço (com o corte): mais perto, a criança grande e a escada em volta. */
-const ZOOM_SUBIDA = 4.2;
-const PITCH_SUBIDA = 0.4;
+// (t36: de cima, dentro do poço: de lado, a câmera ficava presa na parede da torre, que tapava
+// metade da tela em pé e deitado; de cima, ela fica no meio do poço, olhando a criança na escada,
+// sem nada entre as duas, e a escada acima dos pés dela já some)
+const ZOOM_SUBIDA = 3.6;
+const PITCH_SUBIDA = 0.95;
 /** A distância da câmera à criança no espelho (blocos). */
 const ZOOM_ESPELHO = 2.3;
 /**
@@ -636,7 +641,14 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
           ox = LESTE_MINIMO;
           oz = Math.sign(oz || 1) * Math.sqrt(1 - LESTE_MINIMO * LESTE_MINIMO);
         }
-        const yaw = naCurva ? Math.atan2(-ox, -oz) : Math.atan2(-0.35, -1);
+        // (t36: na subida, a câmera fica do lado do meio do poço: olhando de cima, para fora, ela cai
+        // no meio dele, e não na parede)
+        const [tcx, tcz] = d.plano.dentro.torre.centro;
+        const yaw = subindo
+          ? Math.atan2(j.x - tcx, j.z - tcz)
+          : naCurva
+            ? Math.atan2(-ox, -oz)
+            : Math.atan2(-0.35, -1);
         const y = d.camera.yaw();
         let gira = Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y));
         const kk = Math.min(1, q.dt * 3);
@@ -802,7 +814,9 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         const alvo = Math.atan2(f[0] - j.x, f[1] - j.z) + GIRO_DO_FOCO;
         const y = d.camera.yaw();
         const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
-        d.camera.apontar(y + gira * Math.min(1, q.dt * 3), d.camera.pitch());
+        // (t36: e menos de cima: de 0,6, a criança vista do alto parecia achatada)
+        const p = d.camera.pitch();
+        d.camera.apontar(y + gira * Math.min(1, q.dt * 3), p + (PITCH_FOCO - p) * Math.min(1, q.dt * 3));
       }
       // (t35: parada lá dentro, a câmera dá a volta devagar até o rosto de três quartos; andando,
       // volta a seguir as costas. Só se ela não mexer na câmera, e fora do caldeirão e da escada)
