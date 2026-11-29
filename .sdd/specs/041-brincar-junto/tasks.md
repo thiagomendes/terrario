@@ -1,34 +1,59 @@
 # 041 · Brincar junto: tarefas
 
 ## Fase 1: servidor e protocolo (engenheiro de núcleo e rede)
-- **T01 (M):** o brasão de cada sala. Sorteado entre os livres quando a sala vai para a nuvem, guardado com a sala, e as salas que já existem ganham um na primeira abertura.
-- **T02 (M):** a lista dos mundos abertos (com o dono dentro e sem `fechado`), sem nada que identifique pessoas, e a atualização ao vivo.
-- **T03 (G):** bater na porta.
-  - O pedido vai ao dono.
-  - A fila tem uma batida por vez em cada mundo.
-  - O prazo é de 30 s.
-  - O verde dá a entrada sem código.
-  - O ✗ bloqueia por 10 min.
-  - O limite é por aparelho.
-  - Sobe a `VERSAO_REDE` para 22.
-  - Inclui os testes de unidade e a paridade.
-- **T04 (P):** a revisão de código por um `engenheiro-nucleo-rede` novo.
+- **T00 (P):** `src/rede/brasao.ts`, com os ids dos 16 bichos, das 8 cores e dos 4 enfeites. É um arquivo puro, que o servidor importa (e que liga o `servidor.yml`).
+- **T01 (M):** a porta e o brasão de cada sala.
+  - o índice dos brasões em uso;
+  - as salas de antes ganham porta e brasão;
+  - o brasão nunca se repete na lista;
+  - `trocarCodigo` não muda a porta nem o brasão.
+- **T02 (M):** o saguão (`olhar`, `lista` ao vivo e `bater`) e a lista só com as chaves permitidas.
+- **T03a (M):** a batida.
+  - a fila, de no máximo 2;
+  - o prazo de 30 s;
+  - os 3 s entre cartões;
+  - `batidaSaiu`;
+  - as quedas da seção 5.
+- **T03b (M):** os `convidados` e `entrar { porta }`.
+  - o `EstadoSala` sem código para a visita;
+  - a reconexão e a recarga pela porta;
+  - a chegada ao lado do dono.
+- **T03c (P):** os limites e o bloqueio de 3 min, com testes de unidade com o relógio trocado.
+- **T03d (P):** a `VERSAO_REDE` 22 e o comentário (a 027, parte 3, passa para a 23), mais o `ARCHITECTURE.md` (o saguão) e a paridade.
+- **T04 (P):** a revisão de código por um `engenheiro-nucleo-rede` novo, cobrindo também `src/nuvem.ts` e `src/cliente/conexaoNuvem.ts`.
 
 ## Fase 2: a tela (artista e desenvolvedor)
-- **T05 (M, artista):** o botão "Brincar junto" com os dois bonecos e o sinal de online, os brasões (8 bichos × 6 cores), a bandeirinha no mundo, a porta e as telas de espera, aceito e recusado.
-- **T06 (M, desenvolvedor):** a lista ligada ao servidor, a batida e as respostas na visita, e o cartão do aceite no dono, com o fechar tocando fora.
-- **T07 (M, desenvolvedor ou testador):** o e2e com dois jogadores (o verde, o ✗, o prazo e o bloqueio de 10 min), o teste de que a lista não identifica ninguém e as medidas de tempo.
+- **T05 (M, artista):**
+  - o botão "Brincar junto";
+  - os 512 brasões (16 bichos, 8 cores e 4 enfeites);
+  - a bandeirinha;
+  - a porta;
+  - a espera, o aceito e o recusado;
+  - o sininho do cartão escondido.
+- **T06 (G, desenvolvedor):**
+  - a lista ligada ao saguão;
+  - a batida e as respostas na visita;
+  - o cartão do aceite no dono, com o sininho;
+  - o painel sem código para quem entrou pela porta;
+  - o apelido sem perguntar;
+  - o botão de porta no mundo do aparelho.
+- **T07 (M):**
+  - o teste de privacidade;
+  - o teste do `EstadoSala` da visita;
+  - o e2e com dois jogadores (todos os casos da Experiência medida);
+  - as medidas de tempo;
+  - a suíte numa área e os gatilhos.
 
 ## Fase 3: portão e publicação
 - **T08 (P):** as fotos nas três telas, um revisor visual novo e o orquestrador.
 - **T09 (P, orquestrador):**
   - a conferência e a paridade;
   - a publicação, com o servidor antes do site;
-  - a sala de teste da nuvem;
+  - a sala de teste da nuvem, com a medida da batida;
   - a Situação e o backlog.
 
 ## Situação (29 nov 2026)
 | Parte | Estado |
 |---|---|
-| Esboço | feito em 29 nov (`esboco/041-brincar-junto`, fluxo em duas raias); o botão está sendo refeito com bonecos de verdade e a palavra "Brincar junto" (pedido do dono) |
-| Spec | rascunho em 29 nov; falta a aprovação do dono e a revisão do especialista |
+| Esboço | feito em 29 nov (`esboco/041-brincar-junto`); o botão foi refeito com bonecos de verdade e a palavra (pedido do dono) |
+| Spec | revisada por um `engenheiro-nucleo-rede` novo em 29 nov: 4 altos (o verde entregava o código, a batida sem conexão, o nome vazando, as quedas), 9 médios e 6 baixos, todos com texto na spec. Decisões do dono: 512 brasões sem repetir, o apelido de sempre, só o ✗ bloqueia por 3 min, e o botão de porta no mundo do aparelho. **APPROVED** |

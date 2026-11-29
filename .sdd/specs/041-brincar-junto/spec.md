@@ -1,7 +1,7 @@
 ---
 id: 041-brincar-junto
 title: 'Brincar junto: achar um mundo aberto e bater na porta, com o aceite do dono'
-status: DRAFT
+status: APPROVED
 base_branch: main
 created_at: 2026-11-29T20:30:00Z
 ---
@@ -11,72 +11,144 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **o dono do mundo aceita** quem quer entrar, com ícones e cores sugestivos, sem texto.
 
 ## O que existia
-- **Entrar num mundo de outra pessoa** (010, 011 e 035): pelo código digitado ("Entrar com código"), pelo link ou pelo QR do convite. A sala na nuvem é aberta: quem tem o código entra. O dono pode fechar o mundo para visitas novas (`fechado`, `servidor/src/salas.ts`) e expulsar alguém (`expulsar`, `src/ui/amigos.ts`).
-- **Mundos na nuvem:** "Criar" com "Jogar com amigos" leva o mundo direto para a nuvem (011). Os mundos que ficam no aparelho não têm sala.
-- **A 010 decidiu "sem lista pública"**, por segurança das crianças. **O dono mudou isso nesta spec** (ver Decisões).
-- `VERSAO_REDE` 21.
+- **Entrar num mundo de outra pessoa** (010, 011 e 035): pelo código digitado ("Entrar com código"), pelo link ou pelo QR do convite.
+  - A sala na nuvem é aberta: quem tem o código entra.
+  - O código vai para todos no `bemvindo` e no `sala` (`servidor/src/salas.ts:177-184`, `:532` e `:592`), e o painel mostra o código, o QR e o "Copiar convite" a qualquer visitante (`src/ui/amigos.ts:362-417`).
+  - O dono pode fechar o mundo para visitas novas (`fechado`) e expulsar alguém.
+- **Conexão:** uma conexão fora de sala só aceita `entrar` (`salas.ts:656-666`). Quem está na tela de título não tem conexão de jogo.
+- **Mundos na nuvem:** "Criar" com "Jogar com amigos" leva o mundo para a nuvem (011). Os mundos que ficam no aparelho não têm sala, e levá-los para a nuvem pede um nome, digitado.
+- **A 010 decidiu "sem lista pública"**, por segurança. **O dono mudou isso nesta spec.**
+- `VERSAO_REDE` 21. O `protocolo.ts` reserva a 22 para a 027, parte 3.
 
 ## Decisões do dono (29 nov 2026)
 - **Sem adultos** no fluxo, por enquanto.
-- **Achar:** a lista mostra **todos os mundos abertos**, de qualquer pessoa (o dono escolheu isso, e não "só a mesma casa").
-- **A lista não identifica ninguém:** nem o dono nem os jogadores. Não mostra rosto, boneco nem nome de pessoa.
-- **Cada mundo tem um nome único**, que na tela vira um **brasão**: um bicho com uma cor (a girafa laranja, o peixe azul...). Ele aparece grande no cartão, com o nome pequeno para os adultos ("Mundo da Girafa Laranja"), e numa bandeirinha dentro do mundo.
-- **O aceite do dono:** um cartão por cima do jogo, com a carinha do boneco de quem bateu e a campainha. Tem dois botões grandes, só com ícone e cor: **verde com a porta abrindo** e **vermelho suave com ✗**.
-- **O botão de entrada** (ajuste no esboço): ícone com palavra e cara de jogo em rede. São dois bonecos de verdade do jogo, um sinal de "online" e o texto "Brincar junto". Nada de carinhas chapadas.
+- **Achar:** a lista mostra **todos os mundos abertos**, de qualquer pessoa.
+- **A lista não identifica ninguém:** nem o dono nem os jogadores. Sem rosto, sem boneco e sem nome de pessoa.
+- **O brasão:** um bicho, uma cor e um enfeite, num total de **16 × 8 × 4 = 512** combinações. **Na lista, nunca aparecem dois brasões iguais.** O nome pequeno é para os adultos ("Mundo da Girafa Laranja"), e o brasão aparece também numa bandeirinha dentro do mundo.
+- **O aceite:** um cartão por cima do jogo do dono, com a carinha do boneco de quem bateu e a campainha. Tem dois botões grandes, só com ícone e cor: **verde com a porta abrindo** e **vermelho suave com ✗**.
+- **O botão de entrada:** dois bonecos de verdade do jogo, a bolinha verde de "online" e a palavra "Brincar junto", no acabamento de brinquedo dos outros botões. É o mesmo selo do alto da lista.
+- **O nome de quem entra:** o **apelido de sempre** do aparelho, como hoje.
+- **A recusa:** **só o ✗ bloqueia, por 3 min.**
+  - Tocar fora do cartão só esconde o cartão num sininho na borda, sem recusar.
+  - O prazo vencido (30 s) só devolve a visita à lista, sem bloqueio.
+- **Os mundos do aparelho:** dentro de um mundo do aparelho, um **botão só de ícone (a porta aberta)** leva o mundo para a nuvem num toque, sem pedir nome. Aí o irmão já acha o mundo na lista.
 - **Esboço:** `esboco/041-brincar-junto` (`?esboco=041`), com o fluxo em duas raias (a visita e o dono) em `capturas-041/esboco/fluxo-empe.png` e `fluxo-deitado.png`.
 
+## Decidi sozinho (técnico e de segurança, pela revisão de 29 nov)
+- **O verde nunca entrega o código.** Ele vale enquanto a visita está no mundo e por até 15 min fora (uma queda ou uma recarga). Depois disso, ela bate de novo.
+- A `VERSAO_REDE` desta spec é a **22**, e a parte 3 da 027 passa para a 23 (o comentário do protocolo é atualizado).
+
 ## O que muda
-### 1. O botão e a lista
-- **O botão:** na tela de título entra o botão "Brincar junto", com os dois bonecos e o sinal de online. Ele abre a lista.
-- **A lista:** os mundos da nuvem com o dono dentro agora e abertos para visitas (`fechado` desligado).
-  - **O cartão:** o brasão grande, a miniatura do tema e o nome pequeno. Pode ter bolinhas sem rosto, uma por criança no mundo, até 8.
-  - **A ordem:** os mundos com menos gente primeiro, e o mundo da própria criança nunca aparece.
-  - **Ao vivo:** a lista se atualiza enquanto está aberta, sem pulos. Os cartões novos entram no fim, e os que fecham saem com um fade.
-  - **Lista vazia:** um desenho gentil (o parque vazio com um passarinho) e o botão de voltar. Sem texto.
-- **O brasão:** cada sala ganha um bicho e uma cor quando vai para a nuvem, sorteados entre os que não estão em uso por nenhum mundo aberto. Eles ficam com a sala para sempre (o nome guardado no servidor).
-  - **A paleta:** uns 8 bichos × 6 cores, todos originais, sem arco-íris.
-  - **Se acabarem as combinações:** ganha um número pequeno ("Girafa Laranja 2"), e o número só aparece no nome dos adultos.
-- **A bandeirinha:** um mastro perto do ponto de chegada do mundo, com o brasão.
+### 1. A porta e o brasão de cada sala
+- **A porta:** cada sala ganha um id sorteado (`Sala.porta`). É o único jeito de achar a sala pela lista. Ele nunca é o código, o `mundo.id` nem o `mundo.nome`.
+- **O brasão:** `Sala.brasao { bicho, cor, enfeite }`, sorteado entre os que nenhuma sala conhecida usa.
+  - O servidor monta esse índice na subida, pela mesma leitura das salas que a varredura da 034 já faz.
+  - O índice é mantido em `criar`, `devolver`, `trocarCodigo` e na varredura.
+- **As salas de antes** ganham porta e brasão ao serem carregadas, gravados na gravação seguinte.
+- **O mundo do aparelho** guarda o brasão na `MetaMundo` e o pede de volta quando volta para a nuvem.
+- **`trocarCodigo` não muda a porta nem o brasão.**
+- **Na lista nunca há dois iguais:** se o brasão de uma sala que abre já está na lista, ela usa por esta vez um brasão livre, e a bandeirinha acompanha pelo `sala`. O brasão dela volta quando o outro sair.
+- **Onde ficam os ids:** os ids dos 16 bichos, das 8 cores e dos 4 enfeites (nenhum, chapéu, laço e estrelinha) ficam num arquivo puro, `src/rede/brasao.ts`, que o servidor importa. Todos são originais e sem arco-íris.
 
-### 2. Bater na porta
-- Tocar num cartão: o boneco da criança aparece diante de uma porta com o brasão, a campainha toca e a porta balança de leve. Para a criança, é só a espera.
-- O servidor leva o pedido ao dono do mundo, com a aparência de quem bateu, para o cartão. **Nada de nome.**
-- **Uma batida por vez** em cada mundo: se outra criança já está esperando, a segunda espera na fila, sem saber disso.
-- **Prazo:** 30 s sem resposta valem como "agora não".
+### 2. O saguão e a lista
+- **Conexão do saguão:** antes de entrar numa sala, a conexão aceita `olhar { versao, jogador }` e `bater { porta }`. `Entrar` encerra a batida dessa conexão.
+- **A lista:** o servidor responde `lista { mundos }`.
+  - Ele manda de novo só quando a lista muda, no máximo uma vez por segundo, por um contador de versão avaliado na manutenção.
+  - A lista é montada só com as salas ativas na memória (nunca lê o armazém, nem acorda uma sala que dorme).
+  - Cada item traz **exatamente** `{ porta, bicho, cor, enfeite, tema, gente }`.
+- **Quem aparece:** a sala ativa, sem `encerrada`, sem `fechado`, com o dono presente e conectado, e com menos de 8. **O mundo da própria criança nunca aparece.** Os mundos em que ela levou ✗ há menos de 3 min aparecem esmaecidos, e tocar neles não faz nada.
+- **Ordem:** a ordem vale só ao abrir, com os mundos de menos gente primeiro. Depois, quem chega entra no fim e quem sai some com um fade. A contagem que muda não reordena.
+- **Lista vazia:** um desenho gentil e o botão de voltar, sem texto. Um servidor antigo ignora o `olhar`, e depois de 5 s o navegador mostra a lista vazia.
+- **Fim da conexão:** uma conexão do saguão sem batida fecha depois de 10 min.
 
-### 3. O aceite do dono
-- Por cima do jogo do dono: o cartão com a carinha do boneco de quem bateu, a campainha e os dois botões.
-- **O cartão não pausa o jogo nem prende a criança:** dá para fechar tocando fora, e isso vale como "agora não".
-- **Verde:** quem bateu entra direto, pelo mesmo caminho de hoje (o servidor dá a entrada sem código). Na visita, a porta se abre e ela chega com um brilho; no dono, o amigo aparece perto.
-- **✗ ou o prazo:** na visita, a tela gentil (a porta fechada com um coração) e, depois de uns 3 s, a volta à lista. **Quem levou ✗ não aparece de novo para aquele dono por 10 min:** a lista desse mundo fica esmaecida para essa criança, e tocar não faz nada.
+### 3. Bater na porta
+- **Na visita:** tocar num cartão manda `bater { porta }`. O boneco da criança aparece diante de uma porta com o brasão, a campainha toca e a porta balança de leve.
+- **No dono:** o servidor manda `batida { id, aparencia }`.
+  - A aparência passa pelo `sanearAparencia` e **perde o `nome` e qualquer texto**: a carinha é montada só com o modelo, a pele, o cabelo, a roupa e os premium.
+  - O `id` é só da batida: não é o id do jogador.
+- **Fila:** um cartão de cada vez em cada mundo e no máximo 2 na fila. Mais que isso, "agora não" na hora, sem bloqueio. Entre um cartão e outro, pelo menos 3 s.
+- **Prazo:** 30 s contados de quando o cartão chega ao dono. A espera total da visita é de no máximo 60 s. Se o dono responde no limite, vale o que o servidor recebeu primeiro, e o dono recebe `batidaSaiu`.
+- **A visita recebe** `porta { estado: 'esperando' | 'aceito' | 'agoraNao' }`.
+- **Expulsos:** quem foi expulso daquele mundo (`expulsos`) recebe "agora não" na hora, sem cartão, e vê o mundo esmaecido.
 
-### 4. Segurança (cuidados por padrão)
-- A lista não mostra pessoa nenhuma: sem rosto, sem boneco e sem nome.
-- Não há conversa livre; as frases prontas da 011 continuam iguais.
-- **Limite de batidas:** cada aparelho tem no máximo umas 6 batidas por minuto, no total, e uma de cada vez.
-- O dono continua com o expulsar e com o fechar para visitas. **Mundo fechado sai da lista.**
-- O servidor não guarda quem bateu onde, além dos 10 min do ✗.
+### 4. O aceite do dono
+- **O cartão:** por cima do jogo, com a carinha de quem bateu, a campainha e os dois botões. O jogo não pausa.
+- **Tocar fora:** esconde o cartão num **sininho na borda**. O sininho reabre o cartão até o prazo, e no prazo vencido some.
+- **A resposta:** `{ t: 'dono', acao: 'porta', id, abrir }`. Ela não passa pelo fim de `dono()` que grava e avisa todos, a não ser no verde, que grava `convidados`.
+- **Verde:**
+  - quem bateu entra em `convidados` da sala (id e resumo da chave, com prazo);
+  - a visita recebe `aceito` e vai para `?porta=<id>&direto=1`;
+  - o servidor só aceita `entrar { porta }` de quem está em `convidados` com a mesma chave;
+  - **quem entra pela porta recebe o `EstadoSala` sem `codigo`**, e o painel não mostra a essa criança o código, o QR nem o copiar;
+  - a reconexão e a recarga usam a porta;
+  - na primeira entrada, a visita chega ao lado do dono (`pularPerto` da 021);
+  - **a visita nunca vê campo de texto:** o apelido é o do aparelho ou o sugerido (`apelidoOuSugerido`), sem perguntar.
+- **✗:** na visita, a tela gentil (a porta fechada com um coração) e a volta à lista em uns 3 s. Aquele mundo fica bloqueado para ela **por 3 min**. O bloqueio é por id com o resumo da chave e pelo `mundoId`, só na memória.
+- **Prazo vencido:** a tela gentil, sem bloqueio.
+- **O verde quando a sala ficou cheia, fechada ou devolvida:** a tela gentil, sem bloqueio.
+
+### 5. Quedas
+- **A visita:**
+  - uma queda de até 10 s retoma no mesmo lugar da fila;
+  - depois disso, ou com a aba fechada, a batida sai, e o dono recebe `batidaSaiu` (o cartão some).
+- **O dono:**
+  - se cai, a batida continua pendente e o prazo corre;
+  - ao voltar (o ramo `ja` do `entrar`), ele recebe de novo o `batida` pendente;
+  - com o dono caído, a sala sai da lista na hora.
+- **Fechar, devolver ou a sala encher com batida pendente:** "agora não", sem bloqueio. **O dono sair:** a batida sai.
+- **O servidor reinicia:** a fila e os bloqueios se perdem. A visita que esperava vê "agora não", sem bloqueio. Os `convidados` ficam gravados com a sala e continuam valendo pelo prazo.
+- **Troca de revisão:** duas réplicas podem conviver um instante. A batida que ficou na outra vence pelo prazo, sem bloqueio.
+
+### 6. O botão de porta no mundo do aparelho
+- Dentro de um mundo que só existe no aparelho, um botão **só de ícone**, a porta aberta, leva o mundo para a nuvem num toque, sem pedir nome.
+- É o mesmo caminho de "Jogar com amigos", com o apelido do aparelho ou o sugerido.
+- O mundo ganha porta e brasão, e a bandeirinha aparece.
+
+### 7. Limites e privacidade
+- **Por identidade** (id com o resumo da chave): uma batida por vez, 6 por minuto.
+- **Por endereço:** 3 batidas ao mesmo tempo, 30 em 10 min e 6 conexões de saguão. O `olhar` conta como as prévias: 60 em 10 min.
+- **Por mundo:** como na seção 3.
+- **Global:** 500 conexões de saguão e 200 batidas pendentes.
+- **O que fica guardado:**
+  - na tabela, `brasao` e `porta`, enquanto a sala existir;
+  - `convidados`, com o id resumido e o prazo, apagado ao vencer;
+  - na memória, os bloqueios (3 min), os limites por endereço (10 min) e a fila, até a resposta.
+- **O log da batida** traz só contagens, sem apelido, id, endereço nem código.
+- **Não há conversa livre;** as frases prontas da 011 continuam iguais.
 - **Para as lojas (020):** uma lista pública num app infantil pesa nas regras de família da Google e da Apple, e isso será revisto lá.
 
-### 5. Protocolo e servidor
-- Entram mensagens novas: a lista (pedir, receber e atualizar), bater, o pedido chegando ao dono, a resposta do dono e o resultado na visita.
-- A `VERSAO_REDE` sobe para 22, e o servidor publica antes do site.
-- **A lista pode vir por HTTP**, sem sala (quem está na tela de título ainda não está em nenhuma). A batida e a resposta passam pela conexão de jogo.
-- Revisão de código por um `engenheiro-nucleo-rede` novo.
+### 8. A bandeirinha
+- É só enfeite do navegador: sem bloco, sem colisão, fora da geração e do núcleo. Fica num mastro perto do ponto de chegada.
+- Os hashes de `tests/temas/paridade-*.test.ts` não mudam; se mudarem, é defeito. A paridade 36/36 roda mesmo assim.
+
+### 9. Protocolo e publicação
+- Entram as mensagens novas: `olhar`, `lista`, `bater`, `porta`, `batida`, `batidaSaiu`, `entrar { porta }` e a resposta do dono.
+- `VERSAO_REDE` 22. O servidor publica antes do site. O `servidor.yml` espera pelos `jogadores`, e quem só olha a lista não conta, porque a lista se reconecta sozinha.
+- Revisão de código por um `engenheiro-nucleo-rede` novo, cobrindo também `src/nuvem.ts` e `src/cliente/conexaoNuvem.ts`.
+- `ARCHITECTURE.md` com o saguão. A suíte nova entra numa área de `e2e/areas.json`, e os arquivos novos nos gatilhos.
 
 ## Experiência medida
-- **Do toque no "Brincar junto" até a lista na tela:** no máximo 1,5 s no celular com 4G simulado.
-- **Da batida até o cartão aparecer para o dono:** no máximo 1 s, na sala de teste da nuvem.
-- **Do verde até a visita jogando no mundo:** no máximo 4 s.
-- **Um e2e com dois jogadores**, sem nenhum texto digitado:
-  - a visita acha o mundo pelo brasão, bate, o dono toca no verde e ela entra;
-  - outra rodada com o ✗ e com o prazo vencido;
-  - a terceira batida em menos de 10 min depois de um ✗ não chega ao dono.
-- **Nada identifica pessoas na lista:** um teste confere que a resposta da lista não traz nome, aparência nem id de jogador.
-- **Portão visual nas três telas:** o botão, a lista, a espera, o cartão do dono, o aceito e o recusado.
+- **Do toque no "Brincar junto" ao primeiro cartão** (ou ao desenho vazio): no máximo 1,5 s, com a rede do Chrome em 150 ms de atraso e 1,6 Mbps, contra o servidor local.
+- **Da batida ao cartão do dono:** no máximo 1 s no e2e local; na nuvem, medido na publicação, com a permissão do dono.
+- **Do verde ao `aceito` na visita:** no máximo 1 s.
+- **Do `aceito` até jogando** (a visita pronta e o dono vendo o amigo): no máximo o tempo da entrada por código de hoje mais 0,5 s, as duas medidas na mesma rodada e na mesma máquina.
+- **Privacidade:** o teste cria uma sala com o apelido `ANA_MARCA`, o `mundo.nome` `CASA_MARCA`, um personagem com `nome` e ids conhecidos. Ele confere que:
+  - a lista e a `batida`, já serializadas, não contêm nenhum desses textos, nem o código, nem o `mundo.id`;
+  - cada item tem exatamente as chaves permitidas.
+- **A visita que entra pela porta** nunca recebe o código: um teste confere o `EstadoSala` dela.
+- **Testes de unidade, com o relógio trocado:** a fila, o prazo, o bloqueio de 3 min, os limites e os brasões sem repetir na lista.
+- **E2e com dois jogadores, sem texto digitado:**
+  - o verde;
+  - o ✗ e a nova batida bloqueada;
+  - o prazo de 30 s;
+  - o tocar fora que vira sininho;
+  - a aba fechada esperando;
+  - o dono que cai com o cartão aberto;
+  - o botão de porta num mundo do aparelho.
+- **Portão visual nas três telas:** o botão, a lista, a espera, o cartão do dono, o sininho, o aceito, o recusado e a bandeirinha.
 
 ## Fora desta spec
 - Amigos guardados e contas da família (024).
 - Conversa por texto ou voz.
-- Convidar alguém de dentro do mundo para outro mundo.
-- Mundos que ficam no aparelho: só os da nuvem aparecem.
+- **Mandar embora sem texto** (a carinha do amigo no painel com um ✗): vai para o backlog, porque hoje o "Pedir para sair" é com texto. As lojas pedem "denunciar e bloquear".
+- Convidar alguém, de dentro do mundo, para outro mundo.
