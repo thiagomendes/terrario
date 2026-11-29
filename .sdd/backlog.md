@@ -54,7 +54,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - Os workflows só usam `secrets.*` e rodam em push na `main` e `workflow_dispatch`, nunca em `pull_request`.
 
 ## Esperando o dono
-- **028, Kubitoy** (nome novo, 28 nov 2026; entra depois da 027 parte 2 e antes da 040, dono em 29 nov): domínios `kubitoy.com` e `kubitoy.com.br` registrados pelo dono em 28 nov; falta o INPI na classe 9 (R$ 440), antes das lojas. O esboço da marca está com o artista. Depois dela: 024 (conta da família), 020 (lojas), 025 (loja do jogo).
+- **028, Kubitoy: publicada em 29 nov 2026.** O jogo está em `kubitoy.com` (o `.com.br` e os `www` redirecionam; o endereço antigo leva ao novo). Faltam a rodada em família, o dono reinstalar o ícone, o INPI na classe 9 (R$ 440) antes das lojas e, quando o dono quiser, apagar o `terrario.tmdevlab.com` (T12). Depois dela: 024 (conta da família), 020 (lojas), 025 (loja do jogo).
 - **Rodadas em família pendentes:**
   - 010 (15 minutos em dois aparelhos);
   - 013 (Rancho);

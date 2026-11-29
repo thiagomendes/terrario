@@ -1,7 +1,7 @@
 ---
 id: 028-cubolandia
 title: 'Nome novo: Terrário vira Kubitoy (antes das contas e das lojas)'
-status: APPROVED
+status: DONE
 base_branch: main
 created_at: 2026-11-13T18:00:00Z
 ---
