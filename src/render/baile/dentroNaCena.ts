@@ -55,6 +55,8 @@ const BEIRADA_DO_CORTE = 6;
 /** O leque da porta (o cosseno: uns 40° para cada lado) e até onde se vê por ela, de cima. */
 const LEQUE_DA_PORTA = 0.76;
 const ALCANCE_DA_PORTA = 22;
+/** 3ª rodada do portão: até onde da lente o bloco do mundo some (blocos; o chão, nunca). */
+const RAIO_LENTE_BLOCOS = 1.2;
 /** Na festa do palco, até onde (acima do piso dele) o que fica atrás da parede do fundo pode subir. */
 const ALTO_ATRAS_DO_PALCO = 14;
 
@@ -79,6 +81,17 @@ const PITCH_PROVA = 0.22;
 const ZOOM_PROVA = 2.9;
 /** O caldeirão ao lado: o quanto a câmera gira de lado da linha da criança até ele (rad, uns 43°). */
 const GIRO_DO_FOCO = 0.75;
+/**
+ * t35: parada lá dentro, a câmera dá a volta devagar até ver o rosto de três quartos: este tanto de
+ * lado da frente dela (rad, uns 35°), depois de `PARADA_ANTES` s parada, e na taxa `TAXA_ROSTO` (uns
+ * 2 s, suave). Andando, ela volta a seguir as costas (o recentrar de sempre).
+ */
+const ROSTO_DE_LADO = 0.6;
+const PARADA_ANTES = 0.8;
+const TAXA_ROSTO = 1.4;
+/** t35: perto da macieira, a câmera mais baixa e mais longe, olhando a copa de fora. */
+const PITCH_MACIEIRA = 0.05;
+const ZOOM_MACIEIRA = 6.5;
 /** Depois de chegar no chão pelo escorregador, a criança fica enquadrada por mais este tempo (s). */
 const ENQUADRA_CHEGADA = 2.5;
 
@@ -120,6 +133,13 @@ export interface DepsDentroNaCena {
    * pôr as frutas), em (x, z), ou null.
    */
   foco?(): [number, number] | null;
+  /**
+   * t35: a macieira (x, z) quando a criança está perto dela com a n6 aberta, ou null: a copa é baixa,
+   * e a câmera fica mais baixa e mais longe, olhando a copa de fora.
+   */
+  macieira?(): [number, number] | null;
+  /** t35: o rumo do corpo da criança (o mesmo da câmera: a câmera de rumo `y` olha para as costas dela). */
+  corpoYaw?(): number;
   /** A 1ª pessoa da 037 (o espelho passa para a 3ª enquanto está virado e volta depois). */
   primeiraPessoa?: { ligada(): boolean; ligar(sim: boolean): void };
 }
@@ -134,11 +154,12 @@ const PITCH_ESPELHO = 0.3;
 /** Com a tela em pé (estreita), a câmera do espelho vai mais longe: a criança inteira, sem cortar o lado. */
 const LONGE_ESPELHO_EM_PE = 1.45;
 /** O passeio da torre: a câmera de fora, mais longe e mais baixa (3/4). */
-// (t34: de fora da curva, mais perto: a criança escorregando inteira e grande)
-const ZOOM_TORRE = 6;
+// (t34: de fora da curva; t35: um pouco mais longe e mais alta, bem para o leste: a calha e a
+// criança tomam a tela, e não a muralha)
+const ZOOM_TORRE = 7;
 /** Na descida, a câmera fica sempre deste tanto para o leste (o lado livre do escorregador). */
-const LESTE_MINIMO = 0.6;
-const PITCH_TORRE = 0.45;
+const LESTE_MINIMO = 0.85;
+const PITCH_TORRE = 0.65;
 /** Na subida, por dentro do poço (com o corte): mais perto, a criança grande e a escada em volta. */
 const ZOOM_SUBIDA = 4.2;
 const PITCH_SUBIDA = 0.4;
@@ -192,6 +213,13 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   let vista = 0;
   /** Quanto a lente gira de lado para a criança ficar no meio da largura (rad; só no espelho). */
   let giro = 0;
+  /** t35: onde os pés estavam e desde quando ela está parada ali (o rosto de três quartos). */
+  let paradaEm: { x: number; z: number; t: number } | null = null;
+  /** t35: a câmera deu a volta para o rosto (e volta para as costas quando ela anda). */
+  let girouRosto = false;
+  /** t35: a câmera de antes da macieira (volta quando a criança sai de perto, se não mexeu). */
+  let voltaMacieira: { pitch: number; zoom: number; em: number } | null = null;
+  let pesMacieira: [number, number] | null = null;
   /** Quando a criança chegou no chão pelo escorregador (a câmera ainda a enquadra um pouco). */
   let chegouEm = -Infinity;
   /** Desde quando ela está perto do pé da escada da torre (a câmera baixa e olha pelo vão). */
@@ -560,6 +588,13 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     depois(q: { t: number; dt: number; noite: number }): void {
       agora = q.t;
       const j = d.jogador;
+      // (3ª rodada do portão: o bloco colado na lente some, acima do chão de quem anda; a copa
+      // laranja e o batente, de perto, enchiam a tela)
+      const olhoLente = d.camera.olho?.();
+      for (const p of d.plugins) {
+        if (olhoLente) p.lente.set([olhoLente.x, olhoLente.y, olhoLente.z, RAIO_LENTE_BLOCOS]);
+        p.pisoLente = j.y + 0.6;
+      }
       // o passeio da torre: a câmera de fora, em 3/4, do lado do escorregador (sem o corte de
       // dentro: o poço da torre conta como castelinho, e a câmera de cima ficava colada nela)
       // (na subida, por dentro do poço, vale o corte de dentro: a parede da torre some e a escada
@@ -670,6 +705,26 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       }
       // (no espelho, na prova e na chegada do escorregador, a criança inteira acima da interface)
       enquadrar(!!espelho || !!prova || naTorreAntes || q.t - chegouEm < ENQUADRA_CHEGADA, q.dt, !!espelho);
+      // (t35: perto da macieira com a n6 aberta, a copa é baixa e a câmera ficava debaixo dela: mais
+      // baixa e mais longe, ela olha a copa de fora; ao sair de perto, volta a de antes, se ela não
+      // mexeu na câmera)
+      const mac = !passeio && !espelho ? (d.macieira?.() ?? null) : null;
+      if (mac && !voltaMacieira) voltaMacieira = { pitch: d.camera.pitch(), zoom: d.camera.zoom(), em: q.t };
+      // (andando perto dela, a câmera volta a ajudar, mesmo que a criança tenha mexido nela antes:
+      // a hortelã fica perto, e mexer lá desligava a ajuda na macieira)
+      if (mac && voltaMacieira && pesMacieira && Math.hypot(j.x - pesMacieira[0], j.z - pesMacieira[1]) > 0.05) voltaMacieira.em = q.t;
+      pesMacieira = mac ? [j.x, j.z] : null;
+      if (mac && voltaMacieira && d.camera.mexeuEm() < voltaMacieira.em) {
+        const p = d.camera.pitch();
+        d.camera.apontar(d.camera.yaw(), p + (PITCH_MACIEIRA - p) * Math.min(1, q.dt * 2.5));
+        if (Math.abs(d.camera.zoom() - ZOOM_MACIEIRA) > 0.05) d.camera.definirZoom(ZOOM_MACIEIRA);
+      } else if (!mac && voltaMacieira) {
+        if (d.camera.mexeuEm() < voltaMacieira.em) {
+          d.camera.apontar(d.camera.yaw(), voltaMacieira.pitch);
+          d.camera.definirZoom(voltaMacieira.zoom);
+        }
+        voltaMacieira = null;
+      }
       // (na subida da torre, o corte do poço fica até a criança sair pela janela para o
       // escorregador: lá no alto ela passava do teto do poço, e o corte voltava no meio da subida)
       const onde = torre
@@ -749,6 +804,24 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
         d.camera.apontar(y + gira * Math.min(1, q.dt * 3), d.camera.pitch());
       }
+      // (t35: parada lá dentro, a câmera dá a volta devagar até o rosto de três quartos; andando,
+      // volta a seguir as costas. Só se ela não mexer na câmera, e fora do caldeirão e da escada)
+      if (!paradaEm || Math.hypot(j.x - paradaEm.x, j.z - paradaEm.z) > 0.15) paradaEm = { x: j.x, z: j.z, t: q.t };
+      const corpo = d.corpoYaw?.();
+      const quieta = q.t - paradaEm.t > PARADA_ANTES && d.camera.mexeuEm() < paradaEm.t + PARADA_ANTES;
+      if (naSala && quieta && corpo !== undefined && !espelho && !prova && !f && escadaDesde === null && q.t - entrouEm > 1.6) {
+        const alvo = corpo + Math.PI - ROSTO_DE_LADO;
+        const y = d.camera.yaw();
+        const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
+        if (Math.abs(gira) > 0.01) d.camera.apontar(y + gira * Math.min(1, q.dt * TAXA_ROSTO), d.camera.pitch());
+        girouRosto = true;
+      } else if (girouRosto && corpo !== undefined && q.t - paradaEm.t < 0.3 && d.camera.mexeuEm() < q.t - 0.5) {
+        // (andando de novo: a câmera volta para as costas dela, na mesma taxa suave)
+        const y = d.camera.yaw();
+        const gira = Math.atan2(Math.sin(corpo - y), Math.cos(corpo - y));
+        if (Math.abs(gira) < 0.05) girouRosto = false;
+        else d.camera.apontar(y + gira * Math.min(1, q.dt * TAXA_ROSTO * 1.5), d.camera.pitch());
+      } else if (!naSala) girouRosto = false;
     },
   };
 }

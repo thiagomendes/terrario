@@ -558,6 +558,8 @@ export interface EstadoDepuracao {
   molduraEspelho?: () => boolean;
   /** Spec 027, parte 2 (t34): perto do caldeirão com as três frutas (a câmera mostra o caldeirão)? */
   focoCaldeirao?: () => boolean;
+  /** Spec 027, parte 2 (t35): perto da macieira com a n6 aberta e a maçã ainda por colher? */
+  focoMacieira?: () => boolean;
   /** Spec 027 (T16): as florzinhas da varinha à vista (testes) e o toque da varinha num ponto. */
   floresVarinha?: () => { flores: number; malhas: number; tamanhos: number[] } | null;
   varinha?: (x: number, y: number, z: number) => void;
@@ -3195,6 +3197,10 @@ export function criarCena(
         naTorre: () => naTorreAgora(),
         // (t34: perto do caldeirão com as três frutas, a câmera mostra o caldeirão ao lado dela)
         foco: () => (planoBaile && estado.focoCaldeirao?.() ? [planoBaile.dentro.caldeirao[0], planoBaile.dentro.caldeirao[2]] : null),
+        // (t35: perto da macieira com a n6 aberta, a câmera olha a copa de fora; e o rumo do corpo,
+        // para o rosto de três quartos lá dentro)
+        macieira: () => (planoBaile && estado.focoMacieira?.() ? [planoBaile.dentro.macieira[0], planoBaile.dentro.macieira[2]] : null),
+        corpoYaw: () => animador.yaw(),
       })
     : null;
   estado.festaBaile = renderBaile?.festa;

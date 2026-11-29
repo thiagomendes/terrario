@@ -125,16 +125,17 @@ const ESPERADO: Hashes = {
   ceu: '79fc1f280d7d24ab',
   quadrosCeu: 'cbf44b22558945de',
   // (regravado na rodada do revisor visual da T24: o sapinho de olhos de frente, com o brilho,
-  // e a boca em curva de sorriso)
-  criaturas: '0c7e1fb4eab334c9',
+  // e a boca em curva de sorriso; e na 3ª rodada do portão da parte 2, a abóbora saltitante mais
+  // clara, com um tico de luz própria)
+  criaturas: '40e3c16383efb8eb',
   movimento: 'dacd063760735de4',
   vozes: 'c3f0935da623a647',
   mundo: '7aee8a78a6d0dbfb',
   textos: '6e1454340067bc28',
   // (regravado no portão da T24, pela mesma roupa da Celeste, que o tema inteiro também leva; e
   // de novo na rodada do revisor visual, pelas mesmas mudanças do povoado e do sapinho; e na 2ª
-  // rodada do portão da parte 2, pelo Dudu e pelo Bento; na 3ª, pela Vovó)
-  resto: '5c77bccbab2cf621',
+  // rodada do portão da parte 2, pelo Dudu e pelo Bento; na 3ª, pela Vovó e pela abóbora saltitante)
+  resto: 'eeffbd29d1d6fd5e',
 };
 
 async function sha(partes: (Uint8Array | Uint8ClampedArray | string)[]): Promise<string> {

@@ -574,7 +574,7 @@ export function criarRenderBaile(
     semBrilho: opcoes.semBrilho,
   });
   // parte 2 (T30): o desenho das n6 a n8 (o caldeirão, os instrumentos, a festa no palco)
-  const festa = criarFestaNaTela(scene, plano, { temMalha: opcoes.temMalha, semBrilho: opcoes.semBrilho });
+  const festa = criarFestaNaTela(scene, plano, { temMalha: opcoes.temMalha, semBrilho: opcoes.semBrilho, bloco: opcoes.bloco });
   let semChao = 0;
   let ultimoT = -1;
   let luzAtual = 1;

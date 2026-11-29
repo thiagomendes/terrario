@@ -21,6 +21,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { caixaArredondada, cilindro, criarPlasticos, dadosPlaca, esfera } from '../formas';
 import { modeloNaMao } from '../itensBrinquedo';
 import type { PlanoBaile } from '../../world/noiteFantasias';
+import { Bloco } from '../../world/blocks';
 import { DURA_FESTA, type TipoFesta } from '../../jogo/baile';
 import type { CamadaPose } from '../../personagem/poses';
 import { aplicarJuntas } from '../../personagem/gestos';
@@ -47,6 +48,8 @@ export interface OpcoesFestaNaTela {
   temMalha(cx: number, cz: number): boolean;
   /** A malha fica fora do mapa do brilho. */
   semBrilho?(m: Mesh): void;
+  /** O bloco do mundo da tela (a copa da macieira, para as maçãs). */
+  bloco?(x: number, y: number, z: number): number;
 }
 
 export interface FestaNaTela {
@@ -117,6 +120,80 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
     raiz.setEnabled(false);
     return { p, raiz, modelo, pego: false };
   });
+
+  // ------------------------------------------------------------------ as maçãs da macieira
+  // (3ª rodada do portão da parte 2: a macieira do quintal da Vovó era só a copa verde de blocos,
+  // sem nenhuma maçã. As maçãs vermelhas de cabinho e folhinha, coladas nos quatro lados da copa
+  // larga e penduradas debaixo dela. A copa é procurada nos blocos do mundo da tela, na coluna ao
+  // lado do tronco, quando o chão dela já está desenhado: a altura do tronco é sorteada e o pé da
+  // árvore segue o terreno)
+  const [mx, , mz] = plano.dentro.macieira;
+  const corMaca = mats.cor('#e0352b', 0.14);
+  const corCabinho = mats.cor('#6a4a2a');
+  const corFolha = mats.cor('#5cbf63', 0.1);
+  let macas: TransformNode | null = null;
+  let procurouMacas = -1e9;
+  function montarMacas(baixo: number): TransformNode {
+    const raiz = new TransformNode('festa-macas', scene);
+    const lugares: [number, number, number][] = [];
+    for (const [nx, nz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      for (const [lado, alto] of [
+        [-0.9, 0.55],
+        [0.7, 1.35],
+      ] as const)
+        lugares.push([nx !== 0 ? nx * 2.6 : lado, baixo + alto, nz !== 0 ? nz * 2.6 : lado]);
+    for (const [px, pz] of [
+      [1.4, 1.0],
+      [-1.3, 1.2],
+      [1.0, -1.4],
+      [-1.2, -0.9],
+    ] as const)
+      lugares.push([px, baixo - 0.17, pz]);
+    lugares.forEach(([x, y, z], i) => {
+      const m = preparar(esfera(`festa-maca-${i}`, scene, 0.2, corMaca, [1, 0.9, 1], 10));
+      m.position.set(mx + x, y, mz + z);
+      m.parent = raiz;
+      const c = preparar(cilindro(`festa-maca-cabinho-${i}`, scene, 0.12, 0.022, 0.026, corCabinho));
+      c.position.set(mx + x, y + 0.2, mz + z);
+      c.parent = raiz;
+      const f = preparar(esfera(`festa-maca-folha-${i}`, scene, 0.07, corFolha, [1.6, 0.3, 0.8], 6));
+      f.position.set(mx + x + 0.08, y + 0.22, mz + z);
+      f.parent = raiz;
+    });
+    return raiz;
+  }
+  /** O pé da copa larga (o y de baixo do primeiro bloco de folha na coluna ao lado do tronco). */
+  function baixoDaCopa(): number | null {
+    if (!op.bloco) return null;
+    // (células inteiras: o bloco do mundo lê pelo índice da célula; nas quatro colunas ao lado do
+    // tronco, a mais baixa, porque a parede da Vovó encosta num dos lados)
+    let melhor: number | null = null;
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const x = Math.floor(mx) + dx;
+      const z = Math.floor(mz) + dz;
+      // (de baixo para cima: o chão, o ar do lado do tronco e, em cima, a primeira folha)
+      let noAr = false;
+      for (let y = Math.floor(plano.dentro.macieira[1]) - 4; y < plano.dentro.macieira[1] + 24; y++) {
+        const b = op.bloco(x, y, z);
+        if (b === Bloco.FOLHAGEM && noAr) {
+          if (melhor === null || y < melhor) melhor = y;
+          break;
+        }
+        if (b === Bloco.AR) noAr = true;
+      }
+    }
+    return melhor;
+  }
 
   // ------------------------------------------------------------------ as bolhas do caldeirão
   const [cxx, cyy, czz] = plano.dentro.caldeirao;
@@ -264,6 +341,15 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
         b.m.position.set(cxx + b.dx, cyy + 1.45 + u * 1.1, czz + b.dz);
         b.m.scaling.set(k, k, k);
       }
+      // as maçãs da macieira: montadas uma vez, quando a copa aparece nos blocos (procura a cada
+      // segundo até achar), e à vista com o chão dela desenhado
+      const chaoMacieira = op.temMalha(Math.floor(mx / 16), Math.floor(mz / 16));
+      if (!macas && chaoMacieira && t - procurouMacas > 1) {
+        procurouMacas = t;
+        const baixo = baixoDaCopa();
+        if (baixo !== null) macas = montarMacas(baixo);
+      }
+      if (macas && macas.isEnabled() !== chaoMacieira) macas.setEnabled(chaoMacieira);
       // a poção pronta no caldeirão (com o chão dele desenhado)
       const verPocao = pocaoPronta && op.temMalha(Math.floor(cxx / 16), Math.floor(czz / 16));
       if (pocao.isEnabled() !== verPocao) pocao.setEnabled(verPocao);
@@ -365,6 +451,7 @@ export function criarFestaNaTela(scene: Scene, plano: PlanoBaile, op: OpcoesFest
       for (const q of instrumentos) q.raiz.dispose();
       for (const b of bolhas) b.m.dispose();
       pocao.dispose();
+      macas?.dispose();
       for (const e of estrelas) e.m.dispose();
       for (const q of malhasConfete) q.m.dispose();
       bumbo.dispose();

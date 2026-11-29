@@ -65,6 +65,13 @@ export class PluginMundo extends MaterialPluginBase {
   casaNoite = 0;
   /** Spec 027 (parte 2): lá dentro, quanto a rua de fora das paredes da sala escurece (0 = nada). */
   casaFora = 0;
+  /**
+   * Spec 027 (parte 2, 3ª rodada do portão): o pedaço de bloco colado na lente some (x, y, z do
+   * olho da câmera e o raio; raio 0 = nada), só acima de `pisoLente` (o chão nunca abre): a copa
+   * laranja, de perto, enchia a tela, enorme e borrada.
+   */
+  readonly lente = new Float32Array(4);
+  pisoLente = 1e9;
 
   /** Desenha as juntas entre blocos (quina macia e um friso), só no material sólido. */
   private readonly juntas: boolean;
@@ -124,11 +131,13 @@ export class PluginMundo extends MaterialPluginBase {
         { name: 'casaParedeK', size: 4, type: 'vec4', arraySize: 2 },
         { name: 'casaNoite', size: 1, type: 'float' },
         { name: 'casaFora', size: 1, type: 'float' },
+        { name: 'lenteMundo', size: 4, type: 'vec4' },
+        { name: 'pisoLente', size: 1, type: 'float' },
       ],
       vertex:
         'uniform float ventoFolhas;\nuniform float tempoMundo;\nuniform vec4 blocosOcultos[8];',
       fragment:
-        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];\nuniform float casaNoite;\nuniform float casaFora;',
+        'uniform float pisoCeu;\nuniform float verdeNoite;\nuniform float noiteDentro;\nuniform vec3 corBruma;\nuniform float forcaBruma;\nuniform float luzBlocos;\nuniform float outono;\nuniform float inverno;\nuniform float molhado;\nuniform vec4 casaDentro;\nuniform vec4 casaY;\nuniform vec4 casaCorte;\nuniform vec4 casaParede[5];\nuniform vec4 casaParedeK[2];\nuniform float casaNoite;\nuniform float casaFora;\nuniform vec4 lenteMundo;\nuniform float pisoLente;',
     };
   }
 
@@ -169,6 +178,8 @@ export class PluginMundo extends MaterialPluginBase {
     uniformBuffer.updateFloatArray('casaParedeK', this.casaParedeK);
     uniformBuffer.updateFloat('casaNoite', this.casaNoite);
     uniformBuffer.updateFloat('casaFora', this.casaFora);
+    uniformBuffer.updateFloat4('lenteMundo', this.lente[0], this.lente[1], this.lente[2], this.lente[3]);
+    uniformBuffer.updateFloat('pisoLente', this.pisoLente);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -228,6 +239,12 @@ export class PluginMundo extends MaterialPluginBase {
           // vértices: o vértice na divisa de dois blocos é dos dois, e encolher os blocos
           // entortava a parede em rampa.
           vec3 dC = floor(vBlocoMundo - normalize(vNormalW) * 0.45);
+          // spec 027 (parte 2, 3ª rodada do portão): o bloco colado na lente some aos pedacinhos,
+          // só acima do chão de quem anda (a copa de perto enchia a tela)
+          if (lenteMundo.w > 0.0 && vPositionW.y > pisoLente) {
+            float hL = hashMundo(floor(vBlocoMundo * 6.0)) * 0.28 + 0.72;
+            if (distance(vPositionW, lenteMundo.xyz) < lenteMundo.w * hL) discard;
+          }
           if (dC.y >= casaY.x + 1.02 && dC.x >= casaCorte.x && dC.x < casaCorte.z && dC.z >= casaCorte.y
               && dC.z < casaCorte.w) {
             float hC = hashMundo(floor(vBlocoMundo * 6.0)) * 0.98 + 0.01;
