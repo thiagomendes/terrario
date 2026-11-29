@@ -17,7 +17,7 @@ import { dentroDoBaile, type PlanoBaile, type SalaBaile } from '../../world/noit
 import type { PluginMundo } from '../materialMundo';
 import { ABERTURA_NA_CASA } from '../vila/casaNaCena';
 import { tapaACamera } from '../vila/casa';
-import { pertoDoPeDaTorre } from '../../jogo/torreBaile';
+import { pertoDoPeDaTorre, RAIO_ESCADA } from '../../jogo/torreBaile';
 
 /** A distância da câmera à criança lá dentro (blocos). */
 const ZOOM_NA_SALA = 4.6;
@@ -233,6 +233,12 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   let escadaDesde: number | null = null;
   /** Desde quando há uma coisa para mostrar ao lado dela (o caldeirão), ou null. */
   let focoDesde: number | null = null;
+  /** t38: no alto da subida, saindo da escada para a janela do escorregador. */
+  let saindoDaTorre = false;
+  /** t38: a coisa que a câmera está mostrando ao lado dela agora (o enquadrar a põe no meio), ou null. */
+  let focoMostrado: [number, number] | null = null;
+  /** A coisa do foco no quadro de antes. */
+  let focoPonto: [number, number] | null = null;
 
   /**
    * As quatro paredes da sala (sul, norte, oeste, leste): a fileira de blocos da parede e mais
@@ -318,8 +324,12 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
     // passava baixo por ela e prendia a câmera nas costas da criança, que tomava a tela)
     // (t38: e não passa da fileira da parede, até um pouco acima do telhado: na arara, perto da
     // parede, a câmera saía da loja e olhava de fora, por cima da fachada)
+    // (do lado da porta, não: entrando, com a criança logo depois do vão, a câmera presa ali colava
+    // na cabeça dela, e o cabelo tomava meia tela)
     const alemDaParede = x < s.x0 - 1 || x > s.x1 + 1 || z < s.z0 - 1 || z > s.z1 + 1;
-    if (!noMiolo && alemDaParede && y < s.teto + 2) return true;
+    const [fx, fz] = s.fundo ?? [0, 0];
+    const ladoDaPorta = (fz < 0 && z > s.z1 + 1) || (fz > 0 && z < s.z0 - 1) || (fx < 0 && x > s.x1 + 1) || (fx > 0 && x < s.x0 - 1);
+    if (!noMiolo && alemDaParede && !ladoDaPorta && y < s.teto + 2) return true;
     if (!noMiolo) return cortado(x, y, z) ? false : y < s.y + 2;
     return cortado(x, y, z) ? false : undefined;
   }
@@ -429,6 +439,11 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
   ];
   /** A criança está a até 2,2 blocos de uma coisa de tocar (de onde ela toca)? */
   const coisaDeTocarPerto = (x: number, z: number): boolean => coisasDeTocar.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 2.2);
+  /** t38: o instrumento da banda a até 2,4 blocos dela (x, z), ou null. */
+  function instrumentoPerto(x: number, z: number): [number, number] | null {
+    for (const q of d.plano.dentro.instrumentos) if (Math.hypot(q.x - x, q.z - z) < 2.4) return [q.x, q.z];
+    return null;
+  }
   /** Com a lente de dentro mais fechada, quanto a câmera recua (1: nada) para ver o mesmo tanto. */
   function recuo(): number {
     const fov = d.camera.fov?.() ?? 1.22;
@@ -508,6 +523,11 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       pitch: d.camera.pitch(),
       espelho: espelho ? { yaw: espelho.yaw, desde: espelho.desde } : null,
       prova: prova ? { desde: prova.desde } : null,
+      // (a fase da torre do último quadro, o mesmo do `k`: o passeio lido na hora do teste podia já
+      // estar na subida um quadro antes do corte)
+      subindo,
+      foco: focoMostrado,
+      sala: naSala ? lugar : null,
       vista,
     }),
     /**
@@ -625,8 +645,13 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       // em caracol aparece; na descida, pelo escorregador, a câmera de fora)
       const fase = (d.naTorre?.() as { fase?: string } | null)?.fase;
       const torre = fase === 'desce';
-      naTorreAntes = torre;
       subindo = fase === 'sobe';
+      // (t38: no alto da subida, saindo da escada para a janela, a câmera já vai para fora, a de
+      // descida: olhando do meio do poço, a parede da janela tomava a tela)
+      const trr = d.plano.dentro.torre;
+      saindoDaTorre =
+        subindo && j.y > trr.alto - 0.3 && Math.hypot(j.x - trr.centro[0], j.z - trr.centro[1]) > RAIO_ESCADA + 0.3;
+      naTorreAntes = torre || saindoDaTorre;
       // (a câmera de antes do passeio volta no fim dele)
       const passeio = !!fase;
       if (passeio !== noPasseio) {
@@ -654,7 +679,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         // da muralha)
         const [ex, ez] = d.plano.dentro.torre.eixo;
         const r = Math.hypot(j.x - ex, j.z - ez);
-        const naCurva = !subindo && r > 0.3;
+        const naCurva = (!subindo || saindoDaTorre) && r > 0.3;
         let [ox, oz] = naCurva ? [(j.x - ex) / r, (j.z - ez) / r] : [0, 0];
         if (naCurva && ox < LESTE_MINIMO) {
           ox = LESTE_MINIMO;
@@ -663,7 +688,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         // (t36: na subida, a câmera fica do lado do meio do poço: olhando de cima, para fora, ela cai
         // no meio dele, e não na parede)
         const [tcx, tcz] = d.plano.dentro.torre.centro;
-        const yaw = subindo
+        const yaw = subindo && !saindoDaTorre
           ? Math.atan2(j.x - tcx, j.z - tcz)
           : naCurva
             ? Math.atan2(-ox, -oz)
@@ -673,7 +698,7 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
         const kk = Math.min(1, q.dt * 3);
         gira *= kk;
         const p = d.camera.pitch();
-        const [alvoP, alvoZ] = subindo ? [PITCH_SUBIDA, ZOOM_SUBIDA] : [PITCH_TORRE, ZOOM_TORRE];
+        const [alvoP, alvoZ] = subindo && !saindoDaTorre ? [PITCH_SUBIDA, ZOOM_SUBIDA] : [PITCH_TORRE, ZOOM_TORRE];
         d.camera.apontar(y + gira, p + (alvoP - p) * kk);
         if (Math.abs(d.camera.zoom() - alvoZ) > 0.05) d.camera.definirZoom(alvoZ);
       }
@@ -739,11 +764,14 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       // meio da largura, acima da interface)
       const festaComCamera = naFesta && !!voltaFesta && d.camera.mexeuEm() < voltaFesta.em;
       const bento = d.plano.pontos.postos.bento;
+      // (t38: e perto do caldeirão ou de um instrumento, com a câmera de lado: a coisa e a criança
+      // no meio da largura, a coisa à vista e longe da beira)
+      const comFoco = focoMostrado !== null;
       enquadrar(
-        !!espelho || !!prova || naTorreAntes || q.t - chegouEm < ENQUADRA_CHEGADA || festaComCamera,
+        !!espelho || !!prova || naTorreAntes || q.t - chegouEm < ENQUADRA_CHEGADA || festaComCamera || comFoco,
         q.dt,
-        !!espelho || festaComCamera,
-        festaComCamera ? [bento[0], bento[1] + 1, bento[2]] : null,
+        !!espelho || festaComCamera || comFoco,
+        festaComCamera ? [bento[0], bento[1] + 1, bento[2]] : focoMostrado ? [focoMostrado[0], j.y + 0.8, focoMostrado[1]] : null,
       );
       // (t35: perto da macieira com a n6 aberta, a copa é baixa e a câmera ficava debaixo dela: mais
       // baixa e mais longe, ela olha a copa de fora; ao sair de perto, volta a de antes, se ela não
@@ -835,15 +863,18 @@ export function ligarDentroDoBaile(d: DepsDentroNaCena) {
       }
       // (t34: perto do caldeirão com as três frutas, a câmera vira de lado, e o caldeirão fica ao lado
       // da criança, à vista; de trás dela, ele ficava atrás da cabeça. Só se ela não mexer na câmera)
-      const f = naSala && !espelho && !prova ? (d.foco?.() ?? null) : null;
-      if (f && focoDesde === null) focoDesde = q.t;
+      // (t38: e perto de um instrumento da banda: de trás dela, ele ficava atrás da criança)
+      const f = naSala && !espelho && !prova ? (d.foco?.() ?? instrumentoPerto(j.x, j.z)) : null;
+      // (uma coisa nova recomeça a conta: de um instrumento direto para outro, a ajuda continuava
+      // desligada pela câmera mexida no primeiro)
+      const outraCoisa = !!f && (!focoPonto || f[0] !== focoPonto[0] || f[1] !== focoPonto[1]);
+      if (f && (focoDesde === null || outraCoisa)) focoDesde = q.t;
       else if (!f) focoDesde = null;
+      focoPonto = f;
+      focoMostrado = f && focoDesde !== null && d.camera.mexeuEm() < focoDesde ? f : null;
       if (f && focoDesde !== null && d.camera.mexeuEm() < focoDesde) {
-        // (t38: com a tela em pé, estreita, gira menos: a 0,75 o caldeirão ia para a beira da tela,
-        // onde a dica não aparece)
-        const forma = typeof innerWidth === 'number' && innerHeight > 0 ? innerWidth / innerHeight : 1;
-        const emPe = Math.max(0, Math.min(1, (1.25 - forma) / 0.6));
-        const alvo = Math.atan2(f[0] - j.x, f[1] - j.z) + GIRO_DO_FOCO * (1 - 0.2 * emPe);
+        // (a lente gira para pôr a coisa e a criança no meio da largura: `enquadrar`)
+        const alvo = Math.atan2(f[0] - j.x, f[1] - j.z) + GIRO_DO_FOCO;
         const y = d.camera.yaw();
         const gira = Math.atan2(Math.sin(alvo - y), Math.cos(alvo - y));
         // (t36: e menos de cima: de 0,6, a criança vista do alto parecia achatada)

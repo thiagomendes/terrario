@@ -163,6 +163,14 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 
 - **t33, o portão visual na câmera, na interface e nas dicas (28 nov; `desenvolvedor-jogo`).** Fotos e índice em `capturas-027/parte2/t33/`.
   - **Instável, a investigar:** `e2e/dentro-027b.spec.ts:149` ("a torre nunca se desfaz") caiu uma vez, com o corte em 0 numa amostra da subida. O teste lê o `k` do último quadro logo depois de `passeio()` dar `sobe`. Rodado de novo sozinho (`--repeat-each 2`), passou nas duas. Não foi para a quarentena; fica para a conferência do `testador`.
+- **A conferência da parte 2 depois da 5ª revisão (29 nov; `desenvolvedor-jogo`).** `node scripts/conferir.ts --base main` no worktree `mb-027b` (de5cc384), em **110 min 44 s**, mais 9 min para repetir sozinhas as que caíram (no ramo e na `main`).
+  - Passaram: build, **paridade 36/36**; quarentena 5 de 8 (as 3 que caíram já estavam lá: `guia-chegada` c6, `premium-presentes` e `som-veiculos`).
+  - **Vitest (1 caiu), nosso, consertado:** a suíte `desempenho-027b-detalhe.spec.ts` estava sem área no `e2e/areas.json` (`tests/e2e-areas.test.ts`). Entrou na área de desempenho (687eae89).
+  - **Fumaça, `lojinha.spec.ts:107` (lojinha premium em pé):** as figuras em 4,5 s, e o limite é 3 s. Sozinha, passou no ramo e na `main`: carga da placa, sem mudar o limite.
+  - **Áreas (205 passaram, 4 caíram):**
+    - `vila-patins.spec.ts:295` **já cai na `main`**, sozinha (como na T31);
+    - `entrada-nuvem.spec.ts:381` e `vila-missoes.spec.ts:515` passaram sozinhas no ramo e na `main`: carga;
+    - `dentro-027b.spec.ts:149` (a torre nunca se desfaz) era **do teste**: ele lia a fase do passeio na hora e o corte do último quadro desenhado; no quadro em que a subida começa, a criança ainda está no pé da escada, fora do poço. O estado da sala agora traz a fase do mesmo quadro (`subindo`), e o teste só conta a amostra quando os dois concordam; a conta do corte não mudou. 3 de 3 sozinha.
 - **t33, a arte e o desempenho (28 nov; `artista-voxel`).** Fotos e índice em `capturas-027/parte2/t33/artista/`. Commits `6f92729d`, `ba7dc3c0` e `91728bdb`.
   - **Desempenho (T31):** medianas de 9 rodadas alternadas contra a `main`, em quadros: vovó -2%, loja +6%, castelo -2%, palco -19%. No palco, a `main` mede sem show; em pé, a câmera da festa continua a 7. Mesmo assim o palco passa do piso de 45 da parte 1, e o orquestrador aceitou.
   - **Pendência pequena: a mesa roxa da loja** ainda enche o pé da tela em `loja-dentro-outro-lado`, em pé. O corte das peças perto da lente só vai até 1,5 bloco, e a câmera de dentro fica a uns 4 ou 5 blocos da mesa. O corte reto do primeiro plano foi testado e saiu: deixava a mesa e os pufes cortados ao meio, ocos. A ideia é pôr as peças grandes da loja em malhas próprias que viram vulto, como os moradores (`opacidadeDeMorador`). Aceita assim nesta parte (decisão do orquestrador).

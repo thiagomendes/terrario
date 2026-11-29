@@ -374,7 +374,9 @@ for (const tela of TOQUE) {
     // meio dos dois, mais longe; de perto do Bento, ela colava nele e a criança sumia)
     const cxz = await page.evaluate(() => window.__brumaluz!.jogadorPes!());
     const [qx, qz] = [(bx + cxz[0]) / 2, (bz + cxz[2]) / 2];
-    await camera(page, [qx + 0.8, by + 2.4, qz + 5.6], [qx, by + 1.0, qz], fov);
+    // (em pé, estreita, a câmera de foto vai mais longe: o Bento ficava cortado na beira)
+    const lf = tela === 'empe' ? 1.6 : 1;
+    await camera(page, [qx + 0.8, by + 2.4 * lf, qz + 5.6 * lf], [qx, by + 1.0, qz], fov);
     await foto(page, pasta, 'n8-6-bumbo', 300);
     // (da plateia, na altura dos olhos: o rosto do Bento por cima do bumbo, com a criança do lado)
     await camera(page, [qx + 0.3, by + 1.5, qz + 6.5], [qx, by + 1.2, qz], fov);
@@ -412,7 +414,9 @@ for (const tela of TELAS)
     }
     // o caldeirão: o "blub" e as estrelinhas da poção
     const [cx, cy, cz] = d.caldeirao;
-    await ir(page, cx, cy, cz + 2.5, Math.PI);
+    // (t38: a criança do lado, fora do caminho da câmera de foto: no meio, a cabeça dela aparecia
+    // borrada no canto)
+    await ir(page, cx + 2.2, cy, cz + 2.5, Math.PI);
     await camera(page, [cx + 0.6, cy + 2.6, cz + 3.0], [cx, cy + 1.6, cz], fov);
     await page.waitForTimeout(800);
     await festa(page, (q) => q.caldeirao());

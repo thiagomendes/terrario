@@ -5047,7 +5047,8 @@ export function criarCena(
     let topo = 0;
     let base = H;
     for (const el of document.querySelectorAll<HTMLElement>(
-      '.toque .joystick, .toque .botoes button, .barra, .hud button, .hud-info, .bussola, .missao-hud, .chip-hud',
+      // (t38: e o mapa redondo, que em pé entra na faixa do meio e tampava a ponta do chapéu no espelho)
+      '.toque .joystick, .toque .botoes button, .barra, .hud button, .hud-info, .bussola, .missao-hud, .chip-hud, .minimapa',
     )) {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0 || r.height > H * 0.4 || r.right < a || r.left > b) continue;

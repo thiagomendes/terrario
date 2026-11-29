@@ -178,8 +178,11 @@ test.describe('027b: por dentro', () => {
       const fase = await page.evaluate(() => (window.__brumaluz as unknown as { baileDentro: { passeio(): { fase: string } | null } }).baileDentro.passeio()?.fase ?? null);
       if (fase === 'desce') break;
       if (fase !== 'sobe') continue;
+      // (o corte e a fase do mesmo quadro: o passeio lido aqui pode já estar na subida um quadro
+      // antes do desenho, com a criança ainda no pé da escada, fora da sala; a conta não muda)
+      const e = (await lerEstado(page)) as unknown as { k: number; paredes: number[]; subindo: boolean };
+      if (!e.subindo) continue;
       viuSubida++;
-      const e = (await lerEstado(page)) as unknown as { k: number; paredes: number[] };
       expect(e.k, 'na subida, o corte do poço fica inteiro').toBe(1);
       for (const p of e.paredes) expect([0, 1]).toContain(p);
     }
