@@ -15,9 +15,27 @@ import { TAMANHOS, type Tamanho } from './guia-palco';
  */
 declare const process: { env: Record<string, string | undefined> };
 const TELAS = (process.env.FOTOS_041 ?? '').split(',').filter(Boolean) as Tamanho[];
-test.skip(!TELAS.length, 'fotos do esboço 041 só com FOTOS_041');
+const BRASOES = process.env.FOTOS_041_BRASOES === '1';
+test.skip(!TELAS.length && !BRASOES, 'fotos do esboço 041 só com FOTOS_041 ou FOTOS_041_BRASOES=1');
 
 const PASTA = 'capturas-041/esboco';
+
+// A prancha dos brasões (FOTOS_041_BRASOES=1): os 16 bichos, as 8 cores e os 4 enfeites, em
+// capturas-041/esboco/brasoes.png.
+if (BRASOES)
+  test('esboço 041: a prancha dos brasões', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const page = await (await browser.newContext({ viewport: { width: 1240, height: 1200 }, deviceScaleFactor: 2 })).newPage();
+    page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+    await page.goto('/?esboco=041');
+    await page.waitForFunction(() => !!window.__esboco041, null, { timeout: 180_000 });
+    await page.evaluate(() => window.__esboco041!.brasoes());
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(600);
+    await page.locator('.esb041-prancha').screenshot({ path: `${PASTA}/brasoes.png` });
+    console.log(`FOTO ${PASTA}/brasoes.png`);
+    await page.context().close();
+  });
 
 async function foto(page: Page, pasta: string, nome: string, espera = 1000) {
   await page.waitForTimeout(espera);

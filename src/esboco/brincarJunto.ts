@@ -40,7 +40,31 @@ const VERDE_AGUA = '#34c4a7';
 const VERDE_AGUA_FUNDO = '#1d8f78';
 
 // ------------------------------------------------------------------ os brasões
-type Bicho = 'girafa' | 'peixe' | 'dragao' | 'tartaruga' | 'coelho' | 'passarinho' | 'elefante' | 'caracol';
+/**
+ * Os 16 bichos, as 8 cores e os 4 enfeites (spec 041: 16 × 8 × 4 = 512 brasões). Os ids seguem
+ * os de `src/rede/brasao.ts` (o arquivo puro que o servidor importa).
+ */
+const IDS_BICHOS = [
+  'girafa',
+  'peixe',
+  'dragao',
+  'tartaruga',
+  'coelho',
+  'passarinho',
+  'elefante',
+  'caracol',
+  'urso',
+  'gato',
+  'cachorro',
+  'leao',
+  'pinguim',
+  'joaninha',
+  'polvo',
+  'coruja',
+] as const;
+type Bicho = (typeof IDS_BICHOS)[number];
+const IDS_ENFEITES = ['nenhum', 'chapeu', 'laco', 'estrelinha'] as const;
+type Enfeite = (typeof IDS_ENFEITES)[number];
 interface Cor {
   id: string;
   hex: string;
@@ -49,8 +73,10 @@ interface Cor {
   m: string;
   f: string;
 }
-/** Seis cores da marca, sem arco-íris (cada brasão tem uma só). */
+/** Oito cores da marca, sem arco-íris (cada brasão tem uma só). */
 const CORES: Cor[] = [
+  { id: 'vermelho', hex: '#e8574f', escuro: '#b3332d', m: 'Vermelho', f: 'Vermelha' },
+  { id: 'turquesa', hex: '#1cb5ae', escuro: '#0f7f7a', m: 'Turquesa', f: 'Turquesa' },
   { id: 'laranja', hex: '#f29a0e', escuro: '#c06f00', m: 'Laranja', f: 'Laranja' },
   { id: 'azul', hex: '#3e9be0', escuro: '#2068a8', m: 'Azul', f: 'Azul' },
   { id: 'verde', hex: '#3dbe6b', escuro: '#22894a', m: 'Verde', f: 'Verde' },
@@ -67,6 +93,36 @@ const BICHOS: Record<Bicho, { nome: string; f: boolean }> = {
   passarinho: { nome: 'Passarinho', f: false },
   elefante: { nome: 'Elefante', f: false },
   caracol: { nome: 'Caracol', f: false },
+  urso: { nome: 'Urso', f: false },
+  gato: { nome: 'Gato', f: false },
+  cachorro: { nome: 'Cachorro', f: false },
+  leao: { nome: 'Leão', f: false },
+  pinguim: { nome: 'Pinguim', f: false },
+  joaninha: { nome: 'Joaninha', f: true },
+  polvo: { nome: 'Polvo', f: false },
+  coruja: { nome: 'Coruja', f: true },
+};
+/**
+ * Onde o chapeuzinho senta em cada bicho (no alto da cabeça, na caixa de 100 × 100 do desenho) e
+ * quanto ele inclina.
+ */
+const TOPO_DA_CABECA: Record<Bicho, [number, number, number]> = {
+  coelho: [50, 40, 0],
+  elefante: [50, 27, -8],
+  girafa: [72, 17, 10],
+  peixe: [28, 35, -14],
+  dragao: [70, 27, 10],
+  tartaruga: [83, 43, 8],
+  passarinho: [50, 30, -6],
+  caracol: [60, 27, 6],
+  urso: [50, 30, -6],
+  gato: [50, 32, -6],
+  cachorro: [50, 30, -6],
+  leao: [50, 22, -6],
+  pinguim: [50, 26, -6],
+  joaninha: [50, 22, -6],
+  polvo: [50, 23, -6],
+  coruja: [50, 30, 0],
 };
 
 /** O desenho do bicho (em creme, com os detalhes em azul-noite), numa caixa de 100 × 100. */
@@ -151,17 +207,143 @@ function desenhoDoBicho(b: Bicho, cor: Cor): string {
         <path d="M58 48 m-3 0 a3 3 0 1 1 6 0 a7 7 0 1 1 -14 0 a11 11 0 1 1 22 0 a15 15 0 1 1 -30 0" stroke="${cor.hex}" stroke-width="3.5" fill="none" stroke-linecap="round"/>
         ${olho(26, 54, 3)}
         <path d="M22 62 Q26 65 30 62" stroke="${N}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    case 'urso':
+      // a cabeça redonda, as orelhas de bolinha e o focinho
+      return `<circle cx="27" cy="32" r="12" fill="${C}"/><circle cx="73" cy="32" r="12" fill="${C}"/>
+        <circle cx="27" cy="32" r="6" fill="${cor.escuro}" opacity=".4"/><circle cx="73" cy="32" r="6" fill="${cor.escuro}" opacity=".4"/>
+        <circle cx="50" cy="56" r="29" fill="${C}"/>
+        <ellipse cx="50" cy="67" rx="13" ry="10" fill="${cor.hex}" opacity=".3"/>
+        ${olho(39, 52)}${olho(61, 52)}${bochecha(31, 64)}${bochecha(69, 64)}
+        <ellipse cx="50" cy="63" rx="5" ry="3.6" fill="${N}"/>
+        <path d="M45 70 Q50 74 55 70" stroke="${N}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    case 'pinguim':
+      // o corpo de ovo em azul-noite, a cara e a barriga creme, o bico e os pés em mel
+      return `<ellipse cx="22" cy="62" rx="6" ry="15" fill="${N}" transform="rotate(18 22 62)"/>
+        <ellipse cx="78" cy="62" rx="6" ry="15" fill="${N}" transform="rotate(-18 78 62)"/>
+        <ellipse cx="50" cy="58" rx="27" ry="32" fill="${N}"/>
+        <path d="M50 38 Q66 36 68 52 Q72 80 50 86 Q28 80 32 52 Q34 36 50 38 Z" fill="${C}"/>
+        <ellipse cx="41" cy="88" rx="7" ry="3.5" fill="${MEL}"/><ellipse cx="59" cy="88" rx="7" ry="3.5" fill="${MEL}"/>
+        ${olho(42, 50, 3.8)}${olho(58, 50, 3.8)}${bochecha(37, 59)}${bochecha(63, 59)}
+        <path d="M44 55 L56 55 L50 63 Z" fill="${MEL}" stroke-linejoin="round"/>`;
+    case 'coruja':
+      // o corpo redondo com os dois tufinhos de pena (redondos e baixos: pontudos, virava gato),
+      // os olhões de óculos e o bico
+      return `<path d="M27 38 Q20 26 26 20 Q34 26 40 32 Z M73 38 Q80 26 74 20 Q66 26 60 32 Z" fill="${C}" stroke-linejoin="round"/>
+        <ellipse cx="50" cy="58" rx="29" ry="31" fill="${C}"/>
+        <path d="M30 70 Q24 56 30 46 Q36 62 34 76 Z M70 70 Q76 56 70 46 Q64 62 66 76 Z" fill="${cor.hex}" opacity=".45"/>
+        <circle cx="39" cy="47" r="11" fill="${cor.hex}" opacity=".35"/><circle cx="61" cy="47" r="11" fill="${cor.hex}" opacity=".35"/>
+        ${olho(39, 47, 5)}${olho(61, 47, 5)}
+        <path d="M45 56 L55 56 L50 64 Z" fill="${MEL}"/>
+        <path d="M42 72 Q46 69 50 72 Q54 69 58 72 M44 79 Q47 76 50 79 Q53 76 56 79" stroke="${cor.hex}" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".7"/>`;
+    case 'polvo':
+      // a cabeça de cúpula e quatro bracinhos com a pontinha enrolada
+      return `<path d="M30 62 Q24 78 14 80 Q10 74 16 72 M42 66 Q40 82 32 90 M58 66 Q60 82 68 90 M70 62 Q76 78 86 80 Q90 74 84 72" stroke="${C}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M22 64 Q22 24 50 24 Q78 24 78 64 Q78 70 70 70 L30 70 Q22 70 22 64 Z" fill="${C}"/>
+        <circle cx="38" cy="36" r="4" fill="${cor.hex}" opacity=".4"/><circle cx="64" cy="33" r="3" fill="${cor.hex}" opacity=".4"/>
+        ${olho(40, 50)}${olho(60, 50)}${bochecha(34, 60)}${bochecha(66, 60)}
+        <path d="M45 58 Q50 62 55 58" stroke="${N}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    case 'gato':
+      // o gato rajado: as orelhas pontudas, as listrinhas na testa e na bochecha, o narizinho,
+      // a boca de "w" e os bigodes (com boca e listras, e o laço fica no selo, nunca na orelha)
+      return `<path d="M20 44 L24 12 L46 30 Z M80 44 L76 12 L54 30 Z" fill="${C}" stroke-linejoin="round"/>
+        <path d="M25 36 L27 21 L38 30 Z M75 36 L73 21 L62 30 Z" fill="#f7849e" opacity=".7"/>
+        <ellipse cx="50" cy="56" rx="31" ry="27" fill="${C}"/>
+        <path d="M44 31 L45 40 M50 30 L50 40 M56 31 L55 40" stroke="${cor.hex}" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>
+        <path d="M20 54 L28 55 M21 62 L28 61 M80 54 L72 55 M79 62 L72 61" stroke="${cor.hex}" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+        ${olho(38, 52, 4.4)}${olho(62, 52, 4.4)}${bochecha(34, 63)}${bochecha(66, 63)}
+        <path d="M46.5 60 L53.5 60 L50 64 Z" fill="#f7849e" stroke="${N}" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M44 67 Q47 70 50 66 Q53 70 56 67" stroke="${N}" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M30 66 L16 64 M30 70 L17 73 M70 66 L84 64 M70 70 L83 73" stroke="${N}" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>`;
+    case 'cachorro':
+      // as orelhonas caídas em caramelo, a manchinha no olho, o focinho e a linguinha
+      return `<rect x="24" y="28" width="52" height="52" rx="24" fill="${C}"/>
+        <ellipse cx="22" cy="52" rx="9" ry="20" fill="#b07a4f" transform="rotate(14 22 52)"/>
+        <ellipse cx="78" cy="52" rx="9" ry="20" fill="#b07a4f" transform="rotate(-14 78 52)"/>
+        <ellipse cx="61" cy="48" rx="9" ry="8" fill="${cor.hex}" opacity=".4"/>
+        <ellipse cx="50" cy="66" rx="14" ry="10" fill="#fff" opacity=".55"/>
+        ${olho(39, 48, 4.2)}${olho(61, 48, 4.2)}${bochecha(33, 60)}${bochecha(67, 60)}
+        <ellipse cx="50" cy="61" rx="5.5" ry="4" fill="${N}"/>
+        <path d="M44 67 Q47 70 50 66 Q53 70 56 67" stroke="${N}" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M47 69 L53 69 Q53 76 50 76 Q47 76 47 69 Z" fill="#f7849e"/>`;
+    case 'leao':
+      // a juba de gomos redondos (no tom escuro da cor), a cara creme e as orelhinhas
+      return `${Array.from({ length: 12 }, (_, k) => {
+        const a = (k / 12) * Math.PI * 2;
+        return `<circle cx="${(50 + Math.cos(a) * 28).toFixed(1)}" cy="${(54 + Math.sin(a) * 28).toFixed(1)}" r="11" fill="${cor.escuro}"/>`;
+      }).join('')}
+        <circle cx="50" cy="54" r="30" fill="${cor.escuro}"/>
+        <circle cx="33" cy="34" r="7" fill="${C}"/><circle cx="67" cy="34" r="7" fill="${C}"/>
+        <circle cx="50" cy="56" r="23" fill="${C}"/>
+        <ellipse cx="50" cy="66" rx="11" ry="8" fill="${cor.hex}" opacity=".3"/>
+        ${olho(41, 52)}${olho(59, 52)}${bochecha(35, 62)}${bochecha(65, 62)}
+        <path d="M46 61 L54 61 L50 65.5 Z" fill="${N}" stroke="${N}" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M44 69 Q47 72 50 68 Q53 72 56 69" stroke="${N}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    case 'joaninha':
+      // vista de cima: a casca vermelha de bolinhas (com o aro creme, para ler em qualquer cor),
+      // a cabecinha azul-noite com os olhinhos e as anteninhas
+      return `<path d="M43 22 Q38 12 32 12 M57 22 Q62 12 68 12" stroke="${N}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="31" cy="12" r="3.6" fill="${N}"/><circle cx="69" cy="12" r="3.6" fill="${N}"/>
+        <circle cx="50" cy="33" r="14" fill="${N}" stroke="${C}" stroke-width="3"/>
+        <circle cx="50" cy="61" r="28" fill="#ef5a50" stroke="${C}" stroke-width="3.5"/>
+        <path d="M50 35 L50 88" stroke="${N}" stroke-width="3"/>
+        <circle cx="37" cy="52" r="5" fill="${N}"/><circle cx="63" cy="52" r="5" fill="${N}"/>
+        <circle cx="34" cy="70" r="4.5" fill="${N}"/><circle cx="66" cy="70" r="4.5" fill="${N}"/>
+        <circle cx="43" cy="80" r="3.5" fill="${N}"/><circle cx="57" cy="80" r="3.5" fill="${N}"/>
+        <circle cx="44" cy="30" r="3.6" fill="#fff"/><circle cx="56" cy="30" r="3.6" fill="#fff"/>
+        <circle cx="44.6" cy="30.6" r="2" fill="${N}"/><circle cx="56.6" cy="30.6" r="2" fill="${N}"/>
+        <path d="M46 37 Q50 40 54 37" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  }
+}
+
+/** O chapeuzinho de festa: o cone azul-noite com bolinhas e o pompom em mel. */
+function desenhoChapeu(x: number, y: number, giro: number): string {
+  const N = NOITE;
+  return `<g transform="translate(${x} ${y}) rotate(${giro}) scale(1.2)">
+    <path d="M-10 0 L0 -23 L10 0 Z" fill="${N}" stroke="${CREME}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="-3" cy="-6" r="2" fill="${MEL}"/><circle cx="3" cy="-12" r="1.8" fill="${MEL}"/><circle cx="4" cy="-3" r="1.6" fill="${MEL}"/>
+    <rect x="-12" y="-2.5" width="24" height="5" rx="2.5" fill="${MEL}" stroke="${N}" stroke-width="1.5"/>
+    <circle cx="0" cy="-24" r="4.2" fill="${MEL}" stroke="${N}" stroke-width="1.5"/>
+  </g>`;
+}
+/** O enfeite do brasão, na caixa de 120 × 120 do selo. */
+function desenhoEnfeite(e: Enfeite, b: Bicho): string {
+  const N = NOITE;
+  switch (e) {
+    case 'nenhum':
+      return '';
+    case 'chapeu': {
+      // em cima da cabeça do bicho (a caixa do bicho começa em 10, 10)
+      const [x, y, giro] = TOPO_DA_CABECA[b];
+      return desenhoChapeu(x + 10, y + 10, giro);
+    }
+    case 'laco':
+      // o laço de fita creme embaixo do selo, como numa medalha
+      // (grande e cheio, com as pontas de fita: pequeno, o contorno virava um nó de pretzel)
+      return `<g transform="translate(60 103)">
+        <path d="M-4 4 L-13 16 L-7 16 L-2 8 Z M4 4 L13 16 L7 16 L2 8 Z" fill="${CREME}" stroke="${N}" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M0 0 Q-24 -20 -29 -4 Q-31 12 0 0 Z M0 0 Q24 -20 29 -4 Q31 12 0 0 Z" fill="${CREME}" stroke="${N}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M-6 -3 Q-16 -8 -21 -3 M6 -3 Q16 -8 21 -3" stroke="#e3cfa8" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect x="-6" y="-6" width="12" height="12" rx="4" fill="${CREME}" stroke="${N}" stroke-width="3"/>
+      </g>`;
+    case 'estrelinha':
+      // a estrelinha dourada presa na borda, no alto à direita
+      return `<g transform="translate(101 19) rotate(12)">
+        <path d="M0 -15 L4.4 -5.4 L14.3 -4.6 L6.8 2.2 L8.8 12.1 L0 7 L-8.8 12.1 L-6.8 2.2 L-14.3 -4.6 L-4.4 -5.4 Z" fill="#ffd34d" stroke="${N}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M-2 -6 L0 -10" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+      </g>`;
   }
 }
 
 /** O brasão: o selo redondo de brinquedo, na cor, com o bicho no meio. */
-export function svgBrasao(b: Bicho, cor: Cor): string {
-  return `<svg class="brasao" viewBox="0 0 120 120" aria-hidden="true">
+export function svgBrasao(b: Bicho, cor: Cor, enfeite: Enfeite = 'nenhum'): string {
+  // (overflow visível: o pompom do chapéu da girafa passa um tico do alto do selo)
+  return `<svg class="brasao" viewBox="0 0 120 120" overflow="visible" aria-hidden="true">
     <circle cx="60" cy="64" r="54" fill="${cor.escuro}"/>
     <circle cx="60" cy="60" r="54" fill="${cor.hex}"/>
     <circle cx="60" cy="60" r="46" fill="none" stroke="${CREME}" stroke-width="3.5" stroke-dasharray="1 7.6" stroke-linecap="round" opacity=".9"/>
     <path d="M24 40 Q40 14 70 12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/>
     <g transform="translate(10 10)">${desenhoDoBicho(b, cor)}</g>
+    ${desenhoEnfeite(enfeite, b)}
   </svg>`;
 }
 
@@ -429,6 +611,21 @@ const CSS = `
   box-shadow: 0 4px 0 #e3cfa8; display: grid; place-items: center; transform-origin: 0 50%; animation: pano 2.4s ease-in-out infinite; }
 .bandeirinha-mundo .pano svg { width: 42px; height: 42px; }
 @keyframes pano { 0%, 100% { transform: skewY(0deg); } 50% { transform: skewY(-4deg) scaleX(.97); } }
+/* a prancha dos brasões (só para as fotos) */
+.esb041-prancha { position: fixed; z-index: 70; left: 0; top: 0; width: 1240px; box-sizing: border-box; padding: 22px 36px 30px; background: ${CREME}; color: ${NOITE};
+  font-family: 'Baloo 2', var(--jogo), ui-rounded, system-ui, sans-serif; }
+.esb041-prancha h2 { margin: 8px 0 6px; font-size: 1.5rem; font-weight: 800; }
+.esb041-prancha h2 small { font-size: .9rem; opacity: .6; }
+.esb041-prancha figure { margin: 0; display: grid; justify-items: center; gap: 2px; }
+.esb041-prancha figcaption { font: 700 .95rem var(--jogo); opacity: .75; }
+.esb041-prancha .brasao { display: block; width: 100%; height: 100%; }
+.esb041-prancha .grade-b { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px 10px; margin-bottom: 8px; }
+.esb041-prancha .grade-e { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.esb041-prancha .tres { display: flex; align-items: flex-end; gap: 10px; }
+.esb041-prancha .cartao-mini { padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 4px 0 #e3cfa8; }
+.esb041-prancha .bandeira-mini { position: relative; width: 64px; height: 82px; }
+.esb041-prancha .bandeira-mini .pau { position: absolute; left: 4px; top: 0; width: 6px; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #fff, #d7c8ac); }
+.esb041-prancha .pano-mini { position: absolute; left: 10px; top: 6px; width: 52px; height: 48px; border-radius: 3px 10px 10px 3px; background: ${CREME}; box-shadow: 0 3px 0 #e3cfa8, 0 0 0 1px #eadbc0; display: grid; place-items: center; }
 /* o puf de quem chega no mundo do dono e o dedinho do toque (só para a prancha do fluxo) */
 .esb041-puf { position: fixed; z-index: 62; left: 50%; top: 52%; width: 0; height: 0; pointer-events: none; }
 .esb041-puf i { position: absolute; width: 14px; height: 14px; border-radius: 4px; transform: translate(var(--dx), var(--dy)) rotate(45deg); opacity: .95; }
@@ -453,6 +650,8 @@ interface Esboco041 {
   /** No cartão do dono: o dedo tocando no verde (`sim`) ou no ✗. */
   tocar(qual: number): void;
   fechar(): void;
+  /** A prancha dos brasões: os 16 bichos, as 8 cores e os 4 enfeites (grande, no cartão e na bandeirinha). */
+  brasoes(): void;
 }
 declare global {
   interface Window {
@@ -803,5 +1002,35 @@ export function prepararEsboco041(): void {
     alvo.style.boxShadow = 'none';
   }
 
-  window.__esboco041 = { lista, espera, aceito, recusado, dono, mastro, chegou, tocar, fechar };
+  // ---------------------------------------------------------------- a prancha dos brasões
+  function brasoes(): void {
+    document.querySelector('.esb041-prancha')?.remove();
+    const p = document.createElement('div');
+    p.className = 'esb041-prancha';
+    const azul = cor('azul');
+    const celula = (svg: string, nome: string, tam = 104) =>
+      `<figure><div style="width:${tam}px;height:${tam}px">${svg}</div><figcaption>${nome}</figcaption></figure>`;
+    const bichos = IDS_BICHOS.map((b) => celula(svgBrasao(b, azul), BICHOS[b].nome)).join('');
+    // (as cores na ordem da roda, mas cada brasão com uma só: nada de faixa colorida)
+    const ordemCores = ['vermelho', 'laranja', 'amarelo', 'verde', 'turquesa', 'azul', 'lilas', 'rosa'];
+    const cores = ordemCores.map((id) => celula(svgBrasao('urso', cor(id)), cor(id).m)).join('');
+    const NOMES_ENFEITE: Record<Enfeite, string> = { nenhum: 'Nenhum', chapeu: 'Chapéu', laco: 'Laço', estrelinha: 'Estrelinha' };
+    const linhaEnfeites = (b: Bicho, c: Cor) =>
+      IDS_ENFEITES.map(
+        (e) => `<figure class="enfeite"><div class="tres">
+            <div style="width:104px;height:104px">${svgBrasao(b, c, e)}</div>
+            <div class="cartao-mini"><div style="width:66px;height:66px">${svgBrasao(b, c, e)}</div></div>
+            <div class="bandeira-mini"><div class="pau"></div><div class="pano-mini"><div style="width:42px;height:42px">${svgBrasao(b, c, e)}</div></div></div>
+          </div><figcaption>${NOMES_ENFEITE[e]}</figcaption></figure>`,
+      ).join('');
+    p.innerHTML = `
+      <h2>Os 16 bichos <small>(em azul)</small></h2><div class="grade-b">${bichos}</div>
+      <h2>As 8 cores <small>(no urso)</small></h2><div class="grade-b">${cores}</div>
+      <h2>Os 4 enfeites <small>(grande, no cartão de 66 px e na bandeirinha de 42 px)</small></h2>
+      <div class="grade-e">${linhaEnfeites('girafa', cor('laranja'))}</div>
+      <div class="grade-e">${linhaEnfeites('pinguim', cor('rosa'))}</div>`;
+    document.body.append(p);
+  }
+
+  window.__esboco041 = { lista, espera, aceito, recusado, dono, mastro, chegou, tocar, fechar, brasoes };
 }
