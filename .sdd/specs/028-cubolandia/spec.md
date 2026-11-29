@@ -66,6 +66,7 @@ Busca exata e por radical, em todas as classes. Não é parecer jurídico.
   - o ícone: a opção A, com três bonecos de perto (bruxinha, dragãozinho e fantasminha), `icone-3.png`, escolhida pelo dono em 28 nov;
   - a capa e a abertura renderizadas no cenário de verdade da Vila Neon (o parque), commit 0b879b8d no `esboco/028-marca`.
 - **Pendências da arte, para quando a 028 for feita:**
+  - **o monstrinho vai ser redesenhado** (decisão do dono, 28 nov, na 027 parte 2: macacão de capuz, sem tufos em volta do rosto e sem pontinhas laranja). Refazer com o monstrinho novo o `retrato-turma.png`, a `capa.png` e a `abertura.png`; o ícone A (bruxinha, dragãozinho e fantasminha) não tem monstrinho;
   - as nuvens do jogo em degrau na capa;
   - as peças cortadas nas beiradas;
   - o unicórnio e a moto meio escondidos na abertura.
