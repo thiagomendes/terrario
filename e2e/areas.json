@@ -532,6 +532,7 @@
         "index.html",
         "public/",
         "src/ui/interface.ts",
+        "src/ui/truqueMoedas.ts",
         "src/ui/brinquedo.ts",
         "src/ui/barra.ts",
         "src/ui/mapa.ts",
@@ -548,6 +549,7 @@
       "suites": [
         "abertura-028.spec.ts",
         "nome-028.spec.ts",
+        "truque-moedas.spec.ts",
         "barra.spec.ts",
         "fumaca-telas.spec.ts",
         "fumaca.spec.ts",
