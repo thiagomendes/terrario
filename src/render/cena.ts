@@ -5466,11 +5466,13 @@ export function criarCena(
     if (casaCena) pose = casaCena.pose(pose);
     // (spec 027, parte 2: no escorregador da torre, sentada na calha)
     if (torre?.fase === 'desce') pose = aplicarJuntas(pose, JUNTAS_SOFA, 1);
-    // (portão da parte 2: no show da banda, a criança toca o pandeiro na mão, sacudindo no alto)
+    // (portão da parte 2: no show da banda, a criança toca o pandeiro na mão, sacudindo)
+    // (4ª rodada: na altura do peito, abaixo do rosto; no alto, o pandeiro passava na frente dos
+    // olhos como uma venda)
     const festaMao = festaNaTela?.tipo === 'show' && festaNaTela.quem.includes(voce) ? 'pandeiro' : null;
     if (festaMao) {
       const tt = performance.now() / 1000;
-      pose = aplicarJuntas(pose, { bdX: -2.1 + 0.3 * Math.sin(tt * 9), bdZ: 0.25 + 0.12 * Math.sin(tt * 9 + 1) }, 1);
+      pose = aplicarJuntas(pose, { bdX: -1.25 + 0.22 * Math.sin(tt * 9), bdZ: 0.35 + 0.12 * Math.sin(tt * 9 + 1) }, 1);
     }
     const foto = !!estado.modoFoto?.ativo();
     // no modo foto o corpo aparece quando a câmera livre se afasta dos olhos
