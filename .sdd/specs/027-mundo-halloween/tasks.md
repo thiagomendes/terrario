@@ -107,7 +107,7 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 
 **Ordem:** uma fase por vez, na ordem acima. O esboço sai de vez quando a parte 3 fecha (o branch `esboco/027-noite-das-fantasias` fica só como histórico).
 
-## Situação (28 nov 2026)
+## Situação (29 nov 2026)
 | Parte | Estado |
 |---|---|
 | Esboço | aprovado pelo dono em 20 nov (`esboco/027-noite-das-fantasias`; fotos, vídeos e sons em `capturas-027/esboco/`) |
@@ -115,6 +115,7 @@ Tamanho: **P** (até meio dia), **M** (1 a 2 dias), **G** (3 dias ou mais). Uma 
 | 1. A vila da festa (T00 a T24) | **publicada em 22 nov, 22h31, e conferida no ar** (ver "Parte 1, passo a passo"); falta a rodada em família |
 | 2. Por dentro (T25 a T31) | **começou em 28 nov** no ramo `feat/027-parte-2` (worktree `mb-027b`, saído da `main` com a 039 inteira). **T25 feita:** esboço no mundo de verdade (`?esboco=027b`), com fotos em `capturas-027/parte2/t25/`. Na 1ª volta, o orquestrador pediu papel de parede, lareira de tijolinho, a luz só nos lampiões e o sofá de perto. **O dono escolheu a versão A dos três lugares e o Tufinho no sofá** (28 nov). A spec ganhou "Parte 2: o que mudou desde a aprovação". Revisada por um `engenheiro-nucleo-rede` novo: 3 altos, 8 médios e 5 baixos, todos com texto; os dois altos que eram do dono foram decididos por ele (a arara veste a fantasia inteira; a torre num toque). **Aprovada na releitura em 28 nov** |
 | Parte 2, portão visual, 1ª rodada (28 nov) | **não liberou.** Altos: a torre se desfaz na subida (o corte voltando); a escada atravessa o rosto da criança; a criança some, translúcida, ao entrar nos três lugares; as fotos de fora do Castelinho com a câmera dentro de uma moita. Médios: as folhas da porta soltas no ar; as orelhas redondas na arara da Gatinha; o espelho e a prova da arara cortados ou de perfil; a dica "Toque para comer" no caldeirão ensinando a comer a uva; a poção que lê como picolé; o desfile e o show de costas; os retratos com enquadramentos diferentes; os lençóis da arara que de longe lembram caveiras; o cartão do desfile chapado. Consertos com o artista |
+| **Parte 2 publicada (29 nov)** | **No ar em 29 nov, por volta das 12h40.** Ordem: o servidor com a `VERSAO_REDE` 21 (imagem `servidor:112826d`, `/saude` ok, sem ninguém jogando), depois o site. A primeira tentativa do site caiu no `tests/temas/paridade-festa.test.ts`: o hash do plano mudou com a teia aberta para dentro da parede (91cff357), que entrou depois da conferência inteira, e a volta da área só rodou o e2e. Conferido que, com só essa linha voltada, o hash antigo volta igual. Regravado em 2f634824, com o Vitest inteiro na `main` (2695 passaram) antes de publicar de novo. **Lição:** commit no núcleo, no plano ou nos testes depois da conferência leva o Vitest inteiro de novo. O pacote no ar tem a parte 2. A sala de teste da nuvem, na fase "depois", passou (sala com mochila e ganhos certos, torre no alto). 5ª rodada do portão: liberou; os médios de câmera e os baixos de arte foram consertados antes. O monstrinho ganhou capuz de dentinhos de feltro, para não ler como sapo. Pendências baixas: os fios no vidro do espelho da Loja e os riscos brancos na Vovó de noite. Falta a rodada em família |
 | 3. Os passeios (T32 a T37) | não começou |
 
 ### Parte 2, passo a passo
