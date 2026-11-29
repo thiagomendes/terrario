@@ -57,9 +57,10 @@ entre os mundos abertos. Na lista, nenhum rosto de
 quem está lá (decisão do dono); só o cartão do dono mostra quem bateu.
 
 ## O que ficou fraco
-- Brasões: na bandeirinha de 42 px, a estrelinha e o chapéu ficam miúdos (leem, mas por pouco);
-  o turquesa fica perto do verde e do azul quando aparecem longe um do outro; a coruja ainda
-  lembra um pouco o gato pelos tufinhos.
+- Brasões (depois dos ajustes): na bandeirinha de 42 px o chapéu, a estrelinha e o laço vêm bem
+  maiores (`svgBrasao(..., pequeno)`); o turquesa virou o turquesa fundo, de mar (`#0d8f8f`), mais
+  escuro que o verde e o azul; a coruja perdeu as orelhas e ganhou os olhões de óculos e as
+  asinhas abertas. Ainda miúdo: o laço da bandeirinha, que lê, mas é o menor dos três.
 - Deitado, no recusado, o botão de voltar encosta no degrau da porta.
 - Os amigos da marca são pequenos no botão (uns 50 px de altura em pé, 36 deitado): os rostos se
   leem, mas o cabelo de bloco do menino parece um bonezinho.
