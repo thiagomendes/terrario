@@ -482,7 +482,8 @@
         "src/ui/amigos.ts",
         "src/ui/carinhasAmigos.ts",
         "src/ui/cadeado.ts",
-        "src/esboco/amigos.ts"
+        "src/esboco/amigos.ts",
+        "src/esboco/brincarJunto.ts"
       ],
       "suites": [
         "achar-amigo-nuvem.spec.ts",
@@ -492,7 +493,8 @@
         "capturas-multiplayer.spec.ts",
         "capturas-protecao.spec.ts",
         "construcoes-protegidas.spec.ts",
-        "esboco-amigos.spec.ts"
+        "esboco-amigos.spec.ts",
+        "esboco-041.spec.ts"
       ]
     },
     "personagem": {

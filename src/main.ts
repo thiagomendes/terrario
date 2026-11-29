@@ -259,6 +259,8 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (esboco === 'estetica') (await import('./esboco/veiculosEstetica')).prepararEsbocoEstetica();
   // esboço da 027, parte 2 (só com ?esboco=027b): a Casa da Vovó, a Loja e o Castelinho por dentro
   if (esboco === '027b') (await import('./esboco/fantasiasDentro')).prepararEsboco027b();
+  // esboço da 041 (só com ?esboco=041): brincar junto (achar o mundo e bater na porta)
+  if (esboco === '041') (await import('./esboco/brincarJunto')).prepararEsboco041();
   // spec 023 (T14): a lojinha premium na roda do menu, de qualquer mundo (a roda é montada
   // com a cena; a alma, que abre a lojinha, vem depois e ouve o pedido)
   // spec 030: o quadro de missões (só onde há missões) e o baú moram na roda do menu
