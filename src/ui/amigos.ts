@@ -9,6 +9,7 @@ import { criarModal } from './mundos';
 import { normalizarCodigo } from '../jogo/codigos';
 import type { EstadoSala, MotivoRecusa } from '../rede/protocolo';
 import type { EstadoConexao } from '../cliente/conexaoNuvem';
+import { enderecosDaPagina, origemDoConvite } from '../rede/enderecos';
 
 export const CSS_AMIGOS = `
 .amigos .campo { display: grid; gap: 6px; margin: 0 0 14px; }
@@ -149,10 +150,13 @@ export const TEXTO_RECUSA: Record<
   servidor: 'O servidor dos mundos com amigos não respondeu. Tente de novo daqui a pouco.',
 };
 
-export function linkDoMundo(codigo: string): string {
-  const u = new URL(location.href);
-  u.search = '';
-  u.hash = '';
+/**
+ * O link do convite: o caminho de agora na origem do convite (spec 028: aberto num endereço
+ * antigo, leva ao `https://kubitoy.com`; na própria máquina, continua nela).
+ */
+export function linkDoMundo(codigo: string, href = location.href): string {
+  const atual = new URL(href);
+  const u = new URL(atual.pathname, origemDoConvite(atual.origin, enderecosDaPagina()));
   u.searchParams.set('sala', codigo);
   return u.toString();
 }
@@ -388,7 +392,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
       async () => {
         try {
           await navigator.clipboard.writeText(
-            `Vem jogar Terrário comigo! Código ${sala!.codigo}: ${link}`,
+            `Vem jogar Kubitoy comigo! Código ${sala!.codigo}: ${link}`,
           );
           copiar.textContent = 'Copiado!';
           setTimeout(() => (copiar.textContent = 'Copiar convite'), 1500);
@@ -407,7 +411,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
           () =>
             void navigator
               .share({
-                title: 'Terrário',
+                title: 'Kubitoy',
                 text: `Vem jogar comigo! Código ${sala!.codigo}`,
                 url: link,
               })

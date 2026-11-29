@@ -4,7 +4,8 @@
  * - PORT: porta (padrão 8080);
  * - TERRARIO_CONTA: Storage Account (sem ela, guarda em memória: desenvolvimento);
  * - TERRARIO_ORIGENS: sites que podem conectar, separados por vírgula;
- * - TERRARIO_DEPURACAO=1: aceita os atalhos de teste do núcleo (só em testes).
+ * - TERRARIO_DEPURACAO=1: aceita os atalhos de teste do núcleo (só em testes);
+ * - TERRARIO_MUDANCA=1: liga o guarda-volumes da mudança de endereço (spec 028); sem ela, 503.
  */
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -12,13 +13,14 @@ import { criarGerenciador, type Canal } from './salas';
 import { armazemMemoria } from './armazem';
 import { armazemAzure } from './armazemAzure';
 import { criarLimitador, MAX_POR_SEGUNDO } from './limitador';
+import { ipDe, lerOrigens, origemPermitida as origemNaLista } from './origens';
+import { criarGuardaVolumes } from './guardaVolumes';
+import { tratarMudanca, type ContextoMudanca } from './rotaMudanca';
 import { PASSO } from '../../src/nucleo/protocolo';
+import { ENDERECO_NOVO, ENDERECOS_ANTIGOS } from '../../src/rede/enderecos';
 
 const PORTA = Number(process.env.PORT ?? 8080);
-const ORIGENS = (process.env.TERRARIO_ORIGENS ?? '')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+const ORIGENS = lerOrigens();
 /** Mensagem maior que isto fecha a conexão (levar um mundo grande para a nuvem cabe). */
 const MAX_MENSAGEM = 8 * 1024 * 1024;
 
@@ -27,28 +29,20 @@ const conta = process.env.TERRARIO_CONTA;
 const armazem = conta ? armazemAzure(conta) : armazemMemoria();
 const salas = criarGerenciador({ armazem, depuracao: process.env.TERRARIO_DEPURACAO === '1', log });
 
-function origemPermitida(req: IncomingMessage): boolean {
-  const o = req.headers.origin;
-  if (!o) return false;
-  if (ORIGENS.includes(o)) return true;
-  // desenvolvimento e testes na própria máquina
-  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
-}
+const origemPermitida = (req: IncomingMessage) => origemNaLista(req.headers.origin, ORIGENS);
 
-/** Endereço de quem pediu: o Container Apps acrescenta o de verdade no fim do cabeçalho. */
-function ipDe(req: IncomingMessage): string {
-  return (
-    String(req.headers['x-forwarded-for'] ?? '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .pop() ??
-    req.socket.remoteAddress ??
-    ''
-  );
-}
+// spec 028: o guarda-volumes da mudança (guardar dos antigos; buscar e confirmar do novo)
+const guarda = criarGuardaVolumes();
+const mudanca: ContextoMudanca = {
+  guarda,
+  ligada: () => process.env.TERRARIO_MUDANCA === '1',
+  antigas: ENDERECOS_ANTIGOS,
+  nova: [ENDERECO_NOVO],
+  log,
+};
 
 const http = createServer((req, res) => {
+  if (tratarMudanca(req, res, mudanca)) return;
   if (req.url === '/saude') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, ...salas.resumo }));
@@ -86,7 +80,7 @@ const http = createServer((req, res) => {
     return;
   }
   res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-  res.end('Terrário: nada aqui.');
+  res.end('Kubitoy: nada aqui.');
 });
 
 const wss = new WebSocketServer({
@@ -185,8 +179,11 @@ process.on('uncaughtException', (e) => {
 setInterval(() => {
   const r = salas.resumo;
   const mem = Math.round(process.memoryUsage().rss / 1e6);
+  // spec 028: o guarda-volumes também sai do prazo aqui (o que ninguém buscou libera a memória)
+  guarda.varrer();
+  const g = guarda.resumo;
   log(
-    `metricas salas=${r.salas} jogadores=${r.jogadores} passoMs=${r.passoMs} passoMaxMs=${r.passoMaxMs} memMB=${mem}`,
+    `metricas salas=${r.salas} jogadores=${r.jogadores} passoMs=${r.passoMs} passoMaxMs=${r.passoMaxMs} memMB=${mem} mudancas=${g.pacotes} mudancaMB=${(g.bytes / 1e6).toFixed(1)}`,
   );
   salas.zerarPior();
 }, 60_000);
