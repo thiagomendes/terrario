@@ -340,3 +340,116 @@ describe('o saguão do "Brincar junto" (spec 041)', () => {
     expect(depoisDeEntrar.some((m) => m.t === 'lista')).toBe(false);
   });
 });
+
+const portas = (c: ReturnType<typeof canal>) =>
+  c.recebidas.filter((m) => m.t === 'porta') as Extract<RespostaServidor, { t: 'porta' }>[];
+const batidasDe = (c: ReturnType<typeof canal>) =>
+  c.recebidas.filter((m) => m.t === 'batida') as Extract<RespostaServidor, { t: 'batida' }>[];
+const saidas = (c: ReturnType<typeof canal>) =>
+  c.recebidas.filter((m) => m.t === 'batidaSaiu') as Extract<RespostaServidor, { t: 'batidaSaiu' }>[];
+const bater = (s: Servidor, c: ReturnType<typeof canal>, porta: unknown) =>
+  s.g.receber(c, JSON.stringify({ t: 'bater', porta }));
+
+describe('bater na porta (spec 041, T02)', () => {
+  it('quem bate espera; o dono recebe o apelido e o boneco, sem o nome do personagem nem ids', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana', { apelido: 'ANA_MARCA', nome: 'CASA_MARCA' });
+    const bia = canal();
+    await s.g.receber(
+      bia,
+      JSON.stringify({
+        t: 'olhar',
+        versao: VERSAO_REDE,
+        jogador: { ...ident('bia', 'Bia da Vila'), aparencia: { nome: 'NOME_DE_BIA', modelo: 1 } },
+      }),
+    );
+    await bater(s, bia, ativa.sala.porta);
+    expect(portas(bia)).toEqual([{ t: 'porta', estado: 'esperando' }]);
+    const [b] = batidasDe(ana);
+    expect(Object.keys(b).sort()).toEqual(['aparencia', 'apelido', 'id', 't']);
+    expect(b.apelido).toBe('Bia da Vila');
+    expect(b.aparencia.nome).toBeUndefined();
+    const doCartao = JSON.stringify(b);
+    for (const segredo of ['NOME_DE_BIA', 'chave-secreta', '"bia"', codigo]) expect(doCartao, segredo).not.toContain(segredo);
+    expect(b.id).not.toBe('bia');
+    // e quem bateu continua sem saber nada de quem está lá dentro
+    const daVisita = JSON.stringify(bia.recebidas);
+    for (const segredo of ['ANA_MARCA', 'CASA_MARCA', 'NOME_DE_ANA', '"ana"', codigo, ativa.mundo.id])
+      expect(daVisita, segredo).not.toContain(segredo);
+  });
+
+  it('porta que não está na lista, mal formada, o próprio mundo ou quem foi expulso: "agora não", sem cartão', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, 'portaQueNaoE');
+    await bater(s, bia, { porta: ativa.sala.porta });
+    // o próprio mundo (ele não está na lista dela, mas a porta pode ter vazado)
+    const anaOlhando = await olhar(s, 'ana');
+    await bater(s, anaOlhando, ativa.sala.porta);
+    expect(portas(bia).map((p) => p.estado)).toEqual(['agoraNao', 'agoraNao']);
+    expect(portas(anaOlhando).map((p) => p.estado)).toEqual(['agoraNao']);
+    // a caio foi expulsa: bate e ouve "agora não" na hora, sem o dono ver o cartão
+    const caioNoMundo = await entrarPorCodigo(s, 'caio', codigo);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'expulsar', id: 'caio' }));
+    expect(caioNoMundo.recebidas.some((m) => m.t === 'expulso')).toBe(true);
+    const caio = await olhar(s, 'caio');
+    await bater(s, caio, ativa.sala.porta);
+    expect(portas(caio).map((p) => p.estado)).toEqual(['agoraNao']);
+    expect(batidasDe(ana)).toEqual([]);
+  });
+
+  it('sem olhar antes, bater não faz nada; uma batida por vez em cada conexão', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const solta = canal();
+    await bater(s, solta, ativa.sala.porta);
+    expect(solta.recebidas).toEqual([]);
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await bater(s, bia, ativa.sala.porta);
+    expect(portas(bia)).toHaveLength(1);
+    expect(batidasDe(ana)).toHaveLength(1);
+  });
+
+  it('quem bateu cai ou entra numa sala: a batida sai e o cartão do dono some', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const outra = await criarSala(s, 'duda');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    s.g.caiu(bia);
+    expect(saidas(ana).map((m) => m.id)).toEqual([batidasDe(ana)[0].id]);
+    const caio = await olhar(s, 'caio');
+    await bater(s, caio, ativa.sala.porta);
+    await s.g.receber(caio, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('caio'), codigo: outra.codigo }));
+    expect(saidas(ana).map((m) => m.id)).toEqual(batidasDe(ana).map((m) => m.id));
+    expect(s.g.noSaguao).toBe(0);
+  });
+
+  it('o dono fecha o mundo, sai dele ou o devolve: "agora não" para quem espera, e o cartão some', async () => {
+    const s = servidor();
+    const fecha = await criarSala(s, 'ana');
+    const sai = await criarSala(s, 'caio');
+    const devolve = await criarSala(s, 'duda');
+    const visitas = [];
+    for (const [i, alvo] of [fecha, sai, devolve].entries()) {
+      const v = await olhar(s, `visita${i}`);
+      await bater(s, v, alvo.ativa.sala.porta);
+      expect(portas(v).map((p) => p.estado)).toEqual(['esperando']);
+      visitas.push(v);
+    }
+    await s.g.receber(fecha.c, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: true }));
+    await s.g.receber(devolve.c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    // o caio sai do mundo de vez (a queda passa da tolerância)
+    s.g.caiu(sai.c);
+    await s.avancar(1000);
+    expect(portas(visitas[0]).map((p) => p.estado)).toEqual(['esperando', 'agoraNao']);
+    expect(portas(visitas[2]).map((p) => p.estado)).toEqual(['esperando', 'agoraNao']);
+    expect(saidas(fecha.c)).toHaveLength(1);
+    // com o dono só caído, a batida continua
+    expect(portas(visitas[1]).map((p) => p.estado)).toEqual(['esperando']);
+    await s.avancar(40_000);
+    expect(portas(visitas[1]).map((p) => p.estado)).toEqual(['esperando', 'agoraNao']);
+  });
+});

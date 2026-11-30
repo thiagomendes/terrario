@@ -223,12 +223,25 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   interface NoSaguao {
     id: string;
     ip: string;
+    /** O apelido saneado e o boneco sem o nome livre (só o dono vê, no cartão da batida). */
+    apelido: string;
+    aparencia: Record<string, unknown>;
     desde: number;
     /** A versão da lista que esta conexão já recebeu. */
     vista: number;
     enviadaEm: number;
+    /** A batida desta conexão (uma por vez). */
+    batida?: string;
   }
   const saguao = new Map<Canal, NoSaguao>();
+  /** As batidas pendentes, pelo id da batida (nunca o id do jogador). */
+  interface Batida {
+    id: string;
+    sala: SalaAtiva;
+    canal: Canal;
+    no: NoSaguao;
+  }
+  const batidas = new Map<string, Batida>();
   /**
    * As salas na lista agora, com o brasão que mostram (o próprio ou, se outra da lista já o
    * mostra, um livre por esta vez) e a ordem de chegada à lista.
@@ -350,17 +363,86 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     for (const n of saguao.values()) if (n.ip === canal.ip) doEndereco++;
     if (saguao.size >= SAGUAO_MAX || doEndereco >= SAGUAO_POR_ENDERECO) return recusar('limite');
     contar(previas, canal.ip);
-    const no: NoSaguao = { id: jog.id, ip: canal.ip, desde: agora(), vista: -1, enviadaEm: 0 };
+    // o boneco para o cartão do dono: saneado, sem o nome livre do personagem (só o apelido)
+    const aparencia = { ...(sanearAparencia(jog.aparencia) ?? {}) };
+    delete aparencia.nome;
+    const no: NoSaguao = {
+      id: jog.id,
+      ip: canal.ip,
+      apelido: limparApelido(String(jog.apelido ?? '')) || 'Jogador',
+      aparencia,
+      desde: agora(),
+      vista: -1,
+      enviadaEm: 0,
+    };
     saguao.set(canal, no);
     avaliarLista();
     enviarLista(canal, no);
   }
 
+  function enviarAoDono(s: SalaAtiva, m: RespostaServidor): void {
+    enviar(s.presentes.get(s.sala.dono)?.canal ?? null, m);
+  }
+
+  /**
+   * `bater`: quem olha bate na porta de um mundo da lista. A visita fica esperando e o dono
+   * recebe o cartão (o apelido e o boneco de quem bateu). Porta que não está na lista, o mundo
+   * da própria criança ou quem foi expulso de lá: "agora não" na hora, sem cartão. A fila, o
+   * prazo e as quedas são da T03a; os limites, da T03c.
+   */
+  function bater(canal: Canal, p: Extract<PedidoCliente, { t: 'bater' }>): void {
+    const no = saguao.get(canal);
+    if (!no || no.batida) return;
+    const porta = typeof p.porta === 'string' && PORTA_VALIDA.test(p.porta) ? p.porta : '';
+    const alvo = porta
+      ? [...naLista.keys()].find((s) => s.sala.porta === porta && abertaNaLista(s))
+      : undefined;
+    if (!alvo || alvo.sala.dono === no.id || alvo.expulsos.has(no.id)) {
+      enviar(canal, { t: 'porta', estado: 'agoraNao' });
+      return;
+    }
+    const id = randomBytes(9).toString('base64url');
+    batidas.set(id, { id, sala: alvo, canal, no });
+    no.batida = id;
+    enviar(canal, { t: 'porta', estado: 'esperando' });
+    enviarAoDono(alvo, { t: 'batida', id, apelido: no.apelido, aparencia: no.aparencia });
+  }
+
+  /** A batida sai: o cartão do dono some e, se for o caso, a visita recebe a resposta. */
+  function tirarBatida(id: string, paraVisita?: 'agoraNao'): void {
+    const b = batidas.get(id);
+    if (!b) return;
+    batidas.delete(id);
+    if (b.no.batida === id) b.no.batida = undefined;
+    enviarAoDono(b.sala, { t: 'batidaSaiu', id });
+    if (paraVisita) enviar(b.canal, { t: 'porta', estado: paraVisita });
+  }
+
+  /** A conexão sai do saguão (entrou numa sala ou caiu): a batida dela sai junto. */
+  function sairDoSaguao(canal: Canal): void {
+    const no = saguao.get(canal);
+    if (no?.batida) tirarBatida(no.batida);
+    saguao.delete(canal);
+  }
+
   /** Na manutenção: a lista que mudou volta a quem olha (até 1 por s) e o saguão velho fecha. */
   function manterSaguao(): void {
     avaliarLista();
+    // a sala da batida fechou, encheu, acabou ou o dono saiu dela: "agora não", sem bloqueio
+    // (com o dono só caído, a batida continua: ele recebe de novo ao voltar, na T03a)
+    for (const b of [...batidas.values()]) {
+      const s = b.sala;
+      const fora =
+        s.encerrada ||
+        s.sala.fechado ||
+        ativas.get(s.sala.codigo) !== s ||
+        s.presentes.size >= MAX_JOGADORES ||
+        !s.presentes.has(s.sala.dono);
+      if (fora) tirarBatida(b.id, 'agoraNao');
+    }
     for (const [canal, no] of [...saguao]) {
-      if (agora() - no.desde > SAGUAO_PRAZO) {
+      // uma conexão que só olha (sem batida) fecha em 10 min
+      if (!no.batida && agora() - no.desde > SAGUAO_PRAZO) {
         saguao.delete(canal);
         canal.fechar();
         continue;
@@ -885,12 +967,13 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (!p || typeof p !== 'object') return;
     const quem = deCanal.get(canal);
     if (!quem) {
-      // spec 041: o saguão (olhar a lista); a batida chega na T03a
+      // spec 041: o saguão (olhar a lista e bater na porta)
       if (p.t === 'olhar') return olhar(canal, p);
+      if (p.t === 'bater') return bater(canal, p);
       // um "entrar" por vez em cada conexão (rajadas não criam salas nem fantasmas)
       if (p.t !== 'entrar' || entrando.has(canal)) return;
-      // entrar encerra o saguão desta conexão
-      saguao.delete(canal);
+      // entrar encerra o saguão e a batida desta conexão
+      sairDoSaguao(canal);
       entrando.add(canal);
       try {
         await entrar(canal, p);
@@ -939,7 +1022,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   /** A conexão caiu: o jogador fica no mundo um tempo, esperando voltar. */
   function caiu(canal: Canal): void {
     entrando.delete(canal);
-    saguao.delete(canal);
+    // spec 041: a batida de quem caiu sai (a volta em até 10 s fica para a T03a)
+    sairDoSaguao(canal);
     const quem = deCanal.get(canal);
     deCanal.delete(canal);
     if (!quem) return;

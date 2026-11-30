@@ -233,4 +233,15 @@ export type RespostaServidor =
   | { t: 'substituido' }
   /** Spec 041: a lista dos mundos abertos (no saguão; chega de novo quando muda, até 1 por s). */
   | { t: 'lista'; mundos: MundoAberto[] }
+  /** Spec 041: a resposta da porta a quem bateu (nada de quem está lá dentro). */
+  | { t: 'porta'; estado: EstadoPorta }
+  /**
+   * Spec 041: alguém bateu na porta (só o dono recebe): o apelido e o boneco de quem bateu,
+   * sem o nome livre do personagem. O `id` é só da batida, nunca o id do jogador.
+   */
+  | { t: 'batida'; id: string; apelido: string; aparencia: Record<string, unknown> }
+  /** Spec 041: a batida saiu (quem bateu foi embora ou ela acabou): o cartão some. */
+  | { t: 'batidaSaiu'; id: string }
   | Mensagem;
+
+export type EstadoPorta = 'esperando' | 'aceito' | 'agoraNao';
