@@ -76,6 +76,17 @@ const SAGUAO_MAX = 500;
 const SAGUAO_PRAZO = 10 * 60_000;
 /** A lista volta a chegar a quem olha quando muda, no máximo uma vez por segundo. */
 const LISTA_INTERVALO = 1000;
+/**
+ * Spec 041 (T03a): a batida. Em cada mundo, um cartão por vez e no máximo 2 batidas pendentes
+ * (o cartão e uma atrás dele); 30 s de prazo contados de quando o cartão chega ao dono; 60 s de
+ * espera total para a visita; 3 s entre um cartão e o próximo; 10 s para quem bateu e caiu
+ * voltar ao mesmo lugar.
+ */
+export const BATIDAS_POR_MUNDO = 2;
+export const PRAZO_CARTAO = 30_000;
+export const ESPERA_MAXIMA = 60_000;
+export const ENTRE_CARTOES = 3000;
+export const VOLTA_DA_VISITA = 10_000;
 
 /**
  * Spec 034: só o tipo do erro vai para o log (a mensagem de um erro da Azure pode trazer o
@@ -222,6 +233,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   /** Quem está só olhando a lista (antes de entrar numa sala), por conexão. */
   interface NoSaguao {
     id: string;
+    /** Resumo da chave do aparelho (a volta de quem caiu confere a mesma criança). */
+    chave: string;
     ip: string;
     /** O apelido saneado e o boneco sem o nome livre (só o dono vê, no cartão da batida). */
     apelido: string;
@@ -234,14 +247,30 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     batida?: string;
   }
   const saguao = new Map<Canal, NoSaguao>();
-  /** As batidas pendentes, pelo id da batida (nunca o id do jogador). */
+  /**
+   * As batidas pendentes, pelo id da batida (nunca o id do jogador), na ordem em que chegaram:
+   * a fila de cada mundo é a ordem deste mapa.
+   */
   interface Batida {
     id: string;
     sala: SalaAtiva;
-    canal: Canal;
-    no: NoSaguao;
+    /** A conexão de quem bateu (null: caiu, e tem até 10 s para voltar ao mesmo lugar). */
+    canal: Canal | null;
+    no: NoSaguao | null;
+    jogId: string;
+    chave: string;
+    apelido: string;
+    aparencia: Record<string, unknown>;
+    pedidaEm: number;
+    caiuEm: number | null;
+    /** Quando o cartão chegou ao dono (o prazo de 30 s conta daqui); null: ainda na fila. */
+    mostradaEm: number | null;
+    /** A conexão do dono que recebeu o cartão (outra: ele voltou e recebe de novo). */
+    mostradaPara: Canal | null;
   }
   const batidas = new Map<string, Batida>();
+  /** Quando acabou o último cartão de cada mundo (o próximo espera 3 s). */
+  const fimDoCartao = new Map<SalaAtiva, number>();
   /**
    * As salas na lista agora, com o brasão que mostram (o próprio ou, se outra da lista já o
    * mostra, um livre por esta vez) e a ordem de chegada à lista.
@@ -368,6 +397,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     delete aparencia.nome;
     const no: NoSaguao = {
       id: jog.id,
+      chave: resumo(jog.chave),
       ip: canal.ip,
       apelido: limparApelido(String(jog.apelido ?? '')) || 'Jogador',
       aparencia,
@@ -384,54 +414,137 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     enviar(s.presentes.get(s.sala.dono)?.canal ?? null, m);
   }
 
+  const batidasDe = (s: SalaAtiva) => [...batidas.values()].filter((b) => b.sala === s);
+
   /**
-   * `bater`: quem olha bate na porta de um mundo da lista. A visita fica esperando e o dono
-   * recebe o cartão (o apelido e o boneco de quem bateu). Porta que não está na lista, o mundo
-   * da própria criança ou quem foi expulso de lá: "agora não" na hora, sem cartão. A fila, o
-   * prazo e as quedas são da T03a; os limites, da T03c.
+   * `bater`: quem olha bate na porta de um mundo da lista. A visita fica esperando e a batida
+   * entra na fila do mundo; o dono recebe o cartão (o apelido e o boneco de quem bateu) quando
+   * é a vez dela. Porta que não está na lista, o mundo da própria criança, quem foi expulso de
+   * lá ou a fila cheia: "agora não" na hora, sem cartão. Os limites são da T03c.
    */
   function bater(canal: Canal, p: Extract<PedidoCliente, { t: 'bater' }>): void {
     const no = saguao.get(canal);
     if (!no || no.batida) return;
     const porta = typeof p.porta === 'string' && PORTA_VALIDA.test(p.porta) ? p.porta : '';
+    // quem caiu e voltou em até 10 s (a mesma criança, na mesma porta) fica no mesmo lugar
+    const volta = porta
+      ? [...batidas.values()].find(
+          (b) =>
+            b.canal === null &&
+            b.sala.sala.porta === porta &&
+            b.jogId === no.id &&
+            b.chave === no.chave,
+        )
+      : undefined;
+    if (volta) {
+      volta.canal = canal;
+      volta.no = no;
+      volta.caiuEm = null;
+      no.batida = volta.id;
+      enviar(canal, { t: 'porta', estado: 'esperando' });
+      return;
+    }
     const alvo = porta
       ? [...naLista.keys()].find((s) => s.sala.porta === porta && abertaNaLista(s))
       : undefined;
-    if (!alvo || alvo.sala.dono === no.id || alvo.expulsos.has(no.id)) {
+    if (
+      !alvo ||
+      alvo.sala.dono === no.id ||
+      alvo.expulsos.has(no.id) ||
+      batidasDe(alvo).length >= BATIDAS_POR_MUNDO
+    ) {
       enviar(canal, { t: 'porta', estado: 'agoraNao' });
       return;
     }
     const id = randomBytes(9).toString('base64url');
-    batidas.set(id, { id, sala: alvo, canal, no });
+    batidas.set(id, {
+      id,
+      sala: alvo,
+      canal,
+      no,
+      jogId: no.id,
+      chave: no.chave,
+      apelido: no.apelido,
+      aparencia: no.aparencia,
+      pedidaEm: agora(),
+      caiuEm: null,
+      mostradaEm: null,
+      mostradaPara: null,
+    });
     no.batida = id;
     enviar(canal, { t: 'porta', estado: 'esperando' });
-    enviarAoDono(alvo, { t: 'batida', id, apelido: no.apelido, aparencia: no.aparencia });
+    mostrarProximo(alvo);
   }
 
-  /** A batida sai: o cartão do dono some e, se for o caso, a visita recebe a resposta. */
+  /**
+   * O cartão da vez: um por mundo, 3 s depois do anterior, só com o dono conectado. O que já
+   * está com o dono vai de novo se ele voltou por outra conexão (o prazo não recomeça).
+   */
+  function mostrarProximo(s: SalaAtiva): void {
+    const dono = s.presentes.get(s.sala.dono)?.canal ?? null;
+    const fila = batidasDe(s);
+    const naTela = fila.find((b) => b.mostradaEm !== null);
+    if (naTela) {
+      if (dono && naTela.mostradaPara !== dono) {
+        naTela.mostradaPara = dono;
+        enviar(dono, cartao(naTela));
+      }
+      return;
+    }
+    if (!dono || !fila.length) return;
+    if (agora() - (fimDoCartao.get(s) ?? -Infinity) < ENTRE_CARTOES) return;
+    const b = fila[0];
+    b.mostradaEm = agora();
+    b.mostradaPara = dono;
+    enviar(dono, cartao(b));
+  }
+  const cartao = (b: Batida): RespostaServidor => ({
+    t: 'batida',
+    id: b.id,
+    apelido: b.apelido,
+    aparencia: b.aparencia,
+  });
+
+  /**
+   * A batida sai: o cartão do dono some (se ele chegou a ver) e, se for o caso, a visita recebe
+   * a resposta. O próximo cartão espera 3 s.
+   */
   function tirarBatida(id: string, paraVisita?: 'agoraNao'): void {
     const b = batidas.get(id);
     if (!b) return;
     batidas.delete(id);
-    if (b.no.batida === id) b.no.batida = undefined;
-    enviarAoDono(b.sala, { t: 'batidaSaiu', id });
+    if (b.no?.batida === id) b.no.batida = undefined;
+    if (b.mostradaEm !== null) {
+      fimDoCartao.set(b.sala, agora());
+      enviarAoDono(b.sala, { t: 'batidaSaiu', id });
+    }
     if (paraVisita) enviar(b.canal, { t: 'porta', estado: paraVisita });
   }
 
-  /** A conexão sai do saguão (entrou numa sala ou caiu): a batida dela sai junto. */
+  /** A conexão entrou numa sala: sai do saguão, e a batida dela sai na hora. */
   function sairDoSaguao(canal: Canal): void {
     const no = saguao.get(canal);
     if (no?.batida) tirarBatida(no.batida);
     saguao.delete(canal);
   }
 
-  /** Na manutenção: a lista que mudou volta a quem olha (até 1 por s) e o saguão velho fecha. */
-  function manterSaguao(): void {
-    avaliarLista();
-    // a sala da batida fechou, encheu, acabou ou o dono saiu dela: "agora não", sem bloqueio
-    // (com o dono só caído, a batida continua: ele recebe de novo ao voltar, na T03a)
+  /** A conexão do saguão caiu: a batida espera até 10 s pela volta, no mesmo lugar da fila. */
+  function caiuDoSaguao(canal: Canal): void {
+    const no = saguao.get(canal);
+    saguao.delete(canal);
+    const b = no?.batida ? batidas.get(no.batida) : undefined;
+    if (!b) return;
+    b.canal = null;
+    b.no = null;
+    b.caiuEm = agora();
+  }
+
+  /** Os prazos das batidas e o cartão da vez de cada mundo (na manutenção). */
+  function manterBatidas(): void {
     for (const b of [...batidas.values()]) {
       const s = b.sala;
+      // a sala fechou, encheu, acabou ou o dono saiu dela: "agora não", sem bloqueio
+      // (com o dono só caído, a batida continua e o prazo corre)
       const fora =
         s.encerrada ||
         s.sala.fechado ||
@@ -439,7 +552,21 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         s.presentes.size >= MAX_JOGADORES ||
         !s.presentes.has(s.sala.dono);
       if (fora) tirarBatida(b.id, 'agoraNao');
+      // quem bateu caiu e não voltou em 10 s: a batida sai (ninguém para avisar)
+      else if (b.caiuEm !== null && agora() - b.caiuEm > VOLTA_DA_VISITA) tirarBatida(b.id);
+      // o prazo do cartão (30 s desde que chegou ao dono) ou a espera total (60 s)
+      else if (b.mostradaEm !== null && agora() - b.mostradaEm >= PRAZO_CARTAO)
+        tirarBatida(b.id, 'agoraNao');
+      else if (agora() - b.pedidaEm >= ESPERA_MAXIMA) tirarBatida(b.id, 'agoraNao');
     }
+    for (const s of new Set([...batidas.values()].map((b) => b.sala))) mostrarProximo(s);
+    for (const s of [...fimDoCartao.keys()]) if (ativas.get(s.sala.codigo) !== s) fimDoCartao.delete(s);
+  }
+
+  /** Na manutenção: a lista que mudou volta a quem olha (até 1 por s) e o saguão velho fecha. */
+  function manterSaguao(): void {
+    avaliarLista();
+    manterBatidas();
     for (const [canal, no] of [...saguao]) {
       // uma conexão que só olha (sem batida) fecha em 10 min
       if (!no.batida && agora() - no.desde > SAGUAO_PRAZO) {
@@ -980,6 +1107,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       } finally {
         entrando.delete(canal);
       }
+      // spec 041: o dono que voltou recebe de novo o cartão pendente (o prazo segue correndo)
+      const dentro = deCanal.get(canal);
+      if (dentro && dentro.sala.sala.dono === dentro.id) mostrarProximo(dentro.sala);
       return;
     }
     const { sala: s, id } = quem;
@@ -1022,8 +1152,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   /** A conexão caiu: o jogador fica no mundo um tempo, esperando voltar. */
   function caiu(canal: Canal): void {
     entrando.delete(canal);
-    // spec 041: a batida de quem caiu sai (a volta em até 10 s fica para a T03a)
-    sairDoSaguao(canal);
+    // spec 041: a batida de quem caiu espera 10 s pela volta
+    caiuDoSaguao(canal);
     const quem = deCanal.get(canal);
     deCanal.delete(canal);
     if (!quem) return;

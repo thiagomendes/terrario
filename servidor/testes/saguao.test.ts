@@ -412,17 +412,25 @@ describe('bater na porta (spec 041, T02)', () => {
     expect(batidasDe(ana)).toHaveLength(1);
   });
 
-  it('quem bateu cai ou entra numa sala: a batida sai e o cartão do dono some', async () => {
+  it('quem bateu cai e não volta em 10 s, ou entra numa sala: a batida sai e o cartão do dono some', async () => {
     const s = servidor();
     const { c: ana, ativa } = await criarSala(s, 'ana');
     const outra = await criarSala(s, 'duda');
     const bia = await olhar(s, 'bia');
     await bater(s, bia, ativa.sala.porta);
     s.g.caiu(bia);
+    // ainda não: ela tem 10 s para voltar
+    await s.avancar(9000);
+    expect(saidas(ana)).toEqual([]);
+    await s.avancar(2000);
     expect(saidas(ana).map((m) => m.id)).toEqual([batidasDe(ana)[0].id]);
     const caio = await olhar(s, 'caio');
     await bater(s, caio, ativa.sala.porta);
+    // o cartão dele chega 3 s depois do anterior
+    await s.avancar(4000);
+    expect(batidasDe(ana)).toHaveLength(2);
     await s.g.receber(caio, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('caio'), codigo: outra.codigo }));
+    // entrar numa sala tira a batida na hora
     expect(saidas(ana).map((m) => m.id)).toEqual(batidasDe(ana).map((m) => m.id));
     expect(s.g.noSaguao).toBe(0);
   });
@@ -451,5 +459,146 @@ describe('bater na porta (spec 041, T02)', () => {
     expect(portas(visitas[1]).map((p) => p.estado)).toEqual(['esperando']);
     await s.avancar(40_000);
     expect(portas(visitas[1]).map((p) => p.estado)).toEqual(['esperando', 'agoraNao']);
+  });
+});
+
+const estados = (c: ReturnType<typeof canal>) => portas(c).map((p) => p.estado);
+
+describe('a fila e os prazos da batida (spec 041, T03a)', () => {
+  it('um cartão por vez e no máximo 2 batidas por mundo; a terceira ouve "agora não" na hora', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const [bia, caio, duda] = [await olhar(s, 'bia'), await olhar(s, 'caio'), await olhar(s, 'duda')];
+    await bater(s, bia, ativa.sala.porta);
+    await bater(s, caio, ativa.sala.porta);
+    await bater(s, duda, ativa.sala.porta);
+    expect(estados(bia)).toEqual(['esperando']);
+    expect(estados(caio)).toEqual(['esperando']);
+    expect(estados(duda)).toEqual(['agoraNao']);
+    // o dono vê só o primeiro cartão, mesmo com o tempo passando
+    await s.avancar(10_000);
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia']);
+  });
+
+  it('o prazo de 30 s conta de quando o cartão chega; o próximo vem 3 s depois', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    await bater(s, bia, ativa.sala.porta);
+    await bater(s, caio, ativa.sala.porta);
+    await s.avancar(29_000);
+    // 29 s: o cartão da bia ainda está com o dono
+    expect(estados(bia)).toEqual(['esperando']);
+    await s.avancar(2000);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect(saidas(ana).map((m) => m.id)).toEqual([batidasDe(ana)[0].id]);
+    // o do caio ainda não: 3 s entre um cartão e o outro
+    expect(batidasDe(ana)).toHaveLength(1);
+    await s.avancar(3000);
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia', 'caio']);
+    // o cartão do caio chegou perto dos 33 s, mas a espera total dele é de 60 s desde que bateu
+    await s.avancar(25_000);
+    expect(estados(caio)).toEqual(['esperando']);
+    await s.avancar(2000);
+    expect(estados(caio)).toEqual(['esperando', 'agoraNao']);
+  });
+
+  it('o prazo do cartão conta de quando ele chega ao dono, não de quando bateram', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    await bater(s, bia, ativa.sala.porta);
+    await s.avancar(20_000);
+    // o caio bate aos 20 s; o cartão dele só chega depois do da bia (30 s) e dos 3 s
+    await bater(s, caio, ativa.sala.porta);
+    await s.avancar(14_000);
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia', 'caio']);
+    // aos 60 s (27 s de cartão), ainda esperando; aos 65 s, o prazo de 30 s do cartão venceu
+    await s.avancar(26_000);
+    expect(estados(caio)).toEqual(['esperando']);
+    await s.avancar(5000);
+    expect(estados(caio)).toEqual(['esperando', 'agoraNao']);
+  });
+
+  it('com o dono caído, o mundo sai da lista e quem bate agora ouve "agora não"', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    // um amigo fica no mundo (a sala não dorme) enquanto o dono está fora
+    await entrarPorCodigo(s, 'gil', codigo);
+    const bia = await olhar(s, 'bia');
+    s.g.caiu(ana);
+    await bater(s, bia, ativa.sala.porta);
+    expect(estados(bia)).toEqual(['agoraNao']);
+    await s.avancar(1000);
+    expect(ultima(bia)).toEqual([]);
+  });
+
+  it('o dono cai com o cartão aberto: volta e recebe de novo o mesmo cartão, sem recomeçar o prazo', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    const [cartao] = batidasDe(ana);
+    await s.avancar(5000);
+    s.g.caiu(ana);
+    await s.avancar(5000);
+    const anaDeNovo = await entrarPorCodigo(s, 'ana', codigo);
+    expect(batidasDe(anaDeNovo)).toEqual([cartao]);
+    // o prazo continuou: 30 s desde o primeiro cartão (já passaram 10)
+    await s.avancar(19_000);
+    expect(estados(bia)).toEqual(['esperando']);
+    await s.avancar(2000);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect(saidas(anaDeNovo).map((m) => m.id)).toEqual([cartao.id]);
+  });
+
+  it('quem bateu e caiu volta em até 10 s para o mesmo lugar da fila, sem outro cartão', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    await bater(s, bia, ativa.sala.porta);
+    await bater(s, caio, ativa.sala.porta);
+    // o caio (o segundo da fila) cai e volta por outra conexão em 6 s
+    s.g.caiu(caio);
+    await s.avancar(6000);
+    const caioDeNovo = await olhar(s, 'caio');
+    await bater(s, caioDeNovo, ativa.sala.porta);
+    expect(estados(caioDeNovo)).toEqual(['esperando']);
+    // ainda é o segundo: quando o cartão da bia vence, o dele vem 3 s depois
+    await s.avancar(30_000);
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia', 'caio']);
+    // e a resposta dele chega na conexão nova
+    await s.avancar(30_000);
+    expect(estados(caioDeNovo)).toEqual(['esperando', 'agoraNao']);
+    expect(estados(caio)).toEqual(['esperando']);
+  });
+
+  it('outra criança não toma o lugar de quem caiu; e quem passa dos 10 s bate de novo do fim', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    s.g.caiu(bia);
+    // o mesmo id com outra chave não é a mesma criança
+    const impostora = canal();
+    await s.g.receber(
+      impostora,
+      JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { ...ident('bia'), chave: 'outra-chave-qualquer-123' } }),
+    );
+    await bater(s, impostora, ativa.sala.porta);
+    expect(batidasDe(ana)).toHaveLength(1);
+    expect(saidas(ana)).toEqual([]);
+    await s.avancar(12_000);
+    expect(saidas(ana)).toHaveLength(1);
+    const biaDepois = await olhar(s, 'bia');
+    await bater(s, biaDepois, ativa.sala.porta);
+    expect(estados(biaDepois)).toEqual(['esperando']);
+    await s.avancar(4000);
+    const ids = batidasDe(ana).map((b) => b.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(batidasDe(ana).at(-1)!.apelido).toBe('bia');
   });
 });
