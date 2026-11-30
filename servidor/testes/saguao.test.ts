@@ -465,19 +465,29 @@ describe('bater na porta (spec 041, T02)', () => {
 const estados = (c: ReturnType<typeof canal>) => portas(c).map((p) => p.estado);
 
 describe('a fila e os prazos da batida (spec 041, T03a)', () => {
-  it('um cartão por vez e no máximo 2 batidas por mundo; a terceira ouve "agora não" na hora', async () => {
+  it('um cartão na tela e até 2 esperando atrás; a quarta ouve "agora não" na hora', async () => {
     const s = servidor();
     const { c: ana, ativa } = await criarSala(s, 'ana');
-    const [bia, caio, duda] = [await olhar(s, 'bia'), await olhar(s, 'caio'), await olhar(s, 'duda')];
-    await bater(s, bia, ativa.sala.porta);
-    await bater(s, caio, ativa.sala.porta);
-    await bater(s, duda, ativa.sala.porta);
+    const [bia, caio, duda, eva] = [
+      await olhar(s, 'bia'),
+      await olhar(s, 'caio'),
+      await olhar(s, 'duda'),
+      await olhar(s, 'eva'),
+    ];
+    for (const v of [bia, caio, duda, eva]) await bater(s, v, ativa.sala.porta);
     expect(estados(bia)).toEqual(['esperando']);
     expect(estados(caio)).toEqual(['esperando']);
-    expect(estados(duda)).toEqual(['agoraNao']);
+    expect(estados(duda)).toEqual(['esperando']);
+    expect(estados(eva)).toEqual(['agoraNao']);
     // o dono vê só o primeiro cartão, mesmo com o tempo passando
     await s.avancar(10_000);
     expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia']);
+    // a bia vence aos 30 s, o caio entra aos 33 e vence aos 60 (a espera total); a duda, que
+    // ficou muito atrás, também é cortada pelos 60 s, sem chegar a ver o cartão
+    await s.avancar(52_000);
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia', 'caio']);
+    expect(estados(caio)).toEqual(['esperando', 'agoraNao']);
+    expect(estados(duda)).toEqual(['esperando', 'agoraNao']);
   });
 
   it('o prazo de 30 s conta de quando o cartão chega; o próximo vem 3 s depois', async () => {

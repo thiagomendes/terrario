@@ -77,12 +77,12 @@ const SAGUAO_PRAZO = 10 * 60_000;
 /** A lista volta a chegar a quem olha quando muda, no máximo uma vez por segundo. */
 const LISTA_INTERVALO = 1000;
 /**
- * Spec 041 (T03a): a batida. Em cada mundo, um cartão por vez e no máximo 2 batidas pendentes
- * (o cartão e uma atrás dele); 30 s de prazo contados de quando o cartão chega ao dono; 60 s de
+ * Spec 041 (T03a): a batida. Em cada mundo, um cartão por vez e no máximo 3 batidas pendentes
+ * (o cartão e até 2 atrás dele); 30 s de prazo contados de quando o cartão chega ao dono; 60 s de
  * espera total para a visita; 3 s entre um cartão e o próximo; 10 s para quem bateu e caiu
  * voltar ao mesmo lugar.
  */
-export const BATIDAS_POR_MUNDO = 2;
+export const BATIDAS_POR_MUNDO = 3;
 export const PRAZO_CARTAO = 30_000;
 export const ESPERA_MAXIMA = 60_000;
 export const ENTRE_CARTOES = 3000;
