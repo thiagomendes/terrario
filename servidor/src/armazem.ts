@@ -33,6 +33,11 @@ export interface Sala extends EstadoSala {
   porta?: string;
   /** Spec 041: o brasão do mundo na lista (sorteado entre os que nenhuma sala conhecida usa). */
   brasao?: Brasao;
+  /**
+   * Spec 041: quem o dono deixou entrar pela porta (o verde do cartão): o resumo do id e o da
+   * chave, com o prazo. Sai ao vencer. Só quem está aqui entra com `entrar { porta }`.
+   */
+  convidados?: Array<{ id: string; chave: string; ate: number }>;
 }
 
 /**

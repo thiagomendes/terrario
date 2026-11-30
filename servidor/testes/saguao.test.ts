@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { criarGerenciador, type Canal } from '../src/salas';
+import { criarGerenciador, PRAZO_CONVITE, type Canal } from '../src/salas';
 import { armazemMemoria, type Armazem } from '../src/armazem';
 import { ESTILO_PADRAO } from '../../src/world/chunk';
 import '../../src/temas/todos';
@@ -610,5 +610,122 @@ describe('a fila e os prazos da batida (spec 041, T03a)', () => {
     const ids = batidasDe(ana).map((b) => b.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(batidasDe(ana).at(-1)!.apelido).toBe('bia');
+  });
+});
+
+const responder = (s: Servidor, dono: ReturnType<typeof canal>, id: unknown, abrir: unknown) =>
+  s.g.receber(dono, JSON.stringify({ t: 'dono', acao: 'porta', id, abrir }));
+
+describe('a resposta do dono (spec 041, T03b)', () => {
+  it('verde: quem bateu ouve "aceito" e entra nos convidados, gravados com a sala', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await responder(s, ana, batidasDe(ana)[0].id, true);
+    expect(estados(bia)).toEqual(['esperando', 'aceito']);
+    // o dono tocou: o cartão some do lado dele sem o servidor avisar de novo
+    expect(saidas(ana)).toEqual([]);
+    const convidados = (await s.armazem.lerSala(codigo))!.convidados!;
+    expect(convidados).toHaveLength(1);
+    expect(convidados[0].id).toBe(resumo('bia'));
+    expect(convidados[0].chave).toBe(resumo(ident('bia').chave));
+    // nada do id nem da chave de verdade fica guardado
+    expect(JSON.stringify(convidados)).not.toContain('bia');
+    // o prazo conta do relógio do servidor (o de mentira começa em 1 000 000 e não andou)
+    expect(convidados[0].ate).toBe(1_000_000 + PRAZO_CONVITE);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toEqual(convidados);
+  });
+
+  it('✗: quem bateu ouve "agora não", e ninguém vira convidado', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
+  });
+
+  it('o próximo cartão vem 3 s depois da resposta', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    await bater(s, bia, ativa.sala.porta);
+    await bater(s, caio, ativa.sala.porta);
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    await s.avancar(2000);
+    expect(batidasDe(ana)).toHaveLength(1);
+    await s.avancar(2000);
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia', 'caio']);
+  });
+
+  it('só o dono responde, só ao cartão que está com ele, e só uma vez', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const gil = await entrarPorCodigo(s, 'gil', codigo);
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    await bater(s, bia, ativa.sala.porta);
+    await bater(s, caio, ativa.sala.porta);
+    const [cartao] = batidasDe(ana);
+    // quem não é o dono não abre a porta
+    await responder(s, gil, cartao.id, true);
+    // o id da batida que ainda está na fila (o dono nunca viu) não vale; nem lixo
+    await responder(s, ana, 'idQueNaoExiste', true);
+    await responder(s, ana, { id: cartao.id }, true);
+    expect(estados(bia)).toEqual(['esperando']);
+    expect(estados(caio)).toEqual(['esperando']);
+    await responder(s, ana, cartao.id, 'sim');
+    // "abrir" que não é true é ✗
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    await responder(s, ana, cartao.id, true);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
+  });
+
+  it('o verde que chega depois do prazo não vale: o servidor já disse "agora não"', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    const [cartao] = batidasDe(ana);
+    await s.avancar(31_000);
+    expect(saidas(ana).map((m) => m.id)).toEqual([cartao.id]);
+    await responder(s, ana, cartao.id, true);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
+  });
+
+  it('o verde com o mundo fechado ou cheio nesse meio tempo: "agora não", sem convite', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: true }));
+    await responder(s, ana, batidasDe(ana)[0].id, true);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
+  });
+
+  it('o convite vencido sai, e a mesma criança aceita de novo não fica repetida', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    for (let i = 0; i < 2; i++) {
+      const bia = await olhar(s, 'bia');
+      await bater(s, bia, ativa.sala.porta);
+      await s.avancar(4000);
+      await responder(s, ana, batidasDe(ana).at(-1)!.id, true);
+      expect(estados(bia)).toEqual(['esperando', 'aceito']);
+      s.g.caiu(bia);
+    }
+    const sala = s.g.ativas.get(codigo)!.sala;
+    expect(sala.convidados).toHaveLength(1);
+    // o prazo de 12 h vence (o relógio do convite é o do servidor)
+    sala.convidados![0].ate -= PRAZO_CONVITE;
+    await s.avancar(6000);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toBeUndefined();
+    expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
   });
 });

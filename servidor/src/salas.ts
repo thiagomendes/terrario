@@ -18,6 +18,7 @@ import { PASSO, type Comando, type DadosJogador, type Quadro } from '../../src/n
 import {
   MAX_JOGADORES,
   VERSAO_REDE,
+  type EstadoPorta,
   type EstadoSala,
   type Identidade,
   type MotivoRecusa,
@@ -87,6 +88,12 @@ export const PRAZO_CARTAO = 30_000;
 export const ESPERA_MAXIMA = 60_000;
 export const ENTRE_CARTOES = 3000;
 export const VOLTA_DA_VISITA = 10_000;
+/**
+ * Spec 041 (T03b): quanto tempo vale o verde do dono (a visita volta pela porta numa queda ou
+ * numa recarga). A spec não diz o número: 12 h cobre uma tarde de brincadeira e vence antes do
+ * dia seguinte, quando a visita bate de novo.
+ */
+export const PRAZO_CONVITE = 12 * 60 * 60_000;
 
 /**
  * Spec 034: só o tipo do erro vai para o log (a mensagem de um erro da Azure pode trazer o
@@ -509,16 +516,40 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    * A batida sai: o cartão do dono some (se ele chegou a ver) e, se for o caso, a visita recebe
    * a resposta. O próximo cartão espera 3 s.
    */
-  function tirarBatida(id: string, paraVisita?: 'agoraNao'): void {
+  function tirarBatida(id: string, paraVisita?: EstadoPorta, avisarDono = true): void {
     const b = batidas.get(id);
     if (!b) return;
     batidas.delete(id);
     if (b.no?.batida === id) b.no.batida = undefined;
     if (b.mostradaEm !== null) {
       fimDoCartao.set(b.sala, agora());
-      enviarAoDono(b.sala, { t: 'batidaSaiu', id });
+      if (avisarDono) enviarAoDono(b.sala, { t: 'batidaSaiu', id });
     }
     if (paraVisita) enviar(b.canal, { t: 'porta', estado: paraVisita });
+  }
+
+  /**
+   * Spec 041 (T03b): a resposta do dono ao cartão. Vale o que o servidor recebeu primeiro: a
+   * batida que já saiu (prazo, queda) não tem resposta, e o dono já recebeu `batidaSaiu`.
+   * - ✗: "agora não" para a visita (o bloqueio de 3 min é da T03c);
+   * - verde: quem bateu entra nos `convidados` (gravados com a sala) e recebe "aceito"; com a
+   *   sala cheia, fechada ou devolvida nesse meio tempo, "agora não", sem bloqueio.
+   */
+  async function responderPorta(
+    s: SalaAtiva,
+    p: Extract<PedidoCliente, { t: 'dono'; acao: 'porta' }>,
+  ): Promise<void> {
+    const b = typeof p.id === 'string' ? batidas.get(p.id) : undefined;
+    if (!b || b.sala !== s || b.mostradaEm === null) return;
+    if (p.abrir !== true) return tirarBatida(b.id, 'agoraNao', false);
+    if (s.encerrada || s.sala.fechado || s.presentes.size >= MAX_JOGADORES)
+      return tirarBatida(b.id, 'agoraNao', false);
+    const id = resumo(b.jogId);
+    const convidados = (s.sala.convidados ?? []).filter((c) => c.ate > agora() && c.id !== id);
+    convidados.push({ id, chave: b.chave, ate: agora() + PRAZO_CONVITE });
+    s.sala.convidados = convidados;
+    tirarBatida(b.id, 'aceito', false);
+    await armazem.gravarSala(s.sala);
   }
 
   /** A conexão entrou numa sala: sai do saguão, e a batida dela sai na hora. */
@@ -561,6 +592,15 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
     for (const s of new Set([...batidas.values()].map((b) => b.sala))) mostrarProximo(s);
     for (const s of [...fimDoCartao.keys()]) if (ativas.get(s.sala.codigo) !== s) fimDoCartao.delete(s);
+    // spec 041 (T03b): o convite vencido sai (gravado com a sala na gravação seguinte)
+    for (const s of ativas.values()) {
+      const c = s.sala.convidados;
+      if (!c?.length) continue;
+      const vale = c.filter((x) => x.ate > agora());
+      if (vale.length === c.length) continue;
+      if (vale.length) s.sala.convidados = vale;
+      else delete s.sala.convidados;
+    }
   }
 
   /** Na manutenção: a lista que mudou volta a quem olha (até 1 por s) e o saguão velho fecha. */
@@ -998,6 +1038,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const id = pr.id;
     if (s.sala.dono !== id || s.sala.chaveDono !== pr.chave) return;
     if (p.acao === 'devolver') return devolver(s, pr);
+    // spec 041: a resposta ao cartão não grava nem avisa todos (só o verde grava os convidados)
+    if (p.acao === 'porta') return responderPorta(s, p);
     if (p.acao === 'expulsar' && p.id !== id) {
       s.expulsos.add(p.id);
       s.sala.expulsos = [...s.expulsos];

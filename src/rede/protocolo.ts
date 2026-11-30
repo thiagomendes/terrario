@@ -157,6 +157,11 @@ export type PedidoCliente =
   | { t: 'dono'; acao: 'construir'; pode: boolean }
   /** Parar de jogar com amigos (spec 011): o mundo volta inteiro para o aparelho do dono. */
   | { t: 'dono'; acao: 'devolver' }
+  /**
+   * Spec 041: a resposta do dono ao cartão da batida (o id é o da batida): verde abre a porta,
+   * o ✗ diz "agora não".
+   */
+  | { t: 'dono'; acao: 'porta'; id: string; abrir: boolean }
   /** Diário e mapa do jogador (guardados com os dados dele neste mundo). */
   | { t: 'guardar'; dados: unknown }
   /**
