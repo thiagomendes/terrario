@@ -264,12 +264,6 @@ export const CSS_BRINCAR = `
   body .titulo-menu > .menu-titulo .dupla { gap: 9px; }
   body .titulo-menu > .menu-titulo .botao-jogo:not(.primario) { min-height: 48px; }
 }
-/* tela de computador baixa: o rodapé das teclas sai e o cartão de criar mundo desce para o pé,
-   senão ele cobria o "Mundos" */
-@media (min-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 700px) {
-  body .entrada .rodape-titulo { display: none; }
-  body .titulo-menu > .vitrine-temas { bottom: max(12px, calc(env(safe-area-inset-bottom) + 12px)); }
-}
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   .menu-titulo .botao-brincar-junto { --bj-h: 36px; min-height: 42px; padding-top: 2px; padding-bottom: 2px; }
   .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.08rem; }
