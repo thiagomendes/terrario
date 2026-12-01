@@ -1183,7 +1183,9 @@ export function criarNucleo(op: OpcoesNucleo) {
     const pos = salva && pe ? { ...salva, x: pe[0], y: pe[1], z: pe[2] } : salva;
     // spec 041: a visita que entra pela porta (sem posição guardada) chega ao lado do dono, no
     // lugar seguro do pulo da 021 (vindo do lado do nascimento); sem lugar, no nascimento
-    const amigo = !pos && oc?.perto ? jogadores.get(oc.perto) : undefined;
+    // (com o dono desmaiado na sobrevivência, nasce no nascimento: a mesma guarda do pulo da 021)
+    const perto = !pos && oc?.perto ? jogadores.get(oc.perto) : undefined;
+    const amigo = perto && !perto.sobrevivencia.estado.morto ? perto : undefined;
     const lugar = amigo ? lugarDoPulo(mundoDoPulo, id, nascimento, amigo.tel) : null;
     // o nascimento já é o centro de um bloco
     const x = lugar ? lugar[0] : (pos?.x ?? nascimento.x);
@@ -1221,7 +1223,11 @@ export function criarNucleo(op: OpcoesNucleo) {
       inventario: novoInventario(legado ? extras['inventario'] : oc.salvo?.inventario),
       sobrevivencia: criarSobrevivencia(legado ? extras['sobrevivencia'] : oc.salvo?.sobrevivencia),
       // spec 039: o lugar de nascer gravado em cima de uma cama passa para o lado dela
-      spawn: foraDaCama((legado ? spawnSalvo : oc.salvo?.spawn) ?? { x, z }),
+      // (spec 041: quem chegou ao lado do dono renasce no nascimento, como no pulo da 021)
+      spawn: foraDaCama(
+        (legado ? spawnSalvo : oc.salvo?.spawn) ??
+          (lugar ? { x: nascimento.x, z: nascimento.z } : { x, z }),
+      ),
       transito: Array.from({ length: 10 }, () => null),
       conteiner: null,
       ack: 0,

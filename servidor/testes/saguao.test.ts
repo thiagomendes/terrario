@@ -1334,7 +1334,168 @@ describe('o bloqueio do ✗ e os limites (spec 041, T03c)', () => {
     expect(estados(vizinho)).toEqual(['esperando']);
   });
 
-  it('o teto de batidas pendentes no servidor todo é o da spec', () => {
-    expect(BATIDAS_PENDENTES_MAX).toBe(200);
+  // (o teto de 200 pendentes de verdade está em listaGrande.test.ts, com 70 mundos)
+});
+
+/** O armazém com uma leitura ou gravação que espera até o teste soltar. */
+function armazemPreso() {
+  const armazem = armazemMemoria();
+  const presos: (() => void)[] = [];
+  let prender = false;
+  const lerJogador = armazem.lerJogador.bind(armazem);
+  armazem.lerJogador = async (m, j) => {
+    if (prender) await new Promise<void>((r) => presos.push(r));
+    return lerJogador(m, j);
+  };
+  return {
+    armazem,
+    prender: () => (prender = true),
+    soltar: async () => {
+      prender = false;
+      for (const r of presos.splice(0)) r();
+      await new Promise((r) => setTimeout(r, 0));
+    },
+    presos,
+  };
+}
+
+describe('os consertos da revisão de código (spec 041)', () => {
+  it('M3: o verde enquanto o dono devolve o mundo não grava convite nem ressuscita a sala', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta!);
+    const cartao = batidasDe(ana)[0];
+    // o devolver começa (espera a gravação do mundo) e o verde chega nesse meio tempo
+    const devolvendo = s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    await responder(s, ana, cartao.id, true);
+    await devolvendo;
+    expect(estados(bia).at(-1)).toBe('agoraNao');
+    expect(await s.armazem.lerSala(codigo)).toBeNull();
+  });
+
+  it('B2: olhar ou bater com um entrar da mesma conexão em andamento não faz nada', async () => {
+    const p = armazemPreso();
+    const s = servidor(p.armazem);
+    const { codigo } = await criarSala(s, 'ana');
+    const caio = canal();
+    p.prender();
+    const entrando = s.g.receber(caio, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo }));
+    await new Promise((r) => setTimeout(r, 0));
+    await s.g.receber(caio, JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: ident('ana') }));
+    expect(listas(caio)).toEqual([]);
+    expect(s.g.noSaguao).toBe(0);
+    await p.soltar();
+    await entrando;
+  });
+
+  it('B3: o dono que cai enquanto a convidada entra pela porta: "agora não"', async () => {
+    const p = armazemPreso();
+    const s = servidor(p.armazem);
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    await convidar(s, ana, ativa.sala.porta!, 'bia');
+    p.prender();
+    const bia = canal();
+    const entrando = s.g.receber(bia, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), porta: ativa.sala.porta }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(p.presos.length).toBeGreaterThan(0);
+    s.g.caiu(ana);
+    await p.soltar();
+    await entrando;
+    expect(recusas(bia)).toEqual(['semDono']);
+  });
+
+  it('B4: o verde que chega depois do prazo (antes de a manutenção passar) não vale', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta!);
+    const cartao = batidasDe(ana)[0];
+    s.andarRelogio(31_000);
+    await responder(s, ana, cartao.id, true);
+    expect(estados(bia).at(-1)).toBe('agoraNao');
+    expect(saidas(ana).map((m) => m.id)).toEqual([cartao.id]);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toBeUndefined();
+  });
+
+  it('B5: quem só sabe o id da criança não descobre qual mundo é dela nem de onde ela foi expulsa', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const outro = await criarSala(s, 'duda');
+    // a dona olhando (id e chave dela): o mundo dela fica fora da lista
+    expect(ultima(await olhar(s, 'ana')).map((m) => m.porta)).not.toContain(ativa.sala.porta);
+    // alguém com o id dela e outra chave: vê a lista como qualquer um (o mundo dela aparece)
+    const estranho = canal();
+    await s.g.receber(
+      estranho,
+      JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { ...ident('ana'), chave: 'outra-chave-qualquer-123' } }),
+    );
+    expect(ultima(estranho).map((m) => m.porta).sort()).toEqual([ativa.sala.porta, outro.ativa.sala.porta].sort());
+    // a expulsão: só a criança expulsa (id e chave) vê o mundo esmaecido
+    await entrarPorCodigo(s, 'caio', codigo);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'expulsar', id: 'caio' }));
+    expect(esmaecidos(await olhar(s, 'caio'))).toEqual([ativa.sala.porta]);
+    const comIdDoCaio = canal();
+    await s.g.receber(
+      comIdDoCaio,
+      JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { ...ident('caio'), chave: 'outra-chave-qualquer-123' } }),
+    );
+    expect(esmaecidos(comIdDoCaio)).toEqual([]);
+  });
+
+  it('M4: um endereço tem uma batida por vez em cada mundo, e o ✗ bloqueia o endereço naquele mundo', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const outro = await criarSala(s, 'duda');
+    const casa = '9.9.9.9';
+    // duas "crianças" (ids inventados) do mesmo endereço no mesmo mundo: a segunda não
+    const bia = await olhar(s, 'bia', canal(casa));
+    const caio = await olhar(s, 'caio', canal(casa));
+    await bater(s, bia, ativa.sala.porta!);
+    await bater(s, caio, ativa.sala.porta!);
+    expect(estados(bia)).toEqual(['esperando']);
+    expect(estados(caio)).toEqual(['agoraNao']);
+    // em outro mundo, pode
+    await bater(s, caio, outro.ativa.sala.porta!);
+    expect(estados(caio).at(-1)).toBe('esperando');
+    // o ✗ da ana para a bia bloqueia aquele endereço naquele mundo por 3 min
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    await s.avancar(4000);
+    const eva = await olhar(s, 'eva', canal(casa));
+    expect(esmaecidos(eva)).toContain(ativa.sala.porta);
+    await bater(s, eva, ativa.sala.porta!);
+    expect(estados(eva)).toEqual(['agoraNao']);
+    // de outro endereço, a porta atende
+    const vizinha = await olhar(s, 'lia', canal('8.8.8.8'));
+    await bater(s, vizinha, ativa.sala.porta!);
+    expect(estados(vizinha)).toEqual(['esperando']);
+    // 3 min depois, o endereço volta a poder
+    await s.g.receber(eva, JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: ident('eva') }));
+    await responder(s, ana, batidasDe(ana).at(-1)!.id, false);
+    await s.avancar(BLOQUEIO_DO_X + 2000);
+    const depois = await olhar(s, 'teo', canal(casa));
+    await bater(s, depois, ativa.sala.porta!);
+    expect(estados(depois)).toEqual(['esperando']);
+  });
+
+  it('B8 e B9: com o dono desmaiado, a visita nasce no nascimento; e renasce sempre no nascimento', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const nucleo = () => s.g.ativas.get(codigo)!.nucleo;
+    const nasc = { ...nucleo().estado.jogadores.get('ana')!.spawn };
+    await convidar(s, ana, ativa.sala.porta!, 'bia');
+    const bia = await pelaPorta(s, 'bia', ativa.sala.porta!);
+    expect(bemvindoDe(bia)).toBeTruthy();
+    // chegou ao lado da dona, mas o lugar de renascer é o nascimento
+    expect(nucleo().estado.jogadores.get('bia')!.spawn).toEqual(nasc);
+    // a dona desmaia: o caio (convidado) nasce no nascimento, não no lugar dela
+    const t = nucleo().estado.jogadores.get('ana')!.tel;
+    t.x += 30;
+    nucleo().estado.jogadores.get('ana')!.sobrevivencia.estado.morto = true;
+    await convidar(s, ana, ativa.sala.porta!, 'caio');
+    const caio = await pelaPorta(s, 'caio', ativa.sala.porta!);
+    const pos = bemvindoDe(caio)!.pos;
+    expect(Math.hypot(pos.x - t.x, pos.z - t.z)).toBeGreaterThan(10);
+    expect(Math.hypot(pos.x - nasc.x, pos.z - nasc.z)).toBeLessThan(3);
   });
 });

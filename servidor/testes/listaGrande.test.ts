@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { BATIDAS_PENDENTES_MAX, OLHARES_POR_CONEXAO, criarGerenciador, type Canal } from '../src/salas';
 import { armazemMemoria } from '../src/armazem';
@@ -76,7 +77,8 @@ function servidorGrande(
         codigo: `SALA-TESTE-${i}`,
         mundoId: `mundo${i}`,
         dono,
-        chaveDono: 'x',
+        // (a chave do dono de verdade: o mundo é dele pelo id e pela chave)
+        chaveDono: createHash('sha256').update(ident(dono).chave).digest('hex'),
         fechado: false,
         constroem: true,
         criadoEm: 0,
@@ -240,7 +242,11 @@ describe('a lista grande (spec 041, T02b)', () => {
   it('o pior caso de tamanho (6 itens, 20 "já brinquei aqui", todos esmaecidos) fica abaixo de 4 KB', async () => {
     const s = servidorGrande(1000);
     // a bia foi expulsa de todos: tudo esmaecido
-    for (const sala of s.salas) sala.expulsos.add('bia');
+    const chaveDaBia = createHash('sha256').update(ident('bia').chave).digest('hex');
+    for (const sala of s.salas) {
+      sala.expulsos.add('bia');
+      (sala as unknown as { expulsoChave: Map<string, string> }).expulsoChave = new Map([['bia', chaveDaBia]]);
+    }
     const visitados = Array.from({ length: VISITADOS_MAX }, (_, i) => portaDe(500 + i));
     const bia = await olhar(s, 'bia', { visitados });
     const l = ultima(bia);
