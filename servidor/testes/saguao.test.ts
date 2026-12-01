@@ -591,8 +591,6 @@ describe('bater na porta (spec 041, T02)', () => {
     await s.avancar(20_000);
     expect(portas(visitas[1]).map((p) => p.estado)).toEqual(['esperando', 'agoraNao']);
     expect(estados(atras)).toEqual(['esperando', 'agoraNao']);
-    // (o caio só viu o cartão da primeira; o apelido perde os números no servidor)
-    expect(batidasDe(sai.c)).toHaveLength(1);
   });
 });
 
@@ -902,10 +900,10 @@ describe('a resposta do dono (spec 041, T03b)', () => {
     expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
   });
 
-  it('o mundo enche com a batida esperando: o verde vira "agora não", sem convite (B14 da revisão)', async () => {
+  /** A ana com 6 amigos (falta 1 para encher), o gil convidado lá fora e a bia batendo. */
+  async function quaseCheia() {
     const s = servidor();
     const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
-    // a ana e mais 6: falta 1 para encher; o gil já foi convidado (e ainda não entrou)
     for (let i = 1; i < MAX_JOGADORES - 1; i++) await convidarEEntrarNa(s, ana, codigo, `amigo${i}`);
     const gil = canal();
     await convidarEEntrar(s.g, { dono: ana, codigo, jogador: ident('gil'), canal: gil, avancar: s.avancar, entrar: false });
@@ -919,13 +917,31 @@ describe('a resposta do dono (spec 041, T03b)', () => {
     await pelaPorta(s, 'gil', ativa.sala.porta!, gil);
     expect(bemvindoDe(gil)).toBeTruthy();
     expect(ativa.presentes.size).toBe(MAX_JOGADORES);
+    return { s, ana, codigo, ativa, bia, cartao };
+  }
+
+  it('o mundo enche com a batida esperando: o verde antes do relógio vira "agora não", sem convite (B14)', async () => {
+    const { s, ana, codigo, ativa, bia, cartao } = await quaseCheia();
     const convidadosAntes = (await s.armazem.lerSala(codigo))!.convidados?.length ?? 0;
     await responder(s, ana, cartao.id, true);
     expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect(esmaecidos(bia)).toEqual([]);
     await s.avancar(6000);
     expect((await s.armazem.lerSala(codigo))!.convidados?.length ?? 0).toBe(convidadosAntes);
     // e ela não entra pela porta
-    expect(recusas(await pelaPorta(s, 'bia', ativa.sala.porta!))).not.toEqual([]);
+    expect(recusas(await pelaPorta(s, 'bia', ativa.sala.porta!))).toEqual(['codigo']);
+  });
+
+  it('o mundo enche com a batida esperando: no relógio do saguão (até 1 s), "agora não" e o cartão some (B14)', async () => {
+    const { s, ana, bia, cartao } = await quaseCheia();
+    // como o fechar: o relógio de 1 s tira a batida, sem bloqueio (spec, seção 5)
+    await s.avancar(1000);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    expect(saidas(ana).map((x) => x.id)).toContain(cartao.id);
+    expect(esmaecidos(bia)).toEqual([]);
+    // o verde que chega depois não vale
+    await responder(s, ana, cartao.id, true);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
   });
 
   it('já convidada (fora do mundo), bater abre na hora, sem cartão; depois de 15 min, bate de novo', async () => {

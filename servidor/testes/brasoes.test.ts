@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { criarGerenciador, INDICE_BRASOES_MS, PORTA_VALIDA, portaDaSala, type Canal } from '../src/salas';
+import {
+  criarGerenciador,
+  INDICE_BRASOES_MS,
+  PORTA_VALIDA,
+  portaDaSala,
+  RESERVA_BRASAO_MS,
+  type Canal,
+} from '../src/salas';
 import { armazemMemoria, type Armazem, type Sala } from '../src/armazem';
 import { ESTILO_PADRAO } from '../../src/world/chunk';
 import '../../src/temas/todos';
@@ -50,7 +57,7 @@ function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = M
     await g.manutencao();
     g.manterSaguao();
   };
-  return { g, armazem, avancar };
+  return { g, armazem, avancar, andarRelogio: (ms: number) => (t += ms) };
 }
 
 /** Uma sala nova pelo "levar para a nuvem" de `quem` (cada criança com o seu endereço). */
@@ -229,6 +236,19 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     const volta = await levarComBrasao(depois, 'ana', a.sala.brasao);
     expect(chave(volta.sala.brasao)).toBe(chave(a.sala.brasao));
     expect(await armazem.listarReservas()).toEqual([]);
+  });
+
+  it('a reserva vence em 30 dias: depois, o brasão volta a ser de qualquer um (M5)', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem, () => 0);
+    const a = await criarSala(s, 'ana');
+    await s.g.receber(a.c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    // um dia antes de vencer, ainda reservado
+    s.andarRelogio(RESERVA_BRASAO_MS - 24 * 60 * 60_000);
+    expect(chave((await levarComBrasao(s, 'bia', a.sala.brasao)).sala.brasao)).not.toBe(chave(a.sala.brasao));
+    // vencida, outra criança ganha (o sorteio no primeiro livre, e também pedindo)
+    s.andarRelogio(2 * 24 * 60 * 60_000);
+    expect(chave((await levarComBrasao(s, 'caio', a.sala.brasao)).sala.brasao)).toBe(chave(a.sala.brasao));
   });
 
   it('a varredura tira do índice o brasão do mundo de tema que saiu', async () => {

@@ -381,7 +381,8 @@ describe('salas do servidor', () => {
       b2,
       JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), porta }),
     );
-    expect(b2.recebidas[0]).toMatchObject({ t: 'recusado' });
+    // (o expulsar tira o convite dela: a porta responde como a quem não foi convidado)
+    expect(b2.recebidas[0]).toEqual({ t: 'recusado', motivo: 'codigo' });
     const b3 = canal('5.6.7.8');
     await g.receber(
       b3,
