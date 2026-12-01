@@ -45,13 +45,16 @@ function canal(ip?: string) {
 const ident = (id: string) => ({ id, chave: `chave-secreta-de-${id}-123`, apelido: id, aparencia: {} });
 const portaDe = (i: number) => `porta${String(i).padStart(7, '0')}`;
 
-function servidorGrande(n: number, op: { brasao?: (i: number) => Brasao; gente?: (i: number) => number } = {}) {
+function servidorGrande(
+  n: number,
+  op: { brasao?: (i: number) => Brasao; gente?: (i: number) => number; sorteio?: () => number } = {},
+) {
   let t = 1_000_000;
   const linhas: string[] = [];
   const g = criarGerenciador({
     armazem: armazemMemoria(),
     agora: () => t,
-    sorteio: () => 0.5,
+    sorteio: op.sorteio ?? (() => 0.5),
     log: (m) => linhas.push(m),
   });
   const presente = (id: string) => ({
@@ -135,9 +138,15 @@ describe('a lista grande (spec 041, T02b)', () => {
   });
 
   it('com mais de 512 na lista, nenhuma página repete brasão, e cada troca de página responde em menos de 300 ms', async () => {
-    // todas as salas com brasões de um conjunto pequeno: muitas repetições na lista inteira
-    const s = servidorGrande(1000, { brasao: (i) => brasaoDoIndice(i % 40) });
+    // brasões de um conjunto pequeno: passados 512 na lista, os repetidos ficam repetidos; e são
+    // eles (as salas 512 em diante, com menos gente) que entram nas 200 de quem olha
+    const s = servidorGrande(1000, {
+      brasao: (i) => brasaoDoIndice(i % 40),
+      gente: (i) => (i < 512 ? 2 : 1),
+    });
     const bia = await olhar(s, 'bia');
+    // (as 200 da conta têm brasões repetidos entre si: a página é que não repete)
+    const todas: MundoAberto[] = [];
     const paginas = ultima(bia).paginas;
     const portas = new Set<string>();
     let pior = 0;
@@ -151,14 +160,21 @@ describe('a lista grande (spec 041, T02b)', () => {
       expect(l.pagina, `página ${p}`).toBe(p);
       expect(semRepetir(l.mundos), `página ${p} sem brasão repetido`).toBe(true);
       for (const m of l.mundos) portas.add(m.porta);
+      todas.push(...l.mundos);
     }
+    expect(semRepetir(todas), 'há repetidos na conta, para o teste valer').toBe(false);
     expect(pior, `${pior.toFixed(0)} ms`).toBeLessThan(300);
     // os 200 da conta aparecem, cada um uma vez
     expect(portas.size).toBe(MAX_NA_LISTA);
   });
 
   it('o brasão emprestado fica o mesmo: duas manutenções sem nada mudar não mandam nada', async () => {
-    const s = servidorGrande(1000);
+    // os repetidos (sem brasão livre para emprestar) são os que quem olha vê, e o sorteio varia
+    const s = servidorGrande(1000, {
+      brasao: (i) => brasaoDoIndice(i % 40),
+      gente: (i) => (i < 512 ? 2 : 1),
+      sorteio: Math.random,
+    });
     const bia = await olhar(s, 'bia');
     await s.andar(1500);
     const n = listas(bia).length;
@@ -317,5 +333,19 @@ describe('a lista grande (spec 041, T02b)', () => {
     }
     expect(aceitas).toBe(BATIDAS_PENDENTES_MAX);
     expect(ultima201).toBe('agoraNao');
+  });
+
+  it('o "ao vivo" de 500 conexões olhando 1000 salas cabe numa manutenção curta', async () => {
+    const s = servidorGrande(1000);
+    const olhando = [];
+    for (let i = 0; i < 500; i++) olhando.push(await olhar(s, `crianca${i}`, { pagina: i % 34 }));
+    // muda a gente em muitas salas: quase todo mundo tem a página mexida
+    for (const sala of s.salas.slice(0, 300)) sala.presentes.set('mais1', sala.presentes.get(sala.sala.dono));
+    const t0 = performance.now();
+    await s.andar(1500);
+    const ms = performance.now() - t0;
+    // (o relógio de 20 passos por segundo divide a linha com a manutenção)
+    expect(ms, `${ms.toFixed(0)} ms`).toBeLessThan(250);
+    expect(olhando.filter((c) => listas(c).length > 1).length).toBeGreaterThan(100);
   });
 });
