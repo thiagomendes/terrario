@@ -128,7 +128,7 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     // (sem esperar o "load": ele espera o módulo do jogo, que está segurado)
     await page.goto('/', { waitUntil: 'commit' });
     await page.waitForFunction(() => {
-      const i = document.querySelector<HTMLImageElement>('#carregando .fundo img');
+      const i = document.querySelector<HTMLImageElement>('#carregando .turma img');
       return document.fonts.check('800 40px "Baloo 2"') && !!i && i.complete && i.naturalWidth > 0;
     });
     await page.screenshot({ path: `${pasta}/nome-abertura.jpg`, type: 'jpeg', quality: 86 });
