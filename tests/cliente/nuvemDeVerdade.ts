@@ -171,6 +171,8 @@ export function criarNuvem(ip: string) {
       });
       const bv = await c.pronta;
       c.encerrar();
+      // quem cria é o dono, e o dono recebe o código (spec 041)
+      if (!bv.sala.codigo) throw new Error('o dono ficou sem o código');
       return bv.sala.codigo;
     },
     /** A internet de `quem` cai (a conexão de agora). */

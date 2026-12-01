@@ -148,6 +148,11 @@ export type PedidoCliente =
       jogador: Identidade;
       /** Entrar num mundo que já existe. */
       codigo?: string;
+      /**
+       * Spec 041: ou pela porta, depois do verde do dono (só quem está nos convidados dele, com
+       * a mesma chave); a reconexão e a recarga de quem entrou assim também usam a porta.
+       */
+      porta?: string;
       /** Ou criar um (com os dados de um mundo local, para levar para a nuvem). */
       criar?: Omit<MundoNuvem, 'id'> & { dados?: DadosMundo };
     }
@@ -197,7 +202,7 @@ export type MotivoRecusa =
   | 'identidade'
   | 'erro';
 
-/** Estado da sala que o dono controla (todos recebem). */
+/** Estado da sala que o dono controla (todos recebem; o código, só o dono). */
 export interface EstadoSala {
   codigo: string;
   fechado: boolean;
@@ -205,11 +210,22 @@ export interface EstadoSala {
   dono: string;
 }
 
+/**
+ * Spec 041: o estado da sala para quem não é o dono, sem o código (entrar num mundo de outra
+ * pessoa é só pelo "Brincar junto"; o código é do dono, para levar o mundo e voltar a ele).
+ */
+export interface EstadoSalaVisita extends Omit<EstadoSala, 'codigo'> {
+  codigo?: undefined;
+}
+
+/** O estado da sala que chega a cada um: o do dono (com código) ou o da visita (sem). */
+export type EstadoSalaRecebido = EstadoSala | EstadoSalaVisita;
+
 export type RespostaServidor =
   | {
       t: 'bemvindo';
       mundo: MundoNuvem;
-      sala: EstadoSala;
+      sala: EstadoSalaRecebido;
       voce: string;
       /** Muda quando a sala é aberta de novo (servidor recomeçou): o navegador recarrega. */
       instancia?: string;
@@ -228,7 +244,7 @@ export type RespostaServidor =
       pos: { x: number; y: number; z: number; yaw: number; pitch: number };
     }
   | { t: 'recusado'; motivo: MotivoRecusa }
-  | { t: 'sala'; sala: EstadoSala }
+  | { t: 'sala'; sala: EstadoSalaRecebido }
   | { t: 'expulso' }
   /** O mundo voltou para o aparelho do dono: os dados para gravar lá (só o dono recebe). */
   | { t: 'devolvido'; dados: DadosMundo }

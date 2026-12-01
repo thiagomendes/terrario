@@ -491,7 +491,8 @@ export function ligarAmigos(raiz: HTMLElement, cena: Cena, op: OpcoesAmigos): vo
   window.addEventListener('brumaluz:saiu', () => setTimeout(atualizarLista, 150));
   setInterval(atualizarLista, 1000);
   // códigos deste mundo nesta visita (o dono pode trocar): o mundo do aparelho é achado por eles
-  const codigos = [nv.bv.sala.codigo];
+  // (spec 041: a visita não recebe código; o dono, sempre)
+  const codigos: string[] = nv.bv.sala.codigo ? [nv.bv.sala.codigo] : [];
   // parar de jogar com amigos: o mundo volta inteiro para o aparelho e abre aqui
   nv.conexao.aoDevolvido((dados) => {
     clearTimeout(prazoDevolver);
@@ -511,19 +512,22 @@ export function ligarAmigos(raiz: HTMLElement, cena: Cena, op: OpcoesAmigos): vo
       );
   });
   nv.conexao.aoSala((s) => {
-    if (!codigos.includes(s.codigo)) codigos.push(s.codigo);
     painel.definirSala(s, voce);
+    // spec 041: só o dono recebe o código (a visita fica com o endereço da porta)
+    const novoCodigo = s.codigo;
+    if (!novoCodigo) return;
+    if (!codigos.includes(novoCodigo)) codigos.push(novoCodigo);
     // o código mudou: o endereço da página e o mundo do aparelho acompanham
     const u = new URL(location.href);
     const antigo = u.searchParams.get('sala');
-    if (antigo !== s.codigo) {
-      u.searchParams.set('sala', s.codigo);
+    if (antigo !== novoCodigo) {
+      u.searchParams.set('sala', novoCodigo);
       history.replaceState(null, '', u.toString());
       // o mundo do aparelho que foi para a nuvem passa a abrir pelo código novo
       void op.repo.listar().then(async (ms) => {
         for (const m of ms)
           if (m.nuvem && antigo && normalizarCodigo(m.nuvem) === normalizarCodigo(antigo))
-            await op.repo.marcarNuvem(m.id, s.codigo);
+            await op.repo.marcarNuvem(m.id, novoCodigo);
       });
     }
   });
@@ -761,7 +765,8 @@ export async function pararMundoComAmigos(repo: RepositorioMundos, meta: MetaMun
         modo: meta.modo,
         tema: meta.tema && temaExiste(meta.tema) ? meta.tema : TEMA_PADRAO,
       },
-      [codigo, ...(bv ? [bv.sala.codigo] : [])],
+      // (o dono recebe o código; ver acima, quem não é dono não chega aqui)
+      [codigo, ...(bv?.sala.codigo ? [bv.sala.codigo] : [])],
       dados,
     );
   } catch (e) {
@@ -811,9 +816,12 @@ async function subirParaNuvem(
   );
   try {
     const bv = await Promise.race([conexao.pronta, prazo]);
-    await repo.marcarNuvem(m.id, bv.sala.codigo);
+    // quem cria é o dono, e o dono sempre recebe o código (spec 041); sem ele, é erro do servidor
+    const codigoNovo = bv.sala.codigo;
+    if (!codigoNovo) throw new Error('erro');
+    await repo.marcarNuvem(m.id, codigoNovo);
     conexao.encerrar();
-    irParaSala(bv.sala.codigo, true);
+    irParaSala(codigoNovo, true);
   } catch (e) {
     conexao.encerrar();
     throw new Error(textoDoErro(e));

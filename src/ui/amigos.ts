@@ -7,7 +7,7 @@ import { perguntar } from './dialogo';
 import qrcode from 'qrcode-generator';
 import { criarModal } from './mundos';
 import { normalizarCodigo } from '../jogo/codigos';
-import type { EstadoSala, MotivoRecusa } from '../rede/protocolo';
+import type { EstadoSalaRecebido, MotivoRecusa } from '../rede/protocolo';
 import type { EstadoConexao } from '../cliente/conexaoNuvem';
 import { enderecosDaPagina, origemDoConvite } from '../rede/enderecos';
 
@@ -279,7 +279,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
   m.fundo.addEventListener('click', (e) => {
     if (e.target === m.fundo) m.fechar();
   });
-  let sala: EstadoSala | null = null;
+  let sala: EstadoSalaRecebido | null = null;
   let eu = '';
   let jogadores: JogadorNaLista[] = [];
   /** Convite de quem acabou de criar: título de boas-vindas e o botão de começar. */
@@ -295,6 +295,76 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
     b.setAttribute(attr, '');
     b.addEventListener('click', f);
     return b;
+  }
+
+  /** O código ilustrado, o QR e o convite (palavras grandes para uma criança ler para outra). */
+  function secaoDoCodigo(codigo: string): HTMLElement[] {
+    const titulo = document.createElement('p');
+    titulo.className = 'dica';
+    titulo.textContent = 'Código do mundo:';
+    const cod = document.createElement('div');
+    cod.className = 'codigo';
+    cod.setAttribute('data-codigo-mundo', codigo);
+    cod.setAttribute('aria-label', `Código: ${codigo.split('-').join(' ')}`);
+    codigo.split('-').forEach((parte, i) => {
+      if (i) {
+        const pt = document.createElement('span');
+        pt.className = 'ponto';
+        pt.textContent = '·';
+        pt.setAttribute('aria-hidden', 'true');
+        cod.appendChild(pt);
+      }
+      const s = document.createElement('span');
+      s.className = 'peca';
+      s.textContent = parte;
+      cod.appendChild(s);
+    });
+    const link = linkDoMundo(codigo);
+    const qr = document.createElement('div');
+    qr.className = 'qr';
+    const q = qrcode(0, 'M');
+    q.addData(link);
+    q.make();
+    const img = document.createElement('img');
+    img.src = q.createDataURL(4, 2);
+    img.alt = 'QR Code para entrar no mundo';
+    const leg = document.createElement('small');
+    leg.textContent = 'Aponte a câmera do outro celular';
+    qr.append(img, leg);
+    const acoes = document.createElement('div');
+    acoes.className = 'acoes';
+    const copiar = botao(
+      'Copiar convite',
+      async () => {
+        try {
+          await navigator.clipboard.writeText(`Vem jogar Kubitoy comigo! Código ${codigo}: ${link}`);
+          copiar.textContent = 'Copiado!';
+          setTimeout(() => (copiar.textContent = 'Copiar convite'), 1500);
+        } catch {
+          copiar.textContent = 'Não deu para copiar';
+        }
+      },
+      'data-copiar-convite',
+      'btn primario',
+    );
+    acoes.appendChild(copiar);
+    if (typeof navigator.share === 'function') {
+      acoes.appendChild(
+        botao(
+          'Compartilhar',
+          () =>
+            void navigator
+              .share({
+                title: 'Kubitoy',
+                text: `Vem jogar comigo! Código ${codigo}`,
+                url: link,
+              })
+              .catch(() => undefined),
+          'data-compartilhar',
+        ),
+      );
+    }
+    return [titulo, cod, qr, acoes];
   }
 
   /** Redesenha e devolve o foco ao mesmo botão (pelo atributo dele), se ele ainda existir. */
@@ -354,74 +424,9 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
       m.corpo.append(p, passos, erro, acoes);
       return;
     }
-    // código ilustrado: palavras grandes para uma criança ler para outra
-    const titulo = document.createElement('p');
-    titulo.className = 'dica';
-    titulo.textContent = 'Código do mundo:';
-    const cod = document.createElement('div');
-    cod.className = 'codigo';
-    cod.setAttribute('data-codigo-mundo', sala.codigo);
-    cod.setAttribute('aria-label', `Código: ${sala.codigo.split('-').join(' ')}`);
-    sala.codigo.split('-').forEach((parte, i) => {
-      if (i) {
-        const pt = document.createElement('span');
-        pt.className = 'ponto';
-        pt.textContent = '·';
-        pt.setAttribute('aria-hidden', 'true');
-        cod.appendChild(pt);
-      }
-      const s = document.createElement('span');
-      s.className = 'peca';
-      s.textContent = parte;
-      cod.appendChild(s);
-    });
-    const link = linkDoMundo(sala.codigo);
-    const qr = document.createElement('div');
-    qr.className = 'qr';
-    const q = qrcode(0, 'M');
-    q.addData(link);
-    q.make();
-    const img = document.createElement('img');
-    img.src = q.createDataURL(4, 2);
-    img.alt = 'QR Code para entrar no mundo';
-    const leg = document.createElement('small');
-    leg.textContent = 'Aponte a câmera do outro celular';
-    qr.append(img, leg);
-    const acoes = document.createElement('div');
-    acoes.className = 'acoes';
-    const copiar = botao(
-      'Copiar convite',
-      async () => {
-        try {
-          await navigator.clipboard.writeText(
-            `Vem jogar Kubitoy comigo! Código ${sala!.codigo}: ${link}`,
-          );
-          copiar.textContent = 'Copiado!';
-          setTimeout(() => (copiar.textContent = 'Copiar convite'), 1500);
-        } catch {
-          copiar.textContent = 'Não deu para copiar';
-        }
-      },
-      'data-copiar-convite',
-      'btn primario',
-    );
-    acoes.appendChild(copiar);
-    if (typeof navigator.share === 'function') {
-      acoes.appendChild(
-        botao(
-          'Compartilhar',
-          () =>
-            void navigator
-              .share({
-                title: 'Kubitoy',
-                text: `Vem jogar comigo! Código ${sala!.codigo}`,
-                url: link,
-              })
-              .catch(() => undefined),
-          'data-compartilhar',
-        ),
-      );
-    }
+    // spec 041: só o dono recebe o código (a visita entrou pela porta e não vê código, QR nem
+    // convite; a T06 tira essa parte do painel de todos)
+    const doCodigo = sala.codigo ? secaoDoCodigo(sala.codigo) : [];
     const quem = document.createElement('p');
     quem.className = 'dica';
     quem.textContent = 'No mundo agora:';
@@ -462,7 +467,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
       lista.appendChild(li);
     }
     for (const j of jogadores) vistos.add(j.id);
-    m.corpo.append(titulo, cod, qr, acoes, quem, lista);
+    m.corpo.append(...doCodigo, quem, lista);
     if (jogadores.length <= 1) {
       const esp = document.createElement('div');
       esp.className = 'esperando';
@@ -558,7 +563,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
     get aberto() {
       return m.aberto;
     },
-    definirSala(s: EstadoSala, voce: string) {
+    definirSala(s: EstadoSalaRecebido, voce: string) {
       // só redesenha se algo mudou (redesenhar tira o foco e corta o "Copiado!")
       const igual = JSON.stringify(s) === JSON.stringify(sala) && voce === eu;
       sala = s;

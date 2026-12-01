@@ -104,7 +104,9 @@ async function montar() {
       },
     }),
   );
+  // a ana criou: é a dona e recebe o código (spec 041)
   const codigo = bemvindo(a).sala.codigo;
+  if (!codigo) throw new Error('a dona ficou sem o código');
   await avancar(300);
   const nucleo = g.ativas.get(codigo)!.nucleo;
   definirEstiloMundo(CIDADE.mundo);

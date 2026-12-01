@@ -214,9 +214,12 @@ async function iniciar(app: HTMLElement): Promise<void> {
   if (!nuvem) {
     if (ehMundoNovo(armazenamento, atual.id)) mundoNovo = { id: atual.id };
   } else if (nuvem.novo) {
-    const codigo = normalizarCodigo(nuvem.bv.sala.codigo);
+    // (o mundo novo é do dono, que recebe o código; spec 041: a visita não recebe)
+    const codigo = nuvem.bv.sala.codigo ? normalizarCodigo(nuvem.bv.sala.codigo) : null;
     // (lida antes de conectar: aqui não pode haver espera; ver `doAparelho`)
-    const local = doAparelho.find((m) => m.nuvem && normalizarCodigo(m.nuvem) === codigo);
+    const local = doAparelho.find(
+      (m) => !!codigo && !!m.nuvem && normalizarCodigo(m.nuvem) === codigo,
+    );
     if (local && ehMundoNovo(armazenamento, local.id)) mundoNovo = { id: local.id };
   }
   // spec 035: o código da sala aberta (o dono pode trocar): o mundo dela mostra "Continuar"

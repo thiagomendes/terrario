@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { criarGerenciador, PRAZO_CONVITE, type Canal } from '../src/salas';
 import { armazemMemoria, type Armazem } from '../src/armazem';
-import { ESTILO_PADRAO } from '../../src/world/chunk';
+import { ESTILO_PADRAO, alturaTerreno } from '../../src/world/chunk';
+import type { Quadro } from '../../src/nucleo/protocolo';
 import '../../src/temas/todos';
 import { gerarCodigo } from '../../src/jogo/codigos';
 import {
@@ -52,9 +53,13 @@ const criarMundo = (nome = 'Mundo da família', tema = 'vila-neon') => ({
   estilo: ESTILO_PADRAO,
 });
 
-function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = Math.random) {
+function servidor(
+  armazem: Armazem = armazemMemoria(),
+  sorteio: () => number = Math.random,
+  depuracao = true,
+) {
   let t = 1_000_000;
-  const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao: true });
+  const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao });
   const avancar = async (ms: number) => {
     for (let i = 0; i < ms; i += 50) {
       t += 50;
@@ -762,5 +767,227 @@ describe('a resposta do dono (spec 041, T03b)', () => {
     const biaDeNovo = await olhar(s, 'bia');
     await bater(s, biaDeNovo, ativa.sala.porta);
     expect(estados(biaDeNovo)).toEqual(['agoraNao']);
+  });
+});
+
+/** A ana (dona, já no mundo) deixa `quem` entrar: olhar, bater, o cartão e o verde. */
+async function convidar(s: Servidor, ana: ReturnType<typeof canal>, porta: string, quem: string) {
+  const v = await olhar(s, quem);
+  await bater(s, v, porta);
+  // o cartão dela pode estar atrás de outro: espera a vez (3 s entre cartões)
+  for (let i = 0; i < 10 && !batidasDe(ana).some((b) => b.apelido === quem); i++) await s.avancar(1000);
+  const cartao = [...batidasDe(ana)].reverse().find((b) => b.apelido === quem)!;
+  await responder(s, ana, cartao.id, true);
+  expect(estados(v).at(-1), `${quem} aceita`).toBe('aceito');
+  return v;
+}
+const pelaPorta = async (s: Servidor, quem: string, porta: string, c = canal()) => {
+  await s.g.receber(c, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident(quem), porta }));
+  return c;
+};
+const bemvindoDe = (c: ReturnType<typeof canal>) =>
+  c.recebidas.find((m) => m.t === 'bemvindo') as Extract<RespostaServidor, { t: 'bemvindo' }> | undefined;
+const recusas = (c: ReturnType<typeof canal>) =>
+  c.recebidas.filter((m) => m.t === 'recusado').map((m) => (m as { motivo: string }).motivo);
+
+describe('entrar pela porta (spec 041, T03b)', () => {
+  it('a convidada entra pela porta e nunca recebe o código, em nada do que chega a ela', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    const bia = await pelaPorta(s, 'bia', porta);
+    const bv = bemvindoDe(bia)!;
+    expect(bv, 'bem-vinda').toBeTruthy();
+    expect(Object.keys(bv.sala).sort()).toEqual(['constroem', 'dono', 'fechado']);
+    // a dona continua recebendo o código dela
+    expect(bemvindoDe(ana)!.sala.codigo).toBe(codigo);
+    // tudo o que muda na sala chega à visita sem o código: fechar, construir e trocar o código
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'construir', pode: false }));
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: true }));
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: false }));
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'trocarCodigo' }));
+    const novo = [...s.g.ativas.values()].find((a) => a.mundo.id === ativa.mundo.id)!.sala.codigo;
+    expect(novo).not.toBe(codigo);
+    // e a queda com a volta pela porta
+    s.g.caiu(bia);
+    const biaDeNovo = await pelaPorta(s, 'bia', porta);
+    expect(bemvindoDe(biaDeNovo), 'voltou').toBeTruthy();
+    await s.avancar(2000);
+    const daVisita = JSON.stringify([...bia.recebidas, ...biaDeNovo.recebidas]);
+    expect(bia.recebidas.filter((m) => m.t === 'sala').length).toBeGreaterThanOrEqual(4);
+    expect(daVisita).not.toContain(codigo);
+    expect(daVisita).not.toContain(novo);
+    // a dona recebe o código novo
+    expect(ana.recebidas.some((m) => m.t === 'sala' && m.sala.codigo === novo)).toBe(true);
+  });
+
+  it('sem convite, a porta não abre: outra criança, outra chave, porta errada ou mal formada', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    expect(recusas(await pelaPorta(s, 'caio', porta))).toEqual(['codigo']);
+    const impostora = canal();
+    await s.g.receber(
+      impostora,
+      JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: { ...ident('bia'), chave: 'outra-chave-qualquer-123' }, porta }),
+    );
+    expect(recusas(impostora)).toEqual(['codigo']);
+    expect(recusas(await pelaPorta(s, 'bia', 'portaQueNaoE'))).toEqual(['codigo']);
+    expect(recusas(await pelaPorta(s, 'bia', '../' + porta))).toEqual(['codigo']);
+    // nem a dona entra pela porta (ela tem o código dela)
+    expect(recusas(await pelaPorta(s, 'ana', porta))).toEqual(['codigo']);
+    // e a convidada de verdade entra
+    expect(bemvindoDe(await pelaPorta(s, 'bia', porta))).toBeTruthy();
+  });
+
+  it('palpites de porta contam como as tentativas de código (e quem não foi convidado nem acorda a sala)', async () => {
+    const leituras: string[] = [];
+    const armazem = armazemMemoria();
+    const lerMundo = armazem.lerMundo.bind(armazem);
+    armazem.lerMundo = (id: string) => {
+      leituras.push(id);
+      return lerMundo(id);
+    };
+    const s = servidor(armazem);
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    // a sala dorme (todos saíram)
+    s.g.caiu(ana);
+    await s.avancar(100_000);
+    expect(s.g.ativas.has(codigo)).toBe(false);
+    leituras.length = 0;
+    const c = await pelaPorta(s, 'caio', porta, canal('7.7.7.7'));
+    expect(recusas(c)).toEqual(['codigo']);
+    expect(leituras, 'a sala que dorme não acorda para quem não foi convidado').toEqual([]);
+    let ultimo: ReturnType<typeof canal> = c;
+    for (let i = 0; i < 40 && !recusas(ultimo).includes('limite'); i++)
+      ultimo = await pelaPorta(s, `palpite${i}`, `p${String(i).padStart(11, '0')}`, canal('7.7.7.7'));
+    expect(recusas(ultimo)).toEqual(['limite']);
+  });
+
+  it('o convite vale enquanto ela está no mundo e até 15 min depois que ela sai', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    const bia = await pelaPorta(s, 'bia', porta);
+    // 20 min brincando: o convite é renovado enquanto ela está conectada
+    await s.avancar(20 * 60_000);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toHaveLength(1);
+    // ela sai (a queda passa da tolerância) e volta 14 min depois: entra
+    s.g.caiu(bia);
+    await s.avancar(14 * 60_000);
+    const volta = await pelaPorta(s, 'bia', porta);
+    expect(bemvindoDe(volta), 'voltou em 14 min').toBeTruthy();
+    // sai de novo e passa dos 15 min: bate de novo
+    s.g.caiu(volta);
+    await s.avancar(16 * 60_000);
+    expect(recusas(await pelaPorta(s, 'bia', porta))).toEqual(['codigo']);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toBeUndefined();
+  });
+
+  it('com o código trocado, a sala dormindo e o servidor reiniciado, a convidada volta pela porta', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem);
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    const bia = await pelaPorta(s, 'bia', porta);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'trocarCodigo' }));
+    // todos saem e a sala dorme
+    s.g.caiu(ana);
+    s.g.caiu(bia);
+    await s.avancar(2 * 60_000);
+    expect([...s.g.ativas.values()].some((a) => a.mundo.id === ativa.mundo.id)).toBe(false);
+    // ela volta pela porta (antes da dona): a sala acorda pelo código novo
+    const volta = await pelaPorta(s, 'bia', porta);
+    expect(bemvindoDe(volta), 'acordou a sala').toBeTruthy();
+    expect(JSON.stringify(volta.recebidas)).not.toContain(codigo);
+    s.g.caiu(volta);
+    await s.avancar(2 * 60_000);
+    // o servidor reinicia (a memória some): o índice das portas vem do armazém
+    const depois = servidor(armazem);
+    const aposReinicio = await pelaPorta(depois, 'bia', porta);
+    expect(bemvindoDe(aposReinicio), 'depois do reinício').toBeTruthy();
+  });
+
+  it('devolver ao aparelho fecha a porta: a convidada não entra mais', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    expect(recusas(await pelaPorta(s, 'bia', porta))).toEqual(['codigo']);
+  });
+
+  it('na primeira vez, a visita nasce ao lado da dona e fica lá (o servidor de verdade não a puxa de volta)', async () => {
+    const s = servidor(armazemMemoria(), Math.random, false);
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const nucleo = () => s.g.ativas.get(codigo)!.nucleo;
+    const telDe = (id: string) => nucleo().estado.jogadores.get(id)!.tel;
+    let seq = 0;
+    const posicao = (c: ReturnType<typeof canal>, p: { x: number; y: number; z: number }) =>
+      s.g.receber(
+        c,
+        JSON.stringify({
+          t: 'jogador',
+          ...p,
+          yaw: 0,
+          pitch: 0,
+          olhos: p.y + 1.62,
+          noChao: true,
+          voando: false,
+          vel: 0,
+          correndo: false,
+          submerso: false,
+          quedas: [],
+          pulos: 0,
+          golpes: 0,
+          slot: 0,
+          seq: ++seq,
+        }),
+      );
+    // a dona anda 30 blocos para longe do nascimento, um bloco por vez
+    const nasc = { ...telDe('ana') };
+    for (let i = 1; i <= 30; i++) {
+      const x = nasc.x + i;
+      await posicao(ana, { x, y: alturaTerreno(Math.floor(x), Math.floor(nasc.z), 1337) + 1, z: nasc.z });
+      await s.avancar(100);
+    }
+    const dona = { ...telDe('ana') };
+    expect(Math.hypot(dona.x - nasc.x, dona.z - nasc.z)).toBeGreaterThan(25);
+    await convidar(s, ana, ativa.sala.porta!, 'bia');
+    seq = 0;
+    const bia = await pelaPorta(s, 'bia', ativa.sala.porta!);
+    const pos = bemvindoDe(bia)!.pos;
+    expect(Math.hypot(pos.x - dona.x, pos.z - dona.z), 'ao lado da dona').toBeLessThan(6);
+    // ela carrega devagar (5 s) e só então manda onde está: nada a puxa de volta
+    await s.avancar(5000);
+    await posicao(bia, pos);
+    await s.avancar(1000);
+    const teleportes = (bia.recebidas.filter((m) => m.t === 'quadro') as Quadro[]).flatMap((q) =>
+      (q.eventos ?? []).filter((e) => e.e === 'teleporte'),
+    );
+    expect(teleportes).toEqual([]);
+    expect(Math.hypot(telDe('bia').x - dona.x, telDe('bia').z - dona.z)).toBeLessThan(6);
+  });
+
+  it('quem já esteve no mundo volta para onde estava, não para o lado da dona', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    const bia = await pelaPorta(s, 'bia', porta);
+    const primeira = bemvindoDe(bia)!.pos;
+    // ela sai (gravada) e a dona vai para longe; ela volta: nasce onde estava
+    s.g.caiu(bia);
+    await s.avancar(40_000);
+    const t = s.g.ativas.get(codigo)!.nucleo.estado.jogadores.get('ana')!.tel;
+    t.x += 40;
+    const volta = await pelaPorta(s, 'bia', porta);
+    const pos = bemvindoDe(volta)!.pos;
+    expect(Math.hypot(pos.x - primeira.x, pos.z - primeira.z)).toBeLessThan(2);
   });
 });

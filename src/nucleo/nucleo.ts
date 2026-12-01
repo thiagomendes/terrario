@@ -300,6 +300,11 @@ export interface OpcoesConexao {
   perfil?: PerfilJogador;
   /** Pode construir (visitantes só passeiam, se o dono quiser). */
   constroi?: boolean;
+  /**
+   * Spec 041: sem posição guardada, nasce ao lado deste jogador (a visita que o dono deixou
+   * entrar chega perto dele), no lugar seguro do pulo da 021; sem lugar, nasce no nascimento.
+   */
+  perto?: string;
 }
 
 interface Jogador {
@@ -1176,13 +1181,19 @@ export function criarNucleo(op: OpcoesNucleo) {
     // spec 027 (parte 2): quem saiu no meio do passeio da torre (no ar) volta ao pé da escada
     const pe = salva ? baile?.noTuboDaTorre(salva.x, salva.y, salva.z) : null;
     const pos = salva && pe ? { ...salva, x: pe[0], y: pe[1], z: pe[2] } : salva;
+    // spec 041: a visita que entra pela porta (sem posição guardada) chega ao lado do dono, no
+    // lugar seguro do pulo da 021 (vindo do lado do nascimento); sem lugar, no nascimento
+    const amigo = !pos && oc?.perto ? jogadores.get(oc.perto) : undefined;
+    const lugar = amigo ? lugarDoPulo(mundoDoPulo, id, nascimento, amigo.tel) : null;
     // o nascimento já é o centro de um bloco
-    const x = pos?.x ?? nascimento.x;
-    const z = pos?.z ?? nascimento.z;
+    const x = lugar ? lugar[0] : (pos?.x ?? nascimento.x);
+    const z = lugar ? lugar[2] : (pos?.z ?? nascimento.z);
     // quem chega pela primeira vez fica em cima do terreno do nascimento; spec 037: se alguém
     // construiu ali (no nascimento ou onde ela estava ao sair), nasce no primeiro lugar livre
     // logo acima
-    const y0 = livreAcima(x, pos?.y ?? alturaTerreno(Math.floor(x), Math.floor(z), semente) + 1, z);
+    const y0 = lugar
+      ? lugar[1]
+      : livreAcima(x, pos?.y ?? alturaTerreno(Math.floor(x), Math.floor(z), semente) + 1, z);
     const j: Jogador = {
       id,
       tel: {

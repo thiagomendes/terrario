@@ -8,7 +8,7 @@ import type { Comando, Mensagem, Quadro } from '../nucleo/protocolo';
 import { substituivel } from '../jogo/plantio';
 import {
   VERSAO_REDE,
-  type EstadoSala,
+  type EstadoSalaRecebido,
   type Identidade,
   type MotivoRecusa,
   type PedidoCliente,
@@ -40,7 +40,8 @@ export interface ConexaoNuvem extends Conexao {
   readonly estado: EstadoConexao;
   readonly quedaNaRessincronizacao: boolean;
   aoEstado(f: (e: EstadoConexao, motivo?: MotivoRecusa) => void): void;
-  aoSala(f: (s: EstadoSala) => void): void;
+  /** O estado da sala (o do dono traz o código; o da visita, spec 041, não). */
+  aoSala(f: (s: EstadoSalaRecebido) => void): void;
   /** O mundo voltou para este aparelho (o dono parou de jogar com amigos). */
   aoDevolvido(f: (dados: DadosMundo) => void): void;
   /** O servidor recomeçou e abriu a sala de novo (o que está na tela pode estar à frente). */
@@ -59,6 +60,11 @@ export interface OpcoesNuvem {
   url: string;
   jogador: Identidade;
   codigo?: string;
+  /**
+   * Spec 041: entrar pela porta (depois do verde do dono). Quem entrou assim reconecta e
+   * recarrega pela porta, nunca por código (ela não recebe o código).
+   */
+  porta?: string;
   criar?: Extract<PedidoCliente, { t: 'entrar' }>['criar'];
   /** Para testes: cria o WebSocket. */
   abrir?: (url: string) => WebSocket;
@@ -99,7 +105,7 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   const ouvintes: ((m: Mensagem) => void)[] = [];
   const ouvintesEstado: ((e: EstadoConexao, motivo?: MotivoRecusa) => void)[] = [];
   const ouvintesDevolvido: ((dados: DadosMundo) => void)[] = [];
-  const ouvintesSala: ((s: EstadoSala) => void)[] = [];
+  const ouvintesSala: ((s: EstadoSalaRecebido) => void)[] = [];
   const ouvintesReaberta: (() => void)[] = [];
   const ouvintesBemVindo: ((bv: BemVindo) => void)[] = [];
   /** O prazo da ressincronização em andamento (5 s até o bem-vindo). */
@@ -111,6 +117,8 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   let ws: WebSocket | null = null;
   let estado: EstadoConexao = 'conectando';
   let codigo = op.codigo;
+  // spec 041: a porta de quem entrou pelo "Brincar junto" (reconecta por ela)
+  const porta = op.porta;
   let criar = op.criar;
   let tentativa = 0;
   let encerrada = false;
@@ -288,7 +296,8 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
           t: 'entrar',
           versao: VERSAO_REDE,
           jogador: op.jogador,
-          codigo,
+          // quem entrou pela porta volta por ela; os outros, pelo código
+          ...(porta ? { porta } : { codigo }),
           criar,
         } satisfies PedidoCliente),
       );
@@ -303,9 +312,10 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         return;
       }
       if (m.t === 'bemvindo') {
-        // criado uma vez: daqui em diante, reconectar é entrar pelo código
+        // criado uma vez: daqui em diante, reconectar é entrar pelo código (o dono) ou pela
+        // porta (a visita, que não recebe código: spec 041)
         criar = undefined;
-        codigo = m.sala.codigo;
+        codigo = m.sala.codigo ?? codigo;
         tentativa = 0;
         clearTimeout(prazoRessinc);
         const { t: _t, ...bv } = m;
@@ -358,7 +368,7 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         encerrada = true;
         for (const f of ouvintesDevolvido) f(m.dados);
       } else if (m.t === 'sala') {
-        codigo = m.sala.codigo;
+        codigo = m.sala.codigo ?? codigo;
         for (const f of ouvintesSala) f(m.sala);
       } else if (m.t === 'lista' || m.t === 'porta') {
         // spec 041: a lista é do saguão (outra conexão); esta, a da sala, nunca pede

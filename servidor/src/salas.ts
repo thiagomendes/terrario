@@ -20,6 +20,8 @@ import {
   VERSAO_REDE,
   type EstadoPorta,
   type EstadoSala,
+  type EstadoSalaRecebido,
+  type EstadoSalaVisita,
   type Identidade,
   type MotivoRecusa,
   type MundoAberto,
@@ -209,11 +211,20 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (n > 0) usoDoBrasao.set(k, n);
     else usoDoBrasao.delete(k);
   }
+  /**
+   * Spec 041 (T03b): o código de cada porta, das salas conhecidas (ativas ou dormindo), pela
+   * mesma leitura do índice dos brasões. Quem entrou pela porta volta por ela mesmo com a sala
+   * dormindo (depois de um reinício, antes de o dono voltar). Mantido ao vestir a sala, no
+   * `trocarCodigo`, no `devolver` e na varredura.
+   */
+  const codigoDaPorta = new Map<string, string>();
   /** As salas lidas do armazém entram no índice (junta: nada do que já estava sai daqui). */
   function lembrarBrasoes(lista: readonly Sala[]): void {
     for (const s of lista) {
       const b = limparBrasao(s.brasao);
       if (b && !brasaoDoMundo.has(s.mundoId)) marcarBrasao(s.mundoId, b);
+      if (typeof s.porta === 'string' && PORTA_VALIDA.test(s.porta) && !codigoDaPorta.has(s.porta))
+        codigoDaPorta.set(s.porta, s.codigo);
     }
   }
   /** O índice pronto: lê as salas uma vez; se a leitura falha, tenta de novo na próxima. */
@@ -235,6 +246,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const b = limparBrasao(sala.brasao) ?? sortearBrasaoLivre();
     sala.brasao = b;
     marcarBrasao(sala.mundoId, b);
+    codigoDaPorta.set(sala.porta, sala.codigo);
   }
 
   // ---------------------------------------------------------------- spec 041 (T02): o saguão
@@ -670,13 +682,20 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     definirEscolhaDoCanto(s.nucleo.escolhaCanto);
   }
 
-  function estadoSala(s: SalaAtiva): EstadoSala {
-    return {
-      codigo: s.sala.codigo,
+  /**
+   * O estado da sala para quem recebe. Spec 041: só o dono recebe o código (para levar o mundo e
+   * voltar a ele); qualquer outro, que entrou pela porta, recebe o estado sem código, também no
+   * aviso de cada mudança (trocar o código, fechar, construir).
+   */
+  function estadoSalaPara(s: SalaAtiva, quem: string): EstadoSalaRecebido {
+    const visita: EstadoSalaVisita = {
       fechado: s.sala.fechado,
       constroem: s.sala.constroem,
       dono: s.sala.dono,
     };
+    if (quem !== s.sala.dono) return visita;
+    const doDono: EstadoSala = { codigo: s.sala.codigo, ...visita };
+    return doDono;
   }
 
   function excedeu(m: Map<string, { n: number; desde: number }>, ip: string, max: number) {
@@ -731,6 +750,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         }
       }
       await armazem.apagarSala(sala.codigo);
+      if (atual.porta) codigoDaPorta.delete(atual.porta);
       apagadas.push(sala.codigo);
     }
     // spec 041: o brasão do mundo que saiu fica livre
@@ -942,6 +962,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const chave = resumo(jog.chave);
     let s: SalaAtiva | null;
     let guardado: Awaited<ReturnType<Armazem['lerJogador']>> = null;
+    /** Spec 041: entrou pela porta (na primeira vez neste mundo, chega ao lado do dono). */
+    let pelaPorta = false;
     if (p.criar) {
       // spec 034: só os cinco temas (um cliente antigo com um tema que saiu precisa recarregar)
       if (!(IDS_TEMAS as readonly string[]).includes(String(p.criar.tema)))
@@ -950,6 +972,30 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         return recusar('limite');
       contar(criacoes, canal.ip);
       s = await criar(canal, jog, p.criar);
+    } else if (p.porta !== undefined) {
+      // spec 041 (T03b): pela porta, só quem o dono deixou entrar (os convidados, com a mesma
+      // chave). Conta como as tentativas de código (acerto devolve).
+      if (excedeu(erros, canal.ip, TENTATIVAS)) return recusar('limite');
+      contar(erros, canal.ip);
+      const porta = typeof p.porta === 'string' && PORTA_VALIDA.test(p.porta) ? p.porta : '';
+      if (porta && !codigoDaPorta.has(porta)) await garantirIndice();
+      s = null;
+      const codigo = porta ? codigoDaPorta.get(porta) : undefined;
+      // o convite antes de acordar a sala: quem não foi convidado nem faz ler o mundo
+      const guardada = codigo ? (ativas.get(codigo)?.sala ?? (await armazem.lerSala(codigo))) : null;
+      if (guardada && guardada.porta === porta && conviteDe(guardada, jog.id, chave))
+        for (let tentativa = 0; tentativa < 3; tentativa++) {
+          const atual = codigoDaPorta.get(porta);
+          s = atual ? await carregar(atual) : null;
+          if (!s) break;
+          guardado = await armazem.lerJogador(s.mundo.id, jog.id);
+          if (ativas.get(s.sala.codigo) === s && s.sala.porta === porta) break;
+          s = null;
+        }
+      // (a sala pode ter mudado enquanto esperávamos: o convite vale na sala aberta)
+      if (!s || !conviteDe(s.sala, jog.id, chave)) return recusar('codigo');
+      contar(erros, canal.ip, -1);
+      pelaPorta = true;
     } else {
       if (excedeu(erros, canal.ip, TENTATIVAS)) return recusar('limite');
       // conta antes de esperar o Storage (rajadas de palpites contam todas); acerto devolve
@@ -1008,6 +1054,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
           aparencia: sanearAparencia(jog.aparencia) ?? {},
         },
         constroi: ehDono || s.sala.constroem,
+        // spec 041: quem entra pela porta pela primeira vez neste mundo chega ao lado do dono
+        ...(pelaPorta && !guardado?.dados?.pos ? { perto: s.sala.dono } : {}),
       });
       if (guardado?.guardado !== undefined && !guardados.has(`${s.mundo.id}/${jog.id}`))
         guardados.set(`${s.mundo.id}/${jog.id}`, guardado.guardado);
@@ -1037,7 +1085,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     enviar(canal, {
       t: 'bemvindo',
       mundo: s.mundo,
-      sala: estadoSala(s),
+      sala: estadoSalaPara(s, jog.id),
       voce: jog.id,
       instancia: s.instancia,
       guardado: guardados.get(`${s.mundo.id}/${jog.id}`),
@@ -1092,8 +1140,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       let novo = gerarCodigo(sorteio);
       for (let i = 0; i < 20 && (ativas.has(novo) || (await armazem.lerSala(novo))); i++)
         novo = gerarCodigo(sorteio);
-      // spec 041: só o código muda; a porta, o brasão e o id do mundo (a chave do índice) ficam
+      // spec 041: só o código muda; a porta, o brasão e o id do mundo (a chave do índice) ficam,
+      // e a porta passa a levar ao código novo
       s.sala.codigo = novo;
+      if (s.sala.porta) codigoDaPorta.set(s.sala.porta, novo);
       ativas.delete(antigo);
       ativas.set(novo, s);
       antigos.set(antigo, s);
@@ -1106,7 +1156,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         if (pr.id !== s.sala.dono) s.nucleo.definirConstrucao(pr.id, s.sala.constroem);
     }
     await armazem.gravarSala(s.sala);
-    for (const pr of s.presentes.values()) enviar(pr.canal, { t: 'sala', sala: estadoSala(s) });
+    for (const pr of s.presentes.values())
+      enviar(pr.canal, { t: 'sala', sala: estadoSalaPara(s, pr.id) });
   }
 
   /**
@@ -1157,8 +1208,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     ativas.delete(s.sala.codigo);
     for (const [c, a] of antigos) if (a === s) antigos.delete(c);
     await armazem.apagarSala(s.sala.codigo);
-    // spec 041: o brasão fica livre (o aparelho guarda o dele e o pede de volta depois)
+    // spec 041: o brasão fica livre (o aparelho guarda o dele e o pede de volta depois), e a
+    // porta deixa de levar a algum lugar
     desmarcarBrasao(s.sala.mundoId);
+    if (s.sala.porta) codigoDaPorta.delete(s.sala.porta);
     log(`${s.sala.codigo}: o dono levou o mundo de volta para o aparelho`);
     s.presentes.clear();
     pr.canal?.fechar();
