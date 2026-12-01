@@ -484,7 +484,7 @@ describe('bater na porta (spec 041, T02)', () => {
       }),
     );
     await bater(s, bia, ativa.sala.porta);
-    expect(portas(bia)).toEqual([{ t: 'porta', estado: 'esperando' }]);
+    expect(portas(bia)).toEqual([{ t: 'porta', estado: 'esperando', porta: ativa.sala.porta }]);
     const [b] = batidasDe(ana);
     expect(Object.keys(b).sort()).toEqual(['aparencia', 'apelido', 'id', 't']);
     expect(b.apelido).toBe('Bia da Vila');
@@ -1694,5 +1694,112 @@ describe('desistir de esperar (spec 041)', () => {
     await desistir(s, canal());
     expect(s.g.ativas.get(ativa.sala.codigo)!.presentes.has('ana')).toBe(true);
     expect(saidas(ana)).toEqual([]);
+  });
+});
+
+describe('a porta ecoa na resposta (spec 041, M1 da revisão do cliente)', () => {
+  /** Cada resposta `porta`, com o estado e a porta que ela ecoa. */
+  const ecos = (c: ReturnType<typeof canal>) => portas(c).map((p) => [p.estado, p.porta]);
+
+  it('esperando, aceito no verde e agora não no ✗ e no prazo: todas com a porta em que bateu', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, porta);
+    await responder(s, ana, batidasDe(ana)[0].id, true);
+    expect(ecos(bia)).toEqual([
+      ['esperando', porta],
+      ['aceito', porta],
+    ]);
+    // o ✗
+    const caio = await olhar(s, 'caio');
+    await s.avancar(3000);
+    await bater(s, caio, porta);
+    await responder(s, ana, batidasDe(ana).at(-1)!.id, false);
+    expect(ecos(caio)).toEqual([
+      ['esperando', porta],
+      ['agoraNao', porta],
+    ]);
+    // o prazo de 30 s do cartão
+    const duda = await olhar(s, 'duda');
+    await s.avancar(3000);
+    await bater(s, duda, porta);
+    await s.avancar(31_000);
+    expect(ecos(duda)).toEqual([
+      ['esperando', porta],
+      ['agoraNao', porta],
+    ]);
+  });
+
+  it('o "agora não" na hora e o aceito sem cartão também ecoam; a porta sem formato volta vazia', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    const bia = await olhar(s, 'bia');
+    // fora do formato: vazia (nada do que a visita mandou volta a ela)
+    await bater(s, bia, '<b>lixo</b>');
+    // no formato, mas fora da lista: a mesma que ela pediu
+    await bater(s, bia, 'portaQueNaoE');
+    expect(ecos(bia)).toEqual([
+      ['agoraNao', ''],
+      ['agoraNao', 'portaQueNaoE'],
+    ]);
+    // já convidada (fora do mundo): aceito na hora, sem cartão
+    await convidarEEntrar(s.g, { dono: ana, codigo, jogador: ident('caio'), canal: canal(), avancar: s.avancar, entrar: false });
+    const caio = await olhar(s, 'caio');
+    await bater(s, caio, porta);
+    expect(ecos(caio)).toEqual([['aceito', porta]]);
+    // a sala fecha com a batida esperando (o relógio de 1 s)
+    const duda = await olhar(s, 'duda');
+    await s.avancar(3000);
+    await bater(s, duda, porta);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: true }));
+    await s.avancar(1000);
+    expect(ecos(duda)).toEqual([
+      ['esperando', porta],
+      ['agoraNao', porta],
+    ]);
+  });
+
+  it('quem caiu e volta em 10 s recebe o esperando com a porta de novo', async () => {
+    const s = servidor();
+    const { ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, porta);
+    s.g.caiu(bia);
+    await s.avancar(3000);
+    const volta = await olhar(s, 'bia');
+    await bater(s, volta, porta);
+    expect(ecos(volta)).toEqual([['esperando', porta]]);
+  });
+});
+
+describe('o nome livre do personagem no olhar (spec 041, B3 da revisão do cliente)', () => {
+  it('é descartado: não vai no cartão nem vira o apelido sugerido, e não fica guardado', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem);
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = canal();
+    await s.g.receber(
+      bia,
+      JSON.stringify({
+        t: 'olhar',
+        versao: VERSAO_REDE,
+        // sem apelido: o servidor usa o sugerido do boneco, nunca o nome livre
+        jogador: { ...ident('bia', ''), aparencia: { nome: 'NOME_LIVRE_DA_BIA', modelo: 1 } },
+      }),
+    );
+    await bater(s, bia, ativa.sala.porta);
+    const [cartao] = batidasDe(ana);
+    expect(JSON.stringify(cartao)).not.toContain('NOME_LIVRE_DA_BIA');
+    expect(cartao.aparencia.nome).toBeUndefined();
+    expect(cartao.apelido.length).toBeGreaterThan(0);
+    await responder(s, ana, cartao.id, true);
+    await s.avancar(6000);
+    // nada do nome no armazém (a sala com o convite gravado)
+    expect(JSON.stringify(await armazem.lerSala(codigo))).not.toContain('NOME_LIVRE_DA_BIA');
+    expect(JSON.stringify(await armazem.listarSalas())).not.toContain('NOME_LIVRE_DA_BIA');
   });
 });

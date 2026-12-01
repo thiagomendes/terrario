@@ -738,13 +738,13 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       volta.no = no;
       volta.caiuEm = null;
       no.batida = volta.id;
-      enviar(canal, { t: 'porta', estado: 'esperando' });
+      enviar(canal, { t: 'porta', estado: 'esperando', porta });
       return;
     }
     const alvo = porta
       ? [...naLista.keys()].find((s) => s.sala.porta === porta && abertaNaLista(s))
       : undefined;
-    const agoraNao = () => enviar(canal, { t: 'porta', estado: 'agoraNao' });
+    const agoraNao = () => enviar(canal, { t: 'porta', estado: 'agoraNao', porta });
     if (
       !alvo ||
       ehDoNo(alvo, no) ||
@@ -757,7 +757,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     // já convidada (o verde chegou com ela caída, ou ela voltou dentro dos 15 min): a porta
     // abre de novo na hora, sem outro cartão
     if (conviteDe(alvo.sala, no.id, no.chave)) {
-      enviar(canal, { t: 'porta', estado: 'aceito' });
+      enviar(canal, { t: 'porta', estado: 'aceito', porta });
       return;
     }
     if (batidasDe(alvo).length >= BATIDAS_POR_MUNDO) return agoraNao();
@@ -805,7 +805,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       mostradaPara: null,
     });
     no.batida = id;
-    enviar(canal, { t: 'porta', estado: 'esperando' });
+    enviar(canal, { t: 'porta', estado: 'esperando', porta });
     mostrarProximo(alvo);
   }
 
@@ -851,7 +851,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       fimDoCartao.set(b.sala, agora());
       if (avisarDono) enviarAoDono(b.sala, { t: 'batidaSaiu', id });
     }
-    if (paraVisita) enviar(b.canal, { t: 'porta', estado: paraVisita });
+    // (ecoa a porta em que ela bateu: a da sala, que nunca muda)
+    if (paraVisita) enviar(b.canal, { t: 'porta', estado: paraVisita, porta: b.sala.sala.porta ?? '' });
   }
 
   /**
