@@ -43,7 +43,7 @@ import {
 /** O "agora não" volta sozinho à lista depois deste tempo. */
 export const VOLTA_DO_RECUSADO = 3500;
 /** A porta abrindo e a criança entrando antes de ir para o mundo. */
-export const TEMPO_DO_ACEITO = 1300;
+export const TEMPO_DO_ACEITO = 650;
 
 export interface OpcoesBrincarJunto {
   /** Abre a conexão do saguão (com as portas visitadas deste aparelho). */

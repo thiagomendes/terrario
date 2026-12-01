@@ -72,6 +72,10 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
     await prontoBJ(visita);
     // (os dois amigos do botão são fotos do estúdio: um instante para elas chegarem)
     await visita.waitForTimeout(1500);
+    // os dois amigos do botão, com tamanho na tela (os bonecos de verdade, do estúdio)
+    const amigos = visita.locator('[data-brincar-junto] .bj-amigos canvas');
+    await expect(amigos).toHaveCount(2);
+    for (const c of await amigos.all()) expect((await c.boundingBox())!.width).toBeGreaterThan(20);
     await foto(visita, `${tela.nome}-1-titulo`);
     await abrirLista(visita);
     // a lista não diz quem está lá: nem o apelido do dono
@@ -95,7 +99,7 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
     await expect(visita.locator('[data-brincar-junto-tela][data-bj-estado="aceito"]')).toBeVisible({
       timeout: 15_000,
     });
-    // (a porta abre e a criança entra em 1,3 s; depois a página vai para o mundo)
+    // (a porta abre e a criança entra em 0,6 s; depois a página vai para o mundo)
     await visita.waitForTimeout(450);
     await foto(visita, `${tela.nome}-5-aceito`);
     await visita.waitForURL(/porta=/, { timeout: 30_000 });
@@ -265,16 +269,38 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
   test.setTimeout(600_000);
   const s = sufixo();
   const dono = await jogadorBJ(browser, `dono-m-${s}`, 'Ana', EMPE);
+  // (a linha do tempo de cada página: quando o bem-vindo chega e quando o mundo fica pronto)
+  const linhaDoTempo = () => {
+    const Original = window.WebSocket;
+    class Medido extends Original {
+      constructor(url: string | URL, p?: string | string[]) {
+        super(url, p);
+        this.addEventListener('message', (ev) => {
+          const w = window as unknown as { __bvEm?: number };
+          if (w.__bvEm === undefined && String(ev.data).startsWith('{"t":"bemvindo"')) w.__bvEm = performance.now();
+        });
+      }
+    }
+    window.WebSocket = Medido;
+  };
+  const tempos = (p: Page) =>
+    p.evaluate(() => ({
+      bemvindo: Math.round((window as unknown as { __bvEm?: number }).__bvEm ?? -1),
+      agora: Math.round(performance.now()),
+    }));
+  await dono.context().addInitScript(linhaDoTempo);
   await abrirMundoNaNuvem(dono);
-  // a entrada pelo código de hoje (o dono abrindo o mundo dele), para comparar
+  const bia = await jogadorBJ(browser, `bia-m-${s}`, 'Bia', EMPE);
+  await bia.context().addInitScript(linhaDoTempo);
+  await bia.goto('/');
+  await prontoBJ(bia);
+  // a entrada pelo código de hoje (o dono abrindo o mundo dele), para comparar, com as duas
+  // páginas abertas, como na entrada pela porta (as duas dividem a placa de vídeo)
   const tCodigo = Date.now();
   await dono.reload();
   await prontoBJ(dono);
   const entradaPorCodigo = Date.now() - tCodigo;
-
-  const bia = await jogadorBJ(browser, `bia-m-${s}`, 'Bia', EMPE);
-  await bia.goto('/');
-  await prontoBJ(bia);
+  console.log(`LINHA dono (pelo código): ${JSON.stringify(await tempos(dono))}`);
   // a rede do Chrome em 150 ms de atraso e 1,6 Mbps
   const cdp = await bia.context().newCDPSession(bia);
   await cdp.send('Network.enable');
@@ -299,11 +325,13 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
   await cdp.send('Network.disable');
   await cdp.detach();
   const m = await convidarEEntrar(dono, bia);
+  console.log(`LINHA visita (pela porta): ${JSON.stringify(await tempos(bia))}`);
   // (a volta da visita pela porta, recarregando: a mesma página nova, sem o título antes)
   const tVolta = Date.now();
   await bia.reload();
   await prontoBJ(bia);
   const voltaPelaPorta = Date.now() - tVolta;
+  console.log(`LINHA visita (recarregando): ${JSON.stringify(await tempos(bia))}`);
   const medidas = { ateLista, ...m, entradaPorCodigo, voltaPelaPorta };
   console.log(`MEDIDAS ${JSON.stringify(medidas)}`);
   expect(ateLista, 'do toque no Brincar junto ao primeiro cartão').toBeLessThanOrEqual(1500);

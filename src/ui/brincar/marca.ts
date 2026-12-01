@@ -172,6 +172,18 @@ export const CSS_BRINCAR = `
   .menu-titulo .botao-brincar-junto { --bj-h: 42px; grid-column: 1 / -1; }
   .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.22rem; }
 }
+/* no computador, a coluna sobe um tico e fica mais justa (o botão novo ocupa uma linha) */
+@media (min-aspect-ratio: 1/1) and (min-height: 521px) {
+  body .titulo-menu > .menu-titulo { top: max(13vh, calc(env(safe-area-inset-top) + 12px)); gap: 9px; }
+  body .titulo-menu > .menu-titulo .dupla { gap: 9px; }
+  body .titulo-menu > .menu-titulo .botao-jogo:not(.primario) { min-height: 48px; }
+}
+/* tela de computador baixa: o rodapé das teclas sai e o cartão de criar mundo desce para o pé,
+   senão ele cobria o "Mundos" */
+@media (min-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 700px) {
+  body .entrada .rodape-titulo { display: none; }
+  body .titulo-menu > .vitrine-temas { bottom: max(12px, calc(env(safe-area-inset-bottom) + 12px)); }
+}
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   .menu-titulo .botao-brincar-junto { --bj-h: 36px; min-height: 42px; padding-top: 2px; padding-bottom: 2px; }
   .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.08rem; }
@@ -331,7 +343,10 @@ export const CSS_BRINCAR = `
 @keyframes bj-campainha { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
 .bj-tela .ondas { position: absolute; inset: -30%; border-radius: 50%; border: 4px solid rgba(255,255,255,.7); animation: bj-onda 1.6s ease-out infinite; }
 @keyframes bj-onda { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
-.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(-108deg); transition: transform 1s cubic-bezier(.4,.1,.3,1); }
+/* (a porta abre e a criança entra em 0,6 s: a página do mundo já vem atrás, spec 041 mede do
+   verde até jogando) */
+.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(-108deg); transition: transform .55s cubic-bezier(.4,.1,.3,1); }
+.bj-tela.aceito .crianca { transition-duration: .6s; }
 .bj-tela.aceito .crianca { transform: translateX(var(--ate-a-porta, 24vmin)) scale(.78); transform-origin: 50% 100%; }
 .bj-tela.aceito .campainha, .bj-tela.recusado .campainha { display: none; }
 .bj-tela .brilhos { position: absolute; inset: 0; pointer-events: none; display: none; }
