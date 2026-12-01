@@ -1717,8 +1717,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     for (const m of [erros, criacoes, previas])
       for (const [ip, e] of m) if (agora() - e.desde > JANELA) m.delete(ip);
     for (const [c, s] of antigos) if (ativas.get(s.sala.codigo) !== s) antigos.delete(c);
-    // spec 041: a lista do saguão (só das salas na memória; nunca lê o armazém)
-    manterSaguao();
+    // (spec 041: o saguão tem o relógio próprio de 1 s, `manterSaguao`, fora daqui: esta volta
+    // espera o Storage de cada sala, e os prazos da batida não podem andar no ritmo dele)
   }
 
   async function manter(codigo: string, s: SalaAtiva): Promise<void> {
@@ -1802,6 +1802,11 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     manutencao,
     gravarTudo,
     varrerTemasQueSairam,
+    /**
+     * Spec 041: a lista ao vivo, a fila e os prazos das batidas, os convites e os bloqueios. Não
+     * lê nem grava o armazém (é síncrona): roda no relógio próprio de 1 s do servidor.
+     */
+    manterSaguao,
     get resumo() {
       let jogadores = 0;
       for (const s of ativas.values()) jogadores += s.presentes.size;

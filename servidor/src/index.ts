@@ -150,6 +150,15 @@ setInterval(() => {
     .catch((e) => log(`manutenção: ${String(e)}`))
     .finally(() => (emManutencao = false));
 }, 1000);
+// spec 041: o saguão (a lista ao vivo, a fila e os prazos da batida) no relógio próprio de 1 s,
+// fora da manutenção, que espera o Storage; ele não lê nem grava nada
+setInterval(() => {
+  try {
+    salas.manterSaguao();
+  } catch (e) {
+    log(`saguão: ${String(e)}`);
+  }
+}, 1000);
 process.on('unhandledRejection', (e) => log(`promessa sem tratamento: ${String(e)}`));
 process.on('uncaughtException', (e) => {
   // estado incerto: grava o que der e sai (o Container Apps sobe de novo)

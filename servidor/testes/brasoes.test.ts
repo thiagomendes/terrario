@@ -37,13 +37,18 @@ const criarMundo = (tema = 'vila-neon') => ({
 function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = Math.random) {
   let t = 1_000_000;
   const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao: true });
+  // (como o servidor: a manutenção e o relógio próprio do saguão, os dois de 1 em 1 s)
   const avancar = async (ms: number) => {
     for (let i = 0; i < ms; i += 50) {
       t += 50;
       g.passo();
-      if (i % 1000 === 0) await g.manutencao();
+      if (i % 1000 === 0) {
+        await g.manutencao();
+        g.manterSaguao();
+      }
     }
     await g.manutencao();
+    g.manterSaguao();
   };
   return { g, armazem, avancar };
 }

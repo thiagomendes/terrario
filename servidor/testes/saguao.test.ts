@@ -68,15 +68,20 @@ function servidor(
 ) {
   let t = 1_000_000;
   const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao });
+  // (como o servidor: a manutenção e o relógio próprio do saguão, os dois de 1 em 1 s)
   const avancar = async (ms: number) => {
     for (let i = 0; i < ms; i += 50) {
       t += 50;
       g.passo();
-      if (i % 1000 === 0) await g.manutencao();
+      if (i % 1000 === 0) {
+        await g.manutencao();
+        g.manterSaguao();
+      }
     }
     await g.manutencao();
+    g.manterSaguao();
   };
-  return { g, armazem, avancar };
+  return { g, armazem, avancar, tempo: () => t, andarRelogio: (ms: number) => (t += ms) };
 }
 type Servidor = ReturnType<typeof servidor>;
 
@@ -561,6 +566,49 @@ describe('bater na porta (spec 041, T02)', () => {
 });
 
 const estados = (c: ReturnType<typeof canal>) => portas(c).map((p) => p.estado);
+
+describe('o relógio próprio do saguão (spec 041, M1 da revisão)', () => {
+  it('com o Storage lento (gravar a sala esperando), o próximo cartão chega aos 3 s mesmo assim', async () => {
+    const armazem = armazemMemoria();
+    let lento = false;
+    const presos: (() => void)[] = [];
+    const gravarSala = armazem.gravarSala.bind(armazem);
+    armazem.gravarSala = async (sala) => {
+      if (lento) await new Promise<void>((r) => presos.push(r));
+      return gravarSala(sala);
+    };
+    const s = servidor(armazem);
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    const bia = await olhar(s, 'bia');
+    const caio = await olhar(s, 'caio');
+    await bater(s, bia, porta);
+    await bater(s, caio, porta);
+    // o Storage fica lento: a volta da manutenção (a gravação de 5 s da sala) não termina
+    lento = true;
+    s.andarRelogio(6000);
+    let terminou = false;
+    const volta = s.g.manutencao().then(() => (terminou = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(presos.length, 'a manutenção ficou presa no Storage').toBeGreaterThan(0);
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    // o relógio do saguão segue sozinho: aos 2 s ainda não, aos 3 s o cartão do caio
+    for (let i = 0; i < 2; i++) {
+      s.andarRelogio(1000);
+      s.g.manterSaguao();
+    }
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia']);
+    s.andarRelogio(1000);
+    s.g.manterSaguao();
+    expect(batidasDe(ana).map((b) => b.apelido)).toEqual(['bia', 'caio']);
+    expect(terminou).toBe(false);
+    // o Storage volta
+    lento = false;
+    for (const r of presos) r();
+    await volta;
+    expect(estados(caio)).toEqual(['esperando']);
+  });
+});
 
 describe('a fila e os prazos da batida (spec 041, T03a)', () => {
   it('um cartão na tela e até 2 esperando atrás; a quarta ouve "agora não" na hora', async () => {

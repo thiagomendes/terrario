@@ -101,6 +101,7 @@ function servidorGrande(
   const andar = async (ms: number) => {
     t += ms;
     await g.manutencao();
+    g.manterSaguao();
   };
   return { g, salas, linhas, andar, tempo: () => t };
 }
