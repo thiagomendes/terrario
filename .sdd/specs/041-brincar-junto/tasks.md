@@ -18,6 +18,7 @@
   - o `EstadoSala` sem código para a visita;
   - a reconexão e a recarga pela porta;
   - a chegada ao lado do dono.
+- **T02b (M, engenheiro):** a lista grande no servidor: o filtro por tema, bicho e cor, as páginas de 6, os "já brinquei aqui" pelas portas visitadas, o teto de 200 e o teste de 1000 salas (300 ms, menos de 4 KB).
 - **T03c (P):** os limites e o bloqueio de 3 min, com testes de unidade com o relógio trocado.
 - **T03d (P):** a `VERSAO_REDE` 22 e o comentário (a 027, parte 3, passa para a 23), mais o `ARCHITECTURE.md` (o saguão) e a paridade.
 - **T04 (P):** a revisão de código por um `engenheiro-nucleo-rede` novo, cobrindo também `src/nuvem.ts` e `src/cliente/conexaoNuvem.ts`.
@@ -33,6 +34,7 @@
 - **T06 (G, desenvolvedor):**
   - a lista ligada ao saguão;
   - a batida e as respostas na visita;
+  - a lista grande na tela: a fileira "já brinquei aqui", a lupa com os bichos e as cores, as abas dos temas e as páginas de 6 com bolinhas;
   - o cartão do aceite no dono, com o sininho;
   - o painel sem código para quem entrou pela porta;
   - o apelido sem perguntar;

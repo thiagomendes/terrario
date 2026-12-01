@@ -26,6 +26,7 @@ import { ligarTruqueMoedas } from './truqueMoedas';
 import { EVENTO_LOJINHA } from './alma';
 import { CSS_MODAL, criarPainelMundos } from './mundos';
 import { CSS_PIXICONES, icone, modoToque, type NomeIcone } from './pixicones';
+import { CSS_ICONES_TITULO, ehIconeTitulo, iconeTitulo } from './iconesTitulo';
 import { CSS_TITULO, desenharLogo, desenharPrevia, fundoDaMarca } from './titulo';
 import { CSS_CONFIG, criarPainelConfig } from './configuracoes';
 import { CSS_PAUSA, criarMenuPausa } from './pausa';
@@ -382,7 +383,7 @@ export function criarInterface(
   estiloBrinquedo.textContent = CSS_BRINQUEDO;
   document.head.appendChild(estiloBrinquedo);
   const estilo = document.createElement('style');
-  estilo.textContent = CSS + CSS_PIXICONES;
+  estilo.textContent = CSS + CSS_PIXICONES + CSS_ICONES_TITULO;
   document.head.appendChild(estilo);
 
   const hud = document.createElement('div');
@@ -451,7 +452,9 @@ export function criarInterface(
     b.setAttribute(attr, '');
     const linha = document.createElement('span');
     linha.className = 'linha';
-    const ic = icone(nomeIcone);
+    // (os cinco do título na família nova, macia e sem pixel; o Voltar da tela do Personagem
+    // segue com o pixicone, como o resto do jogo)
+    const ic = ehIconeTitulo(nomeIcone) ? iconeTitulo(nomeIcone) : icone(nomeIcone);
     ic.classList.add('icone');
     linha.append(ic, rotulo);
     b.appendChild(linha);

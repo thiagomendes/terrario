@@ -58,10 +58,32 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
   - Ele manda de novo só quando a lista muda, no máximo uma vez por segundo, por um contador de versão avaliado na manutenção.
   - A lista é montada só com as salas ativas na memória (nunca lê o armazém, nem acorda uma sala que dorme).
   - Cada item traz **exatamente** `{ porta, bicho, cor, enfeite, tema, gente }`.
-- **Quem aparece:** a sala ativa, sem `encerrada`, sem `fechado`, com o dono presente e conectado, e com menos de 8. **O mundo da própria criança nunca aparece.** Os mundos em que ela levou ✗ há menos de 3 min aparecem esmaecidos, e tocar neles não faz nada.
+- **Quem aparece:** a sala ativa, sem `encerrada`, sem `fechado`, com o dono presente e conectado. **A sala lotada (8 de 8) também aparece** (dono, 1 dez), marcada como lotada. **O mundo da própria criança nunca aparece.** Os mundos em que ela levou ✗ há menos de 3 min aparecem esmaecidos, e tocar neles não faz nada.
+- **O cartão da lista:** o brasão grande, a miniatura do tema e o nome pequeno, para os adultos.
+  - **Quantos estão lá, sem dizer quem (dono, 1 dez):** 8 bolinhas sem rosto, acesas para cada criança no mundo e apagadas para as vagas, mais o número pequeno para os adultos ("2/8"). Só com o dono lá, é 1 de 8.
+  - **Lotado:** com 8 de 8, o cartão aparece mais apagado, com as 8 bolinhas acesas e um cadeadinho na porta. Tocar nele não bate: a porta balança de leve e nada acontece, porque o mundo não aceita pedido para entrar naquele momento. Quando abre vaga, o cartão volta ao normal, ao vivo. Os lotados vão para o fim da página.
 - **Ordem:** a ordem vale só ao abrir, com os mundos de menos gente primeiro. Depois, quem chega entra no fim e quem sai some com um fade. A contagem que muda não reordena.
 - **Lista vazia:** um desenho gentil e o botão de voltar, sem texto. Um servidor antigo ignora o `olhar`, e depois de 5 s o navegador mostra a lista vazia.
 - **Fim da conexão:** uma conexão do saguão sem batida fecha depois de 10 min.
+
+### 2b. A lista grande: achar rápido (dono, 1 dez)
+A lista pode crescer muito, então entram quatro jeitos de achar, todos sem ler:
+- **"Já brinquei aqui":** no alto, uma fileira com os mundos onde a criança já entrou pela porta, quando estão abertos agora.
+  - O aparelho guarda só as portas visitadas (`terrario:brincar-visitados`, as 20 mais recentes) e as manda no `olhar`. O servidor responde quais estão abertas, com o mesmo item da lista.
+  - Nada disso diz quem está lá.
+- **Achar pelo brasão:** um botão com lupa abre os 16 bichos. Tocar num bicho mostra as 8 cores dele, e tocar numa cor filtra a lista só para aquele bicho e aquela cor. O "x" volta a mostrar tudo.
+  - Funciona com o irmão dizendo "o meu é a girafa laranja".
+  - O enfeite não entra no filtro: aparecem os 4 enfeites da combinação.
+- **Abas por tipo de mundo:** uma fileira com as miniaturas dos temas (Vila Neon, Noite das Fantasias, Cidade Grande, Rancho Alegre, Doce Reino e Exploração Lunar). Tocar mostra só aquele tema.
+  - Só aparecem as abas de temas com algum mundo aberto. A primeira aba é "todos".
+- **Páginas de 6:** a lista mostra 6 cartões por vez. A criança desliza para o lado para ver mais, com bolinhas embaixo, como o cartão de criar mundo.
+- **No servidor:**
+  - o `olhar` leva o filtro (`tema`, `bicho`, `cor`) e a página;
+  - a `lista` traz só os itens daquela página, o total de páginas e os "já brinquei aqui";
+  - o "ao vivo" vale só para a página aberta;
+  - no máximo 200 mundos entram na conta da lista, os de menos gente primeiro;
+  - os brasões nunca se repetem dentro da mesma página nem nos "já brinquei aqui".
+- **Experiência medida:** com 1000 salas abertas no teste, a troca de página, de filtro ou de aba responde em no máximo 300 ms (servidor local), e a mensagem da lista fica abaixo de 4 KB.
 
 ### 3. Bater na porta
 - **Na visita:** tocar num cartão manda `bater { porta }`. O boneco da criança aparece diante de uma porta com o brasão, a campainha toca e a porta balança de leve.

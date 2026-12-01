@@ -540,6 +540,7 @@
         "src/ui/configuracoes.ts",
         "src/ui/atalhos.ts",
         "src/ui/pixicones.ts",
+        "src/ui/iconesTitulo.ts",
         "src/ui/telaCheia.ts",
         "src/ui/telaLigada.ts",
         "src/render/resolucao.ts",
@@ -548,6 +549,7 @@
       ],
       "suites": [
         "abertura-028.spec.ts",
+        "icones-titulo.spec.ts",
         "nome-028.spec.ts",
         "truque-moedas.spec.ts",
         "titulo-telas.spec.ts",
