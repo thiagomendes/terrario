@@ -72,6 +72,11 @@ export interface OpcoesNuvem {
   agora?: () => number;
 }
 
+/**
+ * Spec 041: quantas voltas seguidas a visita tenta quando o dono ainda não voltou (com as
+ * esperas de sempre, uns 2 min) antes de parar.
+ */
+export const VOLTAS_SEM_DONO = 15;
 /** Espera entre tentativas de reconexão (cresce até 8 s). */
 const ESPERAS = [500, 1000, 2000, 4000, 8000];
 /**
@@ -119,6 +124,8 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   let codigo = op.codigo;
   // spec 041: a porta de quem entrou pelo "Brincar junto" (reconecta por ela)
   const porta = op.porta;
+  /** Spec 041: voltas seguidas que ouviram "o dono não está" (zera no bem-vindo). */
+  let semDono = 0;
   let criar = op.criar;
   let tentativa = 0;
   let encerrada = false;
@@ -317,6 +324,7 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         criar = undefined;
         codigo = m.sala.codigo ?? codigo;
         tentativa = 0;
+        semDono = 0;
         clearTimeout(prazoRessinc);
         const { t: _t, ...bv } = m;
         void _t;
@@ -352,6 +360,14 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         // a volta: a página acerta o que mudou no mundo com ela fora (os quadros vêm depois)
         if (volta) for (const f of ouvintesBemVindo) f(bv);
       } else if (m.t === 'recusado') {
+        // spec 041: a visita que volta pela porta (uma queda, uma nova versão do servidor) e
+        // chega antes do dono tenta de novo por um tempo, em vez de parar de vez (o convite
+        // continua valendo); a primeira entrada, não
+        if (m.motivo === 'semDono' && !primeira && semDono < VOLTAS_SEM_DONO) {
+          semDono++;
+          // (o servidor fecha esta conexão: o `onclose` agenda a próxima tentativa)
+          return;
+        }
         encerrada = true;
         mudar('recusado', m.motivo);
         rejeitar(new Error(m.motivo));
