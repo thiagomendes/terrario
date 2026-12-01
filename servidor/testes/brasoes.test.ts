@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { criarGerenciador, PORTA_VALIDA, type Canal } from '../src/salas';
 import { armazemMemoria, type Armazem, type Sala } from '../src/armazem';
@@ -49,6 +50,7 @@ function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = M
 
 /** Uma sala nova pelo "levar para a nuvem" de `quem` (cada criança com o seu endereço). */
 let enderecos = 0;
+const resumo = (c: string) => createHash('sha256').update(c).digest('hex');
 async function criarSala(s: ReturnType<typeof servidor>, quem: string, tema = 'vila-neon') {
   const e = ++enderecos;
   const c = canal(`10.${(e >> 16) & 255}.${(e >> 8) & 255}.${e & 255}`);
@@ -102,8 +104,9 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     expect(sala.porta).not.toBe(sala.codigo);
     expect(sala.porta).not.toBe(sala.mundoId);
     expect(sala.porta).not.toContain('Mundo');
-    // o estado da sala que vai para quem está nela não leva nem a porta nem o brasão
-    expect(Object.keys(bv.sala).sort()).toEqual(['codigo', 'constroem', 'dono', 'fechado']);
+    // o estado da sala que vai para quem está nela não leva a porta; leva o brasão (a bandeirinha)
+    expect(Object.keys(bv.sala).sort()).toEqual(['brasao', 'codigo', 'constroem', 'dono', 'fechado']);
+    expect(bv.sala.brasao).toEqual(sala.brasao);
     expect(s.g.brasoesEmUso.get(sala.mundoId)).toBe(chave(sala.brasao));
   });
 
@@ -257,5 +260,84 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     const { sala } = await criarSala(s, 'ana');
     expect(brasaoValido(sala.brasao)).toBe(true);
     expect(s.g.brasoesEmUso.size).toBe(513);
+  });
+});
+
+/** Leva para a nuvem pedindo um brasão (o que o aparelho guardou). */
+async function levarComBrasao(s: ReturnType<typeof servidor>, quem: string, brasao: unknown) {
+  const c = canal(`11.0.0.${++enderecos & 255}`);
+  await s.g.receber(
+    c,
+    JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident(quem), criar: { ...criarMundo(), brasao } }),
+  );
+  const bv = c.recebidas.find((m) => m.t === 'bemvindo') as Extract<RespostaServidor, { t: 'bemvindo' }>;
+  return { c, bv, sala: (await s.armazem.lerSala(bv.sala.codigo))! };
+}
+
+describe('o brasão que vai e volta com o mundo do aparelho (spec 041)', () => {
+  it('devolver manda o brasão do mundo ao dono; levado de novo, o mundo pede e ganha o mesmo', async () => {
+    const s = servidor();
+    const { c, sala } = await criarSala(s, 'ana');
+    await s.g.receber(c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    const dev = c.recebidas.find((m) => m.t === 'devolvido') as Extract<RespostaServidor, { t: 'devolvido' }>;
+    expect(dev.brasao).toEqual(sala.brasao);
+    const volta = await levarComBrasao(s, 'ana', dev.brasao);
+    expect(volta.sala.brasao).toEqual(sala.brasao);
+    expect(volta.bv.sala.brasao).toEqual(sala.brasao);
+  });
+
+  it('o brasão pedido que outra sala pegou nesse meio tempo não vale: ganha um livre', async () => {
+    const s = servidor(armazemMemoria(), () => 0);
+    const outra = await criarSala(s, 'bia');
+    const pedido = outra.sala.brasao!;
+    const { sala } = await levarComBrasao(s, 'ana', pedido);
+    expect(chave(sala.brasao)).not.toBe(chave(pedido));
+    // e um pedido que não é brasão é ignorado
+    const lixo = await levarComBrasao(s, 'caio', { bicho: 'unicornio', cor: 'arco-iris', enfeite: 'x' });
+    expect(brasaoValido(lixo.sala.brasao)).toBe(true);
+  });
+
+  it('o dono que caiu ao devolver recebe o brasão junto quando volta', async () => {
+    const s = servidor();
+    const { c, codigo, sala } = await criarSala(s, 'ana');
+    await s.g.receber(c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    const volta = canal();
+    await s.g.receber(volta, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo }));
+    const dev = volta.recebidas.find((m) => m.t === 'devolvido') as Extract<RespostaServidor, { t: 'devolvido' }>;
+    expect(dev.brasao).toEqual(sala.brasao);
+  });
+});
+
+describe('a bandeirinha: o brasão no estado da sala acompanha o emprestado (spec 041)', () => {
+  it('na lista com outro igual, o segundo mostra um emprestado e avisa quem está nele; o próprio volta depois', async () => {
+    const armazem = armazemMemoria();
+    const mesmo = brasaoDoIndice(5);
+    const a = await salaDeAntes(armazem, { brasao: mesmo, porta: 'portaDaAna01', dono: 'ana', chaveDono: resumo('chave-secreta-de-ana-123') });
+    const b = await salaDeAntes(armazem, { brasao: mesmo, porta: 'portaDoCaio1', dono: 'caio', chaveDono: resumo('chave-secreta-de-caio-123') });
+    const s = servidor(armazem, () => 0);
+    const ana = canal();
+    await s.g.receber(ana, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo: a.codigo }));
+    await s.avancar(1000);
+    const caio = canal();
+    await s.g.receber(caio, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('caio'), codigo: b.codigo }));
+    // o bem-vindo do caio pode ter saído antes de a lista emprestar: o "sala" seguinte acerta
+    await s.avancar(1000);
+    const estadosDoCaio = caio.recebidas.filter((m) => m.t === 'bemvindo' || m.t === 'sala') as {
+      sala: { brasao?: Brasao };
+    }[];
+    const agora = estadosDoCaio.at(-1)!.sala.brasao!;
+    expect(chave(agora)).not.toBe(chave(mesmo));
+    // o da ana é o dela
+    const daAna = (ana.recebidas.filter((m) => m.t === 'bemvindo' || m.t === 'sala') as { sala: { brasao?: Brasao } }[]).at(-1)!;
+    expect(daAna.sala.brasao).toEqual(mesmo);
+    // a ana cai: o mundo dela sai da lista, e a bandeirinha do caio volta ao próprio
+    s.g.caiu(ana);
+    await s.avancar(1000);
+    const depois = (caio.recebidas.filter((m) => m.t === 'sala') as { sala: { brasao?: Brasao } }[]).at(-1)!;
+    expect(depois.sala.brasao).toEqual(mesmo);
+    // sem nada mudar, não chega outro "sala"
+    const n = caio.recebidas.filter((m) => m.t === 'sala').length;
+    await s.avancar(3000);
+    expect(caio.recebidas.filter((m) => m.t === 'sala').length).toBe(n);
   });
 });

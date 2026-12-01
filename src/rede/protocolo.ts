@@ -8,7 +8,7 @@ import type { EstiloMundo } from '../temas/tipos';
 import type { Comando, Mensagem } from '../nucleo/protocolo';
 import type { DonosExportados } from '../world/edicoes';
 import type { ObraSalva } from '../nucleo/saneamento';
-import type { IdBicho, IdCor, IdEnfeite } from './brasao';
+import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
 
 /**
  * Sobe quando estas mensagens mudam de formato. 3: spec 016 (dono nos blocos e tabela de
@@ -154,7 +154,11 @@ export type PedidoCliente =
        */
       porta?: string;
       /** Ou criar um (com os dados de um mundo local, para levar para a nuvem). */
-      criar?: Omit<MundoNuvem, 'id'> & { dados?: DadosMundo };
+      criar?: Omit<MundoNuvem, 'id'> & {
+        dados?: DadosMundo;
+        /** Spec 041: o brasão que o mundo tinha (guardado no aparelho): volta com ele, se livre. */
+        brasao?: Brasao;
+      };
     }
   | { t: 'dono'; acao: 'expulsar'; id: string }
   | { t: 'dono'; acao: 'trocarCodigo' }
@@ -234,6 +238,11 @@ export interface EstadoSala {
   fechado: boolean;
   constroem: boolean;
   dono: string;
+  /**
+   * Spec 041: o brasão que o mundo mostra agora (o da bandeirinha): o dele, ou o emprestado
+   * enquanto outro da lista mostra o mesmo. Muda ao vivo (chega um `sala` novo).
+   */
+  brasao?: Brasao;
 }
 
 /**
@@ -273,7 +282,12 @@ export type RespostaServidor =
   | { t: 'sala'; sala: EstadoSalaRecebido }
   | { t: 'expulso' }
   /** O mundo voltou para o aparelho do dono: os dados para gravar lá (só o dono recebe). */
-  | { t: 'devolvido'; dados: DadosMundo }
+  | {
+      t: 'devolvido';
+      dados: DadosMundo;
+      /** Spec 041: o brasão do mundo, que o aparelho guarda e pede de volta no próximo `criar`. */
+      brasao?: Brasao;
+    }
   /** O dono parou de jogar com amigos: a sala acabou (os outros recebem). */
   | { t: 'encerrada' }
   /** O mesmo jogador abriu o mundo em outra aba ou aparelho: esta conexão para (sem reconectar). */

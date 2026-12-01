@@ -846,7 +846,7 @@ describe('entrar pela porta (spec 041, T03b)', () => {
     const bia = await pelaPorta(s, 'bia', porta);
     const bv = bemvindoDe(bia)!;
     expect(bv, 'bem-vinda').toBeTruthy();
-    expect(Object.keys(bv.sala).sort()).toEqual(['constroem', 'dono', 'fechado']);
+    expect(Object.keys(bv.sala).sort()).toEqual(['brasao', 'constroem', 'dono', 'fechado']);
     // a dona continua recebendo o código dela
     expect(bemvindoDe(ana)!.sala.codigo).toBe(codigo);
     // tudo o que muda na sala chega à visita sem o código: fechar, construir e trocar o código

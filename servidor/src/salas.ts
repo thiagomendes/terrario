@@ -160,6 +160,8 @@ interface SalaAtiva {
   erroEm: number;
   /** O dono parou de jogar com amigos: nada mais grava nem reabre esta sala. */
   encerrada?: boolean;
+  /** Spec 041: o brasão que foi no último estado da sala (o da bandeirinha), pela chave. */
+  brasaoEnviado?: string;
 }
 
 /** O que a tela "Entrar no mundo de…" mostra antes de entrar. */
@@ -204,7 +206,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    */
   const devolvidos = new Map<
     string,
-    { dono: string; chave: string; dados: DadosMundo; ate: number }
+    { dono: string; chave: string; dados: DadosMundo; ate: number; brasao?: Brasao }
   >();
   /** Prévias por endereço (acertos também contam: cada uma lê o armazém). */
   const previas = new Map<string, { n: number; desde: number }>();
@@ -412,6 +414,21 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       salaDaPorta.set(s.sala.porta!, s);
       abertosPorTema.set(s.mundo.tema, (abertosPorTema.get(s.mundo.tema) ?? 0) + 1);
     }
+    // a bandeirinha acompanha: o mundo cujo brasão mostrado mudou (emprestou, devolveu, saiu da
+    // lista) avisa quem está nele com o estado da sala
+    for (const s of ativas.values()) {
+      if (s.encerrada || s.brasaoEnviado === undefined) continue;
+      const b = brasaoMostrado(s);
+      if ((b ? chaveDoBrasao(b) : '') === s.brasaoEnviado) continue;
+      for (const pr of s.presentes.values())
+        enviar(pr.canal, { t: 'sala', sala: estadoSalaPara(s, pr.id) });
+      s.brasaoEnviado = b ? chaveDoBrasao(b) : '';
+    }
+  }
+
+  /** Spec 041: o brasão que o mundo mostra agora (o emprestado na lista, ou o dele). */
+  function brasaoMostrado(s: SalaAtiva): Brasao | null {
+    return naLista.get(s)?.brasao ?? limparBrasao(s.sala.brasao);
   }
 
   /** O item da lista (exatamente as chaves de `MundoAberto`). */
@@ -917,10 +934,14 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    * aviso de cada mudança (trocar o código, fechar, construir).
    */
   function estadoSalaPara(s: SalaAtiva, quem: string): EstadoSalaRecebido {
+    // a bandeirinha: o brasão que o mundo mostra agora (o emprestado, se for o caso)
+    const brasao = brasaoMostrado(s);
+    s.brasaoEnviado = brasao ? chaveDoBrasao(brasao) : '';
     const visita: EstadoSalaVisita = {
       fechado: s.sala.fechado,
       constroem: s.sala.constroem,
       dono: s.sala.dono,
+      ...(brasao ? { brasao } : {}),
     };
     if (quem !== s.sala.dono) return visita;
     const doDono: EstadoSala = { codigo: s.sala.codigo, ...visita };
@@ -1124,8 +1145,11 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       criadoEm: agora(),
       acessadoEm: agora(),
     };
-    // spec 041: a porta e um brasão que nenhuma sala conhecida usa (o índice antes do sorteio)
+    // spec 041: a porta e um brasão que nenhuma sala conhecida usa (o índice antes do sorteio);
+    // o mundo que já teve um (guardado no aparelho) volta com ele, se ninguém o pegou
     await garantirIndice();
+    const pedido = limparBrasao(c.brasao);
+    if (pedido && (usoDoBrasao.get(chaveDoBrasao(pedido)) ?? 0) === 0) sala.brasao = pedido;
     vestirSala(sala);
     // levar para a nuvem: o mundo vai inteiro; o que era do jogador fica com o dono
     // o mundo do aparelho vem como o cliente mandou: o que tem posição fora do mundo (um
@@ -1237,7 +1261,11 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       const dev = codigo ? devolvidos.get(codigo) : undefined;
       if (dev && dev.dados && dev.dono === jog.id && dev.chave === chave) {
         contar(erros, canal.ip, -1);
-        enviar(canal, { t: 'devolvido', dados: dev.dados });
+        enviar(canal, {
+          t: 'devolvido',
+          dados: dev.dados,
+          ...(dev.brasao ? { brasao: dev.brasao } : {}),
+        });
         canal.fechar();
         return;
       }
@@ -1427,10 +1455,13 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       },
     };
     // guardado uns minutos: se o dono caiu no meio, recebe quando voltar com a chave dele
-    const pendente = { dono: pr.id, chave: pr.chave, dados, ate: agora() + 15 * 60_000 };
+    // spec 041: o brasão do mundo (o dele, não o emprestado) vai junto: o aparelho guarda e
+    // pede de volta na próxima vez que levar o mundo para a nuvem
+    const brasao = limparBrasao(s.sala.brasao) ?? undefined;
+    const pendente = { dono: pr.id, chave: pr.chave, dados, ate: agora() + 15 * 60_000, brasao };
     devolvidos.set(s.sala.codigo, pendente);
     for (const [c, a] of antigos) if (a === s) devolvidos.set(c, pendente);
-    enviar(pr.canal, { t: 'devolvido', dados });
+    enviar(pr.canal, { t: 'devolvido', dados, ...(brasao ? { brasao } : {}) });
     for (const outro of s.presentes.values()) {
       if (outro.id === pr.id) continue;
       enviar(outro.canal, { t: 'encerrada' });

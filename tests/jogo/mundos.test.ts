@@ -328,3 +328,18 @@ describe('spec 034: os mundos dos quatro temas que saíram', () => {
     expect(primeiro).toMatchObject({ nome: 'Meu primeiro mundo', tema: 'vila-neon' });
   });
 });
+
+describe('o brasão do mundo do aparelho (spec 041)', () => {
+  it('guarda o brasão que o mundo teve na nuvem; o que não é brasão é ignorado', async () => {
+    const { r } = repo();
+    const m = await r.criar('Casa', 1, 'criativo', 'vila-neon');
+    await r.guardarBrasao(m.id, { bicho: 'girafa', cor: 'laranja', enfeite: 'laco', nome: 'Ana' });
+    expect((await r.obter(m.id))!.brasao).toEqual({ bicho: 'girafa', cor: 'laranja', enfeite: 'laco' });
+    await r.guardarBrasao(m.id, { bicho: 'unicornio', cor: 'arco-iris', enfeite: 'x' });
+    expect((await r.obter(m.id))!.brasao).toEqual({ bicho: 'girafa', cor: 'laranja', enfeite: 'laco' });
+    // voltar da nuvem (desmarcar) não perde o brasão
+    await r.marcarNuvem(m.id, 'LUA-SOL-01');
+    await r.desmarcarNuvem(m.id);
+    expect((await r.obter(m.id))!.brasao?.bicho).toBe('girafa');
+  });
+});

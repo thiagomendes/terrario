@@ -34,6 +34,7 @@ import { prepararAudioNoGesto } from './audio/ligador';
 import { CSS_BRINQUEDO } from './ui/brinquedo';
 import { TEMA_PADRAO, obterTema, temaExiste } from './temas';
 import type { MotivoRecusa } from './rede/protocolo';
+import type { Brasao } from './rede/brasao';
 
 /** A prévia que o servidor devolve (ou "não existe"). */
 interface PreviaMundo {
@@ -250,9 +251,9 @@ async function conectar(
   const conexao = conexaoNuvem({ url: urlServidor(), jogador: jogador(apelido), codigo });
   // o dono que caiu enquanto trazia o mundo para o aparelho recebe o mundo ao voltar
   if (repo)
-    conexao.aoDevolvido((dados) => {
+    conexao.aoDevolvido((dados, brasao) => {
       tela.passo('Trazendo o mundo para o aparelho…', 0.9);
-      void abrirDevolvido(repo, codigo, dados).catch(() =>
+      void abrirDevolvido(repo, codigo, dados, brasao).catch(() =>
         tela.erro('Não deu para guardar o mundo no aparelho. Tente de novo.'),
       );
     });
@@ -494,11 +495,11 @@ export function ligarAmigos(raiz: HTMLElement, cena: Cena, op: OpcoesAmigos): vo
   // (spec 041: a visita não recebe código; o dono, sempre)
   const codigos: string[] = nv.bv.sala.codigo ? [nv.bv.sala.codigo] : [];
   // parar de jogar com amigos: o mundo volta inteiro para o aparelho e abre aqui
-  nv.conexao.aoDevolvido((dados) => {
+  nv.conexao.aoDevolvido((dados, brasao) => {
     clearTimeout(prazoDevolver);
     const t = telaCarregando('Trazendo o mundo para o aparelho…');
     t.passo('Guardando no aparelho…', 0.8);
-    void guardarDevolvido(op.repo, nv.bv.mundo, codigos, dados)
+    void guardarDevolvido(op.repo, nv.bv.mundo, codigos, dados, brasao)
       .then((id) => {
         const u = new URL(location.href);
         u.search = '';
@@ -607,6 +608,8 @@ export async function guardarDevolvido(
   mundo: { nome: string; semente: number; modo: MetaMundo['modo']; tema: string },
   codigos: string[],
   dados: DadosMundo,
+  /** Spec 041: o brasão do mundo na nuvem (guardado para pedir de volta). */
+  brasao?: Brasao,
 ): Promise<string> {
   // o código de agora e os anteriores (o dono pode ter trocado o código no meio)
   const conhecidos = new Set(codigos.map((c) => normalizarCodigo(c)).filter(Boolean));
@@ -615,6 +618,7 @@ export async function guardarDevolvido(
   const bv = { mundo };
   if (!m) m = await repo.criar(bv.mundo.nome, bv.mundo.semente, bv.mundo.modo, bv.mundo.tema);
   await gravarConferido(repo, m.id, dados);
+  if (brasao) await repo.guardarBrasao(m.id, brasao);
   await repo.desmarcarNuvem(m.id);
   return m.id;
 }
@@ -639,11 +643,13 @@ async function abrirDevolvido(
   repo: RepositorioMundos,
   codigo: string,
   dados: DadosMundo,
+  brasao?: Brasao,
 ): Promise<void> {
   const c = normalizarCodigo(codigo);
   const m = (await repo.listar()).find((x) => x.nuvem && normalizarCodigo(x.nuvem) === c);
   if (!m) throw new Error('sem mundo');
   await gravarConferido(repo, m.id, dados);
+  if (brasao) await repo.guardarBrasao(m.id, brasao);
   await repo.desmarcarNuvem(m.id);
   abrirMundoDoAparelho(m.id);
 }
@@ -748,7 +754,14 @@ export async function pararMundoComAmigos(repo: RepositorioMundos, meta: MetaMun
   });
   const prazo = (ms: number) =>
     new Promise<never>((_, rej) => setTimeout(() => rej(new Error('servidor')), ms));
-  const devolvido = new Promise<DadosMundo>((res) => conexao.aoDevolvido(res));
+  // (spec 041: o brasão vem junto, para o mundo pedir de volta quando for de novo à nuvem)
+  let brasaoDevolvido: Brasao | undefined;
+  const devolvido = new Promise<DadosMundo>((res) =>
+    conexao.aoDevolvido((d, b) => {
+      brasaoDevolvido = b;
+      res(d);
+    }),
+  );
   try {
     const bv = await Promise.race([conexao.pronta, devolvido.then(() => null), prazo(15_000)]);
     if (bv && bv.sala.dono !== bv.voce) {
@@ -768,6 +781,7 @@ export async function pararMundoComAmigos(repo: RepositorioMundos, meta: MetaMun
       // (o dono recebe o código; ver acima, quem não é dono não chega aqui)
       [codigo, ...(bv?.sala.codigo ? [bv.sala.codigo] : [])],
       dados,
+      brasaoDevolvido,
     );
   } catch (e) {
     conexao.encerrar();
@@ -809,6 +823,8 @@ async function subirParaNuvem(
       versaoMundo: m.versao ?? 1,
       estilo,
       ...(dados ? { dados } : {}),
+      // spec 041: o brasão que o mundo já teve na nuvem volta com ele (se ninguém o pegou)
+      ...(m.brasao ? { brasao: m.brasao } : {}),
     },
   });
   const prazo = new Promise<never>((_, rej) =>

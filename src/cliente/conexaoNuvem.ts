@@ -1,4 +1,5 @@
 import type { DadosMundo } from '../jogo/mundos';
+import type { Brasao } from '../rede/brasao';
 /**
  * Conexão com o servidor da nuvem (spec 010): o mesmo contrato da conexão local, por
  * WebSocket. Entra (ou cria) o mundo, renumera os comandos a cada conexão, guarda o que
@@ -43,7 +44,8 @@ export interface ConexaoNuvem extends Conexao {
   /** O estado da sala (o do dono traz o código; o da visita, spec 041, não). */
   aoSala(f: (s: EstadoSalaRecebido) => void): void;
   /** O mundo voltou para este aparelho (o dono parou de jogar com amigos). */
-  aoDevolvido(f: (dados: DadosMundo) => void): void;
+  /** O mundo voltou para o aparelho (com o brasão dele, spec 041, para pedir de volta depois). */
+  aoDevolvido(f: (dados: DadosMundo, brasao?: Brasao) => void): void;
   /** O servidor recomeçou e abriu a sala de novo (o que está na tela pode estar à frente). */
   aoReaberta(f: () => void): void;
   /**
@@ -109,7 +111,7 @@ const INTERVALO_FATIA = 1000;
 export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   const ouvintes: ((m: Mensagem) => void)[] = [];
   const ouvintesEstado: ((e: EstadoConexao, motivo?: MotivoRecusa) => void)[] = [];
-  const ouvintesDevolvido: ((dados: DadosMundo) => void)[] = [];
+  const ouvintesDevolvido: ((dados: DadosMundo, brasao?: Brasao) => void)[] = [];
   const ouvintesSala: ((s: EstadoSalaRecebido) => void)[] = [];
   const ouvintesReaberta: (() => void)[] = [];
   const ouvintesBemVindo: ((bv: BemVindo) => void)[] = [];
@@ -382,7 +384,7 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         mudar('substituido');
       } else if (m.t === 'devolvido') {
         encerrada = true;
-        for (const f of ouvintesDevolvido) f(m.dados);
+        for (const f of ouvintesDevolvido) f(m.dados, m.brasao);
       } else if (m.t === 'sala') {
         codigo = m.sala.codigo ?? codigo;
         for (const f of ouvintesSala) f(m.sala);
