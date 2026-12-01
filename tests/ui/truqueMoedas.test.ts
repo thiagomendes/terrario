@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAVE_TRUQUE_MOEDAS,
   contarToque,
+  diaLocal,
   MOEDAS_DO_TRUQUE,
   truqueJaUsado,
   usarTruqueMoedas,
@@ -42,35 +43,43 @@ describe('o truque das moedinhas', () => {
     expect(tocar([0, 1.2, 2.4, 3.6, 4.8, 6.0, 7.2])).toBe(false);
   });
 
-  it('o ganho entra no perfil da criança pelo ganho de sempre, e a marca fica guardada', () => {
+  it('dá 1000 de uma vez pelo ganho de sempre, e a marca guarda o dia', () => {
+    expect(MOEDAS_DO_TRUQUE).toBe(1000);
     const a = memoria();
     const perfil = criarPerfilCrianca(a);
     const antes = perfil.perfil.moedas;
-    expect(usarTruqueMoedas(a, perfil)).toBe(true);
+    expect(usarTruqueMoedas(a, perfil, '2026-12-01')).toBe(true);
     expect(perfil.perfil.moedas).toBe(antes + MOEDAS_DO_TRUQUE);
     expect(perfil.perfil.ganhou).toBeGreaterThanOrEqual(MOEDAS_DO_TRUQUE);
-    expect(a.getItem(CHAVE_TRUQUE_MOEDAS)).toBe('1');
+    expect(a.getItem(CHAVE_TRUQUE_MOEDAS)).toBe('2026-12-01');
     // recarregar (outro perfil lendo o mesmo guardado) mantém as moedinhas
     expect(criarPerfilCrianca(a).perfil.moedas).toBe(antes + MOEDAS_DO_TRUQUE);
   });
 
-  it('a segunda vez nunca dá nada, nem recarregando, nem no dia seguinte', () => {
+  it('uma vez por dia: no mesmo dia não dá de novo, nem recarregando; no dia seguinte dá', () => {
     const a = memoria();
     const perfil = criarPerfilCrianca(a);
-    expect(usarTruqueMoedas(a, perfil)).toBe(true);
+    expect(usarTruqueMoedas(a, perfil, '2026-12-01')).toBe(true);
     const depois = perfil.perfil.moedas;
-    expect(usarTruqueMoedas(a, perfil)).toBe(false);
-    // recarregando: um perfil novo no mesmo aparelho
-    expect(usarTruqueMoedas(a, criarPerfilCrianca(a))).toBe(false);
-    // o relógio adiantado um dia (a marca não depende da data)
-    const agora = Date.now;
-    Date.now = () => agora() + 24 * 3600 * 1000 + 1;
-    try {
-      expect(truqueJaUsado(a)).toBe(true);
-      expect(usarTruqueMoedas(a, criarPerfilCrianca(a))).toBe(false);
-    } finally {
-      Date.now = agora;
-    }
+    expect(usarTruqueMoedas(a, perfil, '2026-12-01')).toBe(false);
+    expect(usarTruqueMoedas(a, criarPerfilCrianca(a), '2026-12-01')).toBe(false);
+    expect(truqueJaUsado(a, '2026-12-01')).toBe(true);
     expect(criarPerfilCrianca(a).perfil.moedas).toBe(depois);
+    // o dia seguinte
+    expect(truqueJaUsado(a, '2026-12-02')).toBe(false);
+    expect(usarTruqueMoedas(a, criarPerfilCrianca(a), '2026-12-02')).toBe(true);
+    expect(criarPerfilCrianca(a).perfil.moedas).toBe(depois + MOEDAS_DO_TRUQUE);
+  });
+
+  it('a marca antiga do "uma vez só" (\'1\') conta como dia anterior: vale de novo hoje', () => {
+    const a = memoria();
+    a.setItem(CHAVE_TRUQUE_MOEDAS, '1');
+    expect(truqueJaUsado(a, '2026-12-01')).toBe(false);
+    expect(usarTruqueMoedas(a, criarPerfilCrianca(a), '2026-12-01')).toBe(true);
+  });
+
+  it('o dia é o dia local, sem hora', () => {
+    expect(diaLocal(new Date(2026, 11, 1, 23, 59).getTime())).toBe('2026-12-01');
+    expect(diaLocal(new Date(2026, 11, 2, 0, 1).getTime())).toBe('2026-12-02');
   });
 });

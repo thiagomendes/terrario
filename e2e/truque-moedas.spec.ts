@@ -3,8 +3,8 @@ import { TAMANHOS } from './guia-palco';
 
 /**
  * TEMPORÁRIO (sai antes da 020): o truque escondido das moedinhas (dono, 29 nov). Na tela de
- * título, 7 toques seguidos no "toy" do logotipo dão 500 moedinhas uma vez só no aparelho; os
- * toques não entram no jogo, e a segunda vez (mesmo recarregando) não dá nada.
+ * título, 7 toques seguidos no "toy" do logotipo dão 1000 moedinhas uma vez por dia no aparelho
+ * (dono, 1 dez); os toques não entram no jogo, e a segunda vez no dia (mesmo recarregando) não dá nada.
  */
 const moedas = (page: Page) =>
   page.evaluate(() => {
@@ -28,7 +28,7 @@ async function seteToques(page: Page): Promise<void> {
   }
 }
 
-test('7 toques no "toy" do título dão 500 moedinhas, uma vez só no aparelho', async ({ browser }) => {
+test('7 toques no "toy" do título dão 1000 moedinhas, uma vez por dia no aparelho', async ({ browser }) => {
   test.setTimeout(300_000);
   const ctx = await browser.newContext(TAMANHOS.empe);
   const page = await ctx.newPage();
@@ -37,14 +37,14 @@ test('7 toques no "toy" do título dão 500 moedinhas, uma vez só no aparelho',
   await expect(page.locator('.entrada')).toBeVisible();
   const antes = await moedas(page);
   await seteToques(page);
-  await expect.poll(() => moedas(page), { timeout: 5_000 }).toBe(antes + 500);
+  await expect.poll(() => moedas(page), { timeout: 5_000 }).toBe(antes + 1000);
   // os toques não entraram no jogo: o título continua à vista
   await expect(page.locator('.entrada')).toBeVisible();
-  // a segunda vez, mesmo recarregando, não dá nada
+  // a segunda vez no mesmo dia, mesmo recarregando, não dá nada
   await page.reload();
   await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
   await seteToques(page);
   await page.waitForTimeout(1000);
-  expect(await moedas(page)).toBe(antes + 500);
+  expect(await moedas(page)).toBe(antes + 1000);
   await ctx.close();
 });

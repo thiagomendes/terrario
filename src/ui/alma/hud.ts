@@ -533,7 +533,8 @@ export function criarHudAlma(raiz: HTMLElement, op: OpcoesHudAlma) {
     renderCartao(animar);
   }
 
-  /** O número das moedas sobe de uma em uma, com o tlim de cada moeda. */
+  /** O número das moedas sobe de uma em uma, com o tlim de cada moeda (até este ganho). */
+  const GANHO_DE_UMA_VEZ = 50;
   let fecharGaveta = 0;
   /** A gaveta das moedinhas aberta (contando), e fecha ~2,5 s depois. */
   function abrirGaveta(seg = 2.5): void {
@@ -564,6 +565,17 @@ export function criarHudAlma(raiz: HTMLElement, op: OpcoesHudAlma) {
       if (ate < moedasMostradas) {
         moedasMostradas = ate;
         nMoedas.textContent = String(ate);
+        return ok();
+      }
+      // ganho grande (o truque das moedinhas, dono, 1 dez): de uma vez, com um tlim e um pulo, em vez
+      // de subir de uma em uma (1000 moedas levariam mais de 2 min)
+      if (ate - moedasMostradas > GANHO_DE_UMA_VEZ) {
+        moedasMostradas = ate;
+        nMoedas.textContent = String(ate);
+        carteira.classList.remove('pulou');
+        void carteira.offsetWidth;
+        carteira.classList.add('pulou');
+        tocarSomInterface('moeda');
         return ok();
       }
       passo();

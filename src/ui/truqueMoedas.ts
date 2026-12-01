@@ -9,8 +9,9 @@
  *   sempre na carteira. As moedinhas moram no aparelho (a carteira é do aparelho até a 024) e o
  *   núcleo só confere o saldo que a tela manda na compra: valem no aparelho e na nuvem, sem mudar
  *   o protocolo.
- * - **Uma vez só por aparelho, para sempre** (dono, 29 nov): a marca fica guardada ao lado do
- *   perfil da criança (`CHAVE_TRUQUE_MOEDAS`), e recarregar não a apaga.
+ * - **Uma vez por dia por aparelho, 1000 moedinhas** (dono, 1 dez; era uma vez só, com 500): a
+ *   marca guarda o dia local em que foi usado (`CHAVE_TRUQUE_MOEDAS`), e recarregar não a apaga.
+ *   A marca antiga ('1', do "uma vez só") conta como dia anterior: vale de novo hoje.
  */
 import { tocarSomInterface } from '../audio/somInterface';
 import type { PerfilCrianca } from '../personagem/almaCrianca';
@@ -18,7 +19,7 @@ import type { Armazenamento } from '../personagem/persistencia';
 import { arte } from './alma/arte';
 
 /** TEMPORÁRIO (sai antes da 020): quantas moedinhas o truque dá. */
-export const MOEDAS_DO_TRUQUE = 500;
+export const MOEDAS_DO_TRUQUE = 1000;
 /** Quantos toques seguidos, e o maior intervalo entre um e outro (s). */
 export const TOQUES_DO_TRUQUE = 7;
 export const INTERVALO_DO_TRUQUE = 1;
@@ -33,23 +34,35 @@ export function contarToque(seq: readonly number[], agora: number): { seq: numbe
   return { seq: nova, completo: false };
 }
 
-export function truqueJaUsado(armazenamento: Armazenamento | null): boolean {
+/** O dia local (AAAA-MM-DD) de um instante: o truque vale uma vez por dia do aparelho. */
+export function diaLocal(ms = Date.now()): string {
+  const d = new Date(ms);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+}
+
+/** Já usado hoje neste aparelho? (a marca antiga '1' é de um dia anterior) */
+export function truqueJaUsado(armazenamento: Armazenamento | null, hoje = diaLocal()): boolean {
   try {
-    return armazenamento?.getItem(CHAVE_TRUQUE_MOEDAS) === '1';
+    return armazenamento?.getItem(CHAVE_TRUQUE_MOEDAS) === hoje;
   } catch {
     return false;
   }
 }
 
 /**
- * Dá as moedinhas uma vez só neste aparelho: soma no perfil pelo ganho de sempre e grava a marca.
- * Devolve se deu (false: já usado).
+ * Dá as moedinhas uma vez por dia neste aparelho: soma no perfil pelo ganho de sempre e grava o
+ * dia na marca. Devolve se deu (false: já usado hoje).
  */
-export function usarTruqueMoedas(armazenamento: Armazenamento | null, perfil: PerfilCrianca): boolean {
-  if (truqueJaUsado(armazenamento)) return false;
-  // (a marca antes do ganho: se a gravação falhar no meio, o truque não dá duas vezes)
+export function usarTruqueMoedas(
+  armazenamento: Armazenamento | null,
+  perfil: PerfilCrianca,
+  hoje = diaLocal(),
+): boolean {
+  if (truqueJaUsado(armazenamento, hoje)) return false;
+  // (a marca antes do ganho: se a gravação falhar no meio, o truque não dá duas vezes no dia)
   try {
-    armazenamento?.setItem(CHAVE_TRUQUE_MOEDAS, '1');
+    armazenamento?.setItem(CHAVE_TRUQUE_MOEDAS, hoje);
   } catch {
     // sem armazenamento: vale só nesta página
   }
