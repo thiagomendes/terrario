@@ -58,6 +58,12 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
   const sugerido = await ana.locator('[data-novo-apelido]').inputValue();
   expect(sugerido).toMatch(/Lunar$/);
   expect(sugerido).not.toMatch(/Jogador/);
+  // spec 041: o apelido com número (ou palavra proibida) é recusado com um balançar gentil, e o
+  // campo ganha a sugestão no lugar
+  await ana.locator('[data-novo-apelido]').fill('Ana 11999');
+  await ana.locator('[data-criar-mundo]').click();
+  await expect(ana.locator('[data-novo-apelido]')).toHaveAttribute('data-apelido-recusado', '');
+  await expect(ana.locator('[data-novo-apelido]')).toHaveValue(sugerido);
   await ana.locator('[data-novo-apelido]').fill('Ana');
   const t0 = Date.now();
   await ana.locator('[data-criar-mundo]').click();

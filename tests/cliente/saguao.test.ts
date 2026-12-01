@@ -135,12 +135,15 @@ describe('o saguão do "Brincar junto" (spec 041)', () => {
     expect(abertos[0].pedidos().filter((p) => p.t === 'bater')).toHaveLength(2);
   });
 
-  it('desistir troca a conexão (a batida sai do cartão do dono) e a próxima não bate de novo', () => {
+  it('desistir manda o "desistir" na mesma conexão, e uma queda depois não bate de novo', () => {
     const { s, abertos, portas } = montar();
     abertos[0].abriu();
     s.bater(PORTA);
     s.desistir();
-    expect(abertos).toHaveLength(2);
+    expect(abertos).toHaveLength(1);
+    expect(abertos[0].pedidos().map((p) => p.t)).toEqual(['olhar', 'bater', 'desistir']);
+    abertos[0].close();
+    vi.advanceTimersByTime(600);
     abertos[1].abriu();
     expect(abertos[1].pedidos().map((p) => p.t)).toEqual(['olhar']);
     vi.advanceTimersByTime(PRAZO_ESPERA * 2);

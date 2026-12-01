@@ -296,8 +296,15 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
     downloadThroughput: -1,
     uploadThroughput: -1,
   });
+  await cdp.send('Network.disable');
+  await cdp.detach();
   const m = await convidarEEntrar(dono, bia);
-  const medidas = { ateLista, ...m, entradaPorCodigo };
+  // (a volta da visita pela porta, recarregando: a mesma página nova, sem o título antes)
+  const tVolta = Date.now();
+  await bia.reload();
+  await prontoBJ(bia);
+  const voltaPelaPorta = Date.now() - tVolta;
+  const medidas = { ateLista, ...m, entradaPorCodigo, voltaPelaPorta };
   console.log(`MEDIDAS ${JSON.stringify(medidas)}`);
   expect(ateLista, 'do toque no Brincar junto ao primeiro cartão').toBeLessThanOrEqual(1500);
   expect(m.ateCartao, 'da batida ao cartão do dono').toBeLessThanOrEqual(1000);

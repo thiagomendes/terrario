@@ -1,5 +1,6 @@
 import { perguntar } from './dialogo';
 import { normalizarCodigo } from '../jogo/codigos';
+import { apelidoPermitido } from '../jogo/apelido';
 import { criarSeletorTemas } from './temasUi';
 import { obterTema, TEMA_PADRAO } from '../temas';
 import type { IdTema } from '../temas/tipos';
@@ -32,6 +33,9 @@ export const CSS_MODAL = `
 }
 .modal-fundo[hidden] { display: none; }
 @keyframes modal-entra { from { opacity: 0; } to { opacity: 1; } }
+/* spec 041: o apelido recusado balança de leve (sem vermelho nem bronca) */
+.balanca-gentil { animation: balanca-gentil 0.5s ease-in-out; }
+@keyframes balanca-gentil { 20% { transform: translateX(-6px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
 @keyframes cartao-entra { from { transform: translateY(12px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
 .modal {
   width: min(760px, 100%);
@@ -364,6 +368,19 @@ export function criarPainelMundos(raiz: HTMLElement, op: OpcoesPainelMundos) {
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    // spec 041: o apelido que não passa no filtro (número, palavra proibida) é recusado com um
+    // balançar gentil, e o campo ganha a sugestão no lugar
+    const escrito = inputApelido.value.trim();
+    if (comAmigos.checked && escrito && !apelidoPermitido(escrito)) {
+      inputApelido.classList.remove('balanca-gentil');
+      void inputApelido.offsetWidth;
+      inputApelido.classList.add('balanca-gentil');
+      inputApelido.setAttribute('data-apelido-recusado', '');
+      inputApelido.value = op.sugestaoApelido?.(seletor.valor) ?? '';
+      inputApelido.focus();
+      return;
+    }
+    inputApelido.removeAttribute('data-apelido-recusado');
     const nome = (form.querySelector('[data-novo-nome]') as HTMLInputElement).value;
     const txt = (form.querySelector('[data-novo-semente]') as HTMLInputElement).value;
     const semente = sementeDeTexto(txt, Math.random);

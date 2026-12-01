@@ -163,12 +163,8 @@ export function conexaoSaguao(op: OpcoesSaguao): ConexaoSaguao {
       if (!batendo) return;
       batendo = null;
       clearTimeout(prazoEspera);
-      // sem o pedido de desistir no protocolo, a conexão é trocada por outra: a batida sai do
-      // cartão do dono quando o prazo da volta (10 s) vence
-      const velha = ws;
-      ws = null;
-      velha?.close(1000);
-      abrir();
+      // a batida sai na hora (o cartão do dono some), e a conexão segue olhando a lista
+      mandar({ t: 'desistir' });
     },
     aoLista: (f) => void ouvLista.push(f),
     aoPorta: (f) => void ouvPorta.push(f),
