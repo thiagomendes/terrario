@@ -161,7 +161,9 @@ A lista pode crescer muito, então entram quatro jeitos de achar, todos sem ler:
 - **Do toque no "Brincar junto" ao primeiro cartão** (ou ao desenho vazio): no máximo 1,5 s, com a rede do Chrome em 150 ms de atraso e 1,6 Mbps, contra o servidor local.
 - **Da batida ao cartão do dono:** no máximo 1 s no e2e local; na nuvem, medido na publicação, com a permissão do dono.
 - **Do verde ao `aceito` na visita:** no máximo 1 s.
-- **Do `aceito` até jogando** (a visita pronta e o dono vendo o amigo): no máximo o tempo da entrada por código de hoje mais 0,5 s, as duas medidas na mesma rodada e na mesma máquina.
+- **Do `aceito` até jogando**, em duas partes (ajustado em 1 dez, para a criança ver a porta abrir):
+  - a animação da porta abrindo, antes de sair da página: no máximo 1 s;
+  - da saída da página até a visita pronta e o dono vendo o amigo: no máximo o tempo da entrada por código de antes mais 0,5 s, página com página, as duas medidas na mesma rodada e na mesma máquina.
 - **Privacidade:** o teste cria uma sala com o apelido `ANA_MARCA`, o `mundo.nome` `CASA_MARCA`, um personagem com `nome` e ids conhecidos. Ele confere que:
   - a lista, a `porta` e tudo o que a visita recebe antes de entrar não contêm nenhum desses textos (do dono e de quem está no mundo), nem o código, nem o `mundo.id`;
   - a `batida` que chega ao dono traz o apelido de quem bateu e não traz o `nome` do personagem, o id do jogador nem o código;
