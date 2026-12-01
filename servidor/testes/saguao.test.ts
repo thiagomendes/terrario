@@ -915,29 +915,54 @@ describe('entrar pela porta (spec 041, T03b)', () => {
     expect(s.g.ativas.get(codigo)!.sala.convidados).toBeUndefined();
   });
 
-  it('com o código trocado, a sala dormindo e o servidor reiniciado, a convidada volta pela porta', async () => {
+  it('a porta só abre com a dona no mundo: com a sala dormindo, "agora não"; com ela de volta, entra', async () => {
     const armazem = armazemMemoria();
     const s = servidor(armazem);
-    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const { c: ana, ativa } = await criarSala(s, 'ana');
     const porta = ativa.sala.porta!;
+    const mundoNaMemoria = (g: Servidor['g']) =>
+      [...g.ativas.values()].some((a) => a.mundo.id === ativa.mundo.id);
     await convidar(s, ana, porta, 'bia');
     const bia = await pelaPorta(s, 'bia', porta);
     await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'trocarCodigo' }));
+    const novo = (ana.recebidas.filter((m) => m.t === 'sala').at(-1) as Extract<RespostaServidor, { t: 'sala' }>)
+      .sala.codigo!;
     // todos saem e a sala dorme
     s.g.caiu(ana);
     s.g.caiu(bia);
     await s.avancar(2 * 60_000);
-    expect([...s.g.ativas.values()].some((a) => a.mundo.id === ativa.mundo.id)).toBe(false);
-    // ela volta pela porta (antes da dona): a sala acorda pelo código novo
+    expect(mundoNaMemoria(s.g)).toBe(false);
+    // ela volta pela porta antes da dona: "agora não", e a sala não acorda por ela
+    expect(recusas(await pelaPorta(s, 'bia', porta))).toEqual(['semDono']);
+    expect(mundoNaMemoria(s.g)).toBe(false);
+    // a dona volta pelo código novo; agora a convidada entra (o convite continuou valendo)
+    const anaDeNovo = await entrarPorCodigo(s, 'ana', novo);
     const volta = await pelaPorta(s, 'bia', porta);
-    expect(bemvindoDe(volta), 'acordou a sala').toBeTruthy();
-    expect(JSON.stringify(volta.recebidas)).not.toContain(codigo);
+    expect(bemvindoDe(volta), 'com a dona de volta').toBeTruthy();
     s.g.caiu(volta);
+    s.g.caiu(anaDeNovo);
     await s.avancar(2 * 60_000);
-    // o servidor reinicia (a memória some): o índice das portas vem do armazém
+    // o servidor reinicia (a memória some): o índice das portas vem do armazém, e de novo a
+    // porta espera a dona
     const depois = servidor(armazem);
-    const aposReinicio = await pelaPorta(depois, 'bia', porta);
-    expect(bemvindoDe(aposReinicio), 'depois do reinício').toBeTruthy();
+    expect(recusas(await pelaPorta(depois, 'bia', porta))).toEqual(['semDono']);
+    await entrarPorCodigo(depois, 'ana', novo);
+    expect(bemvindoDe(await pelaPorta(depois, 'bia', porta)), 'depois do reinício').toBeTruthy();
+  });
+
+  it('com a dona só caída: quem chega ouve "agora não"; quem já estava dentro e caiu junto volta', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    await convidar(s, ana, porta, 'bia');
+    await convidar(s, ana, porta, 'caio');
+    const bia = await pelaPorta(s, 'bia', porta);
+    // a internet cai para as duas ao mesmo tempo (dentro da tolerância de 30 s)
+    s.g.caiu(ana);
+    s.g.caiu(bia);
+    await s.avancar(5000);
+    expect(bemvindoDe(await pelaPorta(s, 'bia', porta)), 'quem já estava volta').toBeTruthy();
+    expect(recusas(await pelaPorta(s, 'caio', porta))).toEqual(['semDono']);
   });
 
   it('devolver ao aparelho fecha a porta: a convidada não entra mais', async () => {

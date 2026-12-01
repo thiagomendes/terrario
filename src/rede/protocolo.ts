@@ -200,6 +200,11 @@ export type MotivoRecusa =
   | 'versao'
   | 'limite'
   | 'identidade'
+  /**
+   * Spec 041: a convidada voltou pela porta com o dono fora do mundo: "agora não", sem
+   * bloqueio (o mundo só existe para os outros com o dono lá; o convite continua valendo).
+   */
+  | 'semDono'
   | 'erro';
 
 /** Estado da sala que o dono controla (todos recebem; o código, só o dono). */

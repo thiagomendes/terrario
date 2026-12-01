@@ -137,6 +137,7 @@ export const TEXTO_RECUSA: Record<
   string
 > = {
   codigo: 'Esse código não existe. Confere com quem te mandou?',
+  semDono: 'O dono deste mundo não está nele agora. Tente de novo daqui a pouco.',
   cheio: 'O mundo está cheio (8 amigos). Tenta daqui a pouco.',
   fechado: 'O dono fechou este mundo para visitas por enquanto.',
   expulso: 'O dono pediu para você sair deste mundo. Que tal jogar no seu?',

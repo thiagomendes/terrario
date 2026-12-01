@@ -979,22 +979,25 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       contar(erros, canal.ip);
       const porta = typeof p.porta === 'string' && PORTA_VALIDA.test(p.porta) ? p.porta : '';
       if (porta && !codigoDaPorta.has(porta)) await garantirIndice();
-      s = null;
       const codigo = porta ? codigoDaPorta.get(porta) : undefined;
-      // o convite antes de acordar a sala: quem não foi convidado nem faz ler o mundo
-      const guardada = codigo ? (ativas.get(codigo)?.sala ?? (await armazem.lerSala(codigo))) : null;
-      if (guardada && guardada.porta === porta && conviteDe(guardada, jog.id, chave))
-        for (let tentativa = 0; tentativa < 3; tentativa++) {
-          const atual = codigoDaPorta.get(porta);
-          s = atual ? await carregar(atual) : null;
-          if (!s) break;
-          guardado = await armazem.lerJogador(s.mundo.id, jog.id);
-          if (ativas.get(s.sala.codigo) === s && s.sala.porta === porta) break;
-          s = null;
-        }
-      // (a sala pode ter mudado enquanto esperávamos: o convite vale na sala aberta)
-      if (!s || !conviteDe(s.sala, jog.id, chave)) return recusar('codigo');
+      // o convite antes de tudo: quem não foi convidado nem faz ler o mundo
+      const ativa = codigo ? ativas.get(codigo) : undefined;
+      const guardada = ativa?.sala ?? (codigo ? await armazem.lerSala(codigo) : null);
+      if (!guardada || guardada.porta !== porta || !conviteDe(guardada, jog.id, chave))
+        return recusar('codigo');
+      // é a convidada de verdade: a tentativa não conta
       contar(erros, canal.ip, -1);
+      // a porta só abre com o dono no mundo e conectado (a sala que dorme não acorda por ela);
+      // quem já estava dentro e caiu volta mesmo com o dono caído junto
+      const aqui = ativa && codigo && ativas.get(codigo) === ativa ? ativa : null;
+      const jaDentro = aqui?.presentes.get(jog.id)?.chave === chave;
+      if (!aqui || (!jaDentro && !aqui.presentes.get(aqui.sala.dono)?.canal))
+        return recusar('semDono');
+      guardado = await armazem.lerJogador(aqui.mundo.id, jog.id);
+      // (a sala pode ter dormido ou mudado enquanto esperávamos)
+      if (ativas.get(aqui.sala.codigo) !== aqui || !conviteDe(aqui.sala, jog.id, chave))
+        return recusar('semDono');
+      s = aqui;
       pelaPorta = true;
     } else {
       if (excedeu(erros, canal.ip, TENTATIVAS)) return recusar('limite');
