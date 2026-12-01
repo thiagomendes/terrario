@@ -258,7 +258,16 @@ export type RespostaServidor =
   /** O mesmo jogador abriu o mundo em outra aba ou aparelho: esta conexão para (sem reconectar). */
   | { t: 'substituido' }
   /** Spec 041: a lista dos mundos abertos (no saguão; chega de novo quando muda, até 1 por s). */
-  | { t: 'lista'; mundos: MundoAberto[] }
+  | {
+      t: 'lista';
+      mundos: MundoAberto[];
+      /**
+       * Spec 041 (T03c): as portas que aparecem esmaecidas para quem olha (o ✗ de menos de
+       * 3 min ou a expulsão daquele mundo); tocar nelas não faz nada. Fora dos itens, que
+       * continuam com as chaves de `MundoAberto`.
+       */
+      esmaecidos?: string[];
+    }
   /** Spec 041: a resposta da porta a quem bateu (nada de quem está lá dentro). */
   | { t: 'porta'; estado: EstadoPorta }
   /**

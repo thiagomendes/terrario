@@ -80,6 +80,16 @@ const SAGUAO_PRAZO = 10 * 60_000;
 /** A lista volta a chegar a quem olha quando muda, no máximo uma vez por segundo. */
 const LISTA_INTERVALO = 1000;
 /**
+ * Spec 041 (T03c): os limites da batida. Por identidade (id com o resumo da chave): uma por vez
+ * e 6 por minuto. Por endereço: 3 ao mesmo tempo e 30 em 10 min. No total: 200 pendentes. O ✗
+ * do dono bloqueia aquele mundo por 3 min.
+ */
+export const BATIDAS_POR_MINUTO = 6;
+export const BATIDAS_JUNTAS_POR_ENDERECO = 3;
+export const BATIDAS_POR_ENDERECO = 30;
+export const BATIDAS_PENDENTES_MAX = 200;
+export const BLOQUEIO_DO_X = 3 * 60_000;
+/**
  * Spec 041 (T03a): a batida. Em cada mundo, um cartão por vez e no máximo 3 batidas pendentes
  * (o cartão e até 2 atrás dele); 30 s de prazo contados de quando o cartão chega ao dono; 60 s de
  * espera total para a visita; 3 s entre um cartão e o próximo; 10 s para quem bateu e caiu
@@ -265,6 +275,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     enviadaEm: number;
     /** A batida desta conexão (uma por vez). */
     batida?: string;
+    /** Spec 041 (T03c): os esmaecidos que esta conexão já recebeu (muda sem a lista mudar). */
+    esmaecidosVistos: string;
   }
   const saguao = new Map<Canal, NoSaguao>();
   /**
@@ -279,6 +291,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     no: NoSaguao | null;
     jogId: string;
     chave: string;
+    /** O endereço de quem bateu (os limites por endereço). */
+    ip: string;
     apelido: string;
     aparencia: Record<string, unknown>;
     pedidaEm: number;
@@ -291,6 +305,20 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   const batidas = new Map<string, Batida>();
   /** Quando acabou o último cartão de cada mundo (o próximo espera 3 s). */
   const fimDoCartao = new Map<SalaAtiva, number>();
+  /**
+   * Spec 041 (T03c): o ✗ do dono bloqueia aquele mundo para aquela criança por 3 min (só o ✗:
+   * prazo, fila cheia, sala cheia ou fechada e os limites não bloqueiam). Pelo id com o resumo
+   * da chave e pelo id do mundo (não pela porta nem pelo código), só na memória.
+   */
+  const bloqueios = new Map<string, number>();
+  const chaveDoBloqueio = (id: string, chave: string, mundoId: string) =>
+    `${resumo(id)}|${chave}|${mundoId}`;
+  const bloqueado = (id: string, chave: string, mundoId: string) =>
+    (bloqueios.get(chaveDoBloqueio(id, chave, mundoId)) ?? 0) > agora();
+  /** Batidas novas por identidade (id com o resumo da chave) no último minuto. */
+  const batidasPorIdentidade = new Map<string, number[]>();
+  /** Batidas novas por endereço nos últimos 10 min. */
+  const batidasPorEndereco = new Map<string, { n: number; desde: number }>();
   /**
    * As salas na lista agora, com o brasão que mostram (o próprio ou, se outra da lista já o
    * mostra, um livre por esta vez) e a ordem de chegada à lista.
@@ -382,10 +410,27 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       }));
   }
 
+  /**
+   * Spec 041 (T03c): as portas da lista que aparecem esmaecidas para quem olha (tocar nelas não
+   * faz nada): o ✗ de menos de 3 min daquele mundo para esta criança, ou ela foi expulsa de lá.
+   */
+  function esmaecidosPara(no: NoSaguao): string[] {
+    const out: string[] = [];
+    for (const s of naLista.keys())
+      if (s.expulsos.has(no.id) || bloqueado(no.id, no.chave, s.mundo.id)) out.push(s.sala.porta!);
+    return out.sort();
+  }
+
   function enviarLista(canal: Canal, no: NoSaguao): void {
     no.vista = versaoLista;
     no.enviadaEm = agora();
-    enviar(canal, { t: 'lista', mundos: listaPara(no) });
+    const esmaecidos = esmaecidosPara(no);
+    no.esmaecidosVistos = esmaecidos.join(',');
+    enviar(canal, {
+      t: 'lista',
+      mundos: listaPara(no),
+      ...(esmaecidos.length ? { esmaecidos } : {}),
+    });
   }
 
   /** `olhar`: a conexão entra no saguão e recebe a lista (o olhar conta como as prévias). */
@@ -424,6 +469,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       desde: agora(),
       vista: -1,
       enviadaEm: 0,
+      esmaecidosVistos: '',
     };
     saguao.set(canal, no);
     avaliarLista();
@@ -440,7 +486,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    * `bater`: quem olha bate na porta de um mundo da lista. A visita fica esperando e a batida
    * entra na fila do mundo; o dono recebe o cartão (o apelido e o boneco de quem bateu) quando
    * é a vez dela. Porta que não está na lista, o mundo da própria criança, quem foi expulso de
-   * lá ou a fila cheia: "agora não" na hora, sem cartão. Os limites são da T03c.
+   * lá, o ✗ de menos de 3 min, a fila cheia ou um limite: "agora não" na hora, sem cartão e sem
+   * bloqueio (só o ✗ bloqueia).
    */
   function bater(canal: Canal, p: Extract<PedidoCliente, { t: 'bater' }>): void {
     const no = saguao.get(canal);
@@ -467,20 +514,43 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const alvo = porta
       ? [...naLista.keys()].find((s) => s.sala.porta === porta && abertaNaLista(s))
       : undefined;
-    if (!alvo || alvo.sala.dono === no.id || alvo.expulsos.has(no.id)) {
-      enviar(canal, { t: 'porta', estado: 'agoraNao' });
-      return;
-    }
+    const agoraNao = () => enviar(canal, { t: 'porta', estado: 'agoraNao' });
+    if (
+      !alvo ||
+      alvo.sala.dono === no.id ||
+      alvo.expulsos.has(no.id) ||
+      bloqueado(no.id, no.chave, alvo.mundo.id)
+    )
+      return agoraNao();
     // já convidada (o verde chegou com ela caída, ou ela voltou dentro dos 15 min): a porta
     // abre de novo na hora, sem outro cartão
     if (conviteDe(alvo.sala, no.id, no.chave)) {
       enviar(canal, { t: 'porta', estado: 'aceito' });
       return;
     }
-    if (batidasDe(alvo).length >= BATIDAS_POR_MUNDO) {
-      enviar(canal, { t: 'porta', estado: 'agoraNao' });
-      return;
+    if (batidasDe(alvo).length >= BATIDAS_POR_MUNDO) return agoraNao();
+    // spec 041 (T03c): os limites (a volta de quem caiu, acima, não conta como batida nova)
+    const quem = `${resumo(no.id)}|${no.chave}`;
+    const doMinuto = (batidasPorIdentidade.get(quem) ?? []).filter((t) => agora() - t < 60_000);
+    let juntasDaCrianca = 0;
+    let juntasDoEndereco = 0;
+    for (const b of batidas.values()) {
+      if (b.jogId === no.id && b.chave === no.chave) juntasDaCrianca++;
+      if (b.ip === no.ip) juntasDoEndereco++;
     }
+    if (
+      juntasDaCrianca >= 1 ||
+      doMinuto.length >= BATIDAS_POR_MINUTO ||
+      juntasDoEndereco >= BATIDAS_JUNTAS_POR_ENDERECO ||
+      excedeu(batidasPorEndereco, no.ip, BATIDAS_POR_ENDERECO) ||
+      batidas.size >= BATIDAS_PENDENTES_MAX
+    ) {
+      log(`batida: limite (${batidas.size} pendentes)`);
+      return agoraNao();
+    }
+    doMinuto.push(agora());
+    batidasPorIdentidade.set(quem, doMinuto);
+    contar(batidasPorEndereco, no.ip);
     const id = randomBytes(9).toString('base64url');
     batidas.set(id, {
       id,
@@ -489,6 +559,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       no,
       jogId: no.id,
       chave: no.chave,
+      ip: no.ip,
       apelido: no.apelido,
       aparencia: no.aparencia,
       pedidaEm: agora(),
@@ -559,7 +630,11 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   ): Promise<void> {
     const b = typeof p.id === 'string' ? batidas.get(p.id) : undefined;
     if (!b || b.sala !== s || b.mostradaEm === null) return;
-    if (p.abrir !== true) return tirarBatida(b.id, 'agoraNao', false);
+    if (p.abrir !== true) {
+      // spec 041 (T03c): o ✗ bloqueia este mundo para esta criança por 3 min
+      bloqueios.set(chaveDoBloqueio(b.jogId, b.chave, s.mundo.id), agora() + BLOQUEIO_DO_X);
+      return tirarBatida(b.id, 'agoraNao', false);
+    }
     if (s.encerrada || s.sala.fechado || s.presentes.size >= MAX_JOGADORES)
       return tirarBatida(b.id, 'agoraNao', false);
     const id = resumo(b.jogId);
@@ -651,6 +726,15 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   function manterSaguao(): void {
     avaliarLista();
     manterBatidas();
+    // spec 041 (T03c): bloqueios e contagens vencidos saem da memória
+    for (const [k, ate] of bloqueios) if (ate <= agora()) bloqueios.delete(k);
+    for (const [k, ts] of batidasPorIdentidade) {
+      const vivos = ts.filter((t) => agora() - t < 60_000);
+      if (vivos.length) batidasPorIdentidade.set(k, vivos);
+      else batidasPorIdentidade.delete(k);
+    }
+    for (const [ip, e] of batidasPorEndereco)
+      if (agora() - e.desde > JANELA) batidasPorEndereco.delete(ip);
     for (const [canal, no] of [...saguao]) {
       // uma conexão que só olha (sem batida) fecha em 10 min
       if (!no.batida && agora() - no.desde > SAGUAO_PRAZO) {
@@ -658,8 +742,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         canal.fechar();
         continue;
       }
-      if (no.vista !== versaoLista && agora() - no.enviadaEm >= LISTA_INTERVALO)
-        enviarLista(canal, no);
+      // a lista mudou, ou os esmaecidos desta criança mudaram (o ✗ começou ou venceu)
+      const mudou =
+        no.vista !== versaoLista || esmaecidosPara(no).join(',') !== no.esmaecidosVistos;
+      if (mudou && agora() - no.enviadaEm >= LISTA_INTERVALO) enviarLista(canal, no);
     }
   }
 

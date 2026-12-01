@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { criarGerenciador, PRAZO_CONVITE, type Canal } from '../src/salas';
+import {
+  BATIDAS_PENDENTES_MAX,
+  BLOQUEIO_DO_X,
+  criarGerenciador,
+  PRAZO_CONVITE,
+  type Canal,
+} from '../src/salas';
 import { armazemMemoria, type Armazem } from '../src/armazem';
 import { ESTILO_PADRAO, alturaTerreno } from '../../src/world/chunk';
 import type { Quadro } from '../../src/nucleo/protocolo';
@@ -1043,5 +1049,184 @@ describe('entrar pela porta (spec 041, T03b)', () => {
     const volta = await pelaPorta(s, 'bia', porta);
     const pos = bemvindoDe(volta)!.pos;
     expect(Math.hypot(pos.x - primeira.x, pos.z - primeira.z)).toBeLessThan(2);
+  });
+});
+
+const esmaecidos = (c: ReturnType<typeof canal>) =>
+  (listas(c).at(-1) as { esmaecidos?: string[] } | undefined)?.esmaecidos ?? [];
+/** Tira a batida desta conexão na hora (ela entra num mundo pelo código: sai do saguão). */
+const largar = (s: Servidor, c: ReturnType<typeof canal>, quem: string, codigo: string) =>
+  s.g.receber(c, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident(quem), codigo }));
+
+describe('o bloqueio do ✗ e os limites (spec 041, T03c)', () => {
+  it('o ✗ bloqueia aquele mundo por 3 min: esmaecido na lista, bater não faz nada; depois volta sozinho', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    const bia = await olhar(s, 'bia');
+    expect(esmaecidos(bia)).toEqual([]);
+    await bater(s, bia, porta);
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao']);
+    // na manutenção seguinte, a lista volta com o mundo esmaecido (a lista em si não mudou)
+    await s.avancar(1000);
+    expect(esmaecidos(bia)).toEqual([porta]);
+    expect(ultima(bia).map((m) => m.porta)).toEqual([porta]);
+    for (const m of ultima(bia)) expect(Object.keys(m).sort()).toEqual([...CHAVES_MUNDO_ABERTO].sort());
+    await bater(s, bia, porta);
+    expect(estados(bia)).toEqual(['esperando', 'agoraNao', 'agoraNao']);
+    expect(batidasDe(ana)).toHaveLength(1);
+    // 3 min depois, sem nada mudar na lista, o mundo deixa de ser esmaecido e a porta atende
+    const antes = listas(bia).length;
+    await s.avancar(BLOQUEIO_DO_X);
+    expect(listas(bia).length).toBe(antes + 1);
+    expect(esmaecidos(bia)).toEqual([]);
+    await bater(s, bia, porta);
+    expect(estados(bia).at(-1)).toBe('esperando');
+  });
+
+  it('o bloqueio é da criança (id e chave) naquele mundo (mesmo com o código trocado), e de mais ninguém', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const outro = await criarSala(s, 'duda');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta!);
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'trocarCodigo' }));
+    await s.avancar(4000);
+    // o mesmo mundo, com o código novo: bloqueado
+    await bater(s, bia, ativa.sala.porta!);
+    expect(estados(bia).at(-1)).toBe('agoraNao');
+    // outro mundo: a porta atende
+    await bater(s, bia, outro.ativa.sala.porta!);
+    expect(estados(bia).at(-1)).toBe('esperando');
+    // outra criança, e o mesmo id com outra chave: não estão bloqueados
+    const caio = await olhar(s, 'caio');
+    await bater(s, caio, ativa.sala.porta!);
+    expect(estados(caio)).toEqual(['esperando']);
+    const outraChave = canal();
+    await s.g.receber(
+      outraChave,
+      JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { ...ident('bia'), chave: 'outra-chave-qualquer-123' } }),
+    );
+    expect(esmaecidos(outraChave)).toEqual([]);
+  });
+
+  it('só o ✗ bloqueia: prazo vencido, fila cheia e mundo fechado não', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const porta = ativa.sala.porta!;
+    // o prazo vence
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, porta);
+    await s.avancar(31_000);
+    expect(estados(bia).at(-1)).toBe('agoraNao');
+    await s.avancar(4000);
+    expect(esmaecidos(bia)).toEqual([]);
+    await bater(s, bia, porta);
+    expect(estados(bia).at(-1)).toBe('esperando');
+    // a fila enche (a bia na tela, mais dois atrás): a quarta não fica bloqueada
+    const [caio, duda, eva] = [await olhar(s, 'caio'), await olhar(s, 'duda'), await olhar(s, 'eva')];
+    await bater(s, caio, porta);
+    await bater(s, duda, porta);
+    await bater(s, eva, porta);
+    expect(estados(eva)).toEqual(['agoraNao']);
+    // o mundo fecha e abre: quem ouviu "agora não" bate de novo e espera
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: true }));
+    await s.avancar(1000);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'fechar', fechado: false }));
+    await s.avancar(4000);
+    // (a eva primeiro: ela tinha ouvido "fila cheia"; agora a fila está vazia)
+    for (const v of [eva, bia, caio]) {
+      expect(esmaecidos(v)).toEqual([]);
+      await bater(s, v, porta);
+      expect(estados(v).at(-1)).toBe('esperando');
+    }
+  });
+
+  it('quem foi expulso vê o mundo esmaecido', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    await entrarPorCodigo(s, 'caio', codigo);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'expulsar', id: 'caio' }));
+    const caio = await olhar(s, 'caio');
+    expect(esmaecidos(caio)).toEqual([ativa.sala.porta]);
+    expect(esmaecidos(await olhar(s, 'bia'))).toEqual([]);
+  });
+
+  it('por criança: uma batida por vez e 6 por minuto (a volta de quem caiu não conta)', async () => {
+    const s = servidor();
+    const mundos = [];
+    for (const dono of ['ana', 'caio', 'duda', 'eva', 'fabio', 'gil', 'hugo', 'ines'])
+      mundos.push(await criarSala(s, dono));
+    const destino = mundos[7].codigo;
+    // uma por vez: a mesma criança, por duas conexões, em dois mundos
+    const bia1 = await olhar(s, 'bia');
+    const bia2 = await olhar(s, 'bia');
+    await bater(s, bia1, mundos[0].ativa.sala.porta!);
+    await bater(s, bia2, mundos[1].ativa.sala.porta!);
+    expect(estados(bia1)).toEqual(['esperando']);
+    expect(estados(bia2)).toEqual(['agoraNao']);
+    // cair e voltar não é batida nova (várias vezes)
+    let atual = bia1;
+    for (let i = 0; i < 6; i++) {
+      s.g.caiu(atual);
+      atual = await olhar(s, 'bia');
+      await bater(s, atual, mundos[0].ativa.sala.porta!);
+      expect(estados(atual), `volta ${i}`).toEqual(['esperando']);
+    }
+    await largar(s, atual, 'bia', destino);
+    // 6 batidas novas no minuto (a primeira acima já conta): mais 5 passam, a sétima não
+    for (let i = 1; i <= 5; i++) {
+      const v = await olhar(s, 'bia');
+      await bater(s, v, mundos[i].ativa.sala.porta!);
+      expect(estados(v), `batida ${i + 1}`).toEqual(['esperando']);
+      await largar(s, v, 'bia', destino);
+    }
+    const setima = await olhar(s, 'bia');
+    await bater(s, setima, mundos[6].ativa.sala.porta!);
+    expect(estados(setima)).toEqual(['agoraNao']);
+    // um minuto depois, volta (e nada ficou bloqueado)
+    await s.avancar(61_000);
+    await bater(s, setima, mundos[6].ativa.sala.porta!);
+    expect(estados(setima)).toEqual(['agoraNao', 'esperando']);
+  });
+
+  it('por endereço: 3 batidas ao mesmo tempo e 30 em 10 min', async () => {
+    const s = servidor();
+    const mundos = [];
+    for (const dono of ['ana', 'caio', 'duda', 'eva']) mundos.push(await criarSala(s, dono));
+    const destino = mundos[3].codigo;
+    const casa = '9.9.9.9';
+    const juntas = [];
+    for (let i = 0; i < 3; i++) {
+      const v = await olhar(s, `irmao${i}`, canal(casa));
+      await bater(s, v, mundos[i].ativa.sala.porta!);
+      expect(estados(v)).toEqual(['esperando']);
+      juntas.push(v);
+    }
+    const quarta = await olhar(s, 'irmao3', canal(casa));
+    await bater(s, quarta, mundos[0].ativa.sala.porta!);
+    expect(estados(quarta)).toEqual(['agoraNao']);
+    for (let i = 0; i < 3; i++) await largar(s, juntas[i], `irmao${i}`, destino);
+    await largar(s, quarta, 'irmao3', destino);
+    // até 30 em 10 min (3 já foram): mais 27 passam, uma por vez
+    for (let i = 0; i < 27; i++) {
+      const v = await olhar(s, `primo${i}`, canal(casa));
+      await bater(s, v, mundos[i % 3].ativa.sala.porta!);
+      expect(estados(v), `batida ${i + 4}`).toEqual(['esperando']);
+      await largar(s, v, `primo${i}`, destino);
+    }
+    const demais = await olhar(s, 'tio', canal(casa));
+    await bater(s, demais, mundos[0].ativa.sala.porta!);
+    expect(estados(demais)).toEqual(['agoraNao']);
+    // outro endereço não paga pelo primeiro
+    const vizinho = await olhar(s, 'vizinho', canal('8.8.8.8'));
+    await bater(s, vizinho, mundos[0].ativa.sala.porta!);
+    expect(estados(vizinho)).toEqual(['esperando']);
+  });
+
+  it('o teto de batidas pendentes no servidor todo é o da spec', () => {
+    expect(BATIDAS_PENDENTES_MAX).toBe(200);
   });
 });
