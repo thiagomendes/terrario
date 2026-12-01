@@ -473,10 +473,15 @@ test('a bandeirinha nos seis temas: em chão seco e livre perto da chegada (B1)'
     expect(lugar.chao, `${tema}: o chão do mastro`).not.toBe(0);
     expect(lugar.chao, `${tema}: nada de água`).not.toBe(67);
     expect(lugar.ar, `${tema}: 4 de ar em cima`).toEqual([0, 0, 0, 0]);
+    // (a foto olhando para o mastro, um tico para cima: em alguns temas a câmera de quem chega
+    // olha para outro lado)
     await dono.evaluate(() => {
       const e = window.__brumaluz!;
       e.pausarDia = true;
       e.hora = 0.42;
+      const [mx, , mz] = window.__brincarJunto!.mastro()!;
+      const [px, , pz] = e.jogadorPes!();
+      e.apontar!(Math.atan2(mx - px, mz - pz), 0.15);
     });
     await dono.waitForTimeout(1500);
     await foto(dono, `bandeirinha-${tema}-empe`);
