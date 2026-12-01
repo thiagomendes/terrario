@@ -275,3 +275,47 @@ describe('a ressincronização da conexão', () => {
     expect(c.estado).toBe('reconectando');
   });
 });
+
+describe('a visita que entrou pela porta (spec 041)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('entra, reconecta e ressincroniza pela porta, sem nunca mandar um código', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', FalsoWS);
+    const abertos: FalsoWS[] = [];
+    const c = conexaoNuvem({
+      url: 'wss://x',
+      jogador: { id: 'bia', chave: 'k', apelido: 'Bia', aparencia: {} } as never,
+      porta: 'portaDaAna12',
+      abrir: () => {
+        const w = new FalsoWS();
+        abertos.push(w);
+        return w as unknown as WebSocket;
+      },
+    });
+    abertos[0].abriu();
+    const primeiro = JSON.parse(abertos[0].enviadas[0]);
+    expect(primeiro).toMatchObject({ t: 'entrar', porta: 'portaDaAna12' });
+    expect(primeiro.codigo).toBeUndefined();
+    // a visita recebe o estado sem código
+    abertos[0].chega({ ...bemvindo, voce: 'bia', sala: { fechado: false, constroem: true, dono: 'ana' } });
+    abertos[0].chega({ t: 'sala', sala: { fechado: true, constroem: true, dono: 'ana' } });
+    // a internet cai: volta pela porta
+    abertos[0].close(1006);
+    vi.advanceTimersByTime(10_000);
+    expect(abertos.length).toBeGreaterThanOrEqual(2);
+    abertos[1].abriu();
+    const volta = JSON.parse(abertos[1].enviadas[0]);
+    expect(volta).toMatchObject({ t: 'entrar', porta: 'portaDaAna12' });
+    expect(volta.codigo).toBeUndefined();
+    abertos[1].chega({ ...bemvindo, voce: 'bia', sala: { fechado: true, constroem: true, dono: 'ana' } });
+    // e a ressincronização também
+    c.ressincronizar();
+    const ultima = abertos.at(-1)!;
+    ultima.abriu();
+    expect(JSON.parse(ultima.enviadas[0])).toMatchObject({ t: 'entrar', porta: 'portaDaAna12' });
+  });
+});
