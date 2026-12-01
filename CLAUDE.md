@@ -21,7 +21,7 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
     - o que for legal, de dinheiro ou de segurança das crianças;
     - a aprovação dos esboços e das decisões que mudam a cara de um mundo.
   - **Decisões do dono:** levar as alternativas com a recomendada primeiro.
-- **Agentes** (decisão do dono, 24 nov 2026): um time pequeno de especialistas de jogo, definidos em `.claude/agents/`. Cada definição já traz o modelo, o esforço e as regras da sua área. Todos são Opus 5.5, nunca Fable. O orquestrador também é Opus 5.5, em esforço alto.
+- **Agentes** (decisão do dono, 24 nov 2026): um time pequeno de especialistas de jogo, definidos em `.claude/agents/`. Cada definição já traz o modelo, o esforço e as regras da sua área. Todos são Opus 5.5, menos o `operador` (Sonnet 5.5, decisão do dono em 1 dez 2026, em teste: medir se mantém a qualidade), e nunca Fable. O orquestrador também é Opus 5.5, em esforço alto.
 
   | Perfil | Esforço | Cuida de |
   |---|---|---|
@@ -30,6 +30,10 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
   | `desenvolvedor-jogo` | médio | missões, lojinha, interface, sons, e o que liga as peças |
   | `testador` | médio | conferência por área, testes instáveis e fotos de prova |
   | `revisor-visual` | alto | olhos novos só com as fotos, pensando numa criança de 3 a 4 anos |
+  | `operador` (Sonnet) | médio | o mecânico do fluxo, que roda e relata sem decidir: rodadas de fotos, conferência e a repetição sozinha do que caiu, arrumação (fotos regravadas, chown, worktrees), conferir endereços e publicações |
+
+  - **Quando usar o operador:** no lugar de pôr um Opus para rodar fotos ou conferência. Decidir se uma falha é carga ou defeito, regravar valor esperado de teste e mexer no que um teste garante continuam com o orquestrador ou com um Opus.
+  - **Medir:** registrar na Situação o que ele fez, o tempo e se algo escapou, para o dono decidir se mantém.
 
   O design do jogo (o que é divertido, a regra, a economia) fica com o dono e o orquestrador.
 - **Agentes custam caro:** cada um relê o projeto do zero, e o limite semanal já acabou uma vez (23 nov 2026). Por isso:
