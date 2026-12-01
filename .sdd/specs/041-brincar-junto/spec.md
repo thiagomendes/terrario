@@ -33,6 +33,7 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
   - Tocar fora do cartão só esconde o cartão num sininho na borda, sem recusar.
   - O prazo vencido (30 s) só devolve a visita à lista, sem bloqueio.
 - **Os mundos do aparelho:** dentro de um mundo do aparelho, um **botão só de ícone (a porta aberta)** leva o mundo para a nuvem num toque, sem pedir nome. Aí o irmão já acha o mundo na lista.
+- **Sai o "Entrar com código" (dono, 1 dez):** com o "Brincar junto" no ar, o botão "Entrar com código" sai da tela de título; foi a complexidade dele que motivou esta spec. (O que fazer com o link e o QR do convite, que usam o código, se decide na revisão da tela, com o dono.)
 - **Esboço:** `esboco/041-brincar-junto` (`?esboco=041`), com o fluxo em duas raias (a visita e o dono) em `capturas-041/esboco/fluxo-empe.png` e `fluxo-deitado.png`.
 
 ## Decidi sozinho (técnico e de segurança, pela revisão de 29 nov)
