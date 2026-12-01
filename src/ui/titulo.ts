@@ -273,6 +273,8 @@ body.tela-titulo #app > :not(.entrada):not(canvas):not(.modal-fundo):not(.pausa-
 .titulo-menu > .vitrine-temas { margin-top: 14px; animation: botoes-aparecem 0.5s ease-out 0.3s both; }
 /* em pé: o menu justo, embaixo do logotipo com a turma */
 @media (max-aspect-ratio: 1/1) {
+  /* (sem o rodapé, o pé só com a folga da beira: a tela não rola à toa quando tudo cabe) */
+  .titulo-menu { padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); }
   .titulo-menu > .menu-titulo { margin-top: 2.2vh; gap: 7px; }
   .titulo-menu > .menu-titulo .dupla { gap: 7px; }
   .titulo-menu > .menu-titulo .botao-jogo { min-height: 46px; padding: 5px 14px; }

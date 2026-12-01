@@ -164,7 +164,9 @@
       #carregando .marca,
       .entrada .marca-titulo {
         --fs: min(18.5vw, 9vh);
-        --turma-h: min(50vw, 25vh);
+        /* (nas telas baixas, a turma encolhe primeiro: o cartão de criar mundo do título sempre
+           cabe, com folga, numa tela de 640 de altura) */
+        --turma-h: min(50vw, 25vh, calc(100vh - 495px));
         display: grid;
         grid-template-areas: 'turma' 'nome' 'slogan';
         justify-items: center;
@@ -266,7 +268,7 @@
         left: 0;
         right: 0;
         /* (em pé, logo abaixo do slogan, onde os botões do título vão aparecer) */
-        top: calc(max(7.5vh, calc(env(safe-area-inset-top) + 12px)) + min(50vw, 25vh) + min(18.5vw, 9vh) + min(5.4vw, 2.6vh) * 1.2 + 6vh);
+        top: calc(max(7.5vh, calc(env(safe-area-inset-top) + 12px)) + min(50vw, 25vh, calc(100vh - 495px)) + min(18.5vw, 9vh) + min(5.4vw, 2.6vh) * 1.2 + 6vh);
         display: flex;
         justify-content: center;
         gap: 12px;
