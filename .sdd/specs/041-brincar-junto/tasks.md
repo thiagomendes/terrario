@@ -64,3 +64,4 @@
 | Data | Tarefa | Resultado | Tempo | Escapou algo? |
 |---|---|---|---|---|
 | 1 dez | paridade 36/36 no bee084a2 (worktree próprio, sem tocar no do engenheiro) | 36/36, relatório limpo, arrumou o chown e o worktree | ~10 min | não |
+| 1 dez | áreas nucleo-rede e nuvem-amigos no bb8de0fa (16 suítes, worktree próprio) | 28 passaram, 3 caíram no lote; as 3 passaram sozinhas no ramo e na main (carga, classificado pelo orquestrador); relatório com asserção e linha de cada uma | 17 min + as repetições | não |
