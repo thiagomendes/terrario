@@ -1,0 +1,406 @@
+/**
+ * Spec 041 (T06): a marca do "Brincar junto" e os ícones das telas dele, trazidos do esboço
+ * aprovado (`esboco/041-brincar-junto`). A marca é a mesma no botão do título e no selo do alto
+ * da lista: dois bonecos de verdade do jogo (fotografados pelo `fotografarBoneco`, como as
+ * cabeças da turma), a luzinha verde de online e o nome, para os adultos, na Baloo 2.
+ */
+import { fotografarBoneco } from '../../render/fotoBoneco';
+import { normalizarAparencia } from '../../personagem/aparencia';
+import { CEU, CREME, LILAS, MEL, NOITE } from './brasao';
+
+/** O verde-água da peça do brincar junto (e o degrau dela). */
+export const VERDE_AGUA = '#34c4a7';
+export const VERDE_AGUA_FUNDO = '#1d8f78';
+
+const AMIGO_A = normalizarAparencia({
+  corpo: 'feminino',
+  pele: 0,
+  cabeloEstilo: 5,
+  cabeloCor: 2,
+  roupaCor: 1,
+});
+const AMIGO_B = normalizarAparencia({
+  corpo: 'masculino',
+  pele: 3,
+  cabeloEstilo: 0,
+  cabeloCor: 1,
+  roupaCor: 2,
+});
+
+/** Os dois amigos de verdade, de perto e virados um para o outro, com a luzinha de online. */
+export function amigosDaMarca(): HTMLElement {
+  const amigos = document.createElement('span');
+  amigos.className = 'bj-amigos';
+  for (const [ap, giro] of [
+    [AMIGO_A, 0.32],
+    [AMIGO_B, -0.32],
+  ] as const) {
+    const c = document.createElement('canvas');
+    fotografarBoneco(c, ap, 'retrato', 220, { giro });
+    amigos.append(c);
+  }
+  amigos.insertAdjacentHTML(
+    'beforeend',
+    `<span class="bj-online"><i class="o1"></i><i class="o2"></i><b></b></span>`,
+  );
+  return amigos;
+}
+
+/** A marca inteira: os amigos e o nome. */
+export function marcaBrincarJunto(): HTMLElement {
+  const m = document.createElement('span');
+  m.className = 'bj-marca';
+  m.append(amigosDaMarca());
+  m.insertAdjacentHTML('beforeend', `<span class="bj-texto">Brincar junto</span>`);
+  return m;
+}
+
+// ------------------------------------------------------------------ os ícones (sem texto)
+export const ICONE_CAMPAINHA = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M32 8 Q50 8 50 30 L50 42 L56 48 L8 48 L14 42 L14 30 Q14 8 32 8 Z" fill="${MEL}" stroke="${NOITE}" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="32" cy="53" r="6" fill="${MEL}" stroke="${NOITE}" stroke-width="3"/>
+  <path d="M22 20 Q24 14 30 13" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
+</svg>`;
+export const ICONE_PORTA_ABRINDO = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <rect x="12" y="8" width="34" height="50" rx="5" fill="none" stroke="#fff" stroke-width="5"/>
+  <path d="M30 12 L52 6 L52 60 L30 54 Z" fill="#fff"/>
+  <circle cx="35" cy="34" r="3" fill="#2f9a55"/>
+</svg>`;
+export const ICONE_X = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M18 18 L46 46 M46 18 L18 46" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+</svg>`;
+export const ICONE_VOLTAR = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M38 14 L20 32 L38 50" stroke="${NOITE}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+export const CORACAO = `<svg viewBox="0 0 64 60" aria-hidden="true">
+  <path d="M32 56 Q4 36 6 18 Q8 4 22 4 Q30 4 32 14 Q34 4 42 4 Q56 4 58 18 Q60 36 32 56 Z" fill="#f7849e" stroke="${NOITE}" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M16 16 Q18 10 24 10" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".7"/>
+</svg>`;
+/** A lupa de brinquedo (achar pelo brasão). */
+export const ICONE_LUPA = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M40 40 L54 54" stroke="${MEL}" stroke-width="10" stroke-linecap="round"/>
+  <path d="M40 40 L54 54" stroke="${NOITE}" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+  <circle cx="27" cy="27" r="17" fill="#d8f0ff" stroke="${NOITE}" stroke-width="5"/>
+  <path d="M18 22 Q21 16 28 15" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg>`;
+/** O "x" pequeno de tirar o filtro (azul-noite no creme). */
+export const ICONE_X_NOITE = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M20 20 L44 44 M44 20 L20 44" stroke="${NOITE}" stroke-width="8" stroke-linecap="round"/>
+</svg>`;
+/** O cadeadinho do mundo lotado. */
+export const ICONE_CADEADO = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M20 30 L20 22 Q20 10 32 10 Q44 10 44 22 L44 30" stroke="${NOITE}" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <rect x="12" y="28" width="40" height="30" rx="9" fill="${MEL}" stroke="${NOITE}" stroke-width="4"/>
+  <circle cx="32" cy="41" r="4" fill="${NOITE}"/><path d="M32 43 L32 49" stroke="${NOITE}" stroke-width="4" stroke-linecap="round"/>
+</svg>`;
+/** "Todos": quatro quadradinhos de tema, um de cada cor da marca. */
+export const ICONE_TODOS = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <rect x="8" y="8" width="21" height="21" rx="6" fill="${MEL}"/><rect x="35" y="8" width="21" height="21" rx="6" fill="${LILAS}"/>
+  <rect x="8" y="35" width="21" height="21" rx="6" fill="${CEU}"/><rect x="35" y="35" width="21" height="21" rx="6" fill="#3dbe6b"/>
+</svg>`;
+/** "Já brinquei aqui": a casinha com o coração na porta. */
+export const ICONE_JA_BRINQUEI = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M8 30 L32 10 L56 30" stroke="${NOITE}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 28 L14 54 L50 54 L50 28 L32 13 Z" fill="${CREME}" stroke="${NOITE}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M32 47 Q20 39 21 32 Q22 27 27 27 Q30 27 32 31 Q34 27 37 27 Q42 27 43 32 Q44 39 32 47 Z" fill="#f7849e" stroke="${NOITE}" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>`;
+/** A lista vazia: a nuvenzinha dormindo em cima do morrinho, com as estrelinhas (sem texto). */
+export const DESENHO_VAZIO = `<svg viewBox="0 0 220 160" aria-hidden="true">
+  <ellipse cx="110" cy="146" rx="96" ry="14" fill="#5bbd52"/>
+  <path d="M40 98 Q40 70 66 72 Q72 46 102 50 Q118 30 142 46 Q172 44 172 74 Q194 78 190 100 Q188 114 170 114 L58 114 Q40 114 40 98 Z" fill="#fff" stroke="${NOITE}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M88 88 Q95 94 102 88 M124 88 Q131 94 138 88" stroke="${NOITE}" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <ellipse cx="82" cy="100" rx="7" ry="4.5" fill="#f7849e" opacity=".8"/><ellipse cx="144" cy="100" rx="7" ry="4.5" fill="#f7849e" opacity=".8"/>
+  <path d="M107 102 Q113 106 119 102" stroke="${NOITE}" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M30 34 l4 9 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1 z" fill="#ffd34d" stroke="${NOITE}" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M186 22 l3 6 6 .6 -4.6 4 1.4 6 -5.4 -3.2 -5.4 3.2 1.4 -6 -4.6 -4 6 -.6 z" fill="#ffd34d" stroke="${NOITE}" stroke-width="2.2" stroke-linejoin="round"/>
+</svg>`;
+/** O botão de porta no mundo do aparelho: a porta aberta com o mundo lá dentro. */
+export const ICONE_PORTA_ABERTA = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M12 58 L12 14 Q12 6 22 6 L42 6 Q52 6 52 14 L52 58 Z" fill="${LILAS}"/>
+  <path d="M17 56 L17 16 Q17 11 23 11 L41 11 Q47 11 47 16 L47 56 Z" fill="#8fd0fb"/>
+  <path d="M17 46 Q32 38 47 46 L47 56 L17 56 Z" fill="#5bbd52"/>
+  <path d="M17 11 L32 16 L32 60 L17 56 Z" fill="${MEL}" stroke="${NOITE}" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="28" cy="38" r="2.6" fill="#ffe08a" stroke="${NOITE}" stroke-width="1.5"/>
+  <path d="M6 60 L58 60" stroke="${NOITE}" stroke-width="4" stroke-linecap="round"/>
+</svg>`;
+
+/** A porta de brinquedo, com o brasão do mundo na plaquinha e o tema no vão. */
+export function htmlPorta(brasaoSvg: string, miniatura: string): string {
+  return `<div class="porta">
+    <div class="batente"></div>
+    <div class="vao" style="background-image:url('${miniatura}')"></div>
+    <div class="folha">
+      <div class="almofada a1"></div><div class="almofada a2"></div>
+      <div class="plaquinha">${brasaoSvg}</div>
+      <div class="macaneta"></div>
+      <div class="coracao-porta">${CORACAO}</div>
+    </div>
+    <div class="degrau"></div>
+  </div>`;
+}
+
+/** A miniatura do tema (a mesma do cartão de criar mundo). */
+export const miniaturaDoTema = (id: string): string =>
+  `${import.meta.env.BASE_URL ?? '/'}temas/${encodeURIComponent(id)}.jpg`;
+
+// ------------------------------------------------------------------ o visual
+const SEGURO_T = 'max(14px, env(safe-area-inset-top))';
+const SEGURO_L = 'max(16px, env(safe-area-inset-left))';
+const SEGURO_R = 'max(16px, env(safe-area-inset-right))';
+const SEGURO_B = 'max(12px, env(safe-area-inset-bottom))';
+
+export const CSS_BRINCAR = `
+/* a marca do brincar junto: os dois amigos de verdade, a luzinha de online e o nome */
+.bj-marca { display: inline-flex; align-items: center; gap: calc(var(--bj-h, 46px) * .68); white-space: nowrap; }
+.bj-amigos { position: relative; display: inline-flex; align-items: flex-end; flex: none; }
+.bj-amigos canvas { display: block; height: var(--bj-h, 46px); width: auto; filter: drop-shadow(0 2px 0 rgba(12,90,74,.3)); }
+.bj-amigos canvas + canvas { margin-left: calc(var(--bj-h, 46px) * -0.1); }
+.bj-online { position: absolute; right: -4px; top: 70%; width: 0; height: 0; }
+.bj-online b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid ${CREME};
+  background: radial-gradient(circle at 35% 30%, #d8ffe2 0 18%, #46e07a 45%, #1fa64e 100%);
+  box-shadow: 0 0 0 3px rgba(120,255,160,.35), 0 2px 0 rgba(12,90,74,.4); }
+.bj-online i { position: absolute; border-radius: 50%; border: 3px solid transparent; border-top-color: ${CREME}; transform: rotate(45deg);
+  filter: drop-shadow(0 1px 0 rgba(12,90,74,.4)); }
+.bj-online i.o1 { width: calc(var(--bj-h, 46px) * .48); height: calc(var(--bj-h, 46px) * .48); left: calc(var(--bj-h, 46px) * -.24 - 3px); top: calc(var(--bj-h, 46px) * -.24 - 3px); }
+.bj-online i.o2 { width: calc(var(--bj-h, 46px) * .76); height: calc(var(--bj-h, 46px) * .76); left: calc(var(--bj-h, 46px) * -.38 - 3px); top: calc(var(--bj-h, 46px) * -.38 - 3px); opacity: .85; }
+.bj-texto { font: 800 1.3rem/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif; letter-spacing: .01em; padding-top: .14em; }
+
+/* o botão do título: a peça verde-água dos botões, com a marca */
+.menu-titulo .botao-brincar-junto { --c: ${VERDE_AGUA}; --f: ${VERDE_AGUA_FUNDO}; --bj-h: 50px; color: #fff; text-shadow: 0 1px 0 rgba(12,90,74,.55); padding-top: 4px; padding-bottom: 4px; }
+@media (max-aspect-ratio: 1/1) { .titulo-menu > .menu-titulo .botao-brincar-junto { --bj-h: 46px; min-height: 56px; } }
+@media (min-aspect-ratio: 1/1) {
+  .menu-titulo .botao-brincar-junto { --bj-h: 42px; grid-column: 1 / -1; }
+  .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.22rem; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .menu-titulo .botao-brincar-junto { --bj-h: 36px; min-height: 42px; padding-top: 2px; padding-bottom: 2px; }
+  .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.08rem; }
+}
+
+/* ---------------------------------------------------------------- a tela de quem procura */
+.bj-tela { position: fixed; inset: 0; z-index: 70; overflow: hidden; font-family: 'Baloo 2', var(--jogo), ui-rounded, system-ui, sans-serif; color: ${NOITE};
+  -webkit-user-select: none; user-select: none; touch-action: pan-y; }
+.bj-tela[hidden], .bj-tela [hidden] { display: none !important; }
+.bj-tela .fundo-ceu { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 0%, #8fd0fb, ${CEU} 55%, #4aa3e0); }
+.bj-tela .fundo-ceu::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22%;
+  background: linear-gradient(#7fd36a, #5bbd52); border-top: 6px solid #9be07f; }
+.bj-tela .redondo { position: absolute; z-index: 4; width: 60px; height: 60px; border: 0; border-radius: 50%; background: ${CREME}; padding: 0;
+  box-shadow: 0 5px 0 #e3cfa8, 0 8px 16px rgba(30,42,90,.25); display: grid; place-items: center; cursor: pointer; }
+.bj-tela .redondo:active { transform: translateY(4px); box-shadow: 0 1px 0 #e3cfa8; }
+.bj-tela .redondo svg { width: 34px; height: 34px; }
+.bj-tela .voltar { top: ${SEGURO_T}; left: max(14px, env(safe-area-inset-left)); }
+.bj-tela .lupa { top: ${SEGURO_T}; right: max(14px, env(safe-area-inset-right)); }
+.bj-tela .lupa .brasao { width: 46px; height: 46px; }
+.bj-tela .tirar-filtro { top: calc(${SEGURO_T} + 42px); right: max(6px, env(safe-area-inset-right)); width: 30px; height: 30px; z-index: 5; box-shadow: 0 3px 0 #e3cfa8; }
+.bj-tela .tirar-filtro svg { width: 18px; height: 18px; }
+.bj-tela .tirar-filtro[hidden] { display: none; }
+.bj-tela .topo { position: absolute; z-index: 2; left: 0; right: 0; top: ${SEGURO_T}; display: flex; justify-content: center; pointer-events: none;
+  padding: 0 calc(max(14px, env(safe-area-inset-right)) + 72px) 0 calc(max(14px, env(safe-area-inset-left)) + 72px); }
+.bj-tela .selo-topo { --bj-h: 46px; display: inline-flex; align-items: center; min-height: 60px; box-sizing: border-box; padding: 4px 18px 4px 12px; border-radius: 22px; color: #fff;
+  text-shadow: 0 1px 0 rgba(12,90,74,.55);
+  background: linear-gradient(to bottom, color-mix(in srgb, ${VERDE_AGUA}, white 35%) 0%, ${VERDE_AGUA} 45%, color-mix(in srgb, ${VERDE_AGUA}, black 6%) 100%);
+  box-shadow: 0 5px 0 ${VERDE_AGUA_FUNDO}, 0 9px 14px rgba(30,42,90,.25), inset 0 2px 0 rgba(255,255,255,.75); }
+.bj-tela .selo-topo .bj-texto { font-size: 1.2rem; }
+@media (max-width: 380px) { .bj-tela .selo-topo .bj-texto { display: none; } }
+
+/* o corpo da lista: as faixas (já brinquei e as abas), a grade e as bolinhas das páginas */
+.bj-tela .corpo { position: absolute; z-index: 1; inset: calc(${SEGURO_T} + 76px) ${SEGURO_R} ${SEGURO_B} ${SEGURO_L};
+  display: flex; flex-direction: column; gap: 10px; max-width: 1100px; margin: 0 auto; }
+.bj-tela .faixas { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.bj-tela .faixa { display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 2px 6px; min-height: 52px; }
+.bj-tela .faixa::-webkit-scrollbar { display: none; }
+.bj-tela .faixa[hidden] { display: none; }
+.bj-tela .ja { padding: 4px 10px 8px; border-radius: 22px; background: rgba(255,248,236,.55); }
+.bj-tela .ja .icone-ja { flex: none; width: 34px; height: 34px; }
+.bj-tela .ja button { flex: none; width: 46px; height: 46px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
+.bj-tela .ja button .brasao { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(30,42,90,.18)); }
+.bj-tela .ja button:active { transform: translateY(3px); }
+.bj-tela .abas button { flex: none; height: 44px; min-width: 60px; border: 0; padding: 3px; border-radius: 14px; background: ${CREME}; cursor: pointer;
+  box-shadow: 0 4px 0 #e3cfa8; display: grid; place-items: center; }
+.bj-tela .abas button img, .bj-tela .abas button .mini-tema { width: 56px; height: 36px; border-radius: 11px; object-fit: cover; display: block; background: center / cover no-repeat; }
+.bj-tela .abas button svg { width: 34px; height: 34px; }
+.bj-tela .abas button[aria-pressed="true"] { background: ${MEL}; box-shadow: 0 4px 0 #c06f00, 0 0 0 3px #fff; }
+.bj-tela .abas button:active { transform: translateY(3px); box-shadow: 0 1px 0 #e3cfa8; }
+.bj-tela .grade-vista { position: relative; flex: 1; min-height: 0; }
+.bj-tela .grade { position: absolute; inset: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr));
+  transition: transform .28s cubic-bezier(.3,.8,.4,1), opacity .28s; }
+.bj-tela .grade.sai-esq { transform: translateX(-30%); opacity: 0; }
+.bj-tela .grade.sai-dir { transform: translateX(30%); opacity: 0; }
+@media (min-aspect-ratio: 1/1) { .bj-tela .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); } }
+.bj-tela .pontos { flex: none; display: flex; justify-content: center; gap: 10px; min-height: 22px; }
+.bj-tela .pontos button { width: 22px; height: 22px; border: 0; padding: 0; border-radius: 50%; background: rgba(255,248,236,.55); cursor: pointer; box-shadow: inset 0 -3px 0 rgba(30,42,90,.12); }
+.bj-tela .pontos button[aria-current="true"] { background: ${CREME}; box-shadow: 0 0 0 3px ${MEL}; }
+.bj-tela .vazio { position: absolute; inset: 0; display: grid; place-items: center; }
+.bj-tela .vazio[hidden] { display: none; }
+.bj-tela .vazio svg { width: min(70%, 320px); height: auto; animation: bj-flutua 3.2s ease-in-out infinite; }
+@keyframes bj-flutua { 50% { transform: translateY(-8px); } }
+
+/* o cartão de cada mundo */
+.bj-tela .cartao-mundo { position: relative; min-height: 0; min-width: 0; width: 100%; border: 0; padding: 8px 8px 6px; border-radius: 24px; background: ${CREME}; cursor: pointer; text-align: center;
+  box-shadow: 0 6px 0 #e3cfa8, 0 12px 20px rgba(30,42,90,.22); display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 4px; font: inherit; color: inherit;
+  transition: opacity .4s, transform .4s, filter .4s; }
+.bj-tela .cartao-mundo:active { transform: translateY(4px); box-shadow: 0 2px 0 #e3cfa8; }
+.bj-tela .cartao-mundo .miniatura { position: relative; width: 100%; height: 100%; min-height: 0; border-radius: 18px; background: center / cover no-repeat #cfe9fb; }
+.bj-tela .cartao-mundo .brasao { position: absolute; left: 50%; bottom: -12%; height: 78%; max-width: 70%; aspect-ratio: 1; transform: translateX(-50%); filter: drop-shadow(0 4px 0 rgba(30,42,90,.18)); }
+.bj-tela .cartao-mundo .gente { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px; background: rgba(255,248,236,.94); }
+.bj-tela .cartao-mundo .gente i { width: 8px; height: 8px; border-radius: 50%; background: rgba(30,42,90,.14); }
+.bj-tela .cartao-mundo .gente i.acesa { background: ${MEL}; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); }
+.bj-tela .cartao-mundo .gente b { margin-left: 3px; font: 800 .66rem/1 var(--jogo, system-ui); color: #6a6a80; }
+.bj-tela .cartao-mundo .nome-mundo { flex: none; margin-top: clamp(10px, 5%, 22px); font: 700 0.72rem/1.2 var(--jogo, system-ui); color: #6a6a80; letter-spacing: .01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bj-tela .cartao-mundo .cadeado { position: absolute; left: 50%; bottom: 2%; width: 34%; max-width: 54px; transform: translateX(-50%); display: none; z-index: 2; filter: drop-shadow(0 3px 0 rgba(30,42,90,.2)); }
+.bj-tela .cartao-mundo.lotado { filter: saturate(.55) brightness(.94); opacity: .78; }
+.bj-tela .cartao-mundo.lotado .cadeado { display: block; }
+.bj-tela .cartao-mundo.lotado .brasao { opacity: .85; }
+.bj-tela .cartao-mundo.balanca { animation: bj-balanca .5s ease-in-out; }
+@keyframes bj-balanca { 20% { transform: rotate(-3deg); } 45% { transform: rotate(3deg); } 70% { transform: rotate(-1.5deg); } 100% { transform: none; } }
+.bj-tela .cartao-mundo.esmaecido, .bj-tela .ja button.esmaecido { opacity: .4; filter: saturate(.3); cursor: default; }
+.bj-tela .cartao-mundo.esmaecido:active { transform: none; box-shadow: 0 6px 0 #e3cfa8, 0 12px 20px rgba(30,42,90,.22); }
+.bj-tela .cartao-mundo.saindo { opacity: 0; transform: scale(.9); pointer-events: none; }
+.bj-tela .cartao-mundo.chegando { animation: bj-chega .45s cubic-bezier(.3,1.5,.5,1); }
+@keyframes bj-chega { from { opacity: 0; transform: scale(.85); } }
+
+/* a lupa: os 16 bichos e, depois, as 8 cores do bicho escolhido */
+.bj-tela .painel-lupa { position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; background: rgba(30,42,90,.35); padding: 16px; }
+.bj-tela .painel-lupa[hidden] { display: none; }
+.bj-tela .painel-lupa .caixa { position: relative; width: min(92vw, 560px); max-height: calc(100% - 8px); box-sizing: border-box; padding: 16px 14px 14px; border-radius: 30px; background: ${CREME};
+  box-shadow: 0 8px 0 #e3cfa8, 0 18px 36px rgba(30,42,90,.3); display: grid; gap: 10px; overflow: auto; }
+.bj-tela .painel-lupa .bichos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bj-tela .painel-lupa .cores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .bj-tela .painel-lupa .caixa { width: min(92vw, 760px); }
+  .bj-tela .painel-lupa .bichos { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .bj-tela .painel-lupa .cores { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+.bj-tela .painel-lupa button.escolha { border: 0; padding: 0; background: none; cursor: pointer; aspect-ratio: 1; border-radius: 50%; }
+.bj-tela .painel-lupa button.escolha .brasao { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(30,42,90,.18)); }
+.bj-tela .painel-lupa button.escolha:active { transform: translateY(3px); }
+.bj-tela .painel-lupa .fechar-lupa { position: static; justify-self: end; width: 48px; height: 48px; }
+.bj-tela .painel-lupa .linha-lupa { display: flex; justify-content: space-between; align-items: center; }
+.bj-tela .painel-lupa .linha-lupa .redondo { position: static; width: 48px; height: 48px; }
+.bj-tela .painel-lupa .linha-lupa .redondo[hidden] { visibility: hidden; display: grid; }
+.bj-tela .painel-lupa .icone-lupa { width: 44px; height: 44px; }
+
+/* deitado no celular: a coluna dos botões à esquerda, as faixas numa linha só */
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .bj-tela .corpo { inset: max(10px, env(safe-area-inset-top)) ${SEGURO_R} max(8px, env(safe-area-inset-bottom)) calc(max(16px, env(safe-area-inset-left)) + 76px); gap: 8px; }
+  .bj-tela .faixas { flex-direction: row; gap: 10px; }
+  .bj-tela .faixa { min-height: 46px; padding-bottom: 4px; }
+  .bj-tela .ja { flex: none; max-width: 48%; padding: 2px 8px 4px; }
+  .bj-tela .abas { flex: 1; }
+  .bj-tela .abas button { height: 40px; }
+  .bj-tela .abas button img, .bj-tela .abas button .mini-tema { width: 50px; height: 32px; }
+  .bj-tela .ja button { width: 40px; height: 40px; }
+  .bj-tela .grade { gap: 10px; }
+  .bj-tela .lupa { top: auto; right: auto; left: max(14px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 72px); }
+  .bj-tela .tirar-filtro { right: auto; top: calc(max(14px, env(safe-area-inset-top)) + 114px); left: calc(max(14px, env(safe-area-inset-left)) + 40px); }
+  .bj-tela .topo { left: max(14px, env(safe-area-inset-left)); right: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); padding: 0; width: 64px; }
+  .bj-tela .selo-topo { --bj-h: 30px; min-height: 0; width: 64px; padding: 8px 4px 6px; border-radius: 18px; justify-content: center; }
+  .bj-tela .selo-topo .bj-marca { flex-direction: column; gap: 4px; white-space: normal; }
+  .bj-tela .selo-topo .bj-texto { display: block; font-size: .8rem; line-height: .95; text-align: center; padding-top: 0; }
+  .bj-tela .selo-topo .bj-online { right: -2px; top: 10%; }
+  .bj-tela .selo-topo .bj-online i { display: none; }
+  .bj-tela .cartao-mundo { padding: 6px 6px 4px; border-radius: 20px; }
+  .bj-tela .cartao-mundo .nome-mundo { margin-top: 8px; font-size: .66rem; }
+  .bj-tela .pontos { min-height: 18px; }
+  .bj-tela .pontos button { width: 18px; height: 18px; }
+}
+
+/* a espera: a criança diante da porta do mundo, que balança de leve */
+.bj-tela .palco-porta { position: absolute; z-index: 1; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: 3vmin; padding-bottom: 19vh; }
+.bj-tela .palco-porta[hidden] { display: none; }
+.bj-tela .porta { position: relative; width: min(54vw, 40vh, 300px); aspect-ratio: 3 / 4.4; perspective: 900px; }
+.bj-tela .nuvem { position: absolute; z-index: 0; height: 9vmin; border-radius: 999px; background: #fff; opacity: .85; box-shadow: 0 5px 0 rgba(30,42,90,.08); }
+.bj-tela .nuvem::before, .bj-tela .nuvem::after { content: ''; position: absolute; bottom: 40%; border-radius: 50%; background: #fff; }
+.bj-tela .nuvem::before { left: 18%; width: 40%; aspect-ratio: 1; }
+.bj-tela .nuvem::after { left: 46%; width: 30%; aspect-ratio: 1; }
+.bj-tela .porta .batente { position: absolute; inset: -6% -9% 0; border-radius: 48% 48% 12px 12px / 30% 30% 12px 12px; background: ${LILAS}; box-shadow: inset 0 -10px 0 rgba(0,0,0,.12), 0 10px 0 #6a48ae; }
+.bj-tela .porta .vao { position: absolute; inset: 0; border-radius: 44% 44% 8px 8px / 28% 28% 8px 8px; background: center / cover no-repeat #fff8; overflow: hidden; }
+.bj-tela .porta .folha { position: absolute; inset: 0; border-radius: 44% 44% 8px 8px / 28% 28% 8px 8px; background: linear-gradient(#ffb84a, ${MEL});
+  box-shadow: inset 0 -12px 0 rgba(0,0,0,.12), inset 0 6px 0 rgba(255,255,255,.35); transform-origin: 6% 50%; animation: bj-porta-balanca 2.2s ease-in-out infinite; }
+.bj-tela .porta .almofada { position: absolute; left: 16%; right: 16%; border-radius: 14px; background: rgba(255,255,255,.18); box-shadow: inset 0 -4px 0 rgba(0,0,0,.08); }
+.bj-tela .porta .a1 { top: 44%; height: 20%; } .bj-tela .porta .a2 { top: 70%; height: 20%; }
+.bj-tela .porta .plaquinha { position: absolute; left: 50%; top: 9%; width: 46%; transform: translateX(-50%); }
+.bj-tela .porta .plaquinha .brasao { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 0 rgba(0,0,0,.15)); }
+.bj-tela .porta .macaneta { position: absolute; right: 10%; top: 58%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: #ffe08a; box-shadow: inset 0 -3px 0 #c9922a, 0 2px 0 rgba(0,0,0,.2); }
+.bj-tela .porta .coracao-porta { position: absolute; left: 50%; top: 44%; width: 36%; transform: translateX(-50%) scale(0); transition: transform .5s cubic-bezier(.3,1.6,.5,1); }
+.bj-tela .porta .degrau { position: absolute; left: -14%; right: -14%; bottom: -5%; height: 6%; border-radius: 10px; background: #d8c3a0; box-shadow: 0 5px 0 #b59c74; }
+@keyframes bj-porta-balanca { 0%, 100% { transform: rotateY(0deg); } 40% { transform: rotateY(-7deg); } 60% { transform: rotateY(-3deg); } }
+.bj-tela .crianca { position: relative; z-index: 2; width: min(34vw, 26vh, 200px); height: auto; filter: drop-shadow(0 8px 6px rgba(30,42,90,.25)); transition: transform 1.1s ease-in-out; }
+.bj-tela .campainha { position: absolute; z-index: 2; width: 13vmin; max-width: 86px; animation: bj-campainha .9s ease-in-out infinite; }
+@keyframes bj-campainha { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+.bj-tela .ondas { position: absolute; inset: -30%; border-radius: 50%; border: 4px solid rgba(255,255,255,.7); animation: bj-onda 1.6s ease-out infinite; }
+@keyframes bj-onda { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
+.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(-108deg); transition: transform 1s cubic-bezier(.4,.1,.3,1); }
+.bj-tela.aceito .crianca { transform: translateX(var(--ate-a-porta, 24vmin)) scale(.78); transform-origin: 50% 100%; }
+.bj-tela.aceito .campainha, .bj-tela.recusado .campainha { display: none; }
+.bj-tela .brilhos { position: absolute; inset: 0; pointer-events: none; display: none; }
+.bj-tela.aceito .brilhos { display: block; }
+.bj-tela .brilhos i { position: absolute; width: 14px; height: 14px; border-radius: 4px; transform: rotate(45deg); animation: bj-brilho 1.4s ease-out infinite; }
+@keyframes bj-brilho { from { opacity: 0; transform: translateY(10px) rotate(45deg) scale(.4); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-40px) rotate(45deg) scale(1); } }
+.bj-tela.recusado .porta .folha { animation: none; }
+.bj-tela.recusado .porta .coracao-porta { transform: translateX(-50%) scale(1); }
+.bj-tela.recusado .crianca { animation: bj-acena 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bj-acena { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
+.bj-tela .voltar-lista { display: none; position: absolute; z-index: 3; left: 50%; bottom: max(3vh, calc(env(safe-area-inset-bottom) + 10px)); transform: translateX(-50%);
+  min-width: 84px; height: 70px; padding: 6px 14px; box-sizing: border-box; border: 0; border-radius: 26px; cursor: pointer; --bj-h: 46px;
+  background: linear-gradient(to bottom, color-mix(in srgb, ${VERDE_AGUA}, white 35%) 0%, ${VERDE_AGUA} 45%, color-mix(in srgb, ${VERDE_AGUA}, black 6%) 100%);
+  box-shadow: 0 5px 0 ${VERDE_AGUA_FUNDO}, 0 9px 14px rgba(30,42,90,.25), inset 0 2px 0 rgba(255,255,255,.75); }
+.bj-tela.recusado .voltar-lista { display: grid; place-items: center; }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .bj-tela .palco-porta { padding-bottom: 16vh; }
+  .bj-tela .voltar-lista { left: auto; right: ${SEGURO_R}; transform: none; bottom: ${SEGURO_B}; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bj-tela .porta .folha, .bj-tela .campainha, .bj-tela .ondas, .bj-tela .vazio svg, .bj-tela.recusado .crianca { animation: none; }
+}
+
+/* ---------------------------------------------------------------- o cartão do dono */
+.bj-dono { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; background: rgba(30,42,90,.35); padding: 16px; }
+.bj-dono[hidden] { display: none; }
+.bj-dono .cartao { position: relative; width: min(86vw, 520px); box-sizing: border-box; padding: clamp(14px, 3vmin, 26px); border-radius: 34px; background: ${CREME};
+  box-shadow: 0 10px 0 #e3cfa8, 0 20px 40px rgba(30,42,90,.35); display: grid; gap: clamp(8px, 2vmin, 16px); justify-items: center; animation: bj-cartao-chega .5s cubic-bezier(.3,1.5,.5,1); }
+@keyframes bj-cartao-chega { from { transform: translateY(30px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.bj-dono .quem { position: relative; width: clamp(104px, 28vmin, 180px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#fff, #e9f5ff);
+  box-shadow: inset 0 -8px 0 rgba(30,42,90,.08), 0 0 0 6px ${CEU}; display: grid; place-items: center; }
+.bj-dono .quem canvas { width: 92%; height: auto; border-radius: 50%; }
+.bj-dono .quem .campainha-dono { position: absolute; right: -12%; top: -8%; width: 38%; animation: bj-campainha .9s ease-in-out infinite; }
+.bj-dono .apelido { max-width: 100%; padding: 2px 16px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #e3cfa8; font: 800 1.15rem/1.3 'Baloo 2', var(--jogo), system-ui; color: ${NOITE};
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bj-dono .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 3vmin, 24px); width: 100%; }
+.bj-dono .sim, .bj-dono .nao { border: 0; border-radius: 28px; min-height: clamp(80px, 17vmin, 124px); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.bj-dono .sim { background: linear-gradient(#5ad37c, #3dbe6b); box-shadow: 0 8px 0 #2a8f4c, 0 12px 18px rgba(30,42,90,.2); }
+.bj-dono .nao { background: linear-gradient(#f79a9a, #ef7f7f); box-shadow: 0 8px 0 #c95a5a, 0 12px 18px rgba(30,42,90,.2); }
+.bj-dono .sim:active, .bj-dono .nao:active { transform: translateY(6px); box-shadow: none; }
+.bj-dono .sim svg, .bj-dono .nao svg { width: clamp(46px, 10vmin, 72px); height: auto; }
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .bj-dono .cartao { grid-template-columns: auto 1fr; width: min(80vw, 600px); align-items: center; }
+  .bj-dono .quem-col { display: grid; gap: 8px; justify-items: center; }
+  .bj-dono .botoes { grid-template-columns: 1fr; }
+}
+.bj-dono .quem-col { display: grid; gap: 10px; justify-items: center; }
+/* o sininho na borda: o cartão escondido, esperando (toca para abrir de novo) */
+.bj-sininho { position: fixed; z-index: 74; right: max(10px, env(safe-area-inset-right)); top: 42%; width: 62px; height: 62px; border: 0; border-radius: 50%; padding: 8px;
+  background: ${CREME}; box-shadow: 0 5px 0 #e3cfa8, 0 8px 16px rgba(30,42,90,.28), 0 0 0 4px rgba(255,211,77,.7); cursor: pointer; display: grid; place-items: center; }
+.bj-sininho[hidden] { display: none; }
+.bj-sininho svg { width: 100%; height: 100%; animation: bj-campainha 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bj-sininho svg, .bj-dono .quem .campainha-dono { animation: none; } }
+
+/* ---------------------------------------------------------------- o botão de porta (mundo do aparelho) */
+/* (o lugar é o do botão de amigos dos mundos da nuvem: ele leva também a classe dele, logo
+   abaixo da mochila; aqui só o desenho) */
+.botao-amigos.botao-porta { padding: 3px; }
+.botao-amigos.botao-porta svg { width: 32px; height: 32px; }
+.botao-porta:disabled { opacity: .6; }
+.botao-porta.levando svg { animation: bj-porta-leva .9s ease-in-out infinite; }
+@keyframes bj-porta-leva { 50% { transform: scale(.88) rotate(-6deg); } }
+`;
+
+let estiloPronto = false;
+export function estiloBrincar(): void {
+  if (estiloPronto) return;
+  estiloPronto = true;
+  const e = document.createElement('style');
+  e.textContent = CSS_BRINCAR;
+  document.head.appendChild(e);
+}

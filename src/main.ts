@@ -60,8 +60,10 @@ import {
   criarMundoComAmigos,
   dadosDaSala,
   entrarNaSala,
+  entrarPelaPorta,
   irParaSala,
   ligarAmigos,
+  ligarBrincarJunto,
   sugestaoDeApelido,
   levarMundoParaAmigos,
   pararMundoComAmigos,
@@ -122,8 +124,21 @@ async function iniciar(app: HTMLElement): Promise<void> {
   limparRastrosDosTemas(loja, sessao);
   esquecerMundos(loja, mundosQueSairam);
   const params = new URLSearchParams(location.search);
-  // mundo com amigos: ?sala=CÓDIGO (link, QR Code ou "Entrar com código")
-  const sala = params.get('sala');
+  // mundo com amigos: ?sala=CÓDIGO&direto=1 (o dono, no mundo dele) ou, spec 041,
+  // ?porta=PORTA&direto=1 (a visita que o dono deixou entrar pelo "Brincar junto")
+  const salaPedida = params.get('sala');
+  const direto = params.get('direto') === '1';
+  const sala = salaPedida && direto ? salaPedida : null;
+  const porta = !sala && direto ? params.get('porta') : null;
+  // spec 041: o "Brincar junto" (o botão do título); um link antigo com ?sala= (sem o direto do
+  // dono) e a volta de uma recusa abrem o título com a lista, sem entrar direto
+  const brincarJunto = ligarBrincarJunto();
+  const abrirLista = params.get('brincar') === '1' || (!!salaPedida && !direto);
+  if (abrirLista) {
+    const u = new URL(location.href);
+    for (const p of ['sala', 'brincar', 'novo', 'porta']) u.searchParams.delete(p);
+    history.replaceState(null, '', u.toString());
+  }
   let nuvem: { conexao: ConexaoNuvem; bv: BemVindo; novo: boolean } | undefined;
   let fecharTela: (() => void) | undefined;
   let mundo: MetaMundo | null = null;
@@ -136,14 +151,11 @@ async function iniciar(app: HTMLElement): Promise<void> {
   // (a lista só serve para a sugestão de fantasia: se a leitura falhar, segue sem ela)
   const doAparelho =
     sala && params.get('novo') === '1' ? await repo.listar().catch(() => []) : [];
-  if (sala) {
-    const pedido = entrarNaSala(
-      app,
-      normalizarCodigo(sala) ?? sala,
-      params.get('direto') === '1',
-      repo,
-    );
-    // a tela da sala (cartão, apelido ou progresso) já está na frente: ela assume daqui
+  if (sala || porta) {
+    const pedido = sala
+      ? entrarNaSala(normalizarCodigo(sala) ?? sala, repo)
+      : entrarPelaPorta(porta!);
+    // a tela da sala (o progresso) já está na frente: ela assume daqui
     tirarCarregando();
     const r = await pedido;
     if (!r) return;
@@ -430,6 +442,8 @@ async function iniciar(app: HTMLElement): Promise<void> {
   ligarControles(app, cena, hotbar, config);
   // a tela de título (ou a da sala) já está montada: o "Carregando" do index.html some
   tirarCarregando();
+  // spec 041: o título com a lista do "Brincar junto" já aberta (link antigo, volta da recusa)
+  if (abrirLista && !nuvem) brincarJunto.abrir();
 }
 
 /** Na tela de título, a câmera gira devagar mostrando o mundo; ao jogar, volta à mira salva. */

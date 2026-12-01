@@ -53,6 +53,10 @@ export interface ConexaoNuvem extends Conexao {
    * ressincronização), antes de qualquer quadro da conexão nova. A sala reaberta não conta.
    */
   aoBemVindo(f: (bv: BemVindo) => void): void;
+  /** Spec 041: alguém bateu na porta (só o dono recebe): o cartão do aceite. */
+  aoBatida(f: (b: { id: string; apelido: string; aparencia: Record<string, unknown> }) => void): void;
+  /** Spec 041: a batida saiu (quem bateu foi embora, o prazo venceu): o cartão some. */
+  aoBatidaSaiu(f: (id: string) => void): void;
   /** Painel do dono e o diário/mapa do jogador. */
   pedir(p: PedidoCliente): void;
   ressincronizar(): void;
@@ -115,6 +119,12 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   const ouvintesSala: ((s: EstadoSalaRecebido) => void)[] = [];
   const ouvintesReaberta: (() => void)[] = [];
   const ouvintesBemVindo: ((bv: BemVindo) => void)[] = [];
+  const ouvintesBatida: ((b: {
+    id: string;
+    apelido: string;
+    aparencia: Record<string, unknown>;
+  }) => void)[] = [];
+  const ouvintesBatidaSaiu: ((id: string) => void)[] = [];
   /** O prazo da ressincronização em andamento (5 s até o bem-vindo). */
   let prazoRessinc: ReturnType<typeof setTimeout> | undefined;
   /** A queda de agora veio do prazo da ressincronização (o estado não zera a conta por ela). */
@@ -390,8 +400,20 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         for (const f of ouvintesSala) f(m.sala);
       } else if (m.t === 'lista' || m.t === 'porta') {
         // spec 041: a lista é do saguão (outra conexão); esta, a da sala, nunca pede
-      } else if (m.t === 'batida' || m.t === 'batidaSaiu') {
-        // spec 041: o cartão do aceite no dono chega na T06
+      } else if (m.t === 'batida') {
+        // spec 041: o cartão do aceite no dono (o apelido vai como texto, nunca como HTML)
+        if (typeof m.id !== 'string') return;
+        const b = {
+          id: m.id,
+          apelido: typeof m.apelido === 'string' ? m.apelido : '',
+          aparencia:
+            m.aparencia && typeof m.aparencia === 'object' && !Array.isArray(m.aparencia)
+              ? m.aparencia
+              : {},
+        };
+        for (const f of ouvintesBatida) f(b);
+      } else if (m.t === 'batidaSaiu') {
+        if (typeof m.id === 'string') for (const f of ouvintesBatidaSaiu) f(m.id);
       } else {
         if (m.t === 'quadro') confirmar(m);
         chegou(m);
@@ -472,6 +494,12 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
     },
     aoBemVindo: (f) => {
       ouvintesBemVindo.push(f);
+    },
+    aoBatida: (f) => {
+      ouvintesBatida.push(f);
+    },
+    aoBatidaSaiu: (f) => {
+      ouvintesBatidaSaiu.push(f);
     },
     ressincronizar,
     encerrar() {

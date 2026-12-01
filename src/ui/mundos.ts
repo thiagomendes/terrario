@@ -314,7 +314,7 @@ export function criarPainelMundos(raiz: HTMLElement, op: OpcoesPainelMundos) {
       </div>
     </div>
     <label class="chave-amigos"><input type="checkbox" data-com-amigos>
-      <span><b>Jogar com amigos</b><small>O mundo fica na nuvem e ganha um código para os amigos entrarem.</small></span></label>
+      <span><b>Jogar com amigos</b><small>O mundo fica na nuvem e os amigos acham ele no Brincar junto.</small></span></label>
     <label class="campo" data-campo-apelido-novo hidden>Seu nome para os amigos
       <input name="apelido" maxlength="22" autocomplete="nickname" data-novo-apelido></label>
     <div class="erro-novo" role="alert" data-erro-novo></div>
@@ -431,16 +431,13 @@ export function criarPainelMundos(raiz: HTMLElement, op: OpcoesPainelMundos) {
       chipTema.textContent = tm.nome;
       chipTema.style.setProperty('--acento', tm.cores.acento);
       det.append(chip, ' ', chipTema);
-      // mundo com amigos: o selo e o código (abrir entra direto, como pelo link)
+      // mundo com amigos: o selo (abrir entra direto; spec 041: o código não aparece mais)
       if (m.nuvem) {
         const ca = document.createElement('span');
         ca.className = 'chip amigos';
         ca.textContent = 'com amigos';
         ca.setAttribute('data-selo-amigos', '');
-        const cc = document.createElement('span');
-        cc.className = 'chip codigo';
-        cc.textContent = m.nuvem;
-        det.append(' ', ca, ' ', cc);
+        det.append(' ', ca);
       }
       det.append(` · ${formatarData(m.jogadoEm)}`);
       info.append(nome, det);

@@ -19,6 +19,7 @@ export type SomInterface = Extract<
   | 'plim'
   | 'nivel'
   | 'vitrine'
+  | 'dimDom'
 >;
 
 export const EVENTO_SOM_INTERFACE = 'terrario:som';
@@ -36,6 +37,8 @@ export const SONS_INTERFACE: readonly SomInterface[] = [
   'plim',
   'nivel',
   'vitrine',
+  // spec 041: a campainha da porta (a espera de quem bate e o cartão do dono)
+  'dimDom',
 ];
 
 export function ehSomInterface(v: unknown): v is SomInterface {

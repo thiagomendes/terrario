@@ -49,6 +49,8 @@ export type EventoSom =
   /** Spec 021: o sininho do "vem cá!" e o puf do pulo para perto. */
   | 'sininho'
   | 'puf'
+  /** Spec 041: o "dim-dom" da porta do "Brincar junto" (quem bate e o cartão do dono). */
+  | 'dimDom'
   /** Spec 023: a moedinha (tlim), a bolinha da missão (plim), o nível e a vitrine premium. */
   | 'moeda'
   | 'plim'
@@ -137,6 +139,7 @@ export const EVENTOS_SOM: readonly EventoSom[] = [
   'toc',
   'sininho',
   'puf',
+  'dimDom',
   'moeda',
   'plim',
   'nivel',
@@ -249,6 +252,8 @@ const BASE_EVENTO: Record<EventoSom, BaseEvento> = {
   // spec 021: o sininho é mais baixo que os efeitos (régua da 019); o puf, macio
   sininho: { ganho: 0.12, duracao: 1.3, ruido: 0, escalaTom: 1, grupoAudio: 'efeitos' },
   puf: { ganho: 0.3, duracao: 0.45, ruido: 0.9, escalaTom: 1, grupoAudio: 'efeitos' },
+  // spec 041: a campainha da porta, macia como o sininho do "vem cá!"
+  dimDom: { ganho: 0.13, duracao: 1.4, ruido: 0, escalaTom: 1, grupoAudio: 'efeitos' },
   // spec 023 (régua da 019): a moedinha e a bolinha são sininhos curtos, abaixo dos efeitos;
   // o nível e a vitrine, uma caixinha de música do tamanho da conquista
   moeda: { ganho: 0.13, duracao: 0.28, ruido: 0, escalaTom: 1, grupoAudio: 'efeitos' },
@@ -316,6 +321,7 @@ const FIXOS: Partial<Record<EventoSom, BaseMaterial>> = {
   toc: { frequencia: 520, filtroHz: 1200 },
   sininho: { frequencia: 784, filtroHz: 5000 },
   puf: { frequencia: 420, filtroHz: 2400 },
+  dimDom: { frequencia: 880, filtroHz: 5000 },
   moeda: { frequencia: 1318.5, filtroHz: 6000 },
   plim: { frequencia: 1046.5, filtroHz: 5000 },
   nivel: { frequencia: 523.25, filtroHz: 5000 },
@@ -1002,6 +1008,17 @@ function desenharNovo(
             ),
           );
       break;
+    case 'dimDom':
+      // spec 041: "dim-dom", a campainha da porta: duas notas de sino macias, a segunda uma
+      // terça maior abaixo (lá e fá), com um brilho bem baixinho por cima
+      for (const [k, at] of [
+        [1, 0],
+        [0.794, 0.32],
+      ] as const) {
+        pecas.push(tom(ctx, out, t0 + at, 'sine', f * k, f * k, 0.5, 0.95, 0.01));
+        pecas.push(tom(ctx, out, t0 + at, 'sine', f * k * 2.76, f * k * 2.76, 0.08, 0.4, 0.01));
+      }
+      break;
     case 'puf':
       // pulo para perto: um sopro de poeira com o filtro descendo e um "pop" grave
       pecas.push(ruido(ctx, out, t0, 'lowpass', par.filtroHz, 0.8, 0.7, 0.4, 0.004));
@@ -1258,6 +1275,8 @@ export const SONS_NOVOS_019: readonly EventoSom[] = [
   'buzininha',
   'campainha',
   'fuf',
+  // (spec 041: a campainha da porta do "Brincar junto")
+  'dimDom',
   // (spec 038, T05: a motoquinha)
   'vrum',
   // (spec 036, T07: os tesouros brincando)
