@@ -29,7 +29,7 @@ import { EVENTO_LOJINHA } from './alma';
 import { CSS_MODAL, criarPainelMundos } from './mundos';
 import { CSS_PIXICONES, icone, modoToque, type NomeIcone } from './pixicones';
 import { CSS_ICONES_TITULO, ehIconeTitulo, iconeTitulo } from './iconesTitulo';
-import { CSS_TITULO, desenharLogo, desenharPrevia, fundoDaMarca } from './titulo';
+import { CSS_TITULO, desenharLogo, desenharPrevia, fundoDaMarca, marcaDoTitulo } from './titulo';
 import { CSS_CONFIG, criarPainelConfig } from './configuracoes';
 import { CSS_PAUSA, criarMenuPausa } from './pausa';
 import { entrarTelaCheia, telaCheiaNoPrimeiroToque } from './telaCheia';
@@ -534,7 +534,8 @@ export function criarInterface(
     bConfig.addEventListener('click', () => painelConfig.abrir());
     menuBotoes.appendChild(bConfig);
   }
-  menu.append(titulo, logo, sub, menuBotoes);
+  // (1º dez: o nome e o slogan dentro do logotipo com a turma, como na abertura)
+  menu.append(marcaDoTitulo(titulo, sub), logo, menuBotoes);
   if (vitrine) menu.appendChild(vitrine.elemento);
   const rodape = document.createElement('div');
   rodape.className = 'rodape-titulo';
