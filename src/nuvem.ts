@@ -162,8 +162,16 @@ function irParaSala(codigo: string, novo = false, direto = false, quieto = false
   navegar(u.toString());
 }
 
+/** Spec 041: o tema do mundo da porta, guardado na sessão para o apelido sugerido (M4). */
+const CHAVE_TEMA_DA_PORTA = 'terrario:porta-tema';
+
 /** Spec 041: o dono abriu a porta: entra no mundo dele por ela. */
-function irPelaPorta(porta: string): void {
+function irPelaPorta(porta: string, tema?: string): void {
+  try {
+    if (tema) window.sessionStorage.setItem(CHAVE_TEMA_DA_PORTA, tema);
+  } catch {
+    // sem a sessão: o apelido sugerido sai sem o tema
+  }
   const u = new URL(location.href);
   u.search = '';
   u.searchParams.set('porta', porta);
@@ -184,6 +192,18 @@ function jogador(apelido: string) {
     // sem armazenamento: aparência padrão
   }
   return { id: id.id, chave: id.chave, apelido: apelidoOuSugerido(apelido), aparencia };
+}
+
+/**
+ * Spec 041: quem olha a lista (o saguão): o apelido de sempre ou o sugerido, sem gravar nada
+ * (M4: só a entrada pela porta grava, com o tema do mundo), e o boneco sem o nome livre do
+ * personagem (B3).
+ */
+function jogadorDoSaguao() {
+  const j = jogador(apelidoOuSugerido(undefined));
+  const { nome: _nome, ...aparencia } = j.aparencia as Record<string, unknown> & { nome?: unknown };
+  void _nome;
+  return { ...j, aparencia };
 }
 
 function textoDoErro(e: unknown): string {
@@ -249,7 +269,14 @@ function apelidoSemPerguntar(tema?: string): string {
 export async function entrarPelaPorta(
   porta: string,
 ): Promise<{ conexao: ConexaoNuvem; bv: BemVindo; fecharTela: () => void } | null> {
-  const apelido = apelidoSemPerguntar();
+  // (M4: o apelido é guardado só aqui, na entrada, com o tema do mundo da porta)
+  let tema: string | undefined;
+  try {
+    tema = window.sessionStorage.getItem(CHAVE_TEMA_DA_PORTA) ?? undefined;
+  } catch {
+    tema = undefined;
+  }
+  const apelido = apelidoSemPerguntar(tema && temaExiste(tema) ? tema : undefined);
   const tela = telaCarregando('Entrando no mundo do amigo');
   try {
     const { conexao, bv } = await conectar({ porta }, apelido, tela);
@@ -293,6 +320,13 @@ export async function entrarNaSala(
       (await soltarCodigoMorto(repo, codigo))
     )
       return null;
+    // M3: um endereço antigo com o código (de outra pessoa, ou um mundo que não está neste
+    // aparelho): o código não é dela; volta para a lista do "Brincar junto", sem mensagem falsa
+    if (e instanceof Error && e.message === 'codigo') {
+      tela.fechar();
+      voltarParaALista();
+      return null;
+    }
     tela.erro(textoDoMotivo(e));
     return null;
   }
@@ -371,7 +405,8 @@ export function ligarBrincarJunto(): { abrir(): void; preparar(): void } {
         }
         return conexaoSaguao({
           url: urlServidor(),
-          jogador: jogador(apelidoSemPerguntar()),
+          // (M4: olhar não grava o apelido; B3: o nome livre do personagem não vai)
+          jogador: jogadorDoSaguao(),
           visitados: lerVisitados(armazem),
         });
       },
@@ -382,7 +417,7 @@ export function ligarBrincarJunto(): { abrir(): void; preparar(): void } {
           return semDesbloqueios(carregarAparencia(null));
         }
       },
-      aoAceito: (porta) => irPelaPorta(porta),
+      aoAceito: (porta, tema) => irPelaPorta(porta, tema),
     });
     return telaBrincar;
   };

@@ -169,8 +169,10 @@ function saguaoDeMentira() {
     onmessage: ((e: MessageEvent) => void) | null = null;
     onclose: ((e: Event) => void) | null = null;
     onerror: ((e: Event) => void) | null = null;
-    constructor(public url: string) {
+    url: string;
+    constructor(url: string) {
       super();
+      this.url = url;
       setTimeout(() => {
         this.readyState = 1;
         this.onopen?.(new Event('open'));
@@ -299,8 +301,33 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   await abrirMundoNaNuvem(dono);
   const b = await brasaoDoMundo(dono);
 
+  // primeiro o Caio, de outro endereço, bate e ninguém responde: em 30 s a porta volta "agora
+  // não", sem bloqueio (antes do ✗: o ✗ bloqueia também o endereço da Bia naquele mundo, M4)
+  const ENDERECO_DA_BIA = '10.41.200.7';
+  const caio = await jogadorBJ(browser, `caio-x-${s}`, 'Caio', { ...EMPE, ip: '10.41.201.9' });
+  await caio.goto('/');
+  await prontoBJ(caio);
+  await abrirLista(caio);
+  await (await acharCartao(caio, b)).click();
+  await expect(dono.locator('[data-bj-cartao-dono]')).toBeVisible({ timeout: 15_000 });
+  const t0 = agoraMs();
+  await expect.poll(() => estadoDaVisita(caio), { timeout: 45_000 }).toBe('recusado');
+  const prazo = agoraMs() - t0;
+  console.log(`MEDIDA prazo do cartão sem resposta: ${prazo} ms`);
+  expect(prazo).toBeGreaterThan(25_000);
+  // o cartão do dono some junto (o batidaSaiu)
+  await expect(dono.locator('[data-bj-cartao-dono]')).toBeHidden({ timeout: 5_000 });
+  await expect(dono.locator('[data-bj-sininho]')).toBeHidden();
+  await expect.poll(() => estadoDaVisita(caio), { timeout: 10_000 }).toBeNull();
+  await expect(caio.locator(`[data-bj-grade] [data-bj-porta]`).first()).not.toHaveAttribute(
+    'data-bj-esmaecido',
+    '',
+  );
+  // (entre um cartão e o próximo, o servidor espera 3 s)
+  await dono.waitForTimeout(3500);
+
   // a Bia bate; a Ana toca fora do cartão: ele vira o sininho na borda, sem recusar
-  const bia = await jogadorBJ(browser, `bia-x-${s}`, 'Bia', EMPE);
+  const bia = await jogadorBJ(browser, `bia-x-${s}`, 'Bia', { ...EMPE, ip: ENDERECO_DA_BIA });
   await bia.goto('/');
   await prontoBJ(bia);
   await abrirLista(bia);
@@ -353,27 +380,18 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   expect(await estadoDaVisita(bia)).toBeNull();
   await expect(dono.locator('[data-bj-cartao-dono]')).toBeHidden();
 
-  // o Caio bate e ninguém responde: em 30 s a porta volta "agora não", sem bloqueio
-  const caio = await jogadorBJ(browser, `caio-x-${s}`, 'Caio', EMPE);
-  await caio.goto('/');
-  await prontoBJ(caio);
+  // M4: uma terceira criança do mesmo endereço da Bia (outro aparelho da mesma casa) também vê
+  // o mundo esmaecido por 3 min
+  const dani = await jogadorBJ(browser, `dani-x-${s}`, 'Dani', { ...EMPE, ip: ENDERECO_DA_BIA });
+  await dani.goto('/');
+  await prontoBJ(dani);
+  await abrirLista(dani);
+  await expect(await acharCartao(dani, b)).toHaveAttribute('data-bj-esmaecido', '', { timeout: 10_000 });
+  // e o Caio, de outro endereço, não (ele abre a lista de novo)
+  await caio.locator('[data-bj-voltar]').click();
   await abrirLista(caio);
-  await (await acharCartao(caio, b)).click();
-  await expect(dono.locator('[data-bj-cartao-dono]')).toBeVisible({ timeout: 15_000 });
-  const t0 = agoraMs();
-  await expect.poll(() => estadoDaVisita(caio), { timeout: 45_000 }).toBe('recusado');
-  const prazo = agoraMs() - t0;
-  console.log(`MEDIDA prazo do cartão sem resposta: ${prazo} ms`);
-  expect(prazo).toBeGreaterThan(25_000);
-  // o cartão do dono some junto (o batidaSaiu)
-  await expect(dono.locator('[data-bj-cartao-dono]')).toBeHidden({ timeout: 5_000 });
-  await expect(dono.locator('[data-bj-sininho]')).toBeHidden();
-  await expect.poll(() => estadoDaVisita(caio), { timeout: 10_000 }).toBeNull();
-  await expect(caio.locator(`[data-bj-grade] [data-bj-porta]`).first()).not.toHaveAttribute(
-    'data-bj-esmaecido',
-    '',
-  );
-  for (const p of [bia, caio, dono]) await p.context().close();
+  await expect(await acharCartao(caio, b)).not.toHaveAttribute('data-bj-esmaecido', '');
+  for (const p of [bia, caio, dani, dono]) await p.context().close();
 });
 
 test('a aba fechada esperando e o dono que cai com o cartão aberto', async ({ browser }) => {
@@ -415,6 +433,45 @@ test('a aba fechada esperando e o dono que cai com o cartão aberto', async ({ b
   await dani.waitForURL(/porta=/, { timeout: 30_000 });
   await prontoBJ(dani);
   for (const p of [dani, dono]) await p.context().close();
+});
+
+test('a bandeirinha nos seis temas: em chão seco e livre perto da chegada (B1)', async ({ browser }) => {
+  test.setTimeout(900_000);
+  const s = sufixo();
+  for (const tema of [
+    'vila-neon',
+    'noite-das-fantasias',
+    'cidade-grande',
+    'rancho-alegre',
+    'doce-reino',
+    'exploracao-lunar',
+  ]) {
+    const dono = await jogadorBJ(browser, `dono-b-${tema}-${s}`, 'Ana', EMPE);
+    await abrirMundoNaNuvem(dono, tema);
+    await brasaoDoMundo(dono);
+    await dono.waitForFunction(() => !!window.__brincarJunto?.mastro(), null, { timeout: 60_000 });
+    // o pé do mastro em cima de chão firme, com ar em volta da bandeira
+    const lugar = await dono.evaluate(() => {
+      const [x, y, z] = window.__brincarJunto!.mastro()!;
+      const e = window.__brumaluz!;
+      return {
+        chao: e.bloco!(Math.floor(x), y - 1, Math.floor(z)),
+        ar: [0, 1, 2, 3].map((k) => e.bloco!(Math.floor(x), y + k, Math.floor(z))),
+      };
+    });
+    console.log(`BANDEIRINHA ${tema} ${JSON.stringify(lugar)}`);
+    expect(lugar.chao, `${tema}: o chão do mastro`).not.toBe(0);
+    expect(lugar.chao, `${tema}: nada de água`).not.toBe(67);
+    expect(lugar.ar, `${tema}: 4 de ar em cima`).toEqual([0, 0, 0, 0]);
+    await dono.evaluate(() => {
+      const e = window.__brumaluz!;
+      e.pausarDia = true;
+      e.hora = 0.42;
+    });
+    await dono.waitForTimeout(1500);
+    await foto(dono, `bandeirinha-${tema}-empe`);
+    await dono.context().close();
+  }
 });
 
 test('o lotado: 8 de 8 apagado com o cadeadinho, tocar não bate, e volta ao normal ao vivo', async ({
@@ -514,6 +571,8 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
     cargasPorCodigo.push(agoraMs() - tCodigo);
   }
   await congelar(bia, false);
+  // (B8: a entrada do dono pelo código é só a referência de carga de página, para o registro;
+  // a comparação da spec é com a visita entrando pelo código, mais embaixo)
   const entradaPorCodigo = Math.min(...cargasPorCodigo);
   console.log(`LINHA dono (pelo código): ${JSON.stringify(await tempos(dono))}`);
   // a rede do Chrome em 150 ms de atraso e 1,6 Mbps

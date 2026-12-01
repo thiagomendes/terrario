@@ -137,6 +137,8 @@ export function criarCartaoDono(op: { responder(id: string, abrir: boolean): voi
     if (e.target === fundo) esconderNoSininho();
   });
   fundo.addEventListener('pointerdown', (e) => e.stopPropagation());
+  /** B2: o cartão estava no sininho quando a conexão caiu (na volta, ele volta para lá). */
+  let noSininhoAntes: string | null = null;
   sininho.addEventListener('click', (e) => {
     e.stopPropagation();
     if (atual) abrirCartao();
@@ -156,14 +158,23 @@ export function criarCartaoDono(op: { responder(id: string, abrir: boolean): voi
       if (novo) {
         abrirCartao();
         tocarSomInterface('dimDom');
-      } else if (fundo.hidden && sininho.hidden) abrirCartao();
+      } else if (fundo.hidden && sininho.hidden) {
+        // (B2: o cartão que estava guardado no sininho antes da queda volta ao sininho)
+        if (noSininhoAntes === b.id) sininho.hidden = false;
+        else abrirCartao();
+      }
+      noSininhoAntes = null;
     },
     /** A batida saiu (quem bateu foi embora, o prazo venceu): o cartão e o sininho somem. */
     tirar(id: string) {
       if (atual?.id === id) limpar();
     },
     /** A conexão caiu: some tudo (na volta, o servidor manda de novo o que ainda vale). */
-    tirarTodos: () => limpar(),
+    tirarTodos: () => {
+      // (o aviso de queda chega mais de uma vez: só a primeira, com o cartão, conta)
+      if (atual) noSininhoAntes = !sininho.hidden ? atual.id : null;
+      limpar();
+    },
     get aberto() {
       return !fundo.hidden;
     },

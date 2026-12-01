@@ -59,7 +59,7 @@ export interface OpcoesBrincarJunto {
   /** A aparência da criança (o boneco diante da porta). */
   aparencia(): Aparencia;
   /** O dono abriu a porta: entra no mundo por ela. */
-  aoAceito(porta: string): void;
+  aoAceito(porta: string, tema: string): void;
   /** Fechou a tela (o voltar da lista). */
   aoFechar?(): void;
 }
@@ -614,7 +614,7 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     tela.classList.add('aceito');
     tocarSomInterface('festa');
     clearTimeout(idaAceito);
-    idaAceito = setTimeout(() => op.aoAceito(m.porta), TEMPO_DO_ACEITO);
+    idaAceito = setTimeout(() => op.aoAceito(m.porta, m.tema), TEMPO_DO_ACEITO);
   }
 
   function recusado(): void {

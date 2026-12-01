@@ -19,6 +19,12 @@ export interface OpcoesJogador {
   /** O tamanho da tela (padrão: o computador). */
   viewport?: { width: number; height: number };
   toque?: boolean;
+  /**
+   * O endereço que o servidor vê (`x-forwarded-for`, que vai também no aperto de mão do
+   * WebSocket): os limites e o bloqueio do ✗ são por endereço, e todo teste sai do mesmo
+   * 127.0.0.1. Sem ele, cada jogador ganha um próprio.
+   */
+  ip?: string;
 }
 
 /** Um navegador com a identidade de teste (o apelido já guardado no aparelho). */
@@ -28,9 +34,11 @@ export async function jogadorBJ(
   apelido: string,
   op: OpcoesJogador = {},
 ): Promise<Page> {
+  const ip = op.ip ?? `10.41.${1 + Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
   const ctx = await browser.newContext({
     viewport: op.viewport ?? { width: 1280, height: 720 },
     ...(op.toque ? { hasTouch: true, isMobile: true } : {}),
+    extraHTTPHeaders: { 'x-forwarded-for': ip },
   });
   await ctx.addInitScript(
     ([i, a]) => {

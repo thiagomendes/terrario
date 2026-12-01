@@ -111,7 +111,8 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
   await expect(ana.locator('[data-lista-jogadores] li')).toHaveCount(2, { timeout: 5_000 });
   const nomeBia = await ana.locator('[data-lista-jogadores] li').nth(1).innerText();
   console.log(`nome da Bia no cartão da Ana: ${nomeBia}`);
-  expect(nomeBia.trim().length).toBeGreaterThan(0);
+  // (o sugerido leva o tema do mundo em que ela entrou pela porta: a Exploração Lunar)
+  expect(nomeBia).toMatch(/Lunar/);
   expect(nomeBia).not.toMatch(/Jogador/);
   await ana.locator('[data-comecar-a-jogar]').click();
   await expect(ana.locator('[data-botao-amigos]')).toHaveAttribute('data-quantos', '2');

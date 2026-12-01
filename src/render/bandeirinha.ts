@@ -48,19 +48,51 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
     return b !== Bloco.AR && b !== Bloco.AGUA && !!obterBloco(b)?.solido;
   };
 
+  /**
+   * B1: o chão do mastro. A coluna do lugar de sempre ou, se ela não serve, a mais perto num raio
+   * de 1 a 4 colunas: o bloco de cima é chão firme (não água) na altura do terreno natural (um
+   * telhado fica bem acima dele), e as 4 células de cima são de ar (nem folha, nem parede).
+   */
+  function acharChao(): { x: number; y: number; z: number; giro: number } | null {
+    const base = lugarDoMastro(semente);
+    // a altura do chão de quem chega (o nascimento é sempre chão livre): a referência
+    const n = pontoDeNascer(semente);
+    const nx = Math.floor(n.x);
+    const nz = Math.floor(n.z);
+    let ref = alturaTerreno(nx, nz, semente) + 12;
+    while (ref > 1 && !solido(nx, ref - 1, nz)) ref--;
+    const coluna = (cx: number, cz: number): number | null => {
+      let y = ref + 3;
+      while (y > ref - 4 && !solido(cx, y - 1, cz)) y--;
+      if (y <= ref - 4 || y > ref + 2) return null;
+      const embaixo = cena.blocoEm(cx, y - 1, cz);
+      if (embaixo === Bloco.AGUA) return null;
+      for (let k = 0; k < 4; k++) if (cena.blocoEm(cx, y + k, cz) !== Bloco.AR) return null;
+      return y;
+    };
+    const bx = Math.floor(base.x);
+    const bz = Math.floor(base.z);
+    for (let raio = 0; raio <= 4; raio++)
+      for (let dz = -raio; dz <= raio; dz++)
+        for (let dx = -raio; dx <= raio; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== raio) continue;
+          const y = coluna(bx + dx, bz + dz);
+          if (y !== null) return { x: bx + dx + 0.5, y, z: bz + dz + 0.5, giro: base.giro };
+        }
+    return null;
+  }
+
   function montar(): void {
     if (raiz || !brasao) return;
-    const { x, z, giro } = lugarDoMastro(semente);
-    // o chão: de um tico acima do terreno para baixo (o terreno da cena precisa ter chegado)
-    let y = alturaTerreno(Math.floor(x), Math.floor(z), semente) + 6;
-    const fundo = y - 14;
-    while (y > fundo && !solido(x, y - 1, z)) y--;
-    if (y <= fundo || !cena.estado.ready) {
+    // (o terreno da cena precisa ter chegado)
+    if (!cena.estado.ready) {
       if (++tentativas < 40) setTimeout(montar, 500);
       return;
     }
-    // (com algo construído bem em cima, o mastro sobe junto: nunca fica dentro de um bloco)
-    while (solido(x, y, z) && y < fundo + 40) y++;
+    const lugar = acharChao();
+    // B1: sem chão seco e livre por perto (telhado, água, árvore), a bandeirinha não entra
+    if (!lugar) return;
+    const { x, y, z, giro } = lugar;
     const r = new TransformNode('bandeirinha-041', scene);
     raiz = r;
     r.position.set(x, y, z);
