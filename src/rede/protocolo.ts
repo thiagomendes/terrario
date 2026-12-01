@@ -324,8 +324,12 @@ export type RespostaServidor =
        */
       esmaecidos?: string[];
     }
-  /** Spec 041: a resposta da porta a quem bateu (nada de quem está lá dentro). */
-  | { t: 'porta'; estado: EstadoPorta }
+  /**
+   * Spec 041: a resposta da porta a quem bateu (nada de quem está lá dentro). `porta` ecoa a
+   * porta em que ela bateu (vazia, se a pedida não tinha o formato): o navegador descarta a
+   * resposta de outra porta (a corrida entre o `desistir` e uma batida nova).
+   */
+  | { t: 'porta'; estado: EstadoPorta; porta: string }
   /**
    * Spec 041: alguém bateu na porta (só o dono recebe): o apelido e o boneco de quem bateu,
    * sem o nome livre do personagem. O `id` é só da batida, nunca o id do jogador.
