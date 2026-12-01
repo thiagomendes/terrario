@@ -444,6 +444,9 @@ async function iniciar(app: HTMLElement): Promise<void> {
   tirarCarregando();
   // spec 041: o título com a lista do "Brincar junto" já aberta (link antigo, volta da recusa)
   if (abrirLista && !nuvem) brincarJunto.abrir();
+  // (no título, a tela do "Brincar junto" já fica montada, com os bonecos fotografados: o toque
+  // abre só a conexão)
+  else if (!nuvem) setTimeout(() => brincarJunto.preparar(), 1200);
 }
 
 /** Na tela de título, a câmera gira devagar mostrando o mundo; ao jogar, volta à mira salva. */

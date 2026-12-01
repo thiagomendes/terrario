@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { abrirMundo, assentar, criarMundo } from './guia-palco';
+import { convidarEEntrar } from './brincar-palco';
 import {
   abrirRoleta,
   esperarItem,
@@ -286,12 +287,11 @@ test('Rancho Alegre na nuvem: a amiga vê montar e descer sem refazer o boneco, 
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-montar', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
   await bia.waitForFunction(
     () => (window.__brumaluz!.outrosJogadores?.() ?? []).some((q) => q.apelido === 'Ana'),

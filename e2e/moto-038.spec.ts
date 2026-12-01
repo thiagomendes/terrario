@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { abrirMundo, assentar, criarMundo } from './guia-palco';
+import { convidarEEntrar } from './brincar-palco';
 import { abrirRoleta, escolherNaRoleta, itensDaRoleta, meioDaRoleta, tocarNoMeio } from './roleta-palco';
 
 /**
@@ -323,12 +324,11 @@ test('num mundo da nuvem: a amiga vê a moto; a camiseta e o tênis continuam de
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-moto', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
   await bia.waitForFunction(() => (window.__brumaluz!.outrosJogadores?.() ?? []).some((q) => q.apelido === 'Ana'), null, {
     timeout: 90_000,
@@ -383,9 +383,8 @@ test('num mundo da nuvem: a amiga vê a moto; a camiseta e o tênis continuam de
 
   // a camiseta, depois o tênis: a Ana recarrega a sala, e os dois continuam (também para a Bia)
   const recarregarAna = async () => {
+    // (o endereço da dona é o do mundo dela, com o direto: entra sem tela nenhuma)
     await ana.reload();
-    const entrar = ana.locator('[data-entrar-mundo]');
-    await Promise.race([pronto(ana), entrar.waitFor({ timeout: 240_000 }).then(() => entrar.click())]);
     await pronto(ana);
     await entrarNoJogo(ana);
     await bia.waitForFunction(() => (window.__brumaluz!.outrosJogadores?.() ?? []).some((q) => q.apelido === 'Ana'), null, {

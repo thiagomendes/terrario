@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Conserto da 037 (olhar para baixo de dentro), com amigos: o corpo e a cabeça que somem de dentro
@@ -50,13 +51,12 @@ test('com uma amiga na sala: de dentro, a Ana vê a Bia inteira e não vê o pr�
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
 
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-olhar', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
   await ana.waitForFunction(() => (window.__brumaluz!.outrosJogadores?.() ?? []).some((o) => o.apelido === 'Bia'), null, { timeout: 30_000 });
 

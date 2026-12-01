@@ -482,13 +482,18 @@
         "src/ui/amigos.ts",
         "src/ui/carinhasAmigos.ts",
         "src/ui/cadeado.ts",
-        "src/esboco/amigos.ts"
+        "src/esboco/amigos.ts",
+        "src/ui/brincar/",
+        "src/cliente/saguao.ts",
+        "src/cliente/visitados.ts",
+        "src/render/bandeirinha.ts"
       ],
       "suites": [
         "achar-amigo-nuvem.spec.ts",
         "achar-amigo-video.spec.ts",
         "achar-amigo.spec.ts",
         "amigos-sem-atrito.spec.ts",
+        "brincar-junto-041.spec.ts",
         "capturas-multiplayer.spec.ts",
         "capturas-protecao.spec.ts",
         "construcoes-protegidas.spec.ts",

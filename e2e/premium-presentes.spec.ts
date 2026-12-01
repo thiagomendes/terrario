@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { itensDaRoleta } from './roleta-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 023 (fase C): os presentes de nível de verdade (T09) e os premium vistos pelos amigos
@@ -222,19 +223,14 @@ test('dois na nuvem: cada uma vê o premium da outra em até 1 s', async ({ brow
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await jogar(ana);
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
   await ana.evaluate(() =>
     document.querySelector<HTMLElement>('.amigos [data-fechar], .amigos .fechar')?.click(),
   );
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-023c', 'Bia', { corpo: 'masculino', cabeloEstilo: 0, pele: 3 });
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').evaluate((b) => (b as HTMLElement).click(), undefined, {
-    timeout: 60_000,
-  });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await jogar(bia);
   const ve = (p: Page) =>
     p.evaluate(() => ({

@@ -1,9 +1,11 @@
-import { test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { TEMAS_E2E, temasPedidos } from './temas';
+import { abrirLista, convidarEEntrar } from './brincar-palco';
 
 /**
  * Capturas do jogar com amigos (spec 010) em todos os temas: o convite, a entrada pelo
- * código, o amigo no mundo com o apelido, a seta para o amigo longe e o minimapa.
+ * "Brincar junto" (spec 041), o amigo no mundo com o apelido, a seta para o amigo longe e o
+ * minimapa.
  * Pesado: só roda com CAPTURAS_MULTI=1 (ou CAPTURAS_MULTI=<id>,<id>).
  */
 declare const process: { env: Record<string, string | undefined> };
@@ -56,8 +58,8 @@ for (const [id, nome] of TEMAS) {
     await ana.locator('[data-criar-mundo]').click();
     await ana.waitForURL(/mundo=/);
     await pronto(ana);
-    // título com "Entrar com código"
-    await foto(ana, `${id}-titulo-codigo`);
+    // título com o "Brincar junto"
+    await foto(ana, `${id}-titulo-brincar-junto`);
     await jogar(ana);
     // Jogar com amigos (passo a passo) e o convite
     await ana.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:amigos')));
@@ -67,24 +69,19 @@ for (const [id, nome] of TEMAS) {
     await ana.waitForURL(/sala=/, { timeout: 90_000 });
     await pronto(ana);
     await jogar(ana);
-    const codigo = await ana
-      .locator('[data-codigo-mundo]')
-      .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+    await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
     await ana.waitForTimeout(800);
     await foto(ana, `${id}-convite`);
     await ana.keyboard.press('Escape');
 
-    // Bia entra pela tela "Entrar com código" (celular deitado)
+    // spec 041: a Bia entra pelo "Brincar junto" (celular deitado): a lista, a batida e o verde
     const bia = await jogador(browser, `bia-${id}`, 'Bia', { width: 844, height: 390 });
     await bia.goto('/');
     await pronto(bia);
-    await bia.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:entrarCodigo')));
-    await bia.locator('[data-campo-codigo]').fill(codigo!.toLowerCase().replace(/-/g, ' '));
+    await abrirLista(bia);
     await bia.waitForTimeout(400);
-    await foto(bia, `${id}-entrar-codigo`);
-    await bia.locator('[data-entrar]').click();
-    await bia.waitForURL(/sala=/, { timeout: 60_000 });
-    await pronto(bia);
+    await foto(bia, `${id}-brincar-junto`);
+    await convidarEEntrar(ana, bia);
     await jogar(bia);
     await ana.waitForFunction(
       () => (window.__brumaluz!.outrosJogadores?.() ?? []).length > 0,

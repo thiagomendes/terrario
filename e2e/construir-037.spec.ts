@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { Bloco } from '../src/world/blocks';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 037 (T02): bloco nunca em cima de ninguém e só encostado. No aparelho (servidor local):
@@ -220,14 +221,11 @@ test('na nuvem: a amiga andando, correndo e pulando nunca fica presa no bloco', 
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, `bia-${sufixo}`, 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
 
   const { cx, cz, Y } = await plataforma(ana);

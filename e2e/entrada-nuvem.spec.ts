@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 035 (e2e): a entrada na nuvem não trava e sair da nuvem abre o mundo do aparelho.
@@ -195,8 +196,8 @@ const veAna = (p: Page, timeout: number) =>
     { timeout },
   );
 
-/** Ana cria um mundo do Doce Reino e leva para a nuvem (como no `multiplayer`). Devolve o código. */
-async function anaNaNuvem(browser: Browser, id: string): Promise<{ ana: Page; codigo: string }> {
+/** Ana cria um mundo do Doce Reino e leva para a nuvem (como no `multiplayer`). */
+async function anaNaNuvem(browser: Browser, id: string): Promise<{ ana: Page }> {
   const ana = await jogador(browser, id, 'Ana');
   await ana.goto('/');
   await pronto(ana);
@@ -213,22 +214,17 @@ async function anaNaNuvem(browser: Browser, id: string): Promise<{ ana: Page; co
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
-  expect(codigo).toMatch(/^[A-Z]+-[A-Z]+-\d\d$/);
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
-  return { ana, codigo: codigo! };
+  return { ana };
 }
 
-/** Bia entra pelo link, com a Ana já na sala. */
-async function biaEntra(bia: Page, codigo: string): Promise<void> {
-  await bia.goto(`/?sala=${codigo}`);
-  await expect(bia.locator('[data-tela-entrar] h2')).toHaveText('Entrar no mundo de Ana', {
-    timeout: 60_000,
-  });
-  await bia.locator('[data-entrar-mundo]').click();
-  await pronto(bia);
+/**
+ * Bia entra pelo "Brincar junto" (spec 041), com a Ana já na sala: acha o mundo, bate e a Ana
+ * abre a porta.
+ */
+async function biaEntra(ana: Page, bia: Page): Promise<void> {
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
 }
 
@@ -236,9 +232,9 @@ test('B: o primeiro quadro perdido, uma ressincronização e a Bia vê a Ana em 
   browser,
 }) => {
   test.setTimeout(400_000);
-  const { codigo } = await anaNaNuvem(browser, 'ana-e2e-b');
+  const { ana } = await anaNaNuvem(browser, 'ana-e2e-b');
   const bia = await jogador(browser, 'bia-e2e-b', 'Bia', 'primeiro');
-  await biaEntra(bia, codigo);
+  await biaEntra(ana, bia);
   await veAna(bia, 20_000);
   const [ate, depoisDoPronto] = await bia.evaluate(() => {
     const es = (window as unknown as { __e2e: Espia }).__e2e;
@@ -267,9 +263,9 @@ test('B, buraco: um quadro do meio perdido, e a Bia continua vendo a Ana andar',
   browser,
 }) => {
   test.setTimeout(400_000);
-  const { ana, codigo } = await anaNaNuvem(browser, 'ana-e2e-buraco');
+  const { ana } = await anaNaNuvem(browser, 'ana-e2e-buraco');
   const bia = await jogador(browser, 'bia-e2e-buraco', 'Bia', 'buraco');
-  await biaEntra(bia, codigo);
+  await biaEntra(ana, bia);
   await veAna(bia, 30_000);
   await bia.waitForFunction(
     () => (window as unknown as { __e2e: Espia }).__e2e.descartados === 1,
@@ -306,9 +302,9 @@ test('B2: nada se acerta, 2 ressincronizações, 1 recarregar e mais 2, sem outr
   browser,
 }) => {
   test.setTimeout(400_000);
-  const { codigo } = await anaNaNuvem(browser, 'ana-e2e-b2');
+  const { ana } = await anaNaNuvem(browser, 'ana-e2e-b2');
   const bia = await jogador(browser, 'bia-e2e-b2', 'Bia', 'todo-primeiro');
-  await biaEntra(bia, codigo);
+  await biaEntra(ana, bia);
   const antes = await cargas(bia);
   expect(antes, 'o sessionStorage funciona').toBeGreaterThan(0);
   // a página recarrega uma vez (depois da segunda ressincronização)
@@ -333,11 +329,11 @@ test('B2: nada se acerta, 2 ressincronizações, 1 recarregar e mais 2, sem outr
 
 test('C: sair da nuvem para um mundo do aparelho, e de lá para outro', async ({ browser }) => {
   test.setTimeout(400_000);
-  const { ana, codigo } = await anaNaNuvem(browser, 'ana-e2e-c');
-  // na lista, o mundo desta sala mostra "Continuar"
+  const { ana } = await anaNaNuvem(browser, 'ana-e2e-c');
+  // na lista, o mundo desta sala mostra "Continuar" (spec 041: o selo de amigos, sem o código)
   await abrirLista(ana);
   const daSala = ana.locator('.cartao-mundo-item', {
-    has: ana.locator('.chip.codigo', { hasText: codigo }),
+    has: ana.locator('[data-selo-amigos]'),
   });
   // (suave: o resto do teste mostra também para onde a criança vai)
   await expect
@@ -366,7 +362,7 @@ test('C: sair da nuvem para um mundo do aparelho, e de lá para outro', async ({
   await entrarNoJogo(ana);
   await abrirLista(ana);
   const terceiro = ana
-    .locator('.cartao-mundo-item:not(.atual)', { hasNot: ana.locator('.chip.codigo') })
+    .locator('.cartao-mundo-item:not(.atual)', { hasNot: ana.locator('[data-selo-amigos]') })
     .first();
   const idTerceiro = await terceiro.getAttribute('data-mundo');
   expect(idTerceiro).toBeTruthy();
@@ -382,10 +378,10 @@ test('D: a Bia cai, a Ana põe e tira um bloco, e a Bia volta vendo os dois', as
   browser,
 }) => {
   test.setTimeout(400_000);
-  const { ana, codigo } = await anaNaNuvem(browser, 'ana-e2e-d');
+  const { ana } = await anaNaNuvem(browser, 'ana-e2e-d');
   const bia = await jogador(browser, 'bia-e2e-d', 'Bia');
   await bia.context().addInitScript(redeDaBia);
-  await biaEntra(bia, codigo);
+  await biaEntra(ana, bia);
   await veAna(bia, 30_000);
   expect(await ressincronizacoes(bia), 'na entrada, nenhuma ressincronização').toBe(0);
   // perto da Ana: um bloco para tirar e, ao lado, um lugar vazio para pôr

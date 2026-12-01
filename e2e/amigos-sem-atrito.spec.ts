@@ -1,10 +1,12 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { IDS_TEMAS } from './temas';
+import { abrirLista, acharCartao, brasaoDoMundo, convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 011, amigos sem atrito: o mundo já nasce para jogar junto e entrar é um toque.
- * Mede toques e tempos de cada caminho (criar com amigos, link, código) e confere o
- * "parar de jogar com amigos" com o que os amigos construíram.
+ * Mede toques e tempos de cada caminho (criar com amigos e, spec 041, entrar pelo "Brincar
+ * junto", no lugar do link e do código) e confere o "parar de jogar com amigos" com o que os
+ * amigos construíram.
  */
 async function jogador(
   browser: Browser,
@@ -59,15 +61,18 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
   await ana.locator('[data-novo-apelido]').fill('Ana');
   const t0 = Date.now();
   await ana.locator('[data-criar-mundo]').click();
-  // o convite aparece no mundo, sem tela intermediária para tocar
-  const codigo = await ana
-    .locator('[data-painel-amigos] [data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 120_000 });
+  // o convite aparece no mundo, sem tela intermediária para tocar; spec 041: sem código, link,
+  // QR nem "Copiar convite" (os amigos acham o mundo no "Brincar junto")
+  await expect(ana.locator('[data-painel-amigos] [data-esperando]')).toBeVisible({
+    timeout: 120_000,
+  });
   const ateCodigo = Date.now() - t0;
-  console.log(`criar com amigos até o código na tela: ${ateCodigo} ms (${codigo})`);
+  console.log(`criar com amigos até o convite na tela: ${ateCodigo} ms`);
+  await expect(ana.locator('[data-codigo-mundo], .amigos .qr, [data-copiar-convite]')).toHaveCount(0);
+  await expect(ana.locator('[data-painel-amigos]')).not.toContainText(/código/i);
+  // (o código do mundo é só da dona, no endereço dela: um link antigo, mais embaixo)
+  const codigo = new URL(ana.url()).searchParams.get('sala');
   expect(codigo).toMatch(/^[A-Z]+-[A-Z]+-\d\d$/);
-  await expect(ana.locator('[data-painel-amigos] .qr img')).toBeVisible();
-  await expect(ana.locator('[data-esperando]')).toBeVisible();
   // a tela de título não aparece em mundo com amigos
   await expect(ana.locator('.entrada')).toBeHidden();
   await ana.screenshot({
@@ -76,34 +81,22 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
     quality: 80,
   });
 
-  // 2. Bia, no celular, abre o link: prévia do mundo e um toque em "Entrar"
+  // 2. Bia, no celular e sem apelido, entra pelo "Brincar junto" (spec 041): acha o mundo na
+  // lista, bate, e a Ana abre a porta no cartão; nada digitado
   const bia = await jogador(browser, `bia-${sufixo}`, '', true);
-  await bia.goto(`/?sala=${codigo}`);
-  await expect(bia.locator('[data-tela-entrar] h2')).toHaveText('Entrar no mundo de Ana', {
-    timeout: 60_000,
-  });
-  await expect(bia.locator('[data-tela-entrar]')).toContainText('Base da Ana');
-  await expect(bia.locator('[data-tela-entrar]')).toContainText('Exploração Lunar');
-  await bia.screenshot({
-    path: 'capturas-temas/amigos-entrar-pelo-link.jpg',
-    type: 'jpeg',
-    quality: 80,
-  });
-  // a criança apaga o nome: o jogo usa o sugerido do tema
-  await bia.locator('[data-entrar-apelido]').fill('');
-  const t1 = Date.now();
-  await bia.locator('[data-entrar-mundo]').tap();
-  await pronto(bia);
-  const linkAteJogando = Date.now() - t1;
-  console.log(`link: do toque em Entrar até jogando: ${linkAteJogando} ms`);
+  const medidaBia = await convidarEEntrar(ana, bia);
+  const linkAteJogando = medidaBia.ateJogando;
+  console.log(`porta: do aceito até jogando: ${linkAteJogando} ms`);
   await expect(bia.locator('.entrada')).toBeHidden();
+  await expect(bia.locator('input[type=text]:visible')).toHaveCount(0);
   await bia.waitForTimeout(1500);
   await bia.screenshot({
     path: 'capturas-temas/amigos-bia-no-mundo-celular.jpg',
     type: 'jpeg',
     quality: 80,
   });
-  // o som já foi liberado pelo toque em "Entrar"
+  // o som sai no primeiro toque no mundo (a página nova veio da porta, sem toque nela)
+  await bia.touchscreen.tap(200, 420);
   await expect
     .poll(() => bia.evaluate(() => window.__brumaluz!.audio?.estado), { timeout: 10_000 })
     .toBe('ativo');
@@ -112,23 +105,20 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
   await expect(ana.locator('[data-lista-jogadores] li')).toHaveCount(2, { timeout: 5_000 });
   const nomeBia = await ana.locator('[data-lista-jogadores] li').nth(1).innerText();
   console.log(`nome da Bia no cartão da Ana: ${nomeBia}`);
-  expect(nomeBia).toMatch(/Lunar/);
+  expect(nomeBia.trim().length).toBeGreaterThan(0);
   expect(nomeBia).not.toMatch(/Jogador/);
   await ana.locator('[data-comecar-a-jogar]').click();
   await expect(ana.locator('[data-botao-amigos]')).toHaveAttribute('data-quantos', '2');
 
-  // 3. Caio entra digitando o código na tela de título: código e um toque
+  // 3. Caio, no computador, também entra pelo "Brincar junto" (spec 041: o "Entrar com código"
+  // saiu do título)
   const caio = await jogador(browser, `caio-${sufixo}`, 'Caio');
   await caio.goto('/');
   await pronto(caio);
-  await caio.locator('[data-entrar-com-codigo]').click();
-  await caio.locator('[data-campo-codigo]').fill(codigo!.toLowerCase().replace(/-/g, ' '));
-  await caio.locator('[data-entrar]').click();
-  await caio.waitForURL(/sala=/, { timeout: 60_000 });
-  await pronto(caio);
+  await expect(caio.locator('[data-entrar-com-codigo]')).toHaveCount(0);
+  await convidarEEntrar(ana, caio);
   // sem segundo "Jogar": já está no mundo
   await expect(caio.locator('.entrada')).toBeHidden();
-  await expect(caio.locator('[data-tela-entrar]')).toHaveCount(0);
   // entrou direto (sem toque nesta página): a tela cheia entra no primeiro clique no jogo
   expect(await caio.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await caio.mouse.click(400, 300);
@@ -178,11 +168,14 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
   await expect(
     ana.locator('.cartao-mundo-item', { hasText: 'Base da Ana' }).locator('[data-selo-amigos]'),
   ).toHaveCount(0);
+  // spec 041: um link antigo com o código abre o título com a lista do "Brincar junto" (sem
+  // entrar direto), e o endereço perde o código
   const dani = await jogador(browser, `dani-${sufixo}`, 'Dani');
   await dani.goto(`/?sala=${codigo}`);
-  await expect(dani.locator('[data-tela-entrar]')).toContainText('Esse código não existe', {
-    timeout: 60_000,
+  await expect(dani.locator('[data-brincar-junto-tela][data-bj-pronta]')).toBeVisible({
+    timeout: 120_000,
   });
+  expect(new URL(dani.url()).searchParams.get('sala')).toBeNull();
 
   console.log(`MEDIDAS ${JSON.stringify({ ateCodigo, linkAteJogando })}`);
   // critérios de tempo (GPU da máquina de teste)
@@ -192,7 +185,7 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
 
 const TEMAS = IDS_TEMAS;
 
-test('capturas: convite e entrar pelo link em todos os temas, no computador e no celular', async ({
+test('capturas: convite e o cartão na lista do "Brincar junto" em todos os temas, no computador e no celular', async ({
   browser,
 }) => {
   test.skip(!process.env.CAPTURAS_BRINQUEDO, 'capturas só com CAPTURAS_BRINQUEDO');
@@ -207,9 +200,10 @@ test('capturas: convite e entrar pelo link em todos os temas, no computador e no
     await dono.locator('[data-novo-nome]').fill(`Mundo de ${tema}`);
     await dono.locator('[data-com-amigos]').check();
     await dono.locator('[data-criar-mundo]').click();
-    const codigo = await dono
-      .locator('[data-painel-amigos] [data-codigo-mundo]')
-      .getAttribute('data-codigo-mundo', { timeout: 120_000 });
+    await expect(dono.locator('[data-painel-amigos] [data-esperando]')).toBeVisible({
+      timeout: 120_000,
+    });
+    const b = await brasaoDoMundo(dono);
     await dono.waitForTimeout(1500);
     await dono.screenshot({
       path: `capturas-temas/amigos-convite-${tema}.jpg`,
@@ -218,17 +212,19 @@ test('capturas: convite e entrar pelo link em todos os temas, no computador e no
     });
     for (const celular of [false, true]) {
       const visita = await jogador(browser, `visita-${tema}-${celular}-${sufixo}`, '', celular);
-      await visita.goto(`/?sala=${codigo}`);
-      await expect(visita.locator('[data-entrar-mundo]')).toBeVisible({ timeout: 60_000 });
+      await visita.goto('/');
+      await pronto(visita);
+      await abrirLista(visita);
+      const cartao = await acharCartao(visita, b);
       await visita.waitForTimeout(800);
       await visita.screenshot({
         path: `capturas-temas/amigos-entrar-${tema}-${celular ? 'celular' : 'computador'}.jpg`,
         type: 'jpeg',
         quality: 80,
       });
-      // alvos de toque de 44 px ou mais
-      for (const sel of ['[data-entrar-mundo]', '[data-entrar-apelido]']) {
-        const caixa = await visita.locator(sel).boundingBox();
+      // alvos de toque de 44 px ou mais (o cartão e o voltar)
+      for (const alvo of [cartao, visita.locator('[data-bj-voltar]')]) {
+        const caixa = await alvo.boundingBox();
         expect(caixa!.height).toBeGreaterThanOrEqual(44);
       }
       await visita.context().close();
@@ -256,10 +252,11 @@ test('lista de mundos: ligar e parar de jogar com amigos sem entrar no mundo', a
   await ana.waitForTimeout(500);
   await ana.locator('[data-abrir-mundos]').click();
   await ana.locator('.cartao-mundo-item.atual [data-ligar-amigos]').click();
-  const codigo = await ana
-    .locator('[data-painel-amigos] [data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 120_000 });
+  // (spec 041: o painel não mostra o código; ele fica só no endereço da dona)
+  await ana.waitForURL(/sala=/, { timeout: 120_000 });
+  const codigo = new URL(ana.url()).searchParams.get('sala');
   expect(codigo).toMatch(/^[A-Z]+-[A-Z]+-\d\d$/);
+  await expect(ana.locator('[data-codigo-mundo]')).toHaveCount(0);
   await ana.waitForFunction(({ x, y, z }) => window.__brumaluz!.bloco!(x, y, z) === 7, cel, {
     timeout: 60_000,
   });
@@ -278,9 +275,11 @@ test('lista de mundos: ligar e parar de jogar com amigos sem entrar no mundo', a
     .first()
     .getAttribute('data-mundo');
   expect(id).toBeTruthy();
+  // spec 041: o link antigo abre o título com a lista do "Brincar junto", sem entrar
   const dani = await jogador(browser, `dani-lista-${sufixo}`, 'Dani');
   await dani.goto(`/?sala=${codigo}`);
-  await expect(dani.locator('[data-tela-entrar]')).toContainText('Esse código não existe', {
-    timeout: 60_000,
+  await expect(dani.locator('[data-brincar-junto-tela][data-bj-pronta]')).toBeVisible({
+    timeout: 120_000,
   });
+  expect(new URL(dani.url()).searchParams.get('sala')).toBeNull();
 });

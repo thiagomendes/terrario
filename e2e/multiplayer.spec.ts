@@ -1,8 +1,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 010, critério 1: dois navegadores no mesmo mundo. Ana leva o mundo dela para a
- * nuvem pelo painel "Jogar com amigos"; Bia entra pelo link com o código; o que uma faz
+ * nuvem pelo painel "Jogar com amigos"; Bia entra pelo "Brincar junto" (spec 041); o que uma faz
  * a outra vê, as duas veem as mesmas criaturas e cada uma vê a outra no mundo.
  */
 async function jogador(browser: Browser, id: string, apelido: string): Promise<Page> {
@@ -54,28 +55,18 @@ test('dois navegadores no mesmo mundo: convite, entrada pelo link e tudo sincron
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  // o convite abre sozinho na primeira vez, com o código ilustrado e o QR Code
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
-  expect(codigo).toMatch(/^[A-Z]+-[A-Z]+-\d\d$/);
-  await expect(ana.locator('.amigos .qr img')).toBeVisible();
+  // o convite abre sozinho na primeira vez (spec 041: sem código nem QR Code)
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
+  await expect(ana.locator('[data-codigo-mundo], .amigos .qr')).toHaveCount(0);
   await ana.screenshot({ path: 'test-results/screens/multiplayer-convite.png' });
   await ana.keyboard.press('Escape');
 
-  // Bia entra pelo link
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-e2e', 'Bia');
   const t0 = Date.now();
-  await bia.goto(`/?sala=${codigo}`);
-  // spec 011: a prévia do mundo (de quem é, quem está) e um toque em "Entrar"
-  await expect(bia.locator('[data-tela-entrar] h2')).toHaveText('Entrar no mundo de Ana', {
-    timeout: 60_000,
-  });
-  await expect(bia.locator('[data-quem-esta]')).toContainText('Ana');
-  await bia.locator('[data-entrar-mundo]').click();
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   const entrada = Date.now() - t0;
-  console.log(`do link até o mundo pronto (WebGL por software): ${entrada} ms`);
+  console.log(`do título até o mundo pronto, pela porta: ${entrada} ms`);
   await entrarNoJogo(bia);
 
   // cada uma vê a outra
@@ -225,19 +216,22 @@ test('dois navegadores no mesmo mundo: convite, entrada pelo link e tudo sincron
   expect(await ressincronizacoes(bia), 'a Bia não ressincronizou').toBe(0);
 });
 
-test('código que não existe: mensagem para criança e volta ao mundo do aparelho', async ({
+test('porta sem convite: mensagem para criança, sem falar de código, e volta à lista', async ({
   browser,
 }) => {
   test.setTimeout(240_000);
   const caio = await jogador(browser, 'caio-e2e', 'Caio');
-  await caio.goto('/?sala=LUA-COMETA-01');
-  // spec 011: o motivo aparece no próprio cartão de entrar, nunca numa tela nova vazia
-  await expect(caio.locator('[data-tela-entrar]')).toContainText('Esse código não existe', {
+  // spec 041 (B10): quem chega pela porta sem o verde do dono ouve um "bata de novo"
+  await caio.goto('/?porta=PortaSemDono&direto=1');
+  await expect(caio.locator('[data-carregando-nuvem]')).toContainText('Bata de novo', {
     timeout: 60_000,
   });
-  // nada de termos técnicos na tela
-  const texto = await caio.locator('[data-tela-entrar]').innerText();
-  expect(texto).not.toMatch(/erro \d|websocket|1006|undefined|null/i);
+  // nada de termos técnicos na tela, nem de código
+  const texto = await caio.locator('[data-carregando-nuvem]').innerText();
+  expect(texto).not.toMatch(/erro \d|websocket|1006|undefined|null|código/i);
   await caio.locator('[data-voltar-meu-mundo]').click();
   await pronto(caio);
+  await expect(caio.locator('[data-brincar-junto-tela][data-bj-pronta]')).toBeVisible({
+    timeout: 30_000,
+  });
 });

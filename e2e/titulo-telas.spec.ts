@@ -107,11 +107,11 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     await page.locator('[data-voltar-titulo]').click();
     await expect(page.locator('[data-abrir-personagem]')).toBeVisible();
 
-    // o Mundos, as Configurações e o Entrar com código: cada um abre por cima do título
+    // o Mundos e as Configurações: cada um abre por cima do título (spec 041: o "Entrar com
+    // código" saiu; a lista do "Brincar junto" tem as fotos dela em brincar-junto-041)
     for (const [botao, nome] of [
       ['[data-abrir-mundos]', 'mundos'],
       ['[data-abrir-config]', 'config'],
-      ['[data-entrar-com-codigo]', 'codigo'],
     ] as const) {
       await page.locator(botao).click();
       const modal = page.locator('.modal-fundo:visible').last();

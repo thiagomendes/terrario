@@ -87,7 +87,8 @@ test('nada de Terrário no convite de amigos', async ({ page }) => {
   await page.locator('[data-com-amigos]').check();
   await page.locator('[data-novo-apelido]').fill('Ana');
   await page.locator('[data-criar-mundo]').click();
-  await expect(page.locator('[data-painel-amigos] [data-codigo-mundo]')).toBeVisible({ timeout: 120_000 });
+  // (spec 041: o convite sem código; o painel espera os amigos)
+  await expect(page.locator('[data-painel-amigos] [data-esperando]')).toBeVisible({ timeout: 120_000 });
   const convite = await textoDe(page, '[data-painel-amigos]');
   expect(convite?.match(TERRARIO)?.[0] ?? null).toBeNull();
 });

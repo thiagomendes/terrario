@@ -358,8 +358,9 @@ declare global {
     __brincarJunto?: { brasao(): Brasao | null; mastro(): [number, number, number] | null };
   }
 }
-export function ligarBrincarJunto(): { abrir(): void } {
-  const abrir = () => {
+export function ligarBrincarJunto(): { abrir(): void; preparar(): void } {
+  /** Monta a tela antes do toque (a lista abre só com a conexão; spec 041: 1,5 s na rede lenta). */
+  const preparar = () => {
     telaBrincar ??= criarTelaBrincarJunto({
       conectar: () => {
         let armazem: Storage | null = null;
@@ -383,10 +384,11 @@ export function ligarBrincarJunto(): { abrir(): void } {
       },
       aoAceito: (porta) => irPelaPorta(porta),
     });
-    telaBrincar.abrir();
+    return telaBrincar;
   };
+  const abrir = () => preparar().abrir();
   window.addEventListener(EVENTO_BRINCAR_JUNTO, abrir);
-  return { abrir };
+  return { abrir, preparar: () => void preparar() };
 }
 
 /** Painel "Jogar com amigos", avisos e o diário que vai junto. */

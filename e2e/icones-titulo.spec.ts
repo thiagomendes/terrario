@@ -20,7 +20,9 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     const page = await ctx.newPage();
     await page.goto('/');
     await page.waitForFunction(() => window.__brumaluz?.ready === true, null, { timeout: 180_000 });
-    for (const sel of ['[data-jogar-titulo]', '[data-abrir-mundos]', '[data-abrir-personagem]', '[data-abrir-config]', '[data-entrar-com-codigo]']) {
+    // (spec 041: o "Entrar com código" saiu; o "Brincar junto" leva os dois bonecos, sem ícone)
+    await expect(page.locator('[data-entrar-com-codigo]')).toHaveCount(0);
+    for (const sel of ['[data-jogar-titulo]', '[data-abrir-mundos]', '[data-abrir-personagem]', '[data-abrir-config]']) {
       const botao = page.locator(sel);
       await expect(botao, sel).toBeVisible();
       await expect(botao.locator('.icone-titulo svg'), `${sel}: o ícone novo`).toHaveCount(1);
@@ -31,7 +33,7 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
     // pixicone que ele substituiu
     const alturas = () =>
       page.evaluate(() => {
-        const sels = ['[data-jogar-titulo]', '[data-abrir-mundos]', '[data-abrir-personagem]', '[data-abrir-config]', '[data-entrar-com-codigo]', '.menu-titulo'];
+        const sels = ['[data-jogar-titulo]', '[data-abrir-mundos]', '[data-abrir-personagem]', '[data-abrir-config]', '[data-brincar-junto]', '.menu-titulo'];
         return sels.map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().height * 10) / 10);
       });
     const novas = await alturas();

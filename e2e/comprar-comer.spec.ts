@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { abrirMundo, assentar, criarMundo, type Tamanho } from './guia-palco';
 import { alvoDoToque, diagnostico, esperarDica } from './vila-alvo';
 import { telasDoFluxo } from './telas';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 032: comprar e comer com o dedo de verdade, no celular em pé e deitado.
@@ -286,12 +287,11 @@ test('com amigos: a Bia vê a Ana comprar e comer', async ({ browser }) => {
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-comprar', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
   for (const [p, outra] of [
     [ana, 'Bia'],

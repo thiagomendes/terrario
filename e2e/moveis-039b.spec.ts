@@ -4,6 +4,7 @@ import { Bloco } from '../src/world/blocks';
 import { celulasDoMovel, metaDoMovel } from '../src/jogo/moveis';
 import { TEMPO_FUNDIR } from '../src/jogo/receitas';
 import { abrirMundo, type Tamanho } from './guia-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 039b (T04): a tela e os sons da parte 2 dos móveis (o fogão, a geladeira, a mesa, a TV e o
@@ -387,7 +388,7 @@ test('com amigas: quem chega vê o desenho da TV, e a mesa com duas sentadas com
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
   const { cx, cz, Y } = await plataforma(ana);
   const y = Y + 1;
@@ -417,10 +418,9 @@ test('com amigas: quem chega vê o desenho da TV, e a mesa com duas sentadas com
   await expect.poll(() => tvDe(ana), { timeout: 4000 }).toMatchObject({ programa: 0 });
   const desde = (await tvDe(ana)) as { desde: number };
   // a Bia chega: vê o mesmo desenho, do mesmo começo
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, `bia-${sufixo}`, 'Bia', 'empe');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
   await ir(bia, cx + 0.5, cz - 3.5, y);
   await expect.poll(() => tvDe(bia), { timeout: 20_000 }).toMatchObject({ programa: 0, desde: desde.desde });

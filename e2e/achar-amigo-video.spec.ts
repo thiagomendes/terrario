@@ -1,6 +1,7 @@
-import { test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { MORROS, PASTA, abrir, andarTrilha, esconder, esperarChunks, irPara, porAmigos, voltar } from './achar-amigo-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Vídeos curtos da spec 021 (computador, 1280x720): a carinha correndo pela borda ao virar,
@@ -112,12 +113,11 @@ test('vídeo 3: pular para perto (na nuvem)', async ({ browser }) => {
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await jogar(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await novo('bia-021-video', 'Bia', false);
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await jogar(bia);
   await ana.evaluate(([x, z]) => window.__brumaluz!.teleportar!(x, z), MORROS);
   await esperarChunks(ana);

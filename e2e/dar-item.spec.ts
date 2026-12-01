@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Dar um item a um amigo, como no Minecraft: jogar no chão e o amigo pega. Na janela do
@@ -270,16 +271,13 @@ test('mundo com amigos: a Ana joga, a Bia pega', async ({ browser }) => {
   test.setTimeout(400_000);
   const ana = await novaPagina(browser, 'ana-dar-e2e', 'Ana');
   await mundoSobrevivencia(ana, true);
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
   await expect.poll(() => overlay(ana)).toBe('');
 
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await novaPagina(browser, 'bia-dar-e2e', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await bia.evaluate(() => {
     document.querySelector('.entrada')?.setAttribute('hidden', '');
   });
