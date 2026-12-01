@@ -146,11 +146,21 @@ export const ICONE_CAMPAINHA = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <circle cx="32" cy="53" r="6" fill="${MEL}" stroke="${NOITE}" stroke-width="3"/>
   <path d="M22 20 Q24 14 30 13" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
 </svg>`;
-export const ICONE_PORTA_ABRINDO = `<svg viewBox="0 0 64 64" aria-hidden="true">
-  <rect x="12" y="8" width="34" height="50" rx="5" fill="none" stroke="#fff" stroke-width="5"/>
-  <path d="M30 12 L52 6 L52 60 L30 54 Z" fill="#fff"/>
-  <circle cx="35" cy="34" r="3" fill="#2f9a55"/>
+/**
+ * 4º portão: um desenho só de porta nos três lugares (o botão do mundo do aparelho, o verde do
+ * cartão do dono e a porta grande da espera): o arco lilás, a folha mel aberta e a luz do mundo
+ * no vão, com o aro creme para ler em cima de qualquer fundo.
+ */
+export const ICONE_PORTA_ABERTA = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M11 59 L11 27 Q11 5 32 5 Q53 5 53 27 L53 59 Z" fill="${LILAS}" stroke="${CREME}" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M17 57 L17 28 Q17 11 32 11 Q47 11 47 28 L47 57 Z" fill="#ffe6a6"/>
+  <path d="M17 57 L17 28 Q17 11 32 11 Q47 11 47 28 L47 57 Z" fill="#fff5d6" opacity=".6"/>
+  <path d="M38 22 l1.4 3 3 .4 -2.2 2 .6 3 -2.8 -1.6 -2.8 1.6 .6 -3 -2.2 -2 3 -.4 z" fill="#fff"/>
+  <path d="M17 28 Q17 13 27 11.5 L29 14 L29 60 L17 57 Z" fill="${MEL}" stroke="${NOITE}" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="25.5" cy="38" r="2.4" fill="#ffe08a" stroke="${NOITE}" stroke-width="1.5"/>
+  <path d="M7 60 L57 60" stroke="${NOITE}" stroke-width="4" stroke-linecap="round"/>
 </svg>`;
+export const ICONE_PORTA_ABRINDO = ICONE_PORTA_ABERTA;
 export const ICONE_X = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M18 18 L46 46 M46 18 L18 46" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
 </svg>`;
@@ -196,14 +206,18 @@ export const ICONE_TODOS = `<svg viewBox="0 0 64 64" aria-hidden="true">
  * "Já brinquei aqui": as pegadinhas, como as do guia das missões (por onde a criança já andou).
  * O coração fica só para a recusa (a porta e o esmaecido).
  */
-const PEGADA = (x: number, y: number, giro: number) => `<g transform="translate(${x} ${y}) rotate(${giro})">
-    <ellipse cx="0" cy="4" rx="6.5" ry="9" fill="${MEL}" stroke="${NOITE}" stroke-width="2.4"/>
-    <circle cx="-5" cy="-9" r="2.6" fill="${MEL}" stroke="${NOITE}" stroke-width="2"/>
-    <circle cx="0" cy="-11" r="2.8" fill="${MEL}" stroke="${NOITE}" stroke-width="2"/>
-    <circle cx="5" cy="-9" r="2.6" fill="${MEL}" stroke="${NOITE}" stroke-width="2"/>
+// (4º portão: maiores, e com cara de pé: a planta larga na frente, o calcanhar menor atrás e
+// os cinco dedinhos, do maior para o menor)
+const PEGADA = (x: number, y: number, giro: number) => `<g transform="translate(${x} ${y}) rotate(${giro}) scale(1.22)">
+    <path d="M-6.5 -1 Q-7.5 -9 0 -9 Q7.5 -9 6.5 -1 Q5.5 6 4.2 9 Q4.5 15 0 15 Q-4.5 15 -4.2 9 Q-6 5 -6.5 -1 Z" fill="${MEL}" stroke="${NOITE}" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="-4.6" cy="-12.4" r="2.5" fill="${MEL}" stroke="${NOITE}" stroke-width="1.8"/>
+    <circle cx="-0.6" cy="-14" r="2.2" fill="${MEL}" stroke="${NOITE}" stroke-width="1.8"/>
+    <circle cx="3" cy="-13.2" r="1.9" fill="${MEL}" stroke="${NOITE}" stroke-width="1.8"/>
+    <circle cx="5.9" cy="-11.2" r="1.6" fill="${MEL}" stroke="${NOITE}" stroke-width="1.6"/>
+    <circle cx="7.6" cy="-8.4" r="1.3" fill="${MEL}" stroke="${NOITE}" stroke-width="1.5"/>
   </g>`;
 export const ICONE_JA_BRINQUEI = `<svg viewBox="0 0 64 64" aria-hidden="true">
-  ${PEGADA(21, 40, -14)}${PEGADA(43, 24, 14)}
+  ${PEGADA(20, 40, -12)}${PEGADA(44, 25, 12)}
 </svg>`;
 /** A lista vazia: a nuvenzinha dormindo em cima do morrinho, com as estrelinhas (sem texto). */
 export const DESENHO_VAZIO = `<svg viewBox="0 0 220 160" aria-hidden="true">
@@ -213,15 +227,6 @@ export const DESENHO_VAZIO = `<svg viewBox="0 0 220 160" aria-hidden="true">
   <path d="M107 102 Q113 106 119 102" stroke="${NOITE}" stroke-width="3.5" fill="none" stroke-linecap="round"/>
   <path d="M30 34 l4 9 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1 z" fill="#ffd34d" stroke="${NOITE}" stroke-width="2.4" stroke-linejoin="round"/>
   <path d="M186 22 l3 6 6 .6 -4.6 4 1.4 6 -5.4 -3.2 -5.4 3.2 1.4 -6 -4.6 -4 6 -.6 z" fill="#ffd34d" stroke="${NOITE}" stroke-width="2.2" stroke-linejoin="round"/>
-</svg>`;
-/** O botão de porta no mundo do aparelho: a porta aberta com o mundo lá dentro. */
-export const ICONE_PORTA_ABERTA = `<svg viewBox="0 0 64 64" aria-hidden="true">
-  <path d="M12 58 L12 14 Q12 6 22 6 L42 6 Q52 6 52 14 L52 58 Z" fill="${LILAS}"/>
-  <path d="M17 56 L17 16 Q17 11 23 11 L41 11 Q47 11 47 16 L47 56 Z" fill="#8fd0fb"/>
-  <path d="M17 46 Q32 38 47 46 L47 56 L17 56 Z" fill="#5bbd52"/>
-  <path d="M17 11 L32 16 L32 60 L17 56 Z" fill="${MEL}" stroke="${NOITE}" stroke-width="2.5" stroke-linejoin="round"/>
-  <circle cx="28" cy="38" r="2.6" fill="#ffe08a" stroke="${NOITE}" stroke-width="1.5"/>
-  <path d="M6 60 L58 60" stroke="${NOITE}" stroke-width="4" stroke-linecap="round"/>
 </svg>`;
 
 /**
@@ -255,11 +260,13 @@ const SEGURO_B = 'max(12px, env(safe-area-inset-bottom))';
 
 export const CSS_BRINCAR = `
 /* a marca do brincar junto: os dois amigos de verdade, a luzinha de online e o nome */
-.bj-marca { display: inline-flex; align-items: center; gap: calc(var(--bj-h, 46px) * .68); white-space: nowrap; }
+.bj-marca { display: inline-flex; align-items: center; gap: calc(var(--bj-h, 46px) * .8); white-space: nowrap; }
 .bj-amigos { position: relative; display: inline-flex; align-items: flex-end; flex: none; }
 .bj-amigos img { display: block; height: var(--bj-h, 46px); width: calc(var(--bj-h, 46px) * .8); filter: drop-shadow(0 2px 0 rgba(12,90,74,.3)); }
 .bj-amigos img + img { margin-left: calc(var(--bj-h, 46px) * -0.1); }
-.bj-online { position: absolute; right: -4px; top: 70%; width: 0; height: 0; }
+/* (4º portão: a luzinha e os arcos no vão entre o amigo e o nome, sem passar por cima do
+   segundo amigo nem da borda) */
+.bj-online { position: absolute; right: calc(var(--bj-h, 46px) * -.24); top: 72%; width: 0; height: 0; }
 .bj-online b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid ${CREME};
   background: radial-gradient(circle at 35% 30%, #d8ffe2 0 18%, #46e07a 45%, #1fa64e 100%);
   box-shadow: 0 0 0 3px rgba(120,255,160,.35), 0 2px 0 rgba(12,90,74,.4); }
@@ -310,11 +317,12 @@ export const CSS_BRINCAR = `
 .bj-tela .voltar { top: ${SEGURO_T}; left: max(14px, env(safe-area-inset-left)); }
 .bj-tela .lupa { top: ${SEGURO_T}; right: max(14px, env(safe-area-inset-right)); }
 .bj-tela .lupa .brasao { width: 46px; height: 46px; }
-/* o "x" do filtro, embaixo da lupa (44 px: dedo de criança), por cima do fim das faixas */
-/* o "x" do filtro dentro da barra das abas, no fim dela (44 px), sem passar da borda */
-.bj-tela .faixas { position: relative; }
-.bj-tela .tirar-filtro { position: absolute; top: auto; bottom: 7px; right: 6px; width: 44px; height: 44px; z-index: 5; box-shadow: 0 4px 0 #e3cfa8, 0 6px 12px rgba(30,42,90,.2); }
-.bj-tela .abas { padding-right: 56px; }
+/* o "x" do filtro (44 px: dedo de criança) numa casa própria no fim da linha das abas: ao
+   lado delas, nunca por cima (4º portão) */
+.bj-tela .linha-abas { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bj-tela .linha-abas .abas { flex: 1; min-width: 0; }
+.bj-tela .linha-abas:not(:has(> :not([hidden]))) { display: none; }
+.bj-tela .tirar-filtro { position: static; inset: auto; flex: none; width: 44px; height: 44px; margin-bottom: 4px; box-shadow: 0 4px 0 #e3cfa8, 0 6px 12px rgba(30,42,90,.2); }
 .bj-tela .tirar-filtro svg { width: 24px; height: 24px; }
 .bj-tela .tirar-filtro[hidden] { display: none; }
 .bj-tela .topo { position: absolute; z-index: 2; left: 0; right: 0; top: ${SEGURO_T}; display: flex; justify-content: center; pointer-events: none;
@@ -340,7 +348,7 @@ export const CSS_BRINCAR = `
   border: 2.5px dashed rgba(255,255,255,.85); box-shadow: inset 0 -3px 0 rgba(30,42,90,.08); }
 .bj-tela .ja .icone-ja { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%;
   background: ${CREME}; box-shadow: 0 3px 0 #e3cfa8; margin-right: 4px; }
-.bj-tela .ja .icone-ja svg { width: 34px; height: 34px; }
+.bj-tela .ja .icone-ja svg { width: 40px; height: 40px; }
 .bj-tela .ja button { flex: none; width: 46px; height: 46px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
 .bj-tela .ja button .brasao { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(30,42,90,.18)); }
 .bj-tela .ja button:active { transform: translateY(3px); }
@@ -435,18 +443,18 @@ export const CSS_BRINCAR = `
   .bj-tela .faixas { flex-direction: row; gap: 10px; }
   .bj-tela .faixa { min-height: 46px; padding-bottom: 4px; }
   .bj-tela .ja { flex: none; max-width: 48%; padding: 2px 8px 4px; }
-  .bj-tela .abas { flex: 1; }
+  .bj-tela .linha-abas { flex: 1; }
   .bj-tela .abas button { height: 40px; }
   .bj-tela .abas button img, .bj-tela .abas button .mini-tema { width: 50px; height: 32px; }
   .bj-tela .ja button { width: 40px; height: 40px; }
   .bj-tela .grade { gap: 10px; }
   .bj-tela .lupa { top: auto; right: auto; left: max(14px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 72px); }
-  .bj-tela .topo { left: max(14px, env(safe-area-inset-left)); right: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); padding: 0; width: 64px; }
-  .bj-tela .selo-topo { --bj-h: 30px; min-height: 0; width: 64px; padding: 8px 4px 6px; border-radius: 18px; justify-content: center; }
-  .bj-tela .selo-topo .bj-marca { flex-direction: column; gap: 4px; white-space: normal; }
-  .bj-tela .selo-topo .bj-texto { display: block; font-size: .9rem; line-height: .95; text-align: center; padding-top: 0; }
-  /* (a luzinha com os arcos do sinal, como no botão do título) */
-  .bj-tela .selo-topo .bj-online { right: 2px; top: 34%; }
+  /* (4º portão: a mesma faixa de em pé e do computador, só menor, no começo da linha das
+     faixas; as faixas abrem espaço para ela) */
+  .bj-tela .topo { left: calc(max(16px, env(safe-area-inset-left)) + 76px); right: auto; top: max(10px, env(safe-area-inset-top)); padding: 0; justify-content: flex-start; }
+  .bj-tela .selo-topo { --bj-h: 34px; min-height: 48px; padding: 2px 14px 2px 10px; border-radius: 18px; }
+  .bj-tela .selo-topo .bj-texto { display: block; font-size: 1rem; }
+  .bj-tela .faixas { padding-left: 222px; }
   .bj-tela .cartao-mundo { padding: 6px 6px 4px; border-radius: 20px; }
   .bj-tela .cartao-mundo .nome-mundo { margin-top: 8px; font-size: .66rem; }
   /* (as bolinhas menores, a área do dedo continua de 44 px, e um respiro dos cartões) */
@@ -506,7 +514,8 @@ export const CSS_BRINCAR = `
 .bj-tela.recusado .crianca { animation: bj-acena 1.2s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes bj-acena { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
 .bj-tela .voltar-lista { display: none; position: absolute; z-index: 3; left: 50%; bottom: max(3vh, calc(env(safe-area-inset-bottom) + 10px)); transform: translateX(-50%);
-  min-width: 84px; height: 70px; padding: 6px 14px; box-sizing: border-box; border: 0; border-radius: 26px; cursor: pointer; --bj-h: 46px;
+  min-width: 84px; height: 70px; padding: 6px 18px 6px 12px; box-sizing: border-box; border: 0; border-radius: 26px; cursor: pointer; --bj-h: 46px;
+  color: #fff; text-shadow: 0 1px 0 rgba(12,90,74,.55); white-space: nowrap;
   background: linear-gradient(to bottom, color-mix(in srgb, ${VERDE_AGUA}, white 35%) 0%, ${VERDE_AGUA} 45%, color-mix(in srgb, ${VERDE_AGUA}, black 6%) 100%);
   box-shadow: 0 5px 0 ${VERDE_AGUA_FUNDO}, 0 9px 14px rgba(30,42,90,.25), inset 0 2px 0 rgba(255,255,255,.75); }
 .bj-tela.recusado .voltar-lista { display: grid; place-items: center; }
@@ -536,6 +545,8 @@ export const CSS_BRINCAR = `
 .bj-dono .nao { background: linear-gradient(#f79a9a, #ef7f7f); box-shadow: 0 8px 0 #c95a5a, 0 12px 18px rgba(30,42,90,.2); }
 .bj-dono .sim:active, .bj-dono .nao:active { transform: translateY(6px); box-shadow: none; }
 .bj-dono .sim svg, .bj-dono .nao svg { width: clamp(46px, 10vmin, 72px); height: auto; }
+/* (a porta, o mesmo desenho das três: maior que o "x", para se ler no verde) */
+.bj-dono .sim svg { width: clamp(58px, 13vmin, 88px); filter: drop-shadow(0 2px 0 rgba(20,90,50,.35)); }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   .bj-dono .cartao { grid-template-columns: auto 1fr; width: min(80vw, 600px); align-items: center; }
   .bj-dono .quem-col { display: grid; gap: 8px; justify-items: center; }

@@ -27,7 +27,7 @@ const EMPE = { viewport: { width: 390, height: 844 }, toque: true } as const;
  * mundo na lista, bate na porta, e o dono responde no cartão. As fotos de prova vão para
  * `capturas-041/tela/`.
  */
-const PASTA = 'capturas-041/tela3';
+const PASTA = 'capturas-041/tela4';
 mkdirSync(PASTA, { recursive: true });
 const foto = (p: Page, nome: string) =>
   p.screenshot({ path: `${PASTA}/${nome}.jpg`, type: 'jpeg', quality: 82 });
@@ -88,8 +88,12 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
   }
   await dono.evaluate(() => (window.__brumaluz!.hora = 0.42));
 
+  // (cada tela com uma visita de nome próprio: o aviso de quem saiu é da visita de antes, não
+  // da que está batendo)
+  const NOMES = { empe: 'Bia', deitado: 'Caio', computador: 'Duda' } as const;
   for (const tela of TELAS) {
-    const visita = await jogadorBJ(browser, `bia-${tela.nome}-${s}`, 'Bia', {
+    const nomeVisita = NOMES[tela.nome];
+    const visita = await jogadorBJ(browser, `bia-${tela.nome}-${s}`, nomeVisita, {
       viewport: tela.viewport,
       toque: tela.toque,
     });
@@ -107,10 +111,12 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
     const cartao = await acharCartao(visita, b);
     await temOsDoisAmigos(visita, '[data-brincar-junto-tela] .selo-topo');
     await foto(visita, `${tela.nome}-3-lista-filtrada`);
+    // (a ida para o mundo espera a foto do aceito)
+    await visita.evaluate(() => ((window as unknown as { __bjSegurarAceito: boolean }).__bjSegurarAceito = true));
     await cartao.click();
     await expect(visita.locator('[data-brincar-junto-tela][data-bj-estado="esperando"]')).toBeVisible();
     await expect(dono.locator('[data-bj-cartao-dono]')).toBeVisible({ timeout: 15_000 });
-    await expect(dono.locator('[data-bj-apelido]')).toHaveText('Bia');
+    await expect(dono.locator('[data-bj-apelido]')).toHaveText(nomeVisita);
     await visita.waitForTimeout(700);
     await foto(visita, `${tela.nome}-4-espera`);
     // (o cartão do dono nas três telas: a página dele muda de tamanho só para a foto)
@@ -124,8 +130,9 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
       timeout: 15_000,
     });
     // (a porta abre e a criança entra em 1 s; depois a página vai para o mundo)
-    await visita.waitForTimeout(700);
+    await visita.waitForTimeout(1000);
     await foto(visita, `${tela.nome}-5-aceito`);
+    await visita.evaluate(() => ((window as unknown as { __bjSegurarAceito: boolean }).__bjSegurarAceito = false));
     await visita.waitForURL(/porta=/, { timeout: 30_000 });
     await prontoBJ(visita);
     // dentro: o painel sem código nem QR, e cada uma vê a outra
@@ -135,8 +142,8 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
     await expect(visita.locator('[data-painel-amigos]')).not.toContainText(/código/i);
     await visita.keyboard.press('Escape');
     await dono.waitForFunction(
-      () => (window.__brumaluz!.outrosJogadores?.() ?? []).some((o) => o.apelido === 'Bia'),
-      null,
+      (n) => (window.__brumaluz!.outrosJogadores?.() ?? []).some((o) => o.apelido === n),
+      nomeVisita,
       { timeout: 30_000 },
     );
     await visita.context().close();
@@ -277,6 +284,28 @@ test('a lista grande: páginas com deslizar e bolinhas, abas, já brinquei aqui,
     await expect(grade).toHaveCount(0);
     await p.waitForTimeout(400);
     await foto(p, `${tela.nome}-14-vazia`);
+    // 4º portão: o "x" do filtro não encosta em nenhuma aba nem em botão nenhum da tela
+    const encostaNoX = await p.evaluate(() => {
+      const x = document.querySelector('[data-bj-tirar-filtro]')!.getBoundingClientRect();
+      const tela = document.querySelector('[data-brincar-junto-tela]')!;
+      const caixa = tela.getBoundingClientRect();
+      const fora = x.left < caixa.left || x.right > caixa.right || x.top < caixa.top || x.bottom > caixa.bottom;
+      const nomes: string[] = fora ? ['fora da tela'] : [];
+      for (const el of tela.querySelectorAll('button')) {
+        if (el.matches('[data-bj-tirar-filtro]') || el.closest('[hidden]')) continue;
+        const b = el.getBoundingClientRect();
+        if (b.width === 0 || b.height === 0) continue;
+        // (da aba cortada pela rolagem da faixa, só conta o pedaço que se vê)
+        const faixa = el.closest('.faixa');
+        const f = faixa ? faixa.getBoundingClientRect() : b;
+        const r = { left: Math.max(b.left, f.left), right: Math.min(b.right, f.right), top: b.top, bottom: b.bottom };
+        if (r.right <= r.left) continue;
+        if (r.left < x.right && r.right > x.left && r.top < x.bottom && r.bottom > x.top)
+          nomes.push(el.getAttribute('data-bj-aba') ?? el.className ?? el.tagName);
+      }
+      return nomes;
+    });
+    expect(encostaNoX, `o "x" do filtro encosta em algo no ${tela.nome}`).toEqual([]);
     await p.locator('[data-bj-tirar-filtro]').click();
     await expect(grade).toHaveCount(6);
     // depois de deslizar, o toque num cartão bate de verdade (o deslizar não engole o toque)
@@ -359,6 +388,8 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   // o sininho reabre o cartão; o ✗ diz "agora não"
   await dono.locator('[data-bj-sininho]').click();
   await expect(dono.locator('[data-bj-cartao-dono]')).toBeVisible();
+  // (a volta sozinha à lista espera as três fotos do "agora não")
+  await bia.evaluate(() => ((window as unknown as { __bjSegurarAceito: boolean }).__bjSegurarAceito = true));
   await dono.locator('[data-bj-nao]').click();
   await expect(dono.locator('[data-bj-cartao-dono], [data-bj-sininho]')).toHaveCount(2);
   await expect(dono.locator('[data-bj-cartao-dono]')).toBeHidden();
@@ -366,8 +397,8 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   await expect.poll(() => estadoDaVisita(bia), { timeout: 10_000 }).toBe('recusado');
   await bia.waitForTimeout(500);
   await temOsDoisAmigos(bia, '[data-bj-voltar-lista]');
-  // (a volta à lista é em 3,5 s: as três fotos saem antes dela)
-  await fotoNasTres(bia, '6-recusado', 250);
+  await fotoNasTres(bia, '6-recusado', 400);
+  await bia.evaluate(() => ((window as unknown as { __bjSegurarAceito: boolean }).__bjSegurarAceito = false));
   // a volta à lista é sozinha, e o mundo fica esmaecido: tocar nele não bate de novo
   await expect.poll(() => estadoDaVisita(bia), { timeout: 10_000 }).toBeNull();
   const cartao = bia.locator(`[data-bj-grade] [data-bj-porta][aria-label]`).first();

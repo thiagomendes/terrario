@@ -285,16 +285,25 @@ function desenhoEnfeite(e: IdEnfeite, b: IdBicho, pequeno: boolean): string {
 }
 
 /** O brasão: o selo redondo de brinquedo, na cor, com o bicho no meio (SVG em texto). */
-export function svgBrasao(b: Brasao, pequeno = false): string {
+export function svgBrasao(b: Brasao, pequeno = false, contorno = false): string {
   const cor = COR_DO_BRASAO[b.cor];
-  // (overflow visível: o pompom do chapéu da girafa passa um tico do alto do selo)
-  return `<svg class="brasao" viewBox="0 0 120 120" overflow="visible" aria-hidden="true">
+  // (4º portão: na bandeirinha, de longe e ao sol, o bicho claro some no fundo claro; um
+  // contorno escuro em volta dele o separa do fundo. Só na imagem do pano: o id é um só)
+  const filtro = contorno
+    ? `<defs><filter id="bj-contorno" x="-10%" y="-10%" width="120%" height="120%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="g"/>
+        <feFlood flood-color="#3a2a1c"/><feComposite in2="g" operator="in" result="c"/>
+        <feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter></defs>`
+    : '';
+  // (overflow visível: o pompom do chapéu da girafa passa um tico do alto do selo; 4º portão:
+  // a moldura sem o pontilhado dourado)
+  return `<svg class="brasao" viewBox="0 0 120 120" overflow="visible" aria-hidden="true">${filtro}
     <circle cx="60" cy="64" r="54" fill="${cor.escuro}"/>
     <circle cx="60" cy="60" r="54" fill="${cor.hex}"/>
-    <circle cx="60" cy="60" r="46" fill="none" stroke="${CREME}" stroke-width="3.5" stroke-dasharray="1 7.6" stroke-linecap="round" opacity=".9"/>
     <path d="M24 40 Q40 14 70 12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/>
-    <g transform="translate(10 10)">${desenhoDoBicho(b.bicho, cor)}</g>
-    ${desenhoEnfeite(b.enfeite, b.bicho, pequeno)}
+    <g${contorno ? ' filter="url(#bj-contorno)"' : ''}><g transform="translate(10 10)">${desenhoDoBicho(b.bicho, cor)}</g>
+    ${desenhoEnfeite(b.enfeite, b.bicho, pequeno)}</g>
   </svg>`;
 }
 
@@ -304,8 +313,8 @@ export function svgBichoDaLupa(bicho: IdBicho): string {
 }
 
 /** O SVG com o xmlns e o tamanho, para virar imagem (a textura da bandeirinha no mundo). */
-export function svgBrasaoComoImagem(b: Brasao, tamanho: number, pequeno = true): string {
-  return svgBrasao(b, pequeno).replace(
+export function svgBrasaoComoImagem(b: Brasao, tamanho: number, pequeno = true, contorno = false): string {
+  return svgBrasao(b, pequeno, contorno).replace(
     '<svg ',
     `<svg xmlns="http://www.w3.org/2000/svg" width="${tamanho}" height="${tamanho}" `,
   );

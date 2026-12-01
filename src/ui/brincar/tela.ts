@@ -131,8 +131,11 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
   abas.className = 'faixa abas';
   abas.setAttribute('data-bj-abas', '');
   abas.hidden = true;
-  // (o "x" do filtro mora no fim da barra das abas)
-  faixas.append(ja, abas, tirarFiltro);
+  // (o "x" do filtro mora numa casa própria, no fim da linha das abas: ao lado, nunca por cima)
+  const linhaAbas = document.createElement('div');
+  linhaAbas.className = 'linha-abas';
+  linhaAbas.append(abas, tirarFiltro);
+  faixas.append(ja, linhaAbas);
   const vista = document.createElement('div');
   vista.className = 'grade-vista';
   let grade = novaGrade();
@@ -184,7 +187,8 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
   voltarLista.className = 'voltar-lista';
   voltarLista.setAttribute('aria-label', 'Voltar para os mundos');
   voltarLista.setAttribute('data-bj-voltar-lista', '');
-  voltarLista.append(amigosDaMarca());
+  // (4º portão: a mesma faixa do "Brincar junto" de todas as telas)
+  voltarLista.append(marcaBrincarJunto());
   voltarLista.addEventListener('click', () => voltarParaLista(false));
 
   tela.append(fundo, nuvens, corpo, palco, sino, brilhos, voltarLista, topo, voltar, lupa, painelLupa);
@@ -615,7 +619,14 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     tela.classList.add('aceito');
     tocarSomInterface('festa');
     clearTimeout(idaAceito);
-    idaAceito = setTimeout(() => op.aoAceito(m.porta, m.tema), TEMPO_DO_ACEITO);
+    // (só nos testes de tela: a foto do aceito segura a ida um instante, para a porta aberta
+    // sair na foto em qualquer máquina; `__bjSegurarAceito` volta a falso e a página segue)
+    const ir = () => {
+      const w = window as unknown as { __bjSegurarAceito?: boolean };
+      if (navigator.webdriver && w.__bjSegurarAceito) idaAceito = setTimeout(ir, 100);
+      else op.aoAceito(m.porta, m.tema);
+    };
+    idaAceito = setTimeout(ir, TEMPO_DO_ACEITO);
   }
 
   function recusado(): void {
@@ -623,9 +634,13 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     tela.setAttribute('data-bj-estado', 'recusado');
     tela.classList.add('recusado');
     clearTimeout(voltaRecusado);
-    voltaRecusado = setTimeout(() => {
-      if (modo === 'recusado') voltarParaLista(false);
-    }, VOLTA_DO_RECUSADO);
+    // (nos testes de tela, `__bjSegurarAceito` segura também esta volta, para as fotos)
+    const voltar = () => {
+      const w = window as unknown as { __bjSegurarAceito?: boolean };
+      if (navigator.webdriver && w.__bjSegurarAceito) voltaRecusado = setTimeout(voltar, 100);
+      else if (modo === 'recusado') voltarParaLista(false);
+    };
+    voltaRecusado = setTimeout(voltar, VOLTA_DO_RECUSADO);
   }
 
   /** De volta à lista (da espera, desistindo, ou do "agora não"). */
