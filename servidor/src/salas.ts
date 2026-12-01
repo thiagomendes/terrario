@@ -17,8 +17,12 @@ import type { DadosMundo } from '../../src/jogo/mundos';
 import { PASSO, type Comando, type DadosJogador, type Quadro } from '../../src/nucleo/protocolo';
 import {
   MAX_JOGADORES,
+  MAX_NA_LISTA,
+  POR_PAGINA,
   VERSAO_REDE,
+  VISITADOS_MAX,
   type EstadoPorta,
+  type FiltroLista,
   type EstadoSala,
   type EstadoSalaRecebido,
   type EstadoSalaVisita,
@@ -30,7 +34,15 @@ import {
   type RespostaServidor,
 } from '../../src/rede/protocolo';
 import { limparApelido } from '../../src/jogo/apelido';
-import { chaveDoBrasao, limparBrasao, sortearBrasao, type Brasao } from '../../src/rede/brasao';
+import {
+  BICHOS,
+  CORES,
+  TOTAL_BRASOES,
+  chaveDoBrasao,
+  limparBrasao,
+  sortearBrasao,
+  type Brasao,
+} from '../../src/rede/brasao';
 import { FORMATO_MUNDO, regiaoDe, type Armazem, type MundoGuardado, type Sala } from './armazem';
 import { IDS_TEMAS, TEMAS_QUE_SAIRAM } from '../../src/temas/tipos';
 
@@ -79,6 +91,8 @@ const SAGUAO_MAX = 500;
 const SAGUAO_PRAZO = 10 * 60_000;
 /** A lista volta a chegar a quem olha quando muda, no máximo uma vez por segundo. */
 const LISTA_INTERVALO = 1000;
+/** Spec 041 (2b): trocas de página, filtro ou aba por conexão a cada 10 s. */
+export const OLHARES_POR_CONEXAO = 20;
 /**
  * Spec 041 (T03c): os limites da batida. Por identidade (id com o resumo da chave): uma por vez
  * e 6 por minuto. Por endereço: 3 ao mesmo tempo e 30 em 10 min. No total: 200 pendentes. O ✗
@@ -270,13 +284,23 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     apelido: string;
     aparencia: Record<string, unknown>;
     desde: number;
-    /** A versão da lista que esta conexão já recebeu. */
-    vista: number;
     enviadaEm: number;
     /** A batida desta conexão (uma por vez). */
     batida?: string;
-    /** Spec 041 (T03c): os esmaecidos que esta conexão já recebeu (muda sem a lista mudar). */
-    esmaecidosVistos: string;
+    /** Spec 041 (2b): o filtro, a página aberta e as portas visitadas que o aparelho mandou. */
+    filtro: FiltroLista;
+    pagina: number;
+    visitados: string[];
+    /**
+     * A ordem desta conexão (até MAX_NA_LISTA salas): feita ao abrir e ao trocar o filtro, com
+     * os de menos gente primeiro; depois, quem chega entra no fim e quem sai some (a contagem
+     * que muda não reordena).
+     */
+    ordem: SalaAtiva[];
+    /** A última lista mandada (o "ao vivo" manda de novo só quando ela muda). */
+    assinatura: string;
+    /** Os olhares desta conexão nos últimos 10 s (trocar página ou filtro tem limite). */
+    olhares: number[];
   }
   const saguao = new Map<Canal, NoSaguao>();
   /**
@@ -311,8 +335,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    * da chave e pelo id do mundo (não pela porta nem pelo código), só na memória.
    */
   const bloqueios = new Map<string, number>();
+  // (o id como veio e a chave já resumida: nada de sha256 por quem olha, a cada segundo)
   const chaveDoBloqueio = (id: string, chave: string, mundoId: string) =>
-    `${resumo(id)}|${chave}|${mundoId}`;
+    `${id}|${chave}|${mundoId}`;
   const bloqueado = (id: string, chave: string, mundoId: string) =>
     (bloqueios.get(chaveDoBloqueio(id, chave, mundoId)) ?? 0) > agora();
   /** Batidas novas por identidade (id com o resumo da chave) no último minuto. */
@@ -325,14 +350,16 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    */
   const naLista = new Map<SalaAtiva, { brasao: Brasao; ordem: number }>();
   let ordemDaLista = 0;
-  /** Sobe quando a lista muda (avaliada na manutenção); quem olha recebe de novo. */
-  let versaoLista = 0;
-  let assinaturaLista = '';
+  /** A sala da lista de cada porta, e quantos mundos abertos há de cada tema (as abas). */
+  const salaDaPorta = new Map<string, SalaAtiva>();
+  const abertosPorTema = new Map<string, number>();
 
-  /** A sala aparece na lista: aberta, com o dono nela e conectado, com vaga e tema conhecido. */
+  /**
+   * A sala aparece na lista: aberta, com o dono nela e conectado e com um tema conhecido. A
+   * lotada (8 de 8) também aparece (dono, 1 dez): o cliente a marca pelo `gente`.
+   */
   function abertaNaLista(s: SalaAtiva): boolean {
     if (s.encerrada || s.sala.fechado || ativas.get(s.sala.codigo) !== s) return false;
-    if (s.presentes.size >= MAX_JOGADORES) return false;
     if (!s.presentes.get(s.sala.dono)?.canal) return false;
     if (typeof s.sala.porta !== 'string' || !PORTA_VALIDA.test(s.sala.porta)) return false;
     if (!limparBrasao(s.sala.brasao)) return false;
@@ -341,9 +368,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   }
 
   /**
-   * Monta a lista de todos (sem o filtro de quem olha) e sobe a versão se ela mudou. Quem já
-   * estava na lista fica com o brasão que mostrava (o próprio volta assim que fica livre); quem
-   * chega com um brasão que outra já mostra usa um livre por esta vez.
+   * Monta a lista de todos (sem o filtro de quem olha). Quem já estava na lista fica com o
+   * brasão que mostrava (o próprio volta assim que fica livre); quem chega com um brasão que
+   * outra já mostra usa um livre por esta vez. Com mais de 512 na lista não há livre: o brasão
+   * fica o que era (sem sortear de novo a cada volta), e a página é que não repete (`paginar`).
    */
   function avaliarLista(): void {
     const abertas = [...ativas.values()].filter(abertaNaLista);
@@ -368,6 +396,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       else mostrados.add(chaveDoBrasao(proprio));
     }
     for (const s of faltam) {
+      // todos os 512 já na lista: fica com o que mostrava (estável), repetido na lista inteira
+      if (mostrados.size >= TOTAL_BRASOES) continue;
       // um livre na lista, de preferência um que nenhuma sala conhecida usa
       const livre = sortearBrasao((k) => mostrados.has(k) || (usoDoBrasao.get(k) ?? 0) > 0, sorteio);
       const b = mostrados.has(chaveDoBrasao(livre))
@@ -376,71 +406,175 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       naLista.get(s)!.brasao = b;
       mostrados.add(chaveDoBrasao(b));
     }
-    const assinatura = JSON.stringify(
-      [...naLista.entries()].map(([s, n]) => [
-        s.sala.porta,
-        chaveDoBrasao(n.brasao),
-        s.mundo.tema,
-        s.presentes.size,
-        s.sala.dono,
-        n.ordem,
-      ]),
-    );
-    if (assinatura !== assinaturaLista) {
-      assinaturaLista = assinatura;
-      versaoLista++;
+    salaDaPorta.clear();
+    abertosPorTema.clear();
+    for (const s of naLista.keys()) {
+      salaDaPorta.set(s.sala.porta!, s);
+      abertosPorTema.set(s.mundo.tema, (abertosPorTema.get(s.mundo.tema) ?? 0) + 1);
     }
   }
 
-  /**
-   * A lista para quem olha: sem o mundo dele mesmo, com os de menos gente primeiro (e, no
-   * empate, quem chegou antes). Cada item com exatamente as chaves de `MundoAberto`.
-   */
-  function listaPara(no: NoSaguao): MundoAberto[] {
-    return [...naLista.entries()]
-      .filter(([s]) => s.sala.dono !== no.id)
-      .sort((a, b) => a[0].presentes.size - b[0].presentes.size || a[1].ordem - b[1].ordem)
-      .map(([s, n]) => ({
-        porta: s.sala.porta!,
-        bicho: n.brasao.bicho,
-        cor: n.brasao.cor,
-        enfeite: n.brasao.enfeite,
-        tema: s.mundo.tema,
-        gente: s.presentes.size,
-      }));
+  /** O item da lista (exatamente as chaves de `MundoAberto`). */
+  function itemDe(s: SalaAtiva): MundoAberto {
+    const n = naLista.get(s)!;
+    return {
+      porta: s.sala.porta!,
+      bicho: n.brasao.bicho,
+      cor: n.brasao.cor,
+      enfeite: n.brasao.enfeite,
+      tema: s.mundo.tema,
+      gente: s.presentes.size,
+    };
+  }
+  const lotada = (s: SalaAtiva) => (s.presentes.size >= MAX_JOGADORES ? 1 : 0);
+  function casaFiltro(s: SalaAtiva, f: FiltroLista): boolean {
+    const n = naLista.get(s);
+    if (!n) return false;
+    return (
+      (!f.tema || s.mundo.tema === f.tema) &&
+      (!f.bicho || n.brasao.bicho === f.bicho) &&
+      (!f.cor || n.brasao.cor === f.cor)
+    );
   }
 
   /**
-   * Spec 041 (T03c): as portas da lista que aparecem esmaecidas para quem olha (tocar nelas não
-   * faz nada): o ✗ de menos de 3 min daquele mundo para esta criança, ou ela foi expulsa de lá.
+   * A ordem desta conexão. `refazer` (ao abrir e ao trocar o filtro): sem o mundo dela, com o
+   * filtro, os de menos gente primeiro (no empate, quem chegou antes), até MAX_NA_LISTA. Ao
+   * vivo: quem saiu da lista (ou do filtro) some e quem chegou entra no fim, até o teto.
    */
-  function esmaecidosPara(no: NoSaguao): string[] {
-    const out: string[] = [];
-    for (const s of naLista.keys())
-      if (s.expulsos.has(no.id) || bloqueado(no.id, no.chave, s.mundo.id)) out.push(s.sala.porta!);
-    return out.sort();
+  function atualizarOrdem(no: NoSaguao, refazer: boolean): void {
+    if (refazer) {
+      no.ordem = [...naLista.entries()]
+        .filter(([s]) => s.sala.dono !== no.id && casaFiltro(s, no.filtro))
+        .sort((a, b) => a[0].presentes.size - b[0].presentes.size || a[1].ordem - b[1].ordem)
+        .slice(0, MAX_NA_LISTA)
+        .map(([s]) => s);
+      return;
+    }
+    const ficam = no.ordem.filter((s) => casaFiltro(s, no.filtro));
+    if (ficam.length < MAX_NA_LISTA) {
+      const tem = new Set(ficam);
+      // (o mapa da lista está na ordem de chegada: quem chega entra no fim)
+      for (const s of naLista.keys()) {
+        if (ficam.length >= MAX_NA_LISTA) break;
+        if (!tem.has(s) && s.sala.dono !== no.id && casaFiltro(s, no.filtro)) ficam.push(s);
+      }
+    }
+    no.ordem = ficam;
   }
 
-  function enviarLista(canal: Canal, no: NoSaguao): void {
-    no.vista = versaoLista;
-    no.enviadaEm = agora();
-    const esmaecidos = esmaecidosPara(no);
-    no.esmaecidosVistos = esmaecidos.join(',');
-    enviar(canal, {
+  /**
+   * As páginas de POR_PAGINA na ordem desta conexão, sem brasão repetido dentro de uma página:
+   * o mundo cujo brasão (só repetido com mais de 512 na lista) já está na página vai para a
+   * próxima que não o tem.
+   */
+  function paginar(no: NoSaguao): SalaAtiva[][] {
+    const paginas: { itens: SalaAtiva[]; usados: Set<string> }[] = [];
+    let aberta = 0;
+    for (const s of no.ordem) {
+      const k = chaveDoBrasao(naLista.get(s)!.brasao);
+      let p = aberta;
+      while (paginas[p] && (paginas[p].itens.length >= POR_PAGINA || paginas[p].usados.has(k))) p++;
+      paginas[p] ??= { itens: [], usados: new Set() };
+      paginas[p].itens.push(s);
+      paginas[p].usados.add(k);
+      while (paginas[aberta] && paginas[aberta].itens.length >= POR_PAGINA) aberta++;
+    }
+    return paginas.map((p) => p.itens);
+  }
+
+  /** A lista para esta conexão: a página aberta, os "já brinquei aqui", as abas e os esmaecidos. */
+  function listaPara(no: NoSaguao): Extract<RespostaServidor, { t: 'lista' }> {
+    const paginas = paginar(no);
+    const total = Math.max(1, paginas.length);
+    const pagina = Math.min(no.pagina, total - 1);
+    // na página, os lotados vão para o fim (a ordem entre as páginas não muda pela contagem)
+    const itens = [...(paginas[pagina] ?? [])].sort((a, b) => lotada(a) - lotada(b));
+    // os "já brinquei aqui" abertos agora, sem o mundo dela e sem brasão repetido
+    const ja: SalaAtiva[] = [];
+    const vistos = new Set<string>();
+    for (const porta of no.visitados) {
+      const s = salaDaPorta.get(porta);
+      if (!s || s.sala.dono === no.id || ja.includes(s)) continue;
+      const k = chaveDoBrasao(naLista.get(s)!.brasao);
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      ja.push(s);
+    }
+    // as abas: os temas com algum mundo aberto (sem contar o mundo dela)
+    const proprio = [...naLista.keys()].find((s) => s.sala.dono === no.id);
+    const temas = IDS_TEMAS.filter(
+      (t) => (abertosPorTema.get(t) ?? 0) - (proprio?.mundo.tema === t ? 1 : 0) > 0,
+    );
+    // os esmaecidos só desta resposta (o ✗ de menos de 3 min ou a expulsão)
+    const esmaecidos = [...new Set([...itens, ...ja])]
+      .filter((s) => s.expulsos.has(no.id) || bloqueado(no.id, no.chave, s.mundo.id))
+      .map((s) => s.sala.porta!)
+      .sort();
+    return {
       t: 'lista',
-      mundos: listaPara(no),
+      mundos: itens.map(itemDe),
+      pagina,
+      paginas: total,
+      jaBrinquei: ja.map(itemDe),
+      temas: [...temas],
       ...(esmaecidos.length ? { esmaecidos } : {}),
-    });
+    };
   }
 
-  /** `olhar`: a conexão entra no saguão e recebe a lista (o olhar conta como as prévias). */
+  /** Manda a lista (na hora) e guarda o que foi, para o "ao vivo" saber se mudou. */
+  function enviarLista(canal: Canal, no: NoSaguao, lista = listaPara(no)): void {
+    no.enviadaEm = agora();
+    no.assinatura = JSON.stringify(lista);
+    enviar(canal, lista);
+  }
+
+  function lerFiltro(f: unknown): FiltroLista {
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return {};
+    const o = f as Record<string, unknown>;
+    const out: FiltroLista = {};
+    if (typeof o.tema === 'string' && (IDS_TEMAS as readonly string[]).includes(o.tema))
+      out.tema = o.tema;
+    if (typeof o.bicho === 'string' && (BICHOS as readonly string[]).includes(o.bicho))
+      out.bicho = o.bicho as FiltroLista['bicho'];
+    if (typeof o.cor === 'string' && (CORES as readonly string[]).includes(o.cor))
+      out.cor = o.cor as FiltroLista['cor'];
+    return out;
+  }
+  const lerPagina = (p: unknown) =>
+    typeof p === 'number' && Number.isInteger(p) && p >= 0 && p < 1000 ? p : 0;
+  function lerVisitados(v: unknown): string[] {
+    if (!Array.isArray(v)) return [];
+    const out: string[] = [];
+    for (const x of v.slice(0, VISITADOS_MAX))
+      if (typeof x === 'string' && PORTA_VALIDA.test(x) && !out.includes(x)) out.push(x);
+    return out;
+  }
+  const chaveDoFiltro = (f: FiltroLista) => `${f.tema ?? ''}|${f.bicho ?? ''}|${f.cor ?? ''}`;
+
+  /**
+   * `olhar`: a conexão entra no saguão e recebe a lista (o olhar conta como as prévias). Um
+   * olhar de novo na mesma conexão é a troca de página, de filtro ou de aba: responde na hora,
+   * com no máximo OLHARES_POR_CONEXAO a cada 10 s, e a identidade é sempre a do primeiro.
+   */
   function olhar(canal: Canal, p: Extract<PedidoCliente, { t: 'olhar' }>): void {
     const recusar = (motivo: MotivoRecusa) => {
       enviar(canal, { t: 'recusado', motivo });
       canal.fechar();
     };
     const ja = saguao.get(canal);
-    if (ja) return enviarLista(canal, ja);
+    if (ja) {
+      ja.olhares = ja.olhares.filter((t) => agora() - t < 10_000);
+      if (ja.olhares.length >= OLHARES_POR_CONEXAO) return;
+      ja.olhares.push(agora());
+      const filtro = lerFiltro(p.filtro);
+      const trocou = chaveDoFiltro(filtro) !== chaveDoFiltro(ja.filtro);
+      ja.filtro = filtro;
+      ja.pagina = lerPagina(p.pagina);
+      if (p.visitados !== undefined) ja.visitados = lerVisitados(p.visitados);
+      atualizarOrdem(ja, trocou);
+      return enviarLista(canal, ja);
+    }
     if (p.versao !== VERSAO_REDE) return recusar('versao');
     const jog = p.jogador;
     if (
@@ -467,12 +601,17 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       apelido: limparApelido(String(jog.apelido ?? '')) || 'Jogador',
       aparencia,
       desde: agora(),
-      vista: -1,
       enviadaEm: 0,
-      esmaecidosVistos: '',
+      filtro: lerFiltro(p.filtro),
+      pagina: lerPagina(p.pagina),
+      visitados: lerVisitados(p.visitados),
+      ordem: [],
+      assinatura: '',
+      olhares: [agora()],
     };
     saguao.set(canal, no);
     avaliarLista();
+    atualizarOrdem(no, true);
     enviarLista(canal, no);
   }
 
@@ -519,7 +658,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       !alvo ||
       alvo.sala.dono === no.id ||
       alvo.expulsos.has(no.id) ||
-      bloqueado(no.id, no.chave, alvo.mundo.id)
+      bloqueado(no.id, no.chave, alvo.mundo.id) ||
+      // lotado (8 de 8): a porta não aceita pedido agora, nem de quem já foi convidada
+      alvo.presentes.size >= MAX_JOGADORES
     )
       return agoraNao();
     // já convidada (o verde chegou com ela caída, ou ela voltou dentro dos 15 min): a porta
@@ -742,10 +883,12 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         canal.fechar();
         continue;
       }
-      // a lista mudou, ou os esmaecidos desta criança mudaram (o ✗ começou ou venceu)
-      const mudou =
-        no.vista !== versaoLista || esmaecidosPara(no).join(',') !== no.esmaecidosVistos;
-      if (mudou && agora() - no.enviadaEm >= LISTA_INTERVALO) enviarLista(canal, no);
+      // o "ao vivo": só a página aberta, os "já brinquei aqui", as abas e os esmaecidos desta
+      // criança (o ✗ começa ou vence sem a lista mudar); de novo só se mudou, até 1 por s
+      if (agora() - no.enviadaEm < LISTA_INTERVALO) continue;
+      atualizarOrdem(no, false);
+      const lista = listaPara(no);
+      if (JSON.stringify(lista) !== no.assinatura) enviarLista(canal, no, lista);
     }
   }
 

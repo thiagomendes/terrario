@@ -173,9 +173,30 @@ export type PedidoCliente =
    * Spec 041: o saguão do "Brincar junto", antes de entrar numa sala: olhar a lista dos mundos
    * abertos (ela chega e volta a chegar quando muda) e bater na porta de um deles.
    */
-  | { t: 'olhar'; versao: number; jogador: Identidade }
+  | {
+      t: 'olhar';
+      versao: number;
+      jogador: Identidade;
+      /** Spec 041 (2b): só um tema, um bicho e uma cor (o enfeite não entra no filtro). */
+      filtro?: FiltroLista;
+      /** A página aberta (de 0); o "ao vivo" vale só para ela. */
+      pagina?: number;
+      /** As portas onde a criança já entrou (as VISITADOS_MAX mais recentes do aparelho). */
+      visitados?: string[];
+    }
   | { t: 'bater'; porta: string }
   | Comando;
+
+/** Spec 041 (2b): o filtro da lista (cada parte é opcional). */
+export interface FiltroLista {
+  tema?: string;
+  bicho?: IdBicho;
+  cor?: IdCor;
+}
+/** Spec 041 (2b): cartões por página, mundos na conta da lista e portas visitadas no `olhar`. */
+export const POR_PAGINA = 6;
+export const MAX_NA_LISTA = 200;
+export const VISITADOS_MAX = 20;
 
 /**
  * Spec 041: um mundo aberto na lista do "Brincar junto". Exatamente estas chaves: nada de nome,
@@ -260,11 +281,19 @@ export type RespostaServidor =
   /** Spec 041: a lista dos mundos abertos (no saguão; chega de novo quando muda, até 1 por s). */
   | {
       t: 'lista';
+      /** Os itens da página aberta (até POR_PAGINA; os lotados no fim da página). */
       mundos: MundoAberto[];
+      /** A página mandada (de 0) e quantas há (com o filtro de agora). */
+      pagina: number;
+      paginas: number;
+      /** Spec 041 (2b): os "já brinquei aqui" abertos agora (das portas visitadas). */
+      jaBrinquei: MundoAberto[];
+      /** Os temas com algum mundo aberto (as abas que aparecem), sem o filtro de tema. */
+      temas: string[];
       /**
-       * Spec 041 (T03c): as portas que aparecem esmaecidas para quem olha (o ✗ de menos de
-       * 3 min ou a expulsão daquele mundo); tocar nelas não faz nada. Fora dos itens, que
-       * continuam com as chaves de `MundoAberto`.
+       * Spec 041 (T03c): as portas desta resposta que aparecem esmaecidas para quem olha (o ✗
+       * de menos de 3 min ou a expulsão daquele mundo); tocar nelas não faz nada. Fora dos
+       * itens, que continuam com as chaves de `MundoAberto`.
        */
       esmaecidos?: string[];
     }

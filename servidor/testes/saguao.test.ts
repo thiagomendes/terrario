@@ -253,7 +253,7 @@ describe('o saguão do "Brincar junto" (spec 041)', () => {
     ]);
   });
 
-  it('fechado, cheio, dono caído, tema estranho e sala que dorme saem da lista', async () => {
+  it('fechado, dono caído, tema estranho e sala que dorme saem da lista; o lotado fica, no fim da página', async () => {
     const s = servidor();
     const fechada = await criarSala(s, 'ana');
     const cheia = await criarSala(s, 'caio');
@@ -272,12 +272,26 @@ describe('o saguão do "Brincar junto" (spec 041)', () => {
     for (let i = 1; i < MAX_JOGADORES; i++) await entrarPorCodigo(s, `amigo${i}`, cheia.codigo);
     s.g.caiu(caida.c);
     await s.avancar(1000);
-    expect(ultima(bia).map((m) => m.porta)).toEqual([fica.ativa.sala.porta]);
+    // o lotado (8 de 8) continua na lista (dono, 1 dez), no fim da página, com o `gente` cheio
+    expect(ultima(bia).map((m) => [m.porta, m.gente])).toEqual([
+      [fica.ativa.sala.porta, 1],
+      [cheia.ativa.sala.porta, MAX_JOGADORES],
+    ]);
+    // bater no lotado: "agora não" na hora, sem cartão e sem bloqueio
+    await bater(s, bia, cheia.ativa.sala.porta!);
+    expect(portas(bia).map((p) => p.estado)).toEqual(['agoraNao']);
+    expect(batidasDe(cheia.c)).toEqual([]);
     // a sala que fica vazia dorme e sai da memória: a lista não lê o armazém
     s.g.caiu(fica.c);
     await s.avancar(100_000);
     expect(s.g.ativas.has(fica.codigo)).toBe(false);
-    expect(ultima(bia)).toEqual([]);
+    expect(ultima(bia).map((m) => m.porta)).toEqual([cheia.ativa.sala.porta]);
+    // abre vaga: o cartão volta ao normal, ao vivo, e a porta atende
+    await s.g.receber(cheia.c, JSON.stringify({ t: 'dono', acao: 'expulsar', id: 'amigo1' }));
+    await s.avancar(1000);
+    expect(ultima(bia)[0].gente).toBe(MAX_JOGADORES - 1);
+    await bater(s, bia, cheia.ativa.sala.porta!);
+    expect(portas(bia).map((p) => p.estado)).toEqual(['agoraNao', 'esperando']);
   });
 
   it('dois mundos com o mesmo brasão nunca aparecem iguais; o próprio volta quando o outro sai', async () => {
