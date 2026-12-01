@@ -429,10 +429,9 @@ export const CSS_BRINCAR = `
 @keyframes bj-campainha { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
 .bj-tela .ondas { position: absolute; inset: -30%; border-radius: 50%; border: 4px solid rgba(255,255,255,.7); animation: bj-onda 1.6s ease-out infinite; }
 @keyframes bj-onda { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
-/* (a porta abre e a criança entra em 0,6 s: a página do mundo já vem atrás, spec 041 mede do
-   verde até jogando) */
-.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(-108deg); transition: transform .55s cubic-bezier(.4,.1,.3,1); }
-.bj-tela.aceito .crianca { transition-duration: .6s; }
+/* (a porta abre e a criança entra em 1 s; depois a página vai para o mundo) */
+.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(-108deg); transition: transform .75s cubic-bezier(.4,.1,.3,1); }
+.bj-tela.aceito .crianca { transition-duration: .9s; }
 .bj-tela.aceito .crianca { transform: translateX(var(--ate-a-porta, 24vmin)) scale(.78); transform-origin: 50% 100%; }
 .bj-tela.aceito .campainha, .bj-tela.recusado .campainha { display: none; }
 .bj-tela .brilhos { position: absolute; inset: 0; pointer-events: none; display: none; }

@@ -44,11 +44,10 @@ import {
 export const VOLTA_DO_RECUSADO = 3500;
 /** A porta abrindo e a criança entrando antes de ir para o mundo. */
 /**
- * A porta começa a abrir e, logo depois, a página vai para o mundo: o navegador segue mostrando a
- * porta abrindo até a página nova chegar (spec 041: do verde até jogando, no máximo a entrada de
- * antes mais 0,5 s).
+ * A porta abre e a criança entra (o esboço aprovado); depois a página vai para o mundo. A medida
+ * da spec 041 conta a entrada a partir da saída da página, e a animação tem o teto dela (1 s).
  */
-export const TEMPO_DO_ACEITO = 300;
+export const TEMPO_DO_ACEITO = 1000;
 
 export interface OpcoesBrincarJunto {
   /** Abre a conexão do saguão (com as portas visitadas deste aparelho). */
@@ -187,6 +186,8 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
   let inicioX: number | null = null;
   let inicioY = 0;
   vista.addEventListener('pointerdown', (e) => {
+    // (um deslizar no toque não gera clique: o próximo toque num cartão vale)
+    arrastou = false;
     inicioX = e.clientX;
     inicioY = e.clientY;
   });

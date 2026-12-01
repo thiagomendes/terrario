@@ -537,6 +537,8 @@ export function ligarAmigos(raiz: HTMLElement, cena: Cena, op: OpcoesAmigos): vo
     cena.reenviarAparencia();
   });
   const aviso = criarAvisoConexao(raiz);
+  // spec 041: a visita que entrou pela porta não recebe o código
+  const pelaPorta = !nv.bv.sala.codigo;
   // achar os amigos (spec 021): as carinhas na borda vêm da cena; a seta de texto saiu
   let caiu = false;
   nv.conexao.aoEstado((e, motivo) => {
@@ -555,7 +557,14 @@ export function ligarAmigos(raiz: HTMLElement, cena: Cena, op: OpcoesAmigos): vo
     } else if (e === 'substituido') {
       telaCarregando('Aberto em outro lugar').erro(TEXTO_RECUSA.substituido, true);
     } else if (e === 'recusado') {
-      telaCarregando('Não deu para voltar').erro(TEXTO_RECUSA[motivo ?? 'erro']);
+      // spec 041 (B10): quem entrou pela porta ouve a recusa sem código e volta à lista
+      if (pelaPorta)
+        telaCarregando('Não deu para voltar').erro(
+          TEXTO_RECUSA_PORTA[motivo ?? 'erro'],
+          false,
+          voltarParaALista,
+        );
+      else telaCarregando('Não deu para voltar').erro(TEXTO_RECUSA[motivo ?? 'erro']);
     }
   });
   // diário e mapa vão com o jogador para a nuvem

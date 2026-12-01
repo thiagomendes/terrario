@@ -168,7 +168,7 @@ export async function acharCartao(visita: Page, b: Brasao) {
 export async function convidarEEntrar(
   dono: Page,
   visita: Page,
-): Promise<{ ateCartao: number; ateAceito: number; ateJogando: number }> {
+): Promise<{ ateCartao: number; ateAceito: number; ateJogando: number; ateEndereco: number }> {
   const b = await brasaoDoMundo(dono);
   if (!(await visita.locator('[data-brincar-junto-tela]:not([hidden])').count())) {
     if (!/[?&](brincar=1)/.test(visita.url())) {
@@ -191,7 +191,8 @@ export async function convidarEEntrar(
   const quantos = () => dono.evaluate(() => (window.__brumaluz!.outrosJogadores?.() ?? []).length);
   const antes = await quantos();
   const t2 = Date.now();
-  await visita.waitForURL(/porta=/, { timeout: 30_000 });
+  // (a saída da página: o endereço novo assumido, sem esperar a página nova carregar)
+  await visita.waitForURL(/porta=/, { timeout: 30_000, waitUntil: 'commit' });
   const ateEndereco = Date.now() - t2;
   await prontoBJ(visita);
   const atePronta = Date.now() - t2;
@@ -199,5 +200,5 @@ export async function convidarEEntrar(
   await expect.poll(quantos, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(antes);
   const ateJogando = Date.now() - t2;
   console.log(`PORTA do aceito: endereço ${ateEndereco} ms, pronta ${atePronta} ms, o dono vê ${ateJogando} ms`);
-  return { ateCartao, ateAceito, ateJogando };
+  return { ateCartao, ateAceito, ateJogando, ateEndereco };
 }
