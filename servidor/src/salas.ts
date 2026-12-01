@@ -34,6 +34,7 @@ import {
   type RespostaServidor,
 } from '../../src/rede/protocolo';
 import { limparApelido } from '../../src/jogo/apelido';
+import { apelidoAceito } from './apelidoCartao';
 import {
   BICHOS,
   CORES,
@@ -615,7 +616,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       id: jog.id,
       chave: resumo(jog.chave),
       ip: canal.ip,
-      apelido: limparApelido(String(jog.apelido ?? '')) || 'Jogador',
+      // (spec 041: filtrado; o sugerido, se sobrar vazio, sai com o tema do mundo na batida)
+      apelido: limparApelido(String(jog.apelido ?? '')),
       aparencia,
       desde: agora(),
       enviadaEm: 0,
@@ -718,7 +720,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       jogId: no.id,
       chave: no.chave,
       ip: no.ip,
-      apelido: no.apelido,
+      // spec 041 (A1): sem números nem palavras proibidas (ou o sugerido, se não sobrar nada)
+      apelido: apelidoAceito(no.apelido, no.aparencia, alvo.mundo.tema),
       aparencia: no.aparencia,
       pedidaEm: agora(),
       caiuEm: null,
@@ -1211,7 +1214,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     )
       return recusar('identidade');
     // o apelido vai para os avisos dos outros e para o Storage: passa a limpo como no aparelho
-    jog.apelido = limparApelido(String(jog.apelido ?? '')) || 'Jogador';
+    // (spec 041: sem números nem palavra proibida; vazio, vira o sugerido)
+    jog.apelido = apelidoAceito(jog.apelido, jog.aparencia, p.criar?.tema);
     const chave = resumo(jog.chave);
     let s: SalaAtiva | null;
     let guardado: Awaited<ReturnType<Armazem['lerJogador']>> = null;

@@ -10,6 +10,8 @@ import {
 import { armazemMemoria, type Armazem } from '../src/armazem';
 import { ESTILO_PADRAO, alturaTerreno } from '../../src/world/chunk';
 import type { Quadro } from '../../src/nucleo/protocolo';
+import { nomeSugerido } from '../../src/jogo/apelido';
+import { normalizarAparencia, rotuloDoModelo } from '../../src/personagem/aparencia';
 import '../../src/temas/todos';
 import { gerarCodigo } from '../../src/jogo/codigos';
 import {
@@ -401,6 +403,50 @@ const saidas = (c: ReturnType<typeof canal>) =>
   c.recebidas.filter((m) => m.t === 'batidaSaiu') as Extract<RespostaServidor, { t: 'batidaSaiu' }>[];
 const bater = (s: Servidor, c: ReturnType<typeof canal>, porta: unknown) =>
   s.g.receber(c, JSON.stringify({ t: 'bater', porta }));
+
+describe('o apelido filtrado no servidor (spec 041, A1)', () => {
+  it('o cartão mostra o apelido sem números nem palavra proibida; vazio, vai o sugerido do tema', async () => {
+    const s = servidor();
+    const { c: ana, ativa } = await criarSala(s, 'ana');
+    const bater1 = canal();
+    await s.g.receber(
+      bater1,
+      JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { ...ident('bia'), apelido: 'Bia zaaap 11 99999 8888' } }),
+    );
+    await s.g.receber(bater1, JSON.stringify({ t: 'bater', porta: ativa.sala.porta }));
+    expect(batidasDe(ana)[0].apelido).toBe('Bia');
+    // um cliente forjado com só palavra proibida e número: vira o sugerido do boneco e do tema
+    await responder(s, ana, batidasDe(ana)[0].id, false);
+    await s.avancar(4000);
+    const bater2 = canal();
+    await s.g.receber(
+      bater2,
+      JSON.stringify({ t: 'olhar', versao: VERSAO_REDE, jogador: { ...ident('caio'), apelido: 'porra 119999' } }),
+    );
+    await s.g.receber(bater2, JSON.stringify({ t: 'bater', porta: ativa.sala.porta }));
+    const cartao = batidasDe(ana).at(-1)!;
+    expect(cartao.apelido).toBe(nomeSugerido(rotuloDoModelo(normalizarAparencia({})), 'vila-neon'));
+    expect(JSON.stringify(ana.recebidas)).not.toMatch(/porra|99999|zaaap/i);
+  });
+
+  it('entrar também filtra o apelido, e o nome do boneco que viaja', async () => {
+    const s = servidor();
+    const { codigo } = await criarSala(s, 'ana');
+    const caio = canal();
+    await s.g.receber(
+      caio,
+      JSON.stringify({
+        t: 'entrar',
+        versao: VERSAO_REDE,
+        jogador: { ...ident('caio'), apelido: 'Caio insta 1199', aparencia: { nome: 'zap 11999 Leo' } },
+        codigo,
+      }),
+    );
+    const perfil = s.g.ativas.get(codigo)!.nucleo.estado.jogadores.get('caio')!.perfil;
+    expect(perfil.apelido).toBe('Caio');
+    expect((perfil.aparencia as { nome?: string }).nome).toBe('Leo');
+  });
+});
 
 describe('bater na porta (spec 041, T02)', () => {
   it('quem bate espera; o dono recebe o apelido e o boneco, sem o nome do personagem nem ids', async () => {
