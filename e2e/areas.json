@@ -30,6 +30,7 @@
         "src/jogo/mundos.ts",
         "src/jogo/codigos.ts",
         "src/jogo/apelido.ts",
+        "src/jogo/palavrasProibidas.ts",
         "src/jogo/tempo.ts",
         "src/jogo/config.ts",
         "src/render/contexto.ts",
