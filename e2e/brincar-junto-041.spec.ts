@@ -444,9 +444,21 @@ test('a bandeirinha nos seis temas: em chão seco e livre perto da chegada (B1)'
     'doce-reino',
     'exploracao-lunar',
   ]) {
+    // (num mundo do aparelho, pelo gancho dos testes: uma sala por tema passaria do limite de
+    // salas novas por endereço, e todo o teste sai do mesmo 127.0.0.1; o lugar do mastro é o
+    // mesmo, pela semente)
     const dono = await jogadorBJ(browser, `dono-b-${tema}-${s}`, 'Ana', EMPE);
-    await abrirMundoNaNuvem(dono, tema);
-    await brasaoDoMundo(dono);
+    await dono.goto('/');
+    await prontoBJ(dono);
+    await dono.locator('[data-abrir-mundos]').click();
+    await dono.locator(`.form-novo [data-tema="${tema}"], .cartao-tema[data-tema="${tema}"]`).first().click();
+    await dono.locator('[data-criar-mundo]').click();
+    await dono.waitForURL(/mundo=/);
+    await prontoBJ(dono);
+    await dono.locator('[data-jogar-titulo]').tap({ timeout: 30_000 });
+    await dono.evaluate(() =>
+      window.__bandeirinhaDeTeste!({ bicho: 'girafa', cor: 'laranja', enfeite: 'laco' }),
+    );
     await dono.waitForFunction(() => !!window.__brincarJunto?.mastro(), null, { timeout: 60_000 });
     // o pé do mastro em cima de chão firme, com ar em volta da bandeira
     const lugar = await dono.evaluate(() => {

@@ -390,6 +390,8 @@ declare global {
   interface Window {
     /** Spec 041: o brasão do mundo da nuvem aberto e o lugar do mastro (testes e fotos). */
     __brincarJunto?: { brasao(): Brasao | null; mastro(): [number, number, number] | null };
+    /** Spec 041 (só nos testes de tela): põe a bandeirinha num mundo do aparelho. */
+    __bandeirinhaDeTeste?: (b: Brasao) => void;
   }
 }
 export function ligarBrincarJunto(): { abrir(): void; preparar(): void } {
@@ -474,6 +476,17 @@ export function ligarAmigos(raiz: HTMLElement, cena: Cena, op: OpcoesAmigos): vo
         await levarParaNuvem(cena, op, true);
       });
       void porta;
+      // (só nos testes de tela: a bandeirinha posta num mundo do aparelho, para conferir o
+      // lugar do mastro nos seis temas sem criar uma sala por tema, que tem limite por endereço)
+      if (typeof navigator !== 'undefined' && navigator.webdriver === true) {
+        const m = op.mundo;
+        let teste: ReturnType<typeof colocarBandeirinha> | null = null;
+        window.__bandeirinhaDeTeste = (b) => {
+          teste ??= colocarBandeirinha(cena, m.semente);
+          teste.definir(b);
+          window.__brincarJunto = { brasao: () => teste!.brasao, mastro: () => teste!.onde() };
+        };
+      }
     }
     return;
   }
