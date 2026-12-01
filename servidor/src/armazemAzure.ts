@@ -12,6 +12,7 @@ import {
   type Armazem,
   type JogadorGuardado,
   type MundoGuardado,
+  type ReservaBrasao,
   type Sala,
 } from './armazem';
 
@@ -90,6 +91,28 @@ export function armazemAzure(conta: string): Armazem {
       }))
         lista.push(JSON.parse(e.dados) as Sala);
       return lista;
+    },
+    // spec 041 (M5): as reservas de brasão, na mesma tabela, com a partição 'reserva'
+    async listarReservas() {
+      const lista: ReservaBrasao[] = [];
+      for await (const e of salas.listEntities<{ dados: string }>({
+        queryOptions: { filter: odata`PartitionKey eq 'reserva'` },
+      }))
+        lista.push(JSON.parse(e.dados) as ReservaBrasao);
+      return lista;
+    },
+    async gravarReserva(r) {
+      await salas.upsertEntity(
+        { partitionKey: 'reserva', rowKey: r.brasao, dados: JSON.stringify(r) },
+        'Replace',
+      );
+    },
+    async apagarReserva(brasao) {
+      try {
+        await salas.deleteEntity('reserva', brasao);
+      } catch (e) {
+        if ((e as { statusCode?: number }).statusCode !== 404) throw e;
+      }
     },
     async apagarMundo(id) {
       // o prefixo com a barra no fim: `abc/` nunca pega a pasta de `abcd`
