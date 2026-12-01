@@ -4,6 +4,7 @@ import {
   abrirLista,
   abrirMundoNaNuvem,
   acharCartao,
+  agoraMs,
   brasaoDoMundo,
   convidarEEntrar,
   criancaDeMentira,
@@ -333,9 +334,9 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   await abrirLista(caio);
   await (await acharCartao(caio, b)).click();
   await expect(dono.locator('[data-bj-cartao-dono]')).toBeVisible({ timeout: 15_000 });
-  const t0 = Date.now();
+  const t0 = agoraMs();
   await expect.poll(() => estadoDaVisita(caio), { timeout: 45_000 }).toBe('recusado');
-  const prazo = Date.now() - t0;
+  const prazo = agoraMs() - t0;
   console.log(`MEDIDA prazo do cartão sem resposta: ${prazo} ms`);
   expect(prazo).toBeGreaterThan(25_000);
   // o cartão do dono some junto (o batidaSaiu)
@@ -473,10 +474,10 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
   const cargasPorCodigo: number[] = [];
   await congelar(bia, true);
   for (let k = 0; k < 2; k++) {
-    const tCodigo = Date.now();
+    const tCodigo = agoraMs();
     await dono.reload();
     await prontoBJ(dono);
-    cargasPorCodigo.push(Date.now() - tCodigo);
+    cargasPorCodigo.push(agoraMs() - tCodigo);
   }
   await congelar(bia, false);
   const entradaPorCodigo = Math.min(...cargasPorCodigo);
@@ -490,12 +491,12 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
     downloadThroughput: (1.6 * 1024 * 1024) / 8,
     uploadThroughput: (1.6 * 1024 * 1024) / 8,
   });
-  const t0 = Date.now();
+  const t0 = agoraMs();
   await bia.locator('[data-brincar-junto]').click();
   await expect(bia.locator('[data-bj-grade] .cartao-mundo, [data-bj-vazio]:not([hidden])').first()).toBeVisible({
     timeout: 10_000,
   });
-  const ateLista = Date.now() - t0;
+  const ateLista = agoraMs() - t0;
   await cdp.send('Network.emulateNetworkConditions', {
     offline: false,
     latency: 0,
@@ -508,20 +509,20 @@ test('as medidas: a lista na rede lenta, a batida, o verde e a entrada pela port
   console.log(`LINHA visita (pela porta): ${JSON.stringify(await tempos(bia))}`);
   // (a volta da visita pela porta, recarregando: a mesma página nova, sem o título antes)
   await congelar(dono, true);
-  const tVolta = Date.now();
+  const tVolta = agoraMs();
   await bia.reload();
   await prontoBJ(bia);
-  const voltaPelaPorta = Date.now() - tVolta;
+  const voltaPelaPorta = agoraMs() - tVolta;
   // a mesma visita entrando pelo código (o caminho de antes da 041: o servidor ainda aceita o
   // código de quem volta de uma queda), na mesma página e com o dono congelado: é a "entrada de
   // antes" de quem visita (a visita monta a tinta das construções do dono, o dono não)
   const codigo = new URL(dono.url()).searchParams.get('sala')!;
   const cargasVisitaPorCodigo: number[] = [];
   for (let k = 0; k < 2; k++) {
-    const tc = Date.now();
+    const tc = agoraMs();
     await bia.goto(`/?sala=${codigo}&direto=1`);
     await prontoBJ(bia);
-    cargasVisitaPorCodigo.push(Date.now() - tc);
+    cargasVisitaPorCodigo.push(agoraMs() - tc);
   }
   await congelar(dono, false);
   console.log(`LINHA visita (recarregando): ${JSON.stringify(await tempos(bia))}`);

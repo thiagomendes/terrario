@@ -9,6 +9,12 @@ import { VERSAO_REDE } from '../src/rede/protocolo';
  * teste entra mais pelo código de outra pessoa.
  */
 
+/**
+ * O relógio das medidas: o monótono do Node (o relógio do sistema pode pular no WSL e já deu
+ * uma medida negativa).
+ */
+export const agoraMs = (): number => performance.now();
+
 export interface OpcoesJogador {
   /** O tamanho da tela (padrão: o computador). */
   viewport?: { width: number; height: number };
@@ -62,11 +68,11 @@ export async function criancaDeMentira(
     ws.once('error', rej);
   });
   const esperar = async (f: (m: Record<string, unknown>) => boolean, ms = 20_000) => {
-    const t0 = Date.now();
+    const t0 = agoraMs();
     for (;;) {
       const m = chegou.find(f);
       if (m) return m;
-      if (Date.now() - t0 > ms) throw new Error(`a criança ${id} não recebeu o esperado`);
+      if (agoraMs() - t0 > ms) throw new Error(`a criança ${id} não recebeu o esperado`);
       await new Promise((r) => setTimeout(r, 50));
     }
   };
@@ -179,35 +185,35 @@ export async function convidarEEntrar(
   }
   const cartao = await acharCartao(visita, b);
   // (as medidas esperam a cada quadro, sem o intervalo crescente do `expect`)
-  const t0 = Date.now();
+  const t0 = agoraMs();
   await cartao.click();
   await dono.waitForFunction(
     () => !document.querySelector<HTMLElement>('[data-bj-cartao-dono]')?.hidden,
     null,
     { timeout: 15_000, polling: 'raf' },
   );
-  const ateCartao = Date.now() - t0;
+  const ateCartao = agoraMs() - t0;
   // (o verde tocado na própria página: a medida é do jogo, sem a espera de ação do Playwright)
   await expect(dono.locator('[data-bj-sim]')).toBeVisible();
-  const t1 = Date.now();
+  const t1 = agoraMs();
   await dono.locator('[data-bj-sim]').evaluate((b) => (b as HTMLElement).click());
   await visita.waitForFunction(
     () => document.querySelector('[data-brincar-junto-tela]')?.getAttribute('data-bj-estado') === 'aceito',
     null,
     { timeout: 15_000, polling: 'raf' },
   );
-  const ateAceito = Date.now() - t1;
+  const ateAceito = agoraMs() - t1;
   const quantos = () => dono.evaluate(() => (window.__brumaluz!.outrosJogadores?.() ?? []).length);
   const antes = await quantos();
-  const t2 = Date.now();
+  const t2 = agoraMs();
   // (a saída da página: o endereço novo assumido, sem esperar a página nova carregar)
   await visita.waitForURL(/porta=/, { timeout: 30_000, waitUntil: 'commit' });
-  const ateEndereco = Date.now() - t2;
+  const ateEndereco = agoraMs() - t2;
   await prontoBJ(visita);
-  const atePronta = Date.now() - t2;
+  const atePronta = agoraMs() - t2;
   // jogando: a visita pronta e o dono vendo a amiga chegar
   await expect.poll(quantos, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(antes);
-  const ateJogando = Date.now() - t2;
+  const ateJogando = agoraMs() - t2;
   console.log(`PORTA do aceito: endereço ${ateEndereco} ms, pronta ${atePronta} ms, o dono vê ${ateJogando} ms`);
   return { ateCartao, ateAceito, ateJogando, ateEndereco };
 }
