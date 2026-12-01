@@ -59,3 +59,8 @@
 |---|---|
 | Esboço | feito em 29 nov (`esboco/041-brincar-junto`); o botão foi refeito com bonecos de verdade e a palavra (pedido do dono) |
 | Spec | revisada por um `engenheiro-nucleo-rede` novo em 29 nov: 4 altos (o verde entregava o código, a batida sem conexão, o nome vazando, as quedas), 9 médios e 6 baixos, todos com texto na spec. Decisões do dono: 512 brasões sem repetir, o apelido de sempre, só o ✗ bloqueia por 3 min, e o botão de porta no mundo do aparelho. **APPROVED** |
+
+## O operador (Sonnet), medição
+| Data | Tarefa | Resultado | Tempo | Escapou algo? |
+|---|---|---|---|---|
+| 1 dez | paridade 36/36 no bee084a2 (worktree próprio, sem tocar no do engenheiro) | 36/36, relatório limpo, arrumou o chown e o worktree | ~10 min | não |
