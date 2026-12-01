@@ -8512,8 +8512,9 @@ export function criarCena(
   }
   let salvando: Promise<void> | null = null;
   async function salvar(comMiniatura = true): Promise<boolean> {
-    // na nuvem o servidor grava sozinho a cada poucos segundos
-    if (opcoes.conexao && !opcoes.repo && opcoes.mundo?.nuvem) return true;
+    // na nuvem o servidor grava sozinho a cada poucos segundos (spec 041: a visita não recebe o
+    // código, e o mundo dela fica sem `nuvem`; a conexão sem repositório já diz que é na nuvem)
+    if (opcoes.conexao && !opcoes.repo) return true;
     const repo = opcoes.repo;
     const mundo = opcoes.mundo;
     if (!repo || !mundo || !estado.ready) return false;

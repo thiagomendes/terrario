@@ -1200,8 +1200,12 @@ export function criarNucleo(op: OpcoesNucleo) {
         x,
         y: y0,
         z,
-        // mundo de sítio: quem chega pela primeira vez olha para o sítio mais perto
-        yaw: pos?.yaw ?? olharDoNascimento(semente) ?? 0,
+        // mundo de sítio: quem chega pela primeira vez olha para o sítio mais perto; spec 041:
+        // quem chega ao lado do dono olha para ele (como no pulo da 021)
+        yaw:
+          lugar && amigo
+            ? Math.atan2(amigo.tel.x - x, amigo.tel.z - z)
+            : (pos?.yaw ?? olharDoNascimento(semente) ?? 0),
         pitch: pos?.pitch ?? 0,
         olhos: y0 + 1.62,
         noChao: false,

@@ -177,6 +177,33 @@ describe('o saguão do "Brincar junto" (spec 041)', () => {
     for (const m of ultima(bia)) expect(Object.keys(m).sort()).toEqual([...CHAVES_MUNDO_ABERTO].sort());
   });
 
+  it('só com o dono jogando: ele cai ou sai e o mundo some na hora (com visitas dentro); ele volta e o mundo reaparece', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    await entrarPorCodigo(s, 'caio', codigo);
+    const bia = await olhar(s, 'bia');
+    expect(ultima(bia).map((m) => m.porta)).toEqual([ativa.sala.porta]);
+    // o dono cai: na manutenção seguinte (até 1 s) o mundo some, mesmo com o caio lá dentro
+    s.g.caiu(ana);
+    await s.avancar(1000);
+    expect(ultima(bia)).toEqual([]);
+    // o dono volta: o mundo reaparece
+    const anaDeNovo = await entrarPorCodigo(s, 'ana', codigo);
+    await s.avancar(1000);
+    expect(ultima(bia).map((m) => m.porta)).toEqual([ativa.sala.porta]);
+    // o dono sai de vez (passa da tolerância da queda) e o caio continua: o mundo não volta
+    s.g.caiu(anaDeNovo);
+    await s.avancar(40_000);
+    expect(s.g.ativas.get(codigo)!.presentes.has('ana')).toBe(false);
+    expect(s.g.ativas.get(codigo)!.presentes.has('caio')).toBe(true);
+    expect(ultima(bia)).toEqual([]);
+    // um mundo vazio (sem ninguém, nem o dono) também não aparece
+    const vazio = await criarSala(s, 'duda');
+    s.g.caiu(vazio.c);
+    await s.avancar(1000);
+    expect(ultima(bia).map((m) => m.porta)).not.toContain(vazio.ativa.sala.porta);
+  });
+
   it('o mundo da própria criança nunca aparece para ela', async () => {
     const s = servidor();
     await criarSala(s, 'ana');
@@ -963,6 +990,8 @@ describe('entrar pela porta (spec 041, T03b)', () => {
     const bia = await pelaPorta(s, 'bia', ativa.sala.porta!);
     const pos = bemvindoDe(bia)!.pos;
     expect(Math.hypot(pos.x - dona.x, pos.z - dona.z), 'ao lado da dona').toBeLessThan(6);
+    // e virada para ela (os números vão com 2 casas pela rede)
+    expect(pos.yaw).toBeCloseTo(Math.atan2(dona.x - pos.x, dona.z - pos.z), 1);
     // ela carrega devagar (5 s) e só então manda onde está: nada a puxa de volta
     await s.avancar(5000);
     await posicao(bia, pos);
