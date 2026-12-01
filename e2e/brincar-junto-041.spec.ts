@@ -303,8 +303,7 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
 
   // primeiro o Caio, de outro endereço, bate e ninguém responde: em 30 s a porta volta "agora
   // não", sem bloqueio (antes do ✗: o ✗ bloqueia também o endereço da Bia naquele mundo, M4)
-  const ENDERECO_DA_BIA = '10.41.200.7';
-  const caio = await jogadorBJ(browser, `caio-x-${s}`, 'Caio', { ...EMPE, ip: '10.41.201.9' });
+  const caio = await jogadorBJ(browser, `caio-x-${s}`, 'Caio', EMPE);
   await caio.goto('/');
   await prontoBJ(caio);
   await abrirLista(caio);
@@ -327,7 +326,7 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   await dono.waitForTimeout(3500);
 
   // a Bia bate; a Ana toca fora do cartão: ele vira o sininho na borda, sem recusar
-  const bia = await jogadorBJ(browser, `bia-x-${s}`, 'Bia', { ...EMPE, ip: ENDERECO_DA_BIA });
+  const bia = await jogadorBJ(browser, `bia-x-${s}`, 'Bia', EMPE);
   await bia.goto('/');
   await prontoBJ(bia);
   await abrirLista(bia);
@@ -382,15 +381,14 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
 
   // M4: uma terceira criança do mesmo endereço da Bia (outro aparelho da mesma casa) também vê
   // o mundo esmaecido por 3 min
-  const dani = await jogadorBJ(browser, `dani-x-${s}`, 'Dani', { ...EMPE, ip: ENDERECO_DA_BIA });
+  const dani = await jogadorBJ(browser, `dani-x-${s}`, 'Dani', EMPE);
   await dani.goto('/');
   await prontoBJ(dani);
   await abrirLista(dani);
   await expect(await acharCartao(dani, b)).toHaveAttribute('data-bj-esmaecido', '', { timeout: 10_000 });
-  // e o Caio, de outro endereço, não (ele abre a lista de novo)
-  await caio.locator('[data-bj-voltar]').click();
-  await abrirLista(caio);
-  await expect(await acharCartao(caio, b)).not.toHaveAttribute('data-bj-esmaecido', '');
+  // (todo jogador do teste sai do mesmo 127.0.0.1: o Chromium não manda cabeçalho extra no
+  // aperto de mão do WebSocket, então "outro endereço" não dá para provar aqui; o servidor
+  // prova nos testes dele)
   for (const p of [bia, caio, dani, dono]) await p.context().close();
 });
 
