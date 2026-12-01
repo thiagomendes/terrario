@@ -178,15 +178,24 @@ export async function convidarEEntrar(
     await abrirLista(visita);
   }
   const cartao = await acharCartao(visita, b);
+  // (as medidas esperam a cada quadro, sem o intervalo crescente do `expect`)
   const t0 = Date.now();
   await cartao.click();
-  await expect(dono.locator('[data-bj-cartao-dono]')).toBeVisible({ timeout: 15_000 });
+  await dono.waitForFunction(
+    () => !document.querySelector<HTMLElement>('[data-bj-cartao-dono]')?.hidden,
+    null,
+    { timeout: 15_000, polling: 'raf' },
+  );
   const ateCartao = Date.now() - t0;
+  // (o verde tocado na própria página: a medida é do jogo, sem a espera de ação do Playwright)
+  await expect(dono.locator('[data-bj-sim]')).toBeVisible();
   const t1 = Date.now();
-  await dono.locator('[data-bj-sim]').click();
-  await expect(visita.locator('[data-brincar-junto-tela][data-bj-estado="aceito"]')).toBeVisible({
-    timeout: 15_000,
-  });
+  await dono.locator('[data-bj-sim]').evaluate((b) => (b as HTMLElement).click());
+  await visita.waitForFunction(
+    () => document.querySelector('[data-brincar-junto-tela]')?.getAttribute('data-bj-estado') === 'aceito',
+    null,
+    { timeout: 15_000, polling: 'raf' },
+  );
   const ateAceito = Date.now() - t1;
   const quantos = () => dono.evaluate(() => (window.__brumaluz!.outrosJogadores?.() ?? []).length);
   const antes = await quantos();
