@@ -58,7 +58,7 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
   - Ele manda de novo só quando a lista muda, no máximo uma vez por segundo, por um contador de versão avaliado na manutenção.
   - A lista é montada só com as salas ativas na memória (nunca lê o armazém, nem acorda uma sala que dorme).
   - Cada item traz **exatamente** `{ porta, bicho, cor, enfeite, tema, gente }`.
-- **Quem aparece:** a sala ativa, sem `encerrada`, sem `fechado`, com o dono presente e conectado, e com menos de 8. **O mundo da própria criança nunca aparece.** Os mundos em que ela levou ✗ há menos de 3 min aparecem esmaecidos, e tocar neles não faz nada.
+- **Quem aparece:** a sala ativa, sem `encerrada`, sem `fechado`, com o dono presente e conectado. **A sala lotada (8 de 8) também aparece** (dono, 1 dez), marcada como lotada. **O mundo da própria criança nunca aparece.** Os mundos em que ela levou ✗ há menos de 3 min aparecem esmaecidos, e tocar neles não faz nada.
 - **Ordem:** a ordem vale só ao abrir, com os mundos de menos gente primeiro. Depois, quem chega entra no fim e quem sai some com um fade. A contagem que muda não reordena.
 - **Lista vazia:** um desenho gentil e o botão de voltar, sem texto. Um servidor antigo ignora o `olhar`, e depois de 5 s o navegador mostra a lista vazia.
 - **Fim da conexão:** uma conexão do saguão sem batida fecha depois de 10 min.
