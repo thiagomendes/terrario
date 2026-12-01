@@ -63,6 +63,25 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **Lista vazia:** um desenho gentil e o botão de voltar, sem texto. Um servidor antigo ignora o `olhar`, e depois de 5 s o navegador mostra a lista vazia.
 - **Fim da conexão:** uma conexão do saguão sem batida fecha depois de 10 min.
 
+### 2b. A lista grande: achar rápido (dono, 1 dez)
+A lista pode crescer muito, então entram quatro jeitos de achar, todos sem ler:
+- **"Já brinquei aqui":** no alto, uma fileira com os mundos onde a criança já entrou pela porta, quando estão abertos agora.
+  - O aparelho guarda só as portas visitadas (`terrario:brincar-visitados`, as 20 mais recentes) e as manda no `olhar`. O servidor responde quais estão abertas, com o mesmo item da lista.
+  - Nada disso diz quem está lá.
+- **Achar pelo brasão:** um botão com lupa abre os 16 bichos. Tocar num bicho mostra as 8 cores dele, e tocar numa cor filtra a lista só para aquele bicho e aquela cor. O "x" volta a mostrar tudo.
+  - Funciona com o irmão dizendo "o meu é a girafa laranja".
+  - O enfeite não entra no filtro: aparecem os 4 enfeites da combinação.
+- **Abas por tipo de mundo:** uma fileira com as miniaturas dos temas (Vila Neon, Noite das Fantasias, Cidade Grande, Rancho Alegre, Doce Reino e Exploração Lunar). Tocar mostra só aquele tema.
+  - Só aparecem as abas de temas com algum mundo aberto. A primeira aba é "todos".
+- **Páginas de 6:** a lista mostra 6 cartões por vez. A criança desliza para o lado para ver mais, com bolinhas embaixo, como o cartão de criar mundo.
+- **No servidor:**
+  - o `olhar` leva o filtro (`tema`, `bicho`, `cor`) e a página;
+  - a `lista` traz só os itens daquela página, o total de páginas e os "já brinquei aqui";
+  - o "ao vivo" vale só para a página aberta;
+  - no máximo 200 mundos entram na conta da lista, os de menos gente primeiro;
+  - os brasões nunca se repetem dentro da mesma página nem nos "já brinquei aqui".
+- **Experiência medida:** com 1000 salas abertas no teste, a troca de página, de filtro ou de aba responde em no máximo 300 ms (servidor local), e a mensagem da lista fica abaixo de 4 KB.
+
 ### 3. Bater na porta
 - **Na visita:** tocar num cartão manda `bater { porta }`. O boneco da criança aparece diante de uma porta com o brasão, a campainha toca e a porta balança de leve.
 - **No dono:** o servidor manda `batida { id, aparencia }`.
