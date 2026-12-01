@@ -192,11 +192,18 @@ export const ICONE_TODOS = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M22 44 Q26 38 32 40 Q38 42 42 38" stroke="#9be07f" stroke-width="3.5" fill="none" stroke-linecap="round"/>
   <path d="M30 31 L28 27 M34 31 L36 27" stroke="${NOITE}" stroke-width="2.4" stroke-linecap="round"/>
 </svg>`;
-/** "Já brinquei aqui": a casinha com o coração na porta. */
+/**
+ * "Já brinquei aqui": as pegadinhas, como as do guia das missões (por onde a criança já andou).
+ * O coração fica só para a recusa (a porta e o esmaecido).
+ */
+const PEGADA = (x: number, y: number, giro: number) => `<g transform="translate(${x} ${y}) rotate(${giro})">
+    <ellipse cx="0" cy="4" rx="6.5" ry="9" fill="${MEL}" stroke="${NOITE}" stroke-width="2.4"/>
+    <circle cx="-5" cy="-9" r="2.6" fill="${MEL}" stroke="${NOITE}" stroke-width="2"/>
+    <circle cx="0" cy="-11" r="2.8" fill="${MEL}" stroke="${NOITE}" stroke-width="2"/>
+    <circle cx="5" cy="-9" r="2.6" fill="${MEL}" stroke="${NOITE}" stroke-width="2"/>
+  </g>`;
 export const ICONE_JA_BRINQUEI = `<svg viewBox="0 0 64 64" aria-hidden="true">
-  <path d="M8 30 L32 10 L56 30" stroke="${NOITE}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M14 28 L14 54 L50 54 L50 28 L32 13 Z" fill="${CREME}" stroke="${NOITE}" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M32 47 Q20 39 21 32 Q22 27 27 27 Q30 27 32 31 Q34 27 37 27 Q42 27 43 32 Q44 39 32 47 Z" fill="#f7849e" stroke="${NOITE}" stroke-width="2.5" stroke-linejoin="round"/>
+  ${PEGADA(21, 40, -14)}${PEGADA(43, 24, 14)}
 </svg>`;
 /** A lista vazia: a nuvenzinha dormindo em cima do morrinho, com as estrelinhas (sem texto). */
 export const DESENHO_VAZIO = `<svg viewBox="0 0 220 160" aria-hidden="true">
@@ -304,7 +311,10 @@ export const CSS_BRINCAR = `
 .bj-tela .lupa { top: ${SEGURO_T}; right: max(14px, env(safe-area-inset-right)); }
 .bj-tela .lupa .brasao { width: 46px; height: 46px; }
 /* o "x" do filtro, embaixo da lupa (44 px: dedo de criança), por cima do fim das faixas */
-.bj-tela .tirar-filtro { top: calc(${SEGURO_T} + 62px); right: calc(max(14px, env(safe-area-inset-right)) + 8px); width: 44px; height: 44px; z-index: 5; box-shadow: 0 4px 0 #e3cfa8, 0 6px 12px rgba(30,42,90,.2); }
+/* o "x" do filtro dentro da barra das abas, no fim dela (44 px), sem passar da borda */
+.bj-tela .faixas { position: relative; }
+.bj-tela .tirar-filtro { position: absolute; top: auto; bottom: 7px; right: 6px; width: 44px; height: 44px; z-index: 5; box-shadow: 0 4px 0 #e3cfa8, 0 6px 12px rgba(30,42,90,.2); }
+.bj-tela .abas { padding-right: 56px; }
 .bj-tela .tirar-filtro svg { width: 24px; height: 24px; }
 .bj-tela .tirar-filtro[hidden] { display: none; }
 .bj-tela .topo { position: absolute; z-index: 2; left: 0; right: 0; top: ${SEGURO_T}; display: flex; justify-content: center; pointer-events: none;
@@ -317,14 +327,20 @@ export const CSS_BRINCAR = `
 @media (max-width: 380px) { .bj-tela .selo-topo .bj-texto { display: none; } }
 
 /* o corpo da lista: as faixas (já brinquei e as abas), a grade e as bolinhas das páginas */
-.bj-tela .corpo { position: absolute; z-index: 1; inset: calc(${SEGURO_T} + 76px) ${SEGURO_R} ${SEGURO_B} ${SEGURO_L};
+/* (embaixo, longe da barra do celular: as bolinhas das páginas ficam acima da área segura) */
+.bj-tela .corpo { position: absolute; z-index: 1; inset: calc(${SEGURO_T} + 76px) ${SEGURO_R} max(26px, calc(env(safe-area-inset-bottom) + 18px)) ${SEGURO_L};
   display: flex; flex-direction: column; gap: 10px; max-width: 1100px; margin: 0 auto; }
 .bj-tela .faixas { display: flex; flex-direction: column; gap: 8px; flex: none; }
 .bj-tela .faixa { display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 2px 6px; min-height: 52px; }
 .bj-tela .faixa::-webkit-scrollbar { display: none; }
 .bj-tela .faixa[hidden] { display: none; }
-.bj-tela .ja { padding: 4px 10px 8px; border-radius: 22px; background: rgba(255,248,236,.55); }
-.bj-tela .ja .icone-ja { flex: none; width: 34px; height: 34px; }
+/* a fileira "já brinquei aqui": um trilho próprio (lilás claro, de borda tracejada), com as
+   pegadinhas num selo creme no começo; separada das abas e da lista */
+.bj-tela .ja { padding: 4px 10px 6px 4px; border-radius: 26px; background: rgba(154,114,222,.28);
+  border: 2.5px dashed rgba(255,255,255,.85); box-shadow: inset 0 -3px 0 rgba(30,42,90,.08); }
+.bj-tela .ja .icone-ja { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%;
+  background: ${CREME}; box-shadow: 0 3px 0 #e3cfa8; margin-right: 4px; }
+.bj-tela .ja .icone-ja svg { width: 34px; height: 34px; }
 .bj-tela .ja button { flex: none; width: 46px; height: 46px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
 .bj-tela .ja button .brasao { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(30,42,90,.18)); }
 .bj-tela .ja button:active { transform: translateY(3px); }
@@ -372,7 +388,9 @@ export const CSS_BRINCAR = `
 /* lotado: o véu azul-noite (fechado) e o cadeado escuro grande, no canto, sem cobrir o bicho */
 .bj-tela .cartao-mundo .cadeado { position: absolute; right: 5%; bottom: 6%; width: 40px; height: 40px; display: none; z-index: 2;
   filter: drop-shadow(0 3px 0 rgba(255,248,236,.7)) drop-shadow(0 4px 8px rgba(30,42,90,.35)); }
-.bj-tela .cartao-mundo.lotado .veu { display: block; background: rgba(30,42,90,.38); }
+/* (o véu escurece só a foto: o brasão fica por cima dele, com as cores e o contraste dele) */
+.bj-tela .cartao-mundo.lotado .veu { display: block; background: rgba(30,42,90,.42); }
+.bj-tela .cartao-mundo.lotado .brasao { z-index: 2; }
 .bj-tela .cartao-mundo.lotado .cadeado { display: block; }
 .bj-tela .cartao-mundo.lotado .nome-mundo { opacity: .7; }
 /* esmaecido (o "agora não" de há pouco): um véu creme leve, as cores de verdade, e o coração da
@@ -423,17 +441,18 @@ export const CSS_BRINCAR = `
   .bj-tela .ja button { width: 40px; height: 40px; }
   .bj-tela .grade { gap: 10px; }
   .bj-tela .lupa { top: auto; right: auto; left: max(14px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 72px); }
-  .bj-tela .tirar-filtro { right: auto; top: calc(max(14px, env(safe-area-inset-top)) + 114px); left: calc(max(14px, env(safe-area-inset-left)) + 40px); }
   .bj-tela .topo { left: max(14px, env(safe-area-inset-left)); right: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); padding: 0; width: 64px; }
   .bj-tela .selo-topo { --bj-h: 30px; min-height: 0; width: 64px; padding: 8px 4px 6px; border-radius: 18px; justify-content: center; }
   .bj-tela .selo-topo .bj-marca { flex-direction: column; gap: 4px; white-space: normal; }
   .bj-tela .selo-topo .bj-texto { display: block; font-size: .9rem; line-height: .95; text-align: center; padding-top: 0; }
-  .bj-tela .selo-topo .bj-online { right: -2px; top: 10%; }
-  .bj-tela .selo-topo .bj-online i { display: none; }
+  /* (a luzinha com os arcos do sinal, como no botão do título) */
+  .bj-tela .selo-topo .bj-online { right: 2px; top: 34%; }
   .bj-tela .cartao-mundo { padding: 6px 6px 4px; border-radius: 20px; }
   .bj-tela .cartao-mundo .nome-mundo { margin-top: 8px; font-size: .66rem; }
-  .bj-tela .pontos { min-height: 18px; }
-  .bj-tela .pontos button { width: 18px; height: 18px; }
+  /* (as bolinhas menores, a área do dedo continua de 44 px, e um respiro dos cartões) */
+  .bj-tela .pontos { min-height: 22px; margin-top: 2px; }
+  .bj-tela .pontos button { height: 26px; margin: -2px 0; }
+  .bj-tela .pontos button::before { width: 16px; height: 16px; }
 }
 
 /* a espera: a criança diante da porta do mundo, que balança de leve */

@@ -131,7 +131,8 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
   abas.className = 'faixa abas';
   abas.setAttribute('data-bj-abas', '');
   abas.hidden = true;
-  faixas.append(ja, abas);
+  // (o "x" do filtro mora no fim da barra das abas)
+  faixas.append(ja, abas, tirarFiltro);
   const vista = document.createElement('div');
   vista.className = 'grade-vista';
   let grade = novaGrade();
@@ -186,7 +187,7 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
   voltarLista.append(amigosDaMarca());
   voltarLista.addEventListener('click', () => voltarParaLista(false));
 
-  tela.append(fundo, nuvens, corpo, palco, sino, brilhos, voltarLista, topo, voltar, lupa, tirarFiltro, painelLupa);
+  tela.append(fundo, nuvens, corpo, palco, sino, brilhos, voltarLista, topo, voltar, lupa, painelLupa);
 
   // ---------------------------------------------------------------- o deslizar das páginas
   let inicioX: number | null = null;

@@ -201,23 +201,25 @@ function desenhoDoBicho(b: IdBicho, cor: Cor): string {
         <path d="M44 67 Q47 70 50 66 Q53 70 56 67" stroke="${N}" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path d="M30 66 L16 64 M30 70 L17 73 M70 66 L84 64 M70 70 L83 73" stroke="${N}" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>`;
     case 'cachorro':
-      // as orelhonas caídas em caramelo, a manchinha no olho, o focinho e a linguinha
+      // as orelhonas caídas em caramelo, o focinho e a linguinha (sem mancha no olho: na cor do
+      // selo, ela parecia um olho roxo)
       return `<rect x="24" y="28" width="52" height="52" rx="24" fill="${C}"/>
         <ellipse cx="22" cy="52" rx="9" ry="20" fill="#b07a4f" transform="rotate(14 22 52)"/>
         <ellipse cx="78" cy="52" rx="9" ry="20" fill="#b07a4f" transform="rotate(-14 78 52)"/>
-        <ellipse cx="61" cy="48" rx="9" ry="8" fill="${cor.hex}" opacity=".4"/>
         <ellipse cx="50" cy="66" rx="14" ry="10" fill="#fff" opacity=".55"/>
         ${olho(39, 48, 4.2)}${olho(61, 48, 4.2)}${bochecha(33, 60)}${bochecha(67, 60)}
         <ellipse cx="50" cy="61" rx="5.5" ry="4" fill="${N}"/>
         <path d="M44 67 Q47 70 50 66 Q53 70 56 67" stroke="${N}" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path d="M47 69 L53 69 Q53 76 50 76 Q47 76 47 69 Z" fill="#f7849e"/>`;
     case 'leao':
-      // a juba de gomos redondos (no tom escuro da cor), a cara creme e as orelhinhas
-      return `${Array.from({ length: 12 }, (_, k) => {
-        const a = (k / 12) * Math.PI * 2;
-        return `<circle cx="${(50 + Math.cos(a) * 28).toFixed(1)}" cy="${(54 + Math.sin(a) * 28).toFixed(1)}" r="11" fill="${cor.escuro}"/>`;
-      }).join('')}
-        <circle cx="50" cy="54" r="30" fill="${cor.escuro}"/>
+      // a juba de pontas, num caramelo escuro fixo (outro tom que o do selo: pequena, a juba
+      // redonda na cor do selo virava orelha de urso), a cara creme e as orelhinhas
+      return `<path d="${Array.from({ length: 14 }, (_, k) => {
+        const p = (a: number, r: number) =>
+          `${(50 + Math.cos(a) * r).toFixed(1)} ${(54 + Math.sin(a) * r).toFixed(1)}`;
+        return `${k ? 'L' : 'M'}${p((k / 14) * Math.PI * 2, 29)} L${p(((k + 0.5) / 14) * Math.PI * 2, 42)}`;
+      }).join(' ')} Z" fill="#7a3f14" stroke="${N}" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="50" cy="54" r="30" fill="#7a3f14"/>
         <circle cx="33" cy="34" r="7" fill="${C}"/><circle cx="67" cy="34" r="7" fill="${C}"/>
         <circle cx="50" cy="56" r="23" fill="${C}"/>
         <ellipse cx="50" cy="66" rx="11" ry="8" fill="${cor.hex}" opacity=".3"/>

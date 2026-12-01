@@ -27,7 +27,7 @@ const EMPE = { viewport: { width: 390, height: 844 }, toque: true } as const;
  * mundo na lista, bate na porta, e o dono responde no cartão. As fotos de prova vão para
  * `capturas-041/tela/`.
  */
-const PASTA = 'capturas-041/tela2';
+const PASTA = 'capturas-041/tela3';
 mkdirSync(PASTA, { recursive: true });
 const foto = (p: Page, nome: string) =>
   p.screenshot({ path: `${PASTA}/${nome}.jpg`, type: 'jpeg', quality: 82 });
@@ -456,8 +456,10 @@ test('a bandeirinha nos seis temas: em chão seco e livre perto da chegada (B1)'
     await dono.waitForURL(/mundo=/);
     await prontoBJ(dono);
     await dono.locator('[data-jogar-titulo]').tap({ timeout: 30_000 });
+    // (a câmera do título volta para trás do boneco: o mastro procura o lugar à vista dela)
+    await dono.waitForTimeout(1500);
     await dono.evaluate(() =>
-      window.__bandeirinhaDeTeste!({ bicho: 'girafa', cor: 'laranja', enfeite: 'laco' }),
+      window.__bandeirinhaDeTeste!({ bicho: 'leao', cor: 'laranja', enfeite: 'laco' }),
     );
     await dono.waitForFunction(() => !!window.__brincarJunto?.mastro(), null, { timeout: 60_000 });
     // o pé do mastro em cima de chão firme, com ar em volta da bandeira
@@ -473,18 +475,18 @@ test('a bandeirinha nos seis temas: em chão seco e livre perto da chegada (B1)'
     expect(lugar.chao, `${tema}: o chão do mastro`).not.toBe(0);
     expect(lugar.chao, `${tema}: nada de água`).not.toBe(67);
     expect(lugar.ar, `${tema}: 4 de ar em cima`).toEqual([0, 0, 0, 0]);
-    // (a foto olhando para o mastro, um tico para cima: em alguns temas a câmera de quem chega
-    // olha para outro lado)
+    // (a foto com a câmera de quem chega, sem mexer em nada: o mastro escolhe um lugar à vista
+    // dela; em pé e deitado)
     await dono.evaluate(() => {
       const e = window.__brumaluz!;
       e.pausarDia = true;
       e.hora = 0.42;
-      const [mx, , mz] = window.__brincarJunto!.mastro()!;
-      const [px, , pz] = e.jogadorPes!();
-      e.apontar!(Math.atan2(mx - px, mz - pz), 0.15);
     });
-    await dono.waitForTimeout(1500);
-    await foto(dono, `bandeirinha-${tema}-empe`);
+    for (const tela of TELAS.slice(0, 2)) {
+      await dono.setViewportSize(tela.viewport);
+      await dono.waitForTimeout(1500);
+      await foto(dono, `bandeirinha-${tema}-${tela.nome}`);
+    }
     await dono.context().close();
   }
 });

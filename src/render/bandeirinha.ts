@@ -66,20 +66,87 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
       while (y > ref - 4 && !solido(cx, y - 1, cz)) y--;
       if (y <= ref - 4 || y > ref + 2) return null;
       const embaixo = cena.blocoEm(cx, y - 1, cz);
-      if (embaixo === Bloco.AGUA) return null;
-      for (let k = 0; k < 4; k++) if (cena.blocoEm(cx, y + k, cz) !== Bloco.AR) return null;
+      if ((embaixo & 255) === Bloco.AGUA) return null;
+      for (let k = 0; k < 4; k++) if ((cena.blocoEm(cx, y + k, cz) & 255) !== Bloco.AR) return null;
       return y;
     };
-    const bx = Math.floor(base.x);
-    const bz = Math.floor(base.z);
-    for (let raio = 0; raio <= 4; raio++)
-      for (let dz = -raio; dz <= raio; dz++)
-        for (let dx = -raio; dx <= raio; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dz)) !== raio) continue;
-          const y = coluna(bx + dx, bz + dz);
-          if (y !== null) return { x: bx + dx + 0.5, y, z: bz + dz + 0.5, giro: base.giro };
+    // (2º portão: e à vista da câmera de quem chega, sem árvore, bloco nem andaime no caminho;
+    // a câmera é a de agora, logo depois da chegada, ou uma atrás do nascimento)
+    const cam = scene.activeCamera?.globalPosition;
+    const olho = cam
+      ? { x: cam.x, y: cam.y, z: cam.z }
+      : { x: n.x - Math.sin(base.giro) * 4, y: ref + 2.4, z: n.z - Math.cos(base.giro) * 4 };
+    const aVista = (x: number, y: number, z: number): boolean => {
+      // o pano: o meio dele, o alto e o pé do mastro
+      for (const [ax, ay, az] of [
+        [x, y + 2.8, z],
+        [x, y + 3.3, z],
+        [x, y + 1.6, z],
+      ]) {
+        const dx = ax - olho.x;
+        const dy = ay - olho.y;
+        const dz = az - olho.z;
+        const d = Math.hypot(dx, dy, dz);
+        // (os 0,6 do fim são o próprio mastro; o começo é o ar em volta da câmera)
+        for (let t = 0.5; t < d - 0.6; t += 0.25) {
+          const f = t / d;
+          // (qualquer coisa que não seja ar tapa: folha, vidro, andaime, água)
+          const b =
+            cena.blocoEm(Math.floor(olho.x + dx * f), Math.floor(olho.y + dy * f), Math.floor(olho.z + dz * f)) & 255;
+          if (b !== Bloco.AR) return false;
         }
-    return null;
+      }
+      return true;
+    };
+    // para onde a câmera de chegada olha (no chão): a de verdade, se já está de pé; senão, o
+    // olhar do nascimento
+    let giroCam = base.giro;
+    let px = n.x;
+    let pz = n.z;
+    const camera = scene.activeCamera;
+    if (camera) {
+      const f = camera.getForwardRay(1).direction;
+      if (Math.hypot(f.x, f.z) > 0.2) {
+        giroCam = Math.atan2(f.x, f.z);
+        // (quem chega fica uns 4 blocos à frente da câmera de terceira pessoa)
+        px = olho.x + Math.sin(giroCam) * 4;
+        pz = olho.z + Math.cos(giroCam) * 4;
+      }
+    }
+    const s = Math.sin(giroCam);
+    const c = Math.cos(giroCam);
+    let primeiro: { x: number; y: number; z: number; giro: number } | null = null;
+    // à frente de quem chega, um tico para o lado (o boneco fica no meio da tela), do mais perto
+    // do lugar de sempre para o mais longe
+    for (const frente of [5, 6, 4, 7, 3, 8])
+      for (const lado of [-1.2, 1.2, -2.4, 2.4, 0, -3.6, 3.6]) {
+        const cx = Math.floor(px + s * frente - c * lado);
+        const cz = Math.floor(pz + c * frente + s * lado);
+        const y = coluna(cx, cz);
+        if (y === null) continue;
+        // o pano sai do mastro para o lado (até uns 2,2 blocos): o ar também ali
+        const rot = giroCam + Math.PI + 0.35;
+        let panoLivre = true;
+        for (const dist of [0.8, 1.5, 2.2])
+          for (const alt of [2, 3])
+            if (
+              (cena.blocoEm(
+                Math.floor(cx + 0.5 + Math.cos(rot) * dist),
+                y + alt,
+                Math.floor(cz + 0.5 - Math.sin(rot) * dist),
+              ) &
+                255) !==
+              Bloco.AR
+            )
+              panoLivre = false;
+        if (!panoLivre) continue;
+        // (a bandeira de frente para a câmera de chegada)
+        const lugar = { x: cx + 0.5, y, z: cz + 0.5, giro: giroCam };
+        primeiro ??= lugar;
+        if (aVista(lugar.x, y, lugar.z)) return lugar;
+      }
+    // (a câmera de chegada fechada por todo lado: o primeiro chão livre, à frente)
+    return primeiro;
   }
 
   function montar(): void {
@@ -123,7 +190,8 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
     bola.position.y = 3.35;
     malhas.push(bola);
     tex = new DynamicTexture('bandeirinha-pano', { width: 512, height: 384 }, scene, true);
-    const pano = MeshBuilder.CreatePlane('bandeirinha-pano', { width: 1.6, height: 1.2, sideOrientation: 2 }, scene);
+    // (2º portão: o pano maior, para o bicho se ler deitado e de longe)
+    const pano = MeshBuilder.CreatePlane('bandeirinha-pano', { width: 2.1, height: 1.58, sideOrientation: 2 }, scene);
     const mp = new StandardMaterial('bandeirinha-pano-mat', scene);
     mp.diffuseTexture = tex;
     // (a bandeira recebe a luz do mundo: à noite ela escurece junto; só um tico de luz própria,
@@ -132,7 +200,7 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
     mp.specularColor = Color3.Black();
     mp.backFaceCulling = false;
     pano.material = mp;
-    pano.position.set(0.88, 2.65, 0);
+    pano.position.set(1.13, 2.5, 0);
     malhas.push(pano);
     for (const m of malhas) {
       m.parent = r;
