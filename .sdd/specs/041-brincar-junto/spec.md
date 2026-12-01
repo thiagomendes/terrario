@@ -28,6 +28,7 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **O aceite:** um cartão por cima do jogo do dono, com a carinha do boneco de quem bateu e a campainha. Tem dois botões grandes, só com ícone e cor: **verde com a porta abrindo** e **vermelho suave com ✗**.
 - **O botão de entrada:** dois bonecos de verdade do jogo, a bolinha verde de "online" e a palavra "Brincar junto", no acabamento de brinquedo dos outros botões. É o mesmo selo do alto da lista.
 - **O nome de quem entra:** o **apelido de sempre** do aparelho, como hoje.
+- **O apelido no cartão é filtrado (dono, 1 dez, pela revisão de código):** no `batida`, o apelido perde os números e passa por uma lista curta de palavras proibidas (palavrão e termos de contato); se sobrar vazio, vai o sugerido. Assim um estranho não escreve telefone nem palavra feia para a criança.
 - **Quem vê o quê (dono, 29 nov):** **o dono do mundo vê o boneco e o nome (apelido) de quem quer entrar**, no cartão do aceite. **Quem quer entrar não sabe quem é o dono nem quem está lá dentro** até ser aceito: a lista e a espera na porta não mostram boneco, nome nem rosto de ninguém do mundo. Depois de entrar, joga junto como hoje.
 - **A recusa:** **só o ✗ bloqueia, por 3 min.**
   - Tocar fora do cartão só esconde o cartão num sininho na borda, sem recusar.
