@@ -30,6 +30,19 @@ const PASTA = 'capturas-041/tela';
 mkdirSync(PASTA, { recursive: true });
 const foto = (p: Page, nome: string) =>
   p.screenshot({ path: `${PASTA}/${nome}.jpg`, type: 'jpeg', quality: 82 });
+/**
+ * O botão do título e o selo da lista sempre com os dois bonecos de verdade (a foto do estúdio,
+ * guardada e reusada), com tamanho na tela: nunca só o texto.
+ */
+async function temOsDoisAmigos(p: Page, onde: string): Promise<void> {
+  const amigos = p.locator(`${onde} .bj-amigos img`);
+  await expect(amigos).toHaveCount(2);
+  for (const img of await amigos.all()) {
+    await expect(img).toHaveAttribute('data-bj-foto', 'estudio', { timeout: 20_000 });
+    expect(await img.evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)).toBe(true);
+    expect((await img.boundingBox())!.width).toBeGreaterThan(20);
+  }
+}
 const sufixo = () => Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 
 test.describe.configure({ mode: 'serial' });
@@ -72,16 +85,15 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
     await prontoBJ(visita);
     // (os dois amigos do botão são fotos do estúdio: um instante para elas chegarem)
     await visita.waitForTimeout(1500);
-    // os dois amigos do botão, com tamanho na tela (os bonecos de verdade, do estúdio)
-    const amigos = visita.locator('[data-brincar-junto] .bj-amigos canvas');
-    await expect(amigos).toHaveCount(2);
-    for (const c of await amigos.all()) expect((await c.boundingBox())!.width).toBeGreaterThan(20);
+    await temOsDoisAmigos(visita, '[data-brincar-junto]');
     await foto(visita, `${tela.nome}-1-titulo`);
     await abrirLista(visita);
     // a lista não diz quem está lá: nem o apelido do dono
     await expect(visita.locator('[data-brincar-junto-tela]')).not.toContainText('ANA_MARCA');
+    await temOsDoisAmigos(visita, '[data-brincar-junto-tela] .selo-topo');
     await foto(visita, `${tela.nome}-2-lista`);
     const cartao = await acharCartao(visita, b);
+    await temOsDoisAmigos(visita, '[data-brincar-junto-tela] .selo-topo');
     await foto(visita, `${tela.nome}-3-lista-filtrada`);
     await cartao.click();
     await expect(visita.locator('[data-brincar-junto-tela][data-bj-estado="esperando"]')).toBeVisible();
@@ -152,11 +164,13 @@ test('o ✗ bloqueia por 3 min, tocar fora vira sininho, e o prazo de 30 s não 
   await expect(dono.locator('[data-bj-sininho]')).toBeHidden();
   await expect.poll(() => estadoDaVisita(bia), { timeout: 10_000 }).toBe('recusado');
   await bia.waitForTimeout(700);
+  await temOsDoisAmigos(bia, '[data-bj-voltar-lista]');
   await foto(bia, 'empe-6-recusado');
   // a volta à lista é sozinha, e o mundo fica esmaecido: tocar nele não bate de novo
   await expect.poll(() => estadoDaVisita(bia), { timeout: 10_000 }).toBeNull();
   const cartao = bia.locator(`[data-bj-grade] [data-bj-porta][aria-label]`).first();
   await expect(cartao).toHaveAttribute('data-bj-esmaecido', '', { timeout: 10_000 });
+  await temOsDoisAmigos(bia, '[data-brincar-junto-tela] .selo-topo');
   await foto(bia, 'empe-7-esmaecido');
   await cartao.click({ force: true });
   await bia.waitForTimeout(1500);
@@ -250,6 +264,7 @@ test('o lotado: 8 de 8 apagado com o cadeadinho, tocar não bate, e volta ao nor
   await expect(cartao).toHaveAttribute('data-bj-lotado', '', { timeout: 15_000 });
   await expect(cartao.locator('.gente i.acesa')).toHaveCount(8);
   await expect(cartao.locator('.gente b')).toHaveText('8/8');
+  await temOsDoisAmigos(bia, '[data-brincar-junto-tela] .selo-topo');
   await foto(bia, 'empe-8-lotado');
   // tocar não bate: a porta balança e nada acontece
   await cartao.click();

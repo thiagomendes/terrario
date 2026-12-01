@@ -27,17 +27,103 @@ const AMIGO_B = normalizarAparencia({
   roupaCor: 2,
 });
 
+/**
+ * A reserva dos dois amigos, desenhada leve em vetor com os mesmos bonecos (a cabeçona
+ * quadradinha, o cabelo e a roupa de cada um), enquanto a foto do estúdio não chega: o botão e o
+ * selo nunca ficam só com o texto.
+ */
+function reservaDoAmigo(pele: string, cabelo: string, roupa: string, menina: boolean): string {
+  const N = NOITE;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 100" width="176" height="220">
+    <rect x="16" y="74" width="48" height="30" rx="9" fill="${roupa}"/>
+    <rect x="10" y="12" width="60" height="58" rx="13" fill="${pele}"/>
+    <path d="M10 34 Q10 8 40 8 Q70 8 70 34 L70 26 Q56 18 40 20 Q22 20 10 30 Z" fill="${cabelo}"/>
+    ${menina ? `<rect x="6" y="22" width="11" height="40" rx="5" fill="${cabelo}"/><rect x="63" y="22" width="11" height="40" rx="5" fill="${cabelo}"/>` : ''}
+    <rect x="25" y="38" width="7" height="9" rx="2.5" fill="${N}"/><rect x="48" y="38" width="7" height="9" rx="2.5" fill="${N}"/>
+    <rect x="26.5" y="39" width="2.6" height="3" rx="1" fill="#fff"/><rect x="49.5" y="39" width="2.6" height="3" rx="1" fill="#fff"/>
+    <ellipse cx="22" cy="54" rx="5" ry="3" fill="#f7849e" opacity=".75"/><ellipse cx="58" cy="54" rx="5" ry="3" fill="#f7849e" opacity=".75"/>
+    <path d="M35 56 Q40 60 45 56" stroke="${N}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+const RESERVAS: readonly [string, string] = [
+  reservaDoAmigo('#f3cfae', '#7a4a2a', '#5b8fe0', true),
+  reservaDoAmigo('#9c6b45', '#2c1e18', '#3dbe6b', false),
+];
+
+/**
+ * A foto dos dois amigos é tirada uma vez só, guardada como imagem e usada em todo lugar (o botão
+ * do título, o selo da lista, o voltar do "agora não"). Até ela chegar, a reserva.
+ */
+let fotosDosAmigos: [string, string] | null = null;
+let pedindoFotos = false;
+const esperandoFotos = new Set<HTMLImageElement[]>();
+
+/** A foto chegou de verdade? (o canvas tem tinta: o estúdio pode demorar com o mundo carregando) */
+function temTinta(c: HTMLCanvasElement): boolean {
+  try {
+    const t = document.createElement('canvas');
+    t.width = 22;
+    t.height = 28;
+    const g = t.getContext('2d');
+    if (!g) return false;
+    g.drawImage(c, 0, 0, t.width, t.height);
+    const px = g.getImageData(0, 0, t.width, t.height).data;
+    let n = 0;
+    for (let i = 3; i < px.length; i += 4) if (px[i] > 40) n++;
+    return n > 60;
+  } catch {
+    return false;
+  }
+}
+
+function pedirFotosDosAmigos(): void {
+  if (fotosDosAmigos || pedindoFotos) return;
+  pedindoFotos = true;
+  let rodada = 0;
+  const fotografar = () => {
+    // (cada rodada num tamanho um tico diferente: uma foto em branco guardada não volta)
+    const canvases = ([AMIGO_A, AMIGO_B] as const).map((ap, i) => {
+      const c = document.createElement('canvas');
+      fotografarBoneco(c, ap, 'retrato', 220 + rodada, { giro: i ? -0.32 : 0.32 });
+      return c;
+    });
+    let olhadas = 0;
+    const conferir = () => {
+      if (canvases.every(temTinta)) {
+        fotosDosAmigos = [canvases[0].toDataURL('image/png'), canvases[1].toDataURL('image/png')];
+        for (const imgs of esperandoFotos) imgs.forEach((img, k) => {
+          img.src = fotosDosAmigos![k];
+          img.dataset.bjFoto = 'estudio';
+        });
+        esperandoFotos.clear();
+        return;
+      }
+      if (++olhadas < 20) setTimeout(conferir, 250);
+      else if (++rodada < 8) fotografar();
+      else pedindoFotos = false;
+    };
+    setTimeout(conferir, 150);
+  };
+  fotografar();
+}
+
 /** Os dois amigos de verdade, de perto e virados um para o outro, com a luzinha de online. */
 export function amigosDaMarca(): HTMLElement {
   const amigos = document.createElement('span');
   amigos.className = 'bj-amigos';
-  for (const [ap, giro] of [
-    [AMIGO_A, 0.32],
-    [AMIGO_B, -0.32],
-  ] as const) {
-    const c = document.createElement('canvas');
-    fotografarBoneco(c, ap, 'retrato', 220, { giro });
-    amigos.append(c);
+  const imgs = [0, 1].map((k) => {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.className = 'bj-amigo';
+    img.src = fotosDosAmigos ? fotosDosAmigos[k] : RESERVAS[k];
+    img.dataset.bjFoto = fotosDosAmigos ? 'estudio' : 'reserva';
+    amigos.append(img);
+    return img;
+  });
+  if (!fotosDosAmigos) {
+    esperandoFotos.add(imgs);
+    pedirFotosDosAmigos();
   }
   amigos.insertAdjacentHTML(
     'beforeend',
@@ -153,8 +239,8 @@ export const CSS_BRINCAR = `
 /* a marca do brincar junto: os dois amigos de verdade, a luzinha de online e o nome */
 .bj-marca { display: inline-flex; align-items: center; gap: calc(var(--bj-h, 46px) * .68); white-space: nowrap; }
 .bj-amigos { position: relative; display: inline-flex; align-items: flex-end; flex: none; }
-.bj-amigos canvas { display: block; height: var(--bj-h, 46px); width: auto; filter: drop-shadow(0 2px 0 rgba(12,90,74,.3)); }
-.bj-amigos canvas + canvas { margin-left: calc(var(--bj-h, 46px) * -0.1); }
+.bj-amigos img { display: block; height: var(--bj-h, 46px); width: calc(var(--bj-h, 46px) * .8); filter: drop-shadow(0 2px 0 rgba(12,90,74,.3)); }
+.bj-amigos img + img { margin-left: calc(var(--bj-h, 46px) * -0.1); }
 .bj-online { position: absolute; right: -4px; top: 70%; width: 0; height: 0; }
 .bj-online b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid ${CREME};
   background: radial-gradient(circle at 35% 30%, #d8ffe2 0 18%, #46e07a 45%, #1fa64e 100%);
