@@ -10,6 +10,7 @@ import { VERSAO_CAMAS } from '../../src/nucleo/camas';
 import { celulasDoTapete } from '../../src/jogo/tapetes';
 import { VERSAO_REDE, type RespostaServidor } from '../../src/rede/protocolo';
 import type { Quadro } from '../../src/nucleo/protocolo';
+import { convidarEEntrar } from './ajudaPorta';
 
 /**
  * Spec 039 (T01): os móveis e os tapetes na sala da nuvem de verdade (o gerenciador, o
@@ -226,12 +227,9 @@ describe('móveis e tapetes na sala da nuvem', () => {
     expect(nucleo().estado.mundo.bloco(X + 2, Y, Z + 1)).toBe(Bloco.SOFA);
     expect(nucleo().estado.mundo.bloco(X + 4, Y + 1, Z + 1)).toBe(Bloco.ABAJUR_ACESO);
 
-    // a Bia entra no meio: o primeiro quadro dela traz a camada dos tapetes
+    // a Bia entra no meio (pela porta, spec 041): o primeiro quadro dela traz a camada dos tapetes
     const b = canal();
-    await g.receber(
-      b,
-      JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo }),
-    );
+    await convidarEEntrar(g, { dono: a, codigo, jogador: ident('bia'), canal: b, avancar });
     await avancar(200);
     const primeiroDaBia = quadros(b).find((q) => q.primeiro)!;
     expect(primeiroDaBia.tapetes).toEqual([tapete]);
@@ -397,12 +395,10 @@ describe('a geladeira e o fogão na sala da nuvem (spec 039b, T01a)', () => {
     expect(fogao().saida?.item).toBe('carne_assada');
     expect(nucleo().estado.conteineres.geladeira(GEL.x, GEL.y, GEL.z)).toEqual(cheia);
 
-    // a Bia entra no meio, abre a geladeira (a dona do mundo pôs; ela não abre a da Ana)
+    // a Bia entra no meio (pela porta, spec 041), abre a geladeira (a dona do mundo pôs; ela
+    // não abre a da Ana)
     const b = canal();
-    await g.receber(
-      b,
-      JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo }),
-    );
+    await convidarEEntrar(g, { dono: a, codigo, jogador: ident('bia'), canal: b, avancar });
     await avancar(200);
     const bv = b.recebidas.find((m) => m.t === 'bemvindo') as Extract<RespostaServidor, { t: 'bemvindo' }>;
     expect(JSON.stringify(bv.edicoes)).toContain(String(Bloco.GELADEIRA));

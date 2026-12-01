@@ -200,6 +200,8 @@ export type PedidoCliente =
       visitados?: string[];
     }
   | { t: 'bater'; porta: string }
+  /** Spec 041: a visita desistiu de esperar (tocou em voltar): a batida sai na hora. */
+  | { t: 'desistir' }
   | Comando;
 
 /** Spec 041 (2b): o filtro da lista (cada parte é opcional). */

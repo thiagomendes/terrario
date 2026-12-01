@@ -82,7 +82,8 @@ async function salaDeAntes(armazem: Armazem, extra: Partial<Sala> = {}) {
     codigo,
     mundoId: id,
     dono: 'ana',
-    chaveDono: 'x',
+    // a dona de verdade (spec 041: o código só abre para ela)
+    chaveDono: resumo(ident('ana').chave),
     fechado: false,
     constroem: true,
     criadoEm: 0,
@@ -157,8 +158,9 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     const usada = await salaDeAntes(s.armazem, { brasao: brasaoDoIndice(0), porta: 'portaUsada01' });
     const velha = await salaDeAntes(s.armazem);
     expect((await s.armazem.lerSala(velha.codigo))!.porta).toBeUndefined();
+    // a dona volta a ela (spec 041: o código é só dela)
     const b = canal('5.6.7.8');
-    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo: velha.codigo }));
+    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo: velha.codigo }));
     expect(b.recebidas[0]).toMatchObject({ t: 'bemvindo' });
     const ativa = s.g.ativas.get(velha.codigo)!;
     expect(ativa.sala.porta).toMatch(PORTA_VALIDA);
@@ -181,7 +183,7 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     await s.avancar(100_000);
     expect(s.g.ativas.has(codigo)).toBe(false);
     const de_novo = canal('5.6.7.8');
-    await s.g.receber(de_novo, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo }));
+    await s.g.receber(de_novo, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo }));
     const acordada = s.g.ativas.get(codigo)!;
     expect(acordada.sala.porta).toBe(sala.porta);
     expect(acordada.sala.brasao).toEqual(sala.brasao);
@@ -264,7 +266,7 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
       brasao: { bicho: 'unicornio', cor: 'arco-iris', enfeite: 'coroa' } as unknown as Brasao,
     });
     const b = canal('5.6.7.8');
-    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo: velha.codigo }));
+    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo: velha.codigo }));
     const ativa = s.g.ativas.get(velha.codigo)!;
     expect(ativa.sala.porta).toMatch(PORTA_VALIDA);
     expect(brasaoValido(ativa.sala.brasao)).toBe(true);

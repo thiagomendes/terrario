@@ -184,18 +184,6 @@ interface SalaAtiva {
   brasaoEnviado?: string;
 }
 
-/** O que a tela "Entrar no mundo de…" mostra antes de entrar. */
-export interface PreviaMundo {
-  codigo: string;
-  nome: string;
-  tema: string;
-  modo: string;
-  dono: string;
-  presentes: string[];
-  fechado: boolean;
-  cheio: boolean;
-}
-
 export interface OpcoesGerenciador {
   armazem: Armazem;
   agora?: () => number;
@@ -1396,6 +1384,14 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         return;
       }
       s = null;
+      // spec 041 (M2): quem não é o dono nem está voltando de uma queda não acorda a sala
+      // (nem faz ler o mundo); a conferência de verdade vem depois, na sala aberta
+      const aberta = codigo ? (ativas.get(codigo) ?? antigos.get(codigo)) : undefined;
+      if (codigo && aberta?.presentes.get(jog.id)?.chave !== chave) {
+        const guardada = aberta?.sala ?? (await armazem.lerSala(codigo));
+        if (!guardada || guardada.dono !== jog.id || guardada.chaveDono !== chave)
+          return recusar('codigo');
+      }
       // a sala pode dormir enquanto esperamos: confere de novo e, se for o caso, recarrega
       for (let tentativa = 0; codigo && tentativa < 3; tentativa++) {
         s = await salaDoCodigo(codigo, jog.id);
@@ -1405,6 +1401,12 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         s = null;
       }
       if (!s) return recusar('codigo');
+      // spec 041 (M2 da revisão): o código é só do dono (levar o mundo e voltar a ele) e de quem
+      // já está na sala e volta de uma queda, dentro da tolerância; a visita nova entra só pela
+      // porta, depois do verde
+      const doDono = s.sala.dono === jog.id && s.sala.chaveDono === chave;
+      const voltando = s.presentes.get(jog.id)?.chave === chave;
+      if (!doDono && !voltando) return recusar('codigo');
       contar(erros, canal.ip, -1);
     }
     const ehDono = s.sala.dono === jog.id && s.sala.chaveDono === resumo(jog.chave);
@@ -1637,6 +1639,12 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       if (p.t === 'olhar' || p.t === 'bater') {
         if (entrando.has(canal)) return;
         return p.t === 'olhar' ? olhar(canal, p) : bater(canal, p);
+      }
+      // a visita tocou em voltar na espera: a batida sai na hora, e o cartão some do dono
+      if (p.t === 'desistir') {
+        const no = saguao.get(canal);
+        if (no?.batida) tirarBatida(no.batida);
+        return;
       }
       // um "entrar" por vez em cada conexão (rajadas não criam salas nem fantasmas)
       if (p.t !== 'entrar' || entrando.has(canal)) return;
@@ -1893,52 +1901,11 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
   }
 
-  /**
-   * Prévia do mundo para a tela "Entrar no mundo de…" (spec 011): nome, tema, o dono e quem
-   * está lá. Nada de id nem chave. Conta como tentativa de código (mesmo limite do entrar).
-   */
-  async function previa(codigoBruto: string, ip: string): Promise<PreviaMundo | 'limite' | null> {
-    if (excedeu(erros, ip, TENTATIVAS) || excedeu(previas, ip, PREVIAS)) return 'limite';
-    contar(erros, ip);
-    contar(previas, ip);
-    const codigo = normalizarCodigo(codigoBruto);
-    if (!codigo || devolvidos.has(codigo)) return null;
-    const ativa = ativas.get(codigo);
-    const sala = ativa?.sala ?? (await armazem.lerSala(codigo));
-    if (!sala) return null;
-    contar(erros, ip, -1);
-    const mundo = ativa?.mundo ?? (await lerMundoAtual(sala.mundoId))?.mundo;
-    if (!mundo) return null;
-    const apelidoDe = (id: string) => ativa?.nucleo.estado.jogadores.get(id)?.perfil.apelido;
-    const dono =
-      apelidoDe(sala.dono) ??
-      sala.apelidoDono ??
-      (await armazem.lerJogador(sala.mundoId, sala.dono))?.perfil.apelido ??
-      '';
-    const presentes = ativa
-      ? [...ativa.presentes.values()]
-          .filter((p) => p.canal)
-          .map((p) => apelidoDe(p.id) ?? '')
-          .filter(Boolean)
-      : [];
-    // "cheio" conta como o entrar: todos os presentes (inclusive quem caiu e pode voltar)
-    const ocupados = ativa?.presentes.size ?? 0;
-    return {
-      codigo: sala.codigo,
-      nome: mundo.nome,
-      tema: mundo.tema,
-      modo: mundo.modo,
-      dono,
-      presentes,
-      fechado: sala.fechado,
-      cheio: ocupados >= MAX_JOGADORES,
-    };
-  }
+  // (spec 041, M2 da revisão: a prévia pelo código saiu, com o /previa do servidor)
 
   return {
     receber,
     caiu,
-    previa,
     passo,
     manutencao,
     gravarTudo,
