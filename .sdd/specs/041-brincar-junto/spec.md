@@ -59,6 +59,9 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
   - A lista é montada só com as salas ativas na memória (nunca lê o armazém, nem acorda uma sala que dorme).
   - Cada item traz **exatamente** `{ porta, bicho, cor, enfeite, tema, gente }`.
 - **Quem aparece:** a sala ativa, sem `encerrada`, sem `fechado`, com o dono presente e conectado. **A sala lotada (8 de 8) também aparece** (dono, 1 dez), marcada como lotada. **O mundo da própria criança nunca aparece.** Os mundos em que ela levou ✗ há menos de 3 min aparecem esmaecidos, e tocar neles não faz nada.
+- **O cartão da lista:** o brasão grande, a miniatura do tema e o nome pequeno, para os adultos.
+  - **Quantos estão lá, sem dizer quem (dono, 1 dez):** 8 bolinhas sem rosto, acesas para cada criança no mundo e apagadas para as vagas, mais o número pequeno para os adultos ("2/8"). Só com o dono lá, é 1 de 8.
+  - **Lotado:** com 8 de 8, o cartão aparece mais apagado, com as 8 bolinhas acesas e um cadeadinho na porta. Tocar nele não bate: a porta balança de leve e nada acontece, porque o mundo não aceita pedido para entrar naquele momento. Quando abre vaga, o cartão volta ao normal, ao vivo. Os lotados vão para o fim da página.
 - **Ordem:** a ordem vale só ao abrir, com os mundos de menos gente primeiro. Depois, quem chega entra no fim e quem sai some com um fade. A contagem que muda não reordena.
 - **Lista vazia:** um desenho gentil e o botão de voltar, sem texto. Um servidor antigo ignora o `olhar`, e depois de 5 s o navegador mostra a lista vazia.
 - **Fim da conexão:** uma conexão do saguão sem batida fecha depois de 10 min.
