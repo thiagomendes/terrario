@@ -709,23 +709,58 @@ describe('a resposta do dono (spec 041, T03b)', () => {
     expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
   });
 
-  it('o convite vencido sai, e a mesma criança aceita de novo não fica repetida', async () => {
+  it('já convidada (fora do mundo), bater abre na hora, sem cartão; depois de 15 min, bate de novo', async () => {
     const s = servidor();
     const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
-    for (let i = 0; i < 2; i++) {
-      const bia = await olhar(s, 'bia');
-      await bater(s, bia, ativa.sala.porta);
-      await s.avancar(4000);
-      await responder(s, ana, batidasDe(ana).at(-1)!.id, true);
-      expect(estados(bia)).toEqual(['esperando', 'aceito']);
-      s.g.caiu(bia);
-    }
-    const sala = s.g.ativas.get(codigo)!.sala;
-    expect(sala.convidados).toHaveLength(1);
-    // o prazo de 12 h vence (o relógio do convite é o do servidor)
-    sala.convidados![0].ate -= PRAZO_CONVITE;
-    await s.avancar(6000);
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await responder(s, ana, batidasDe(ana)[0].id, true);
+    expect(estados(bia)).toEqual(['esperando', 'aceito']);
+    // ela caiu bem na hora do verde: volta, bate e a porta abre sem outro cartão
+    s.g.caiu(bia);
+    await s.avancar(14 * 60_000);
+    const biaDeNovo = await olhar(s, 'bia');
+    await bater(s, biaDeNovo, ativa.sala.porta);
+    expect(estados(biaDeNovo)).toEqual(['aceito']);
+    expect(batidasDe(ana)).toHaveLength(1);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toHaveLength(1);
+    s.g.caiu(biaDeNovo);
+    // fora do mundo, o convite vale 15 min a partir do verde: depois, sai (e sai do armazém)
+    await s.avancar(2 * 60_000);
     expect(s.g.ativas.get(codigo)!.sala.convidados).toBeUndefined();
     expect((await s.armazem.lerSala(codigo))!.convidados).toBeUndefined();
+    const biaDepois = await olhar(s, 'bia');
+    await bater(s, biaDepois, ativa.sala.porta);
+    expect(estados(biaDepois)).toEqual(['esperando']);
+    expect(batidasDe(ana)).toHaveLength(2);
+  });
+
+  it('o convite tem o prazo de 15 min e não se repete para a mesma criança', async () => {
+    expect(PRAZO_CONVITE).toBe(15 * 60_000);
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await responder(s, ana, batidasDe(ana)[0].id, true);
+    // a mesma criança aceita de novo (o convite de antes sumiu da memória e voltou do armazém)
+    const sala = s.g.ativas.get(codigo)!.sala;
+    sala.convidados = [...sala.convidados!, { ...sala.convidados![0], ate: 0 }];
+    s.g.caiu(bia);
+    await s.avancar(1000);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toHaveLength(1);
+  });
+
+  it('quem é expulso perde o convite da porta', async () => {
+    const s = servidor();
+    const { c: ana, codigo, ativa } = await criarSala(s, 'ana');
+    const bia = await olhar(s, 'bia');
+    await bater(s, bia, ativa.sala.porta);
+    await responder(s, ana, batidasDe(ana)[0].id, true);
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toHaveLength(1);
+    await s.g.receber(ana, JSON.stringify({ t: 'dono', acao: 'expulsar', id: 'bia' }));
+    expect(s.g.ativas.get(codigo)!.sala.convidados).toBeUndefined();
+    const biaDeNovo = await olhar(s, 'bia');
+    await bater(s, biaDeNovo, ativa.sala.porta);
+    expect(estados(biaDeNovo)).toEqual(['agoraNao']);
   });
 });

@@ -89,11 +89,12 @@ export const ESPERA_MAXIMA = 60_000;
 export const ENTRE_CARTOES = 3000;
 export const VOLTA_DA_VISITA = 10_000;
 /**
- * Spec 041 (T03b): quanto tempo vale o verde do dono (a visita volta pela porta numa queda ou
- * numa recarga). A spec não diz o número: 12 h cobre uma tarde de brincadeira e vence antes do
- * dia seguinte, quando a visita bate de novo.
+ * Spec 041 (T03b): o verde do dono vale enquanto a visita está no mundo e por até 15 min depois
+ * que ela sai (uma queda ou uma recarga); depois, ela bate de novo. O prazo fica sempre gravado
+ * como um instante (renovado enquanto ela está conectada), para valer também depois de o
+ * servidor reiniciar.
  */
-export const PRAZO_CONVITE = 12 * 60 * 60_000;
+export const PRAZO_CONVITE = 15 * 60_000;
 
 /**
  * Spec 034: só o tipo do erro vai para o log (a mensagem de um erro da Azure pode trazer o
@@ -454,12 +455,17 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const alvo = porta
       ? [...naLista.keys()].find((s) => s.sala.porta === porta && abertaNaLista(s))
       : undefined;
-    if (
-      !alvo ||
-      alvo.sala.dono === no.id ||
-      alvo.expulsos.has(no.id) ||
-      batidasDe(alvo).length >= BATIDAS_POR_MUNDO
-    ) {
+    if (!alvo || alvo.sala.dono === no.id || alvo.expulsos.has(no.id)) {
+      enviar(canal, { t: 'porta', estado: 'agoraNao' });
+      return;
+    }
+    // já convidada (o verde chegou com ela caída, ou ela voltou dentro dos 15 min): a porta
+    // abre de novo na hora, sem outro cartão
+    if (conviteDe(alvo.sala, no.id, no.chave)) {
+      enviar(canal, { t: 'porta', estado: 'aceito' });
+      return;
+    }
+    if (batidasDe(alvo).length >= BATIDAS_POR_MUNDO) {
       enviar(canal, { t: 'porta', estado: 'agoraNao' });
       return;
     }
@@ -545,6 +551,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (s.encerrada || s.sala.fechado || s.presentes.size >= MAX_JOGADORES)
       return tirarBatida(b.id, 'agoraNao', false);
     const id = resumo(b.jogId);
+    // (sai também o convite antigo desta criança: ela fica com um só, o de agora)
     const convidados = (s.sala.convidados ?? []).filter((c) => c.ate > agora() && c.id !== id);
     convidados.push({ id, chave: b.chave, ate: agora() + PRAZO_CONVITE });
     s.sala.convidados = convidados;
@@ -592,15 +599,40 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
     for (const s of new Set([...batidas.values()].map((b) => b.sala))) mostrarProximo(s);
     for (const s of [...fimDoCartao.keys()]) if (ativas.get(s.sala.codigo) !== s) fimDoCartao.delete(s);
-    // spec 041 (T03b): o convite vencido sai (gravado com a sala na gravação seguinte)
-    for (const s of ativas.values()) {
-      const c = s.sala.convidados;
-      if (!c?.length) continue;
-      const vale = c.filter((x) => x.ate > agora());
-      if (vale.length === c.length) continue;
-      if (vale.length) s.sala.convidados = vale;
-      else delete s.sala.convidados;
-    }
+    for (const s of ativas.values()) manterConvites(s);
+  }
+
+  /** O convite desta criança na sala, se ainda vale (o resumo do id e o da chave). */
+  function conviteDe(s: Sala, id: string, chave: string) {
+    const rid = resumo(id);
+    return s.convidados?.find((c) => c.id === rid && c.chave === chave && c.ate > agora());
+  }
+
+  /**
+   * Spec 041 (T03b): o convite de quem está no mundo e conectado é renovado (vale mais 15 min a
+   * partir de agora); o de quem saiu fica parado e vence 15 min depois. O vencido sai (menos o
+   * de quem ainda está em `presentes`, dentro da tolerância da queda).
+   */
+  function manterConvites(s: SalaAtiva): void {
+    const c = s.sala.convidados;
+    if (!c?.length) return;
+    const aqui = new Map<string, Presente>();
+    for (const pr of s.presentes.values()) aqui.set(resumo(pr.id), pr);
+    const vale = c.filter((x) => {
+      const pr = aqui.get(x.id);
+      if (pr && pr.chave === x.chave && pr.canal) x.ate = agora() + PRAZO_CONVITE;
+      return x.ate > agora() || (pr !== undefined && pr.chave === x.chave);
+    });
+    if (vale.length === c.length) return;
+    if (vale.length) s.sala.convidados = vale;
+    else delete s.sala.convidados;
+  }
+
+  /** Quem caiu: o convite para (vale 15 min a partir da queda). */
+  function pararConvite(s: SalaAtiva, pr: Presente): void {
+    const rid = resumo(pr.id);
+    const c = s.sala.convidados?.find((x) => x.id === rid && x.chave === pr.chave);
+    if (c) c.ate = agora() + PRAZO_CONVITE;
   }
 
   /** Na manutenção: a lista que mudou volta a quem olha (até 1 por s) e o saguão velho fecha. */
@@ -1043,6 +1075,12 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (p.acao === 'expulsar' && p.id !== id) {
       s.expulsos.add(p.id);
       s.sala.expulsos = [...s.expulsos];
+      // spec 041: quem é expulso perde o convite da porta
+      if (s.sala.convidados && typeof p.id === 'string') {
+        const rid = resumo(p.id);
+        s.sala.convidados = s.sala.convidados.filter((c) => c.id !== rid);
+        if (!s.sala.convidados.length) delete s.sala.convidados;
+      }
       const alvo = s.presentes.get(p.id);
       if (alvo) {
         enviar(alvo.canal, { t: 'expulso' });
@@ -1203,6 +1241,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (pr && pr.canal === canal) {
       pr.canal = null;
       pr.desligadoEm = agora();
+      // spec 041: a visita que entrou pela porta tem 15 min a partir daqui para voltar
+      pararConvite(quem.sala, pr);
     }
   }
 
@@ -1268,6 +1308,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
     // o dono levou o mundo para o aparelho enquanto gravávamos: a sala não volta a existir
     if (s.encerrada) return;
+    // spec 041: os convites vão com o prazo de agora (num reinício, valem no máximo 15 min)
+    manterConvites(s);
     await armazem.gravarSala(s.sala);
     s.ultimaGravacao = agora();
   }
