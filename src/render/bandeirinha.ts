@@ -94,12 +94,9 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
     const pano = MeshBuilder.CreatePlane('bandeirinha-pano', { width: 1.6, height: 1.2, sideOrientation: 2 }, scene);
     const mp = new StandardMaterial('bandeirinha-pano-mat', scene);
     mp.diffuseTexture = tex;
-    // (mais acesa: com a luz do dia de lado, o creme do pano virava cinza)
-    // (a luz própria vem do desenho, não de um branco por cima: à noite, o branco lavava o
-    // brasão; assim ele fica aceso com as cores dele, como as placas da vila)
-    mp.emissiveTexture = tex;
-    mp.emissiveColor = Color3.Black();
-    mp.diffuseColor = new Color3(0.3, 0.3, 0.3);
+    // (a bandeira recebe a luz do mundo: à noite ela escurece junto; só um tico de luz própria,
+    // para o creme não ficar cinza de dia com o sol de lado. Acesa de tudo, parecia um adesivo)
+    mp.emissiveColor = new Color3(0.3, 0.3, 0.3);
     mp.specularColor = Color3.Black();
     mp.backFaceCulling = false;
     pano.material = mp;

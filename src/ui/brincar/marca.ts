@@ -77,7 +77,7 @@ function temTinta(c: HTMLCanvasElement): boolean {
   }
 }
 
-function pedirFotosDosAmigos(): void {
+export function pedirFotosDosAmigos(): void {
   if (fotosDosAmigos || pedindoFotos) return;
   pedindoFotos = true;
   let rodada = 0;
@@ -121,10 +121,9 @@ export function amigosDaMarca(): HTMLElement {
     amigos.append(img);
     return img;
   });
-  if (!fotosDosAmigos) {
-    esperandoFotos.add(imgs);
-    pedirFotosDosAmigos();
-  }
+  // (a foto é pedida pela tela do "Brincar junto", montada no título: dentro de um mundo, o
+  // botão escondido do título fica com a reserva e não abre o estúdio)
+  if (!fotosDosAmigos) esperandoFotos.add(imgs);
   amigos.insertAdjacentHTML(
     'beforeend',
     `<span class="bj-online"><i class="o1"></i><i class="o2"></i><b></b></span>`,
@@ -173,16 +172,25 @@ export const ICONE_LUPA = `<svg viewBox="0 0 64 64" aria-hidden="true">
 export const ICONE_X_NOITE = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M20 20 L44 44 M44 20 L20 44" stroke="${NOITE}" stroke-width="8" stroke-linecap="round"/>
 </svg>`;
-/** O cadeadinho do mundo lotado. */
+/** O cadeado do mundo lotado: escuro, com o aro creme, para ler em cima de qualquer foto. */
 export const ICONE_CADEADO = `<svg viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M20 30 L20 22 Q20 10 32 10 Q44 10 44 22 L44 30" stroke="${CREME}" stroke-width="11" fill="none" stroke-linecap="round"/>
   <path d="M20 30 L20 22 Q20 10 32 10 Q44 10 44 22 L44 30" stroke="${NOITE}" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <rect x="12" y="28" width="40" height="30" rx="9" fill="${MEL}" stroke="${NOITE}" stroke-width="4"/>
-  <circle cx="32" cy="41" r="4" fill="${NOITE}"/><path d="M32 43 L32 49" stroke="${NOITE}" stroke-width="4" stroke-linecap="round"/>
+  <rect x="10" y="26" width="44" height="34" rx="10" fill="${NOITE}" stroke="${CREME}" stroke-width="3.5"/>
+  <circle cx="32" cy="40" r="5" fill="${CREME}"/><path d="M32 43 L32 51" stroke="${CREME}" stroke-width="5" stroke-linecap="round"/>
 </svg>`;
-/** "Todos": quatro quadradinhos de tema, um de cada cor da marca. */
+/**
+ * "Todos": três mundinhos redondos de brinquedo (um de céu, um de grama, um lilás), com o
+ * contorno azul-noite: lê em cima do creme e do mel da aba escolhida.
+ */
 export const ICONE_TODOS = `<svg viewBox="0 0 64 64" aria-hidden="true">
-  <rect x="8" y="8" width="21" height="21" rx="6" fill="${MEL}"/><rect x="35" y="8" width="21" height="21" rx="6" fill="${LILAS}"/>
-  <rect x="8" y="35" width="21" height="21" rx="6" fill="${CEU}"/><rect x="35" y="35" width="21" height="21" rx="6" fill="#3dbe6b"/>
+  <circle cx="21" cy="24" r="13" fill="${CEU}" stroke="${NOITE}" stroke-width="3"/>
+  <path d="M10 28 Q16 22 22 27 Q28 31 33 26" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
+  <circle cx="44" cy="22" r="11" fill="${LILAS}" stroke="${NOITE}" stroke-width="3"/>
+  <path d="M38 17 L41 15 M47 26 L50 24" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
+  <circle cx="32" cy="44" r="14" fill="#3dbe6b" stroke="${NOITE}" stroke-width="3"/>
+  <path d="M22 44 Q26 38 32 40 Q38 42 42 38" stroke="#9be07f" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M30 31 L28 27 M34 31 L36 27" stroke="${NOITE}" stroke-width="2.4" stroke-linecap="round"/>
 </svg>`;
 /** "Já brinquei aqui": a casinha com o coração na porta. */
 export const ICONE_JA_BRINQUEI = `<svg viewBox="0 0 64 64" aria-hidden="true">
@@ -192,7 +200,6 @@ export const ICONE_JA_BRINQUEI = `<svg viewBox="0 0 64 64" aria-hidden="true">
 </svg>`;
 /** A lista vazia: a nuvenzinha dormindo em cima do morrinho, com as estrelinhas (sem texto). */
 export const DESENHO_VAZIO = `<svg viewBox="0 0 220 160" aria-hidden="true">
-  <ellipse cx="110" cy="146" rx="96" ry="14" fill="#5bbd52"/>
   <path d="M40 98 Q40 70 66 72 Q72 46 102 50 Q118 30 142 46 Q172 44 172 74 Q194 78 190 100 Q188 114 170 114 L58 114 Q40 114 40 98 Z" fill="#fff" stroke="${NOITE}" stroke-width="4" stroke-linejoin="round"/>
   <path d="M88 88 Q95 94 102 88 M124 88 Q131 94 138 88" stroke="${NOITE}" stroke-width="4" fill="none" stroke-linecap="round"/>
   <ellipse cx="82" cy="100" rx="7" ry="4.5" fill="#f7849e" opacity=".8"/><ellipse cx="144" cy="100" rx="7" ry="4.5" fill="#f7849e" opacity=".8"/>
@@ -210,11 +217,15 @@ export const ICONE_PORTA_ABERTA = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <path d="M6 60 L58 60" stroke="${NOITE}" stroke-width="4" stroke-linecap="round"/>
 </svg>`;
 
-/** A porta de brinquedo, com o brasão do mundo na plaquinha e o tema no vão. */
-export function htmlPorta(brasaoSvg: string, miniatura: string): string {
+/**
+ * A porta de brinquedo, com o brasão do mundo na plaquinha. No vão, a luz do mundo na cor do
+ * brasão, com brilhinhos (sem foto: a foto do tema trazia gente pequena, e ninguém do mundo
+ * aparece antes de entrar).
+ */
+export function htmlPorta(brasaoSvg: string, cor: string): string {
   return `<div class="porta">
     <div class="batente"></div>
-    <div class="vao" style="background-image:url('${miniatura}')"></div>
+    <div class="vao" style="--luz:${cor}"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="folha">
       <div class="almofada a1"></div><div class="almofada a2"></div>
       <div class="plaquinha">${brasaoSvg}</div>
@@ -249,7 +260,11 @@ export const CSS_BRINCAR = `
   filter: drop-shadow(0 1px 0 rgba(12,90,74,.4)); }
 .bj-online i.o1 { width: calc(var(--bj-h, 46px) * .48); height: calc(var(--bj-h, 46px) * .48); left: calc(var(--bj-h, 46px) * -.24 - 3px); top: calc(var(--bj-h, 46px) * -.24 - 3px); }
 .bj-online i.o2 { width: calc(var(--bj-h, 46px) * .76); height: calc(var(--bj-h, 46px) * .76); left: calc(var(--bj-h, 46px) * -.38 - 3px); top: calc(var(--bj-h, 46px) * -.38 - 3px); opacity: .85; }
-.bj-texto { font: 800 1.3rem/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif; letter-spacing: .01em; padding-top: .14em; }
+.bj-texto { font: 800 1.3rem/1 'Baloo 2', var(--display), ui-rounded, system-ui, sans-serif; letter-spacing: .01em; padding-top: .14em;
+  text-transform: none; font-variant: normal; }
+/* (o "junto" sempre com j minúsculo: quebrado em duas linhas, a primeira letra da linha não vira
+   maiúscula) */
+.bj-texto::first-letter, .bj-texto::first-line { text-transform: none; }
 
 /* o botão do título: a peça verde-água dos botões, com a marca */
 .menu-titulo .botao-brincar-junto { --c: ${VERDE_AGUA}; --f: ${VERDE_AGUA_FUNDO}; --bj-h: 50px; color: #fff; text-shadow: 0 1px 0 rgba(12,90,74,.55); padding-top: 4px; padding-bottom: 4px; }
@@ -265,7 +280,12 @@ export const CSS_BRINCAR = `
   body .titulo-menu > .menu-titulo .botao-jogo:not(.primario) { min-height: 48px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
-  .menu-titulo .botao-brincar-junto { --bj-h: 36px; min-height: 42px; padding-top: 2px; padding-bottom: 2px; }
+  /* (a coluna um tico mais alta, para fechar o vão entre o "Configurações" e o cartão de criar
+     mundo, preso no pé) */
+  body .titulo-menu > .menu-titulo { gap: 9px; }
+  body .titulo-menu > .menu-titulo .dupla { gap: 9px; }
+  body .titulo-menu > .menu-titulo .botao-jogo:not(.primario) { min-height: 48px; }
+  .menu-titulo .botao-brincar-junto { --bj-h: 36px; padding-top: 2px; padding-bottom: 2px; }
   .menu-titulo .botao-brincar-junto .bj-texto { font-size: 1.08rem; }
 }
 
@@ -283,8 +303,9 @@ export const CSS_BRINCAR = `
 .bj-tela .voltar { top: ${SEGURO_T}; left: max(14px, env(safe-area-inset-left)); }
 .bj-tela .lupa { top: ${SEGURO_T}; right: max(14px, env(safe-area-inset-right)); }
 .bj-tela .lupa .brasao { width: 46px; height: 46px; }
-.bj-tela .tirar-filtro { top: calc(${SEGURO_T} + 42px); right: max(6px, env(safe-area-inset-right)); width: 30px; height: 30px; z-index: 5; box-shadow: 0 3px 0 #e3cfa8; }
-.bj-tela .tirar-filtro svg { width: 18px; height: 18px; }
+/* o "x" do filtro, embaixo da lupa (44 px: dedo de criança), por cima do fim das faixas */
+.bj-tela .tirar-filtro { top: calc(${SEGURO_T} + 62px); right: calc(max(14px, env(safe-area-inset-right)) + 8px); width: 44px; height: 44px; z-index: 5; box-shadow: 0 4px 0 #e3cfa8, 0 6px 12px rgba(30,42,90,.2); }
+.bj-tela .tirar-filtro svg { width: 24px; height: 24px; }
 .bj-tela .tirar-filtro[hidden] { display: none; }
 .bj-tela .topo { position: absolute; z-index: 2; left: 0; right: 0; top: ${SEGURO_T}; display: flex; justify-content: center; pointer-events: none;
   padding: 0 calc(max(14px, env(safe-area-inset-right)) + 72px) 0 calc(max(14px, env(safe-area-inset-left)) + 72px); }
@@ -319,9 +340,12 @@ export const CSS_BRINCAR = `
 .bj-tela .grade.sai-esq { transform: translateX(-30%); opacity: 0; }
 .bj-tela .grade.sai-dir { transform: translateX(30%); opacity: 0; }
 @media (min-aspect-ratio: 1/1) { .bj-tela .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); } }
-.bj-tela .pontos { flex: none; display: flex; justify-content: center; gap: 10px; min-height: 22px; }
-.bj-tela .pontos button { width: 22px; height: 22px; border: 0; padding: 0; border-radius: 50%; background: rgba(255,248,236,.55); cursor: pointer; box-shadow: inset 0 -3px 0 rgba(30,42,90,.12); }
-.bj-tela .pontos button[aria-current="true"] { background: ${CREME}; box-shadow: 0 0 0 3px ${MEL}; }
+/* as bolinhas das páginas: a bolinha pequena, a área do dedo grande (44 px) */
+.bj-tela .pontos { flex: none; display: flex; justify-content: center; gap: 4px; min-height: 22px; }
+.bj-tela .pontos button { position: relative; width: 44px; height: 30px; margin: -4px 0; border: 0; padding: 0; background: none; cursor: pointer; }
+.bj-tela .pontos button::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%;
+  background: rgba(255,248,236,.55); box-shadow: inset 0 -3px 0 rgba(30,42,90,.12); }
+.bj-tela .pontos button[aria-current="true"]::before { background: ${CREME}; box-shadow: 0 0 0 3px ${MEL}; }
 .bj-tela .vazio { position: absolute; inset: 0; display: grid; place-items: center; }
 .bj-tela .vazio[hidden] { display: none; }
 .bj-tela .vazio svg { width: min(70%, 320px); height: auto; animation: bj-flutua 3.2s ease-in-out infinite; }
@@ -333,20 +357,34 @@ export const CSS_BRINCAR = `
   transition: opacity .4s, transform .4s, filter .4s; }
 .bj-tela .cartao-mundo:active { transform: translateY(4px); box-shadow: 0 2px 0 #e3cfa8; }
 .bj-tela .cartao-mundo .miniatura { position: relative; width: 100%; height: 100%; min-height: 0; border-radius: 18px; background: center / cover no-repeat #cfe9fb; }
-.bj-tela .cartao-mundo .brasao { position: absolute; left: 50%; bottom: -12%; height: 78%; max-width: 70%; aspect-ratio: 1; transform: translateX(-50%); filter: drop-shadow(0 4px 0 rgba(30,42,90,.18)); }
-.bj-tela .cartao-mundo .gente { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px; background: rgba(255,248,236,.94); }
+/* o brasão inteiro dentro da miniatura (o laço e o chapéu também), longe do nome */
+.bj-tela .cartao-mundo .brasao { position: absolute; left: 50%; bottom: 6%; height: 74%; max-width: 64%; aspect-ratio: 1; transform: translateX(-50%); filter: drop-shadow(0 4px 0 rgba(30,42,90,.18)); }
+.bj-tela .cartao-mundo .gente { position: absolute; z-index: 2; top: 6px; right: 6px; display: flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px; background: rgba(255,248,236,.94); }
 .bj-tela .cartao-mundo .gente i { width: 8px; height: 8px; border-radius: 50%; background: rgba(30,42,90,.14); }
 .bj-tela .cartao-mundo .gente i.acesa { background: ${MEL}; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); }
 .bj-tela .cartao-mundo .gente b { margin-left: 3px; font: 800 .66rem/1 var(--jogo, system-ui); color: #6a6a80; }
-.bj-tela .cartao-mundo .nome-mundo { flex: none; margin-top: clamp(10px, 5%, 22px); font: 700 0.72rem/1.2 var(--jogo, system-ui); color: #6a6a80; letter-spacing: .01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* o cadeadinho no canto, sem cobrir o bicho (o irmão reconhece o mundo cheio também) */
-.bj-tela .cartao-mundo .cadeado { position: absolute; right: 6%; bottom: 6%; width: 24%; max-width: 46px; display: none; z-index: 2; filter: drop-shadow(0 3px 0 rgba(30,42,90,.25)); }
-.bj-tela .cartao-mundo.lotado { filter: saturate(.6) brightness(.95); opacity: .82; }
+/* o nome em até duas linhas, pequeno, inteiro (para os adultos) */
+.bj-tela .cartao-mundo .nome-mundo { flex: none; margin-top: 2px; font: 700 0.68rem/1.15 var(--jogo, system-ui); color: #6a6a80; letter-spacing: .01em;
+  white-space: normal; overflow-wrap: anywhere; min-height: 2.3em; display: grid; place-items: center; }
+/* o véu de cada estado: por cima da foto e do brasão, sem mudar a cor de nada (o cartão segue
+   inteiro e opaco: não some na grama) */
+.bj-tela .cartao-mundo .veu { position: absolute; inset: 0; z-index: 1; border-radius: inherit; display: none; pointer-events: none; }
+/* lotado: o véu azul-noite (fechado) e o cadeado escuro grande, no canto, sem cobrir o bicho */
+.bj-tela .cartao-mundo .cadeado { position: absolute; right: 5%; bottom: 6%; width: 40px; height: 40px; display: none; z-index: 2;
+  filter: drop-shadow(0 3px 0 rgba(255,248,236,.7)) drop-shadow(0 4px 8px rgba(30,42,90,.35)); }
+.bj-tela .cartao-mundo.lotado .veu { display: block; background: rgba(30,42,90,.38); }
 .bj-tela .cartao-mundo.lotado .cadeado { display: block; }
+.bj-tela .cartao-mundo.lotado .nome-mundo { opacity: .7; }
+/* esmaecido (o "agora não" de há pouco): um véu creme leve, as cores de verdade, e o coração da
+   porta da recusa no canto */
+.bj-tela .cartao-mundo .coracao { position: absolute; left: 5%; bottom: 6%; width: 36px; height: 34px; display: none; z-index: 2;
+  filter: drop-shadow(0 3px 6px rgba(30,42,90,.3)); }
+.bj-tela .cartao-mundo.esmaecido .veu { display: block; background: rgba(255,248,236,.42); }
+.bj-tela .cartao-mundo.esmaecido .coracao { display: block; }
+.bj-tela .cartao-mundo.esmaecido { cursor: default; }
+.bj-tela .ja button.esmaecido { opacity: .55; cursor: default; }
 .bj-tela .cartao-mundo.balanca { animation: bj-balanca .5s ease-in-out; }
 @keyframes bj-balanca { 20% { transform: rotate(-3deg); } 45% { transform: rotate(3deg); } 70% { transform: rotate(-1.5deg); } 100% { transform: none; } }
-.bj-tela .cartao-mundo.esmaecido, .bj-tela .ja button.esmaecido { opacity: .4; filter: saturate(.3); cursor: default; }
 .bj-tela .cartao-mundo.esmaecido:active { transform: none; box-shadow: 0 6px 0 #e3cfa8, 0 12px 20px rgba(30,42,90,.22); }
 .bj-tela .cartao-mundo.saindo { opacity: 0; transform: scale(.9); pointer-events: none; }
 .bj-tela .cartao-mundo.chegando { animation: bj-chega .45s cubic-bezier(.3,1.5,.5,1); }
@@ -389,7 +427,7 @@ export const CSS_BRINCAR = `
   .bj-tela .topo { left: max(14px, env(safe-area-inset-left)); right: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); padding: 0; width: 64px; }
   .bj-tela .selo-topo { --bj-h: 30px; min-height: 0; width: 64px; padding: 8px 4px 6px; border-radius: 18px; justify-content: center; }
   .bj-tela .selo-topo .bj-marca { flex-direction: column; gap: 4px; white-space: normal; }
-  .bj-tela .selo-topo .bj-texto { display: block; font-size: .8rem; line-height: .95; text-align: center; padding-top: 0; }
+  .bj-tela .selo-topo .bj-texto { display: block; font-size: .9rem; line-height: .95; text-align: center; padding-top: 0; }
   .bj-tela .selo-topo .bj-online { right: -2px; top: 10%; }
   .bj-tela .selo-topo .bj-online i { display: none; }
   .bj-tela .cartao-mundo { padding: 6px 6px 4px; border-radius: 20px; }
@@ -402,12 +440,23 @@ export const CSS_BRINCAR = `
 .bj-tela .palco-porta { position: absolute; z-index: 1; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: 3vmin; padding-bottom: 19vh; }
 .bj-tela .palco-porta[hidden] { display: none; }
 .bj-tela .porta { position: relative; width: min(54vw, 40vh, 300px); aspect-ratio: 3 / 4.4; perspective: 900px; }
+/* em pé: a porta inteira na tela, com o batente, a soleira e o sininho */
+@media (max-aspect-ratio: 1/1) {
+  .bj-tela .palco-porta { padding-left: 16px; padding-right: 16px; gap: 2vmin; }
+  .bj-tela .porta { width: min(44vw, 36vh, 280px); }
+  .bj-tela .crianca { width: min(27vw, 24vh, 180px); }
+}
 .bj-tela .nuvem { position: absolute; z-index: 0; height: 9vmin; border-radius: 999px; background: #fff; opacity: .85; box-shadow: 0 5px 0 rgba(30,42,90,.08); }
 .bj-tela .nuvem::before, .bj-tela .nuvem::after { content: ''; position: absolute; bottom: 40%; border-radius: 50%; background: #fff; }
 .bj-tela .nuvem::before { left: 18%; width: 40%; aspect-ratio: 1; }
 .bj-tela .nuvem::after { left: 46%; width: 30%; aspect-ratio: 1; }
 .bj-tela .porta .batente { position: absolute; inset: -6% -9% 0; border-radius: 48% 48% 12px 12px / 30% 30% 12px 12px; background: ${LILAS}; box-shadow: inset 0 -10px 0 rgba(0,0,0,.12), 0 10px 0 #6a48ae; }
-.bj-tela .porta .vao { position: absolute; inset: 0; border-radius: 44% 44% 8px 8px / 28% 28% 8px 8px; background: center / cover no-repeat #fff8; overflow: hidden; }
+.bj-tela .porta .vao { position: absolute; inset: 0; border-radius: 44% 44% 8px 8px / 28% 28% 8px 8px; overflow: hidden;
+  background: radial-gradient(90% 70% at 50% 60%, #fffbe8 0%, color-mix(in srgb, var(--luz, ${MEL}), white 45%) 45%, var(--luz, ${MEL}) 100%); }
+.bj-tela .porta .vao i { position: absolute; width: 9%; aspect-ratio: 1; border-radius: 3px; background: #fff; transform: rotate(45deg); opacity: .85; }
+.bj-tela .porta .vao i:nth-child(1) { left: 22%; top: 30%; } .bj-tela .porta .vao i:nth-child(2) { left: 64%; top: 22%; width: 7%; }
+.bj-tela .porta .vao i:nth-child(3) { left: 40%; top: 52%; width: 6%; } .bj-tela .porta .vao i:nth-child(4) { left: 70%; top: 62%; }
+.bj-tela .porta .vao i:nth-child(5) { left: 18%; top: 72%; width: 6%; }
 .bj-tela .porta .folha { position: absolute; inset: 0; border-radius: 44% 44% 8px 8px / 28% 28% 8px 8px; background: linear-gradient(#ffb84a, ${MEL});
   box-shadow: inset 0 -12px 0 rgba(0,0,0,.12), inset 0 6px 0 rgba(255,255,255,.35); transform-origin: 6% 50%; animation: bj-porta-balanca 2.2s ease-in-out infinite; }
 .bj-tela .porta .almofada { position: absolute; left: 16%; right: 16%; border-radius: 14px; background: rgba(255,255,255,.18); box-shadow: inset 0 -4px 0 rgba(0,0,0,.08); }
@@ -424,7 +473,8 @@ export const CSS_BRINCAR = `
 .bj-tela .ondas { position: absolute; inset: -30%; border-radius: 50%; border: 4px solid rgba(255,255,255,.7); animation: bj-onda 1.6s ease-out infinite; }
 @keyframes bj-onda { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
 /* (a porta abre e a criança entra em 1 s; depois a página vai para o mundo) */
-.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(-108deg); transition: transform .75s cubic-bezier(.4,.1,.3,1); }
+/* (a folha abre para dentro: ela encolhe no vão e nunca passa da soleira) */
+.bj-tela.aceito .porta .folha { animation: none; transform: rotateY(72deg); transition: transform .75s cubic-bezier(.4,.1,.3,1); }
 .bj-tela.aceito .crianca { transition-duration: .9s; }
 .bj-tela.aceito .crianca { transform: translateX(var(--ate-a-porta, 24vmin)) scale(.78); transform-origin: 50% 100%; }
 .bj-tela.aceito .campainha, .bj-tela.recusado .campainha { display: none; }
@@ -474,7 +524,9 @@ export const CSS_BRINCAR = `
 }
 .bj-dono .quem-col { display: grid; gap: 10px; justify-items: center; }
 /* o sininho na borda: o cartão escondido, esperando (toca para abrir de novo) */
-.bj-sininho { position: fixed; z-index: 74; right: max(10px, env(safe-area-inset-right)); top: 42%; width: 62px; height: 62px; border: 0; border-radius: 50%; padding: 8px;
+/* (no alto, no meio, embaixo da bússola: o único lugar livre do HUD nas três telas; nos cantos
+   ficam os botões, o minimapa, a mochila e os amigos) */
+.bj-sininho { position: fixed; z-index: 74; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 46px); width: 62px; height: 62px; border: 0; border-radius: 50%; padding: 8px;
   background: ${CREME}; box-shadow: 0 5px 0 #e3cfa8, 0 8px 16px rgba(30,42,90,.28), 0 0 0 4px rgba(255,211,77,.7); cursor: pointer; display: grid; place-items: center; }
 .bj-sininho[hidden] { display: none; }
 .bj-sininho svg { width: 100%; height: 100%; animation: bj-campainha 1.8s ease-in-out infinite; }

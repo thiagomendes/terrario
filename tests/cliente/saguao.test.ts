@@ -111,15 +111,45 @@ describe('o saguão do "Brincar junto" (spec 041)', () => {
     const { s, abertos, portas } = montar();
     abertos[0].abriu();
     s.bater(PORTA);
-    abertos[0].chega({ t: 'porta', estado: 'esperando' });
+    abertos[0].chega({ t: 'porta', estado: 'esperando', porta: PORTA });
     abertos[0].close();
     vi.advanceTimersByTime(600);
     expect(abertos).toHaveLength(2);
     abertos[1].abriu();
     expect(abertos[1].pedidos().map((p) => p.t)).toEqual(['olhar', 'bater']);
     expect(abertos[1].pedidos()[1].porta).toBe(PORTA);
-    abertos[1].chega({ t: 'porta', estado: 'aceito' });
+    abertos[1].chega({ t: 'porta', estado: 'aceito', porta: PORTA });
     expect(portas).toEqual(['esperando', 'aceito']);
+  });
+
+  it('M1: a resposta de outra porta (ou vazia) não vale para a batida de agora', () => {
+    const { s, abertos, portas } = montar();
+    abertos[0].abriu();
+    s.bater(PORTA);
+    abertos[0].chega({ t: 'porta', estado: 'aceito', porta: 'outraportaxx' });
+    abertos[0].chega({ t: 'porta', estado: 'agoraNao', porta: '' });
+    expect(portas).toEqual([]);
+    abertos[0].chega({ t: 'porta', estado: 'agoraNao', porta: PORTA });
+    expect(portas).toEqual(['agoraNao']);
+    // sem batida, nenhuma resposta vale
+    abertos[0].chega({ t: 'porta', estado: 'aceito', porta: PORTA });
+    expect(portas).toEqual(['agoraNao']);
+  });
+
+  it('M2: com a lista já aberta, a recusa avisa quem ouve, e bater depois é "agora não" na hora', () => {
+    const { s, abertos, portas, listas } = montar();
+    const recusas: string[] = [];
+    s.aoRecusa((m) => recusas.push(m));
+    abertos[0].abriu();
+    abertos[0].chega({ t: 'lista', mundos: [item], pagina: 0, paginas: 1, jaBrinquei: [], temas: [] });
+    abertos[0].chega({ t: 'recusado', motivo: 'limite' });
+    abertos[0].close();
+    expect(recusas).toEqual(['limite']);
+    // (a lista que já chegou fica: a tela decide o que mostrar com o motivo)
+    expect(listas).toHaveLength(1);
+    s.bater(PORTA);
+    expect(portas).toEqual(['agoraNao']);
+    expect(abertos[0].pedidos().filter((p) => p.t === 'bater')).toHaveLength(0);
   });
 
   it('uma batida por vez; sem resposta em 65 s, é "agora não" (o servidor responde em 60 s)', () => {

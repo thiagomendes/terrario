@@ -11,6 +11,7 @@
 import type { MundoAberto, EstadoPorta, FiltroLista } from '../../rede/protocolo';
 import {
   BICHOS,
+  brasaoValido,
   NOME_DA_COR,
   NOME_DO_BICHO,
   nomeDoMundo,
@@ -23,8 +24,9 @@ import type { Aparencia } from '../../personagem/aparencia';
 import { fotografarBoneco } from '../../render/fotoBoneco';
 import { tocarSomInterface } from '../../audio/somInterface';
 import { obterTema, temaExiste } from '../../temas';
-import { CORES_NA_RODA, LILAS, MEL, svgBichoDaLupa, svgBrasao, COR_DO_BRASAO } from './brasao';
+import { CORES_DA_LUPA, LILAS, MEL, svgBichoDaLupa, svgBrasao, COR_DO_BRASAO } from './brasao';
 import {
+  CORACAO,
   DESENHO_VAZIO,
   ICONE_CADEADO,
   ICONE_CAMPAINHA,
@@ -38,7 +40,9 @@ import {
   htmlPorta,
   marcaBrincarJunto,
   miniaturaDoTema,
+  pedirFotosDosAmigos,
 } from './marca';
+import { recarregar } from '../../pagina';
 
 /** O "agora não" volta sozinho à lista depois deste tempo. */
 export const VOLTA_DO_RECUSADO = 3500;
@@ -70,6 +74,8 @@ const brasaoDe = (m: MundoAberto): Brasao => ({ bicho: m.bicho, cor: m.cor, enfe
 
 export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto {
   estiloBrincar();
+  // (B6: a foto dos dois amigos sai daqui, com o título na tela; nunca dentro do mundo)
+  pedirFotosDosAmigos();
   const tela = document.createElement('div');
   tela.className = 'bj-tela';
   tela.hidden = true;
@@ -271,18 +277,42 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
   }
 
   // ---------------------------------------------------------------- a lista que chega
+  /** B4: um item com brasão desconhecido (de um servidor mais novo, ou lixo) sai sem derrubar a lista. */
+  const itemBom = (m: MundoAberto) =>
+    !!m && typeof m.porta === 'string' && brasaoValido({ bicho: m.bicho, cor: m.cor, enfeite: m.enfeite });
+
   function aoLista(l: ListaSaguao): void {
+    const daPagina = (l.mundos ?? []).filter(itemBom);
     esmaecidos = new Set(l.esmaecidos ?? []);
-    paginas = Math.max(1, l.paginas);
-    pagina = Math.min(l.pagina, paginas - 1);
-    desenharJa(l.jaBrinquei);
-    desenharAbas(l.temas);
+    paginas = Math.max(1, Number(l.paginas) || 1);
+    pagina = Math.min(Number(l.pagina) || 0, paginas - 1);
+    desenharJa((l.jaBrinquei ?? []).filter(itemBom));
+    desenharAbas((l.temas ?? []).filter((t) => typeof t === 'string'));
     desenharPontos();
     const troca = refazer;
     refazer = null;
-    if (troca) refazerGrade(l.mundos, troca);
-    else acertarGrade(l.mundos);
-    vazio.hidden = l.mundos.length > 0;
+    if (troca) refazerGrade(daPagina, troca);
+    else acertarGrade(daPagina);
+    vazio.hidden = daPagina.length > 0;
+    tela.setAttribute('data-bj-pronta', '');
+  }
+
+  /**
+   * M2: o servidor recusou o saguão com a lista já aberta: versão nova, a página recarrega (o
+   * jogo novo traz o saguão novo); o limite, o desenho da lista vazia (sem bater em nada).
+   */
+  function aoRecusa(motivo: string): void {
+    if (motivo === 'versao') {
+      recarregar();
+      return;
+    }
+    refazerGrade([], 'tudo');
+    desenharJa([]);
+    desenharAbas([]);
+    paginas = 1;
+    pagina = 0;
+    desenharPontos();
+    vazio.hidden = false;
     tela.setAttribute('data-bj-pronta', '');
   }
 
@@ -339,7 +369,10 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     gente.append(n);
     mini.innerHTML = svgBrasao(b);
     mini.prepend(gente);
-    mini.insertAdjacentHTML('beforeend', `<div class="cadeado">${ICONE_CADEADO}</div>`);
+    mini.insertAdjacentHTML(
+      'beforeend',
+      `<div class="veu"></div><div class="cadeado">${ICONE_CADEADO}</div><div class="coracao">${CORACAO}</div>`,
+    );
     const nome = document.createElement('div');
     nome.className = 'nome-mundo';
     nome.textContent = nomeDoMundo(b);
@@ -491,7 +524,7 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     const caixa = caixaDaLupa(desenharBichos);
     const g = document.createElement('div');
     g.className = 'cores';
-    for (const cor of CORES_NA_RODA) {
+    for (const cor of CORES_DA_LUPA) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'escolha';
@@ -532,7 +565,7 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     tirarFiltro.hidden = true;
     painelLupa.hidden = true;
     palco.replaceChildren();
-    palco.insertAdjacentHTML('beforeend', htmlPorta(svgBrasao(brasaoDe(m)), miniaturaDoTema(m.tema)));
+    palco.insertAdjacentHTML('beforeend', htmlPorta(svgBrasao(brasaoDe(m)), COR_DO_BRASAO[m.cor].hex));
     fotografarBoneco(crianca, op.aparencia(), 'corpo', 420, { giro: -0.5 });
     palco.prepend(crianca);
     palco.hidden = false;
@@ -617,11 +650,14 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     tela.removeAttribute('data-bj-pronta');
     mostrarLista();
     cartoes.clear();
+    // (B5: os mundos de uma abertura antiga não valem para esta)
+    mundos.clear();
     grade.replaceChildren();
     vazio.hidden = true;
     conexao = op.conectar();
     conexao.aoLista(aoLista);
     conexao.aoPorta(aoPorta);
+    conexao.aoRecusa(aoRecusa);
     window.addEventListener('keydown', teclas, true);
   }
 

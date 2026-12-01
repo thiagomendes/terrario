@@ -27,16 +27,19 @@ export const COR_DO_BRASAO: Readonly<Record<IdCor, { hex: string; escuro: string
   amarelo: { hex: '#f3b51c', escuro: '#b98200' },
 };
 
-/** As cores na ordem da roda (a lupa mostra nesta ordem). */
-export const CORES_NA_RODA: readonly IdCor[] = [
-  'vermelho',
-  'laranja',
-  'amarelo',
-  'verde',
-  'turquesa',
+/**
+ * As cores na lupa, numa ordem fixa embaralhada (fora da ordem do espectro: em fila, as 8 cores
+ * viravam um arco-íris).
+ */
+export const CORES_DA_LUPA: readonly IdCor[] = [
   'azul',
-  'lilas',
   'rosa',
+  'verde',
+  'laranja',
+  'lilas',
+  'amarelo',
+  'turquesa',
+  'vermelho',
 ];
 
 /**

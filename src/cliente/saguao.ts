@@ -122,8 +122,11 @@ export function conexaoSaguao(op: OpcoesSaguao): ConexaoSaguao {
         const { t: _t, ...l } = m;
         void _t;
         lista(l);
-      } else if (m.t === 'porta') porta(m.estado);
-      else if (m.t === 'recusado') {
+      } else if (m.t === 'porta') {
+        // (M1: a resposta ecoa a porta; a de outra porta, ou vazia, é de uma batida que já
+        // passou: não vale para a de agora)
+        if (batendo && m.porta === batendo) porta(m.estado);
+      } else if (m.t === 'recusado') {
         fechada = true;
         clearTimeout(prazoLista);
         for (const f of ouvRecusa) f(m.motivo);
@@ -153,6 +156,8 @@ export function conexaoSaguao(op: OpcoesSaguao): ConexaoSaguao {
     bater(p) {
       if (batendo) return;
       batendo = p;
+      // (M2: o saguão já recusado, por versão ou limite, não espera nada: "agora não" na hora)
+      if (fechada) return porta('agoraNao');
       clearTimeout(prazoEspera);
       prazoEspera = setTimeout(() => {
         if (batendo === p) porta('agoraNao');
