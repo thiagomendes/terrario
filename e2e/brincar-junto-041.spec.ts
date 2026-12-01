@@ -99,8 +99,8 @@ test('o verde: a visita acha o mundo, bate, o dono abre e ela entra pela porta',
     await expect(visita.locator('[data-brincar-junto-tela][data-bj-estado="aceito"]')).toBeVisible({
       timeout: 15_000,
     });
-    // (a porta abre e a criança entra em 0,6 s; depois a página vai para o mundo)
-    await visita.waitForTimeout(450);
+    // (a porta abre e a criança entra; a página do mundo vem logo atrás)
+    await visita.waitForTimeout(250);
     await foto(visita, `${tela.nome}-5-aceito`);
     await visita.waitForURL(/porta=/, { timeout: 30_000 });
     await prontoBJ(visita);
