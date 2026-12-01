@@ -95,7 +95,11 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
     const mp = new StandardMaterial('bandeirinha-pano-mat', scene);
     mp.diffuseTexture = tex;
     // (mais acesa: com a luz do dia de lado, o creme do pano virava cinza)
-    mp.emissiveColor = new Color3(0.6, 0.6, 0.6);
+    // (a luz própria vem do desenho, não de um branco por cima: à noite, o branco lavava o
+    // brasão; assim ele fica aceso com as cores dele, como as placas da vila)
+    mp.emissiveTexture = tex;
+    mp.emissiveColor = Color3.Black();
+    mp.diffuseColor = new Color3(0.3, 0.3, 0.3);
     mp.specularColor = Color3.Black();
     mp.backFaceCulling = false;
     pano.material = mp;

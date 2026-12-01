@@ -346,10 +346,10 @@ export const CSS_BRINCAR = `
 .bj-tela .cartao-mundo .gente b { margin-left: 3px; font: 800 .66rem/1 var(--jogo, system-ui); color: #6a6a80; }
 .bj-tela .cartao-mundo .nome-mundo { flex: none; margin-top: clamp(10px, 5%, 22px); font: 700 0.72rem/1.2 var(--jogo, system-ui); color: #6a6a80; letter-spacing: .01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bj-tela .cartao-mundo .cadeado { position: absolute; left: 50%; bottom: 2%; width: 34%; max-width: 54px; transform: translateX(-50%); display: none; z-index: 2; filter: drop-shadow(0 3px 0 rgba(30,42,90,.2)); }
-.bj-tela .cartao-mundo.lotado { filter: saturate(.55) brightness(.94); opacity: .78; }
+/* o cadeadinho no canto, sem cobrir o bicho (o irmão reconhece o mundo cheio também) */
+.bj-tela .cartao-mundo .cadeado { position: absolute; right: 6%; bottom: 6%; width: 24%; max-width: 46px; display: none; z-index: 2; filter: drop-shadow(0 3px 0 rgba(30,42,90,.25)); }
+.bj-tela .cartao-mundo.lotado { filter: saturate(.6) brightness(.95); opacity: .82; }
 .bj-tela .cartao-mundo.lotado .cadeado { display: block; }
-.bj-tela .cartao-mundo.lotado .brasao { opacity: .85; }
 .bj-tela .cartao-mundo.balanca { animation: bj-balanca .5s ease-in-out; }
 @keyframes bj-balanca { 20% { transform: rotate(-3deg); } 45% { transform: rotate(3deg); } 70% { transform: rotate(-1.5deg); } 100% { transform: none; } }
 .bj-tela .cartao-mundo.esmaecido, .bj-tela .ja button.esmaecido { opacity: .4; filter: saturate(.3); cursor: default; }
