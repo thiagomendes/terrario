@@ -33,37 +33,8 @@ const http = createServer((req, res) => {
     res.end(JSON.stringify({ ok: true, ...salas.resumo }));
     return;
   }
-  // prévia do mundo para a tela "Entrar no mundo de…" (spec 011): só para os sites do jogo
-  const previa = /^\/previa\/([A-Za-z0-9-]{3,40})$/.exec(req.url ?? '');
-  if (previa && req.method === 'GET') {
-    const cabecalhos: Record<string, string> = {
-      'content-type': 'application/json',
-      'cache-control': 'no-store',
-      vary: 'Origin',
-    };
-    if (!origemPermitida(req)) {
-      res.writeHead(403, cabecalhos);
-      res.end('{}');
-      return;
-    }
-    cabecalhos['access-control-allow-origin'] = String(req.headers.origin);
-    salas
-      .previa(previa[1], ipDe(req))
-      .then((p) => {
-        if (p === 'limite') {
-          res.writeHead(429, cabecalhos);
-          res.end('{}');
-          return;
-        }
-        res.writeHead(p ? 200 : 404, cabecalhos);
-        res.end(JSON.stringify(p ?? {}));
-      })
-      .catch(() => {
-        res.writeHead(500, cabecalhos);
-        res.end('{}');
-      });
-    return;
-  }
+  // (spec 041, M2 da revisão: a prévia do mundo pelo código, /previa, saiu: entrar num mundo de
+  // outra pessoa é só pelo "Brincar junto", e ela entregava o nome do mundo e os apelidos)
   res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
   res.end('Kubitoy: nada aqui.');
 });
@@ -149,6 +120,15 @@ setInterval(() => {
     .manutencao()
     .catch((e) => log(`manutenção: ${String(e)}`))
     .finally(() => (emManutencao = false));
+}, 1000);
+// spec 041: o saguão (a lista ao vivo, a fila e os prazos da batida) no relógio próprio de 1 s,
+// fora da manutenção, que espera o Storage; ele não lê nem grava nada
+setInterval(() => {
+  try {
+    salas.manterSaguao();
+  } catch (e) {
+    log(`saguão: ${String(e)}`);
+  }
 }, 1000);
 process.on('unhandledRejection', (e) => log(`promessa sem tratamento: ${String(e)}`));
 process.on('uncaughtException', (e) => {

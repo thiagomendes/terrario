@@ -45,8 +45,8 @@ async function rodada(e: Espera, n: number) {
         if (q.jogadores?.some((o) => o.id === 'pai')) viuPai = true;
       },
     });
-    // 3) o pai entra pelo link
-    const c3 = nuvem.conectar('pai', { codigo });
+    // 3) o pai entra pela porta, depois do verde do filho (spec 041)
+    const c3 = nuvem.conectar('pai', { porta: await nuvem.convidar('pai', 'filho', codigo) });
     const ressinc3 = contarRessincronizacoes(c3);
     await c3.pronta;
     let paiViuFilho = false;

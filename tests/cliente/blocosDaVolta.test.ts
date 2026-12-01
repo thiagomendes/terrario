@@ -72,8 +72,9 @@ async function cenario(como: ComoSai, ip: string, mudar = true) {
       }
     });
 
-    // o pai entra pelo link (os amigos constroem: é o padrão da sala)
-    const c3 = nuvem.conectar('pai', { codigo });
+    // o pai entra pela porta, depois do verde do filho (spec 041; os amigos constroem: é o
+    // padrão da sala)
+    const c3 = nuvem.conectar('pai', { porta: await nuvem.convidar('pai', 'filho', codigo) });
     const bv3 = await c3.pronta;
     const pai = ligarEstado(c3);
     await ate(() => viuPai, 3000, 'o filho ver o pai');

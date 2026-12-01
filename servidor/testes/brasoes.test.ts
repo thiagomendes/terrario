@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { criarGerenciador, PORTA_VALIDA, type Canal } from '../src/salas';
+import {
+  criarGerenciador,
+  INDICE_BRASOES_MS,
+  PORTA_VALIDA,
+  portaDaSala,
+  RESERVA_BRASAO_MS,
+  type Canal,
+} from '../src/salas';
 import { armazemMemoria, type Armazem, type Sala } from '../src/armazem';
 import { ESTILO_PADRAO } from '../../src/world/chunk';
 import '../../src/temas/todos';
@@ -37,15 +44,20 @@ const criarMundo = (tema = 'vila-neon') => ({
 function servidor(armazem: Armazem = armazemMemoria(), sorteio: () => number = Math.random) {
   let t = 1_000_000;
   const g = criarGerenciador({ armazem, agora: () => t, sorteio, depuracao: true });
+  // (como o servidor: a manutenção e o relógio próprio do saguão, os dois de 1 em 1 s)
   const avancar = async (ms: number) => {
     for (let i = 0; i < ms; i += 50) {
       t += 50;
       g.passo();
-      if (i % 1000 === 0) await g.manutencao();
+      if (i % 1000 === 0) {
+        await g.manutencao();
+        g.manterSaguao();
+      }
     }
     await g.manutencao();
+    g.manterSaguao();
   };
-  return { g, armazem, avancar };
+  return { g, armazem, avancar, andarRelogio: (ms: number) => (t += ms) };
 }
 
 /** Uma sala nova pelo "levar para a nuvem" de `quem` (cada criança com o seu endereço). */
@@ -77,7 +89,8 @@ async function salaDeAntes(armazem: Armazem, extra: Partial<Sala> = {}) {
     codigo,
     mundoId: id,
     dono: 'ana',
-    chaveDono: 'x',
+    // a dona de verdade (spec 041: o código só abre para ela)
+    chaveDono: resumo(ident('ana').chave),
     fechado: false,
     constroem: true,
     criadoEm: 0,
@@ -152,8 +165,9 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     const usada = await salaDeAntes(s.armazem, { brasao: brasaoDoIndice(0), porta: 'portaUsada01' });
     const velha = await salaDeAntes(s.armazem);
     expect((await s.armazem.lerSala(velha.codigo))!.porta).toBeUndefined();
+    // a dona volta a ela (spec 041: o código é só dela)
     const b = canal('5.6.7.8');
-    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo: velha.codigo }));
+    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo: velha.codigo }));
     expect(b.recebidas[0]).toMatchObject({ t: 'bemvindo' });
     const ativa = s.g.ativas.get(velha.codigo)!;
     expect(ativa.sala.porta).toMatch(PORTA_VALIDA);
@@ -176,7 +190,7 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     await s.avancar(100_000);
     expect(s.g.ativas.has(codigo)).toBe(false);
     const de_novo = canal('5.6.7.8');
-    await s.g.receber(de_novo, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo }));
+    await s.g.receber(de_novo, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo }));
     const acordada = s.g.ativas.get(codigo)!;
     expect(acordada.sala.porta).toBe(sala.porta);
     expect(acordada.sala.brasao).toEqual(sala.brasao);
@@ -199,16 +213,42 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
     expect(s.g.brasoesEmUso.size).toBe(1);
   });
 
-  it('devolver ao aparelho deixa o brasão livre para a próxima sala', async () => {
-    const s = servidor(armazemMemoria(), () => 0);
+  it('devolver ao aparelho tira o brasão do índice e o reserva para o dono por 30 dias (M5)', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem, () => 0);
     const a = await criarSala(s, 'ana');
     const b = await criarSala(s, 'bia');
     expect(chave(b.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(1)));
     await s.g.receber(a.c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
     expect(a.c.recebidas.some((m) => m.t === 'devolvido')).toBe(true);
     expect(s.g.brasoesEmUso.has(a.sala.mundoId)).toBe(false);
+    // a reserva fica gravada
+    expect((await armazem.listarReservas()).map((r) => r.brasao)).toEqual([chave(a.sala.brasao)]);
+    // outra criança não ganha o brasão, nem pedindo
     const c = await criarSala(s, 'caio');
-    expect(chave(c.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+    expect(chave(c.sala.brasao)).not.toBe(chave(a.sala.brasao));
+    const estranho = await levarComBrasao(s, 'duda', a.sala.brasao);
+    expect(chave(estranho.sala.brasao)).not.toBe(chave(a.sala.brasao));
+    // depois de um reinício, a reserva continua valendo
+    const depois = servidor(armazem, () => 0);
+    expect(chave((await levarComBrasao(depois, 'eva', a.sala.brasao)).sala.brasao)).not.toBe(chave(a.sala.brasao));
+    // a dona pede de volta e ganha (e a reserva sai)
+    const volta = await levarComBrasao(depois, 'ana', a.sala.brasao);
+    expect(chave(volta.sala.brasao)).toBe(chave(a.sala.brasao));
+    expect(await armazem.listarReservas()).toEqual([]);
+  });
+
+  it('a reserva vence em 30 dias: depois, o brasão volta a ser de qualquer um (M5)', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem, () => 0);
+    const a = await criarSala(s, 'ana');
+    await s.g.receber(a.c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    // um dia antes de vencer, ainda reservado
+    s.andarRelogio(RESERVA_BRASAO_MS - 24 * 60 * 60_000);
+    expect(chave((await levarComBrasao(s, 'bia', a.sala.brasao)).sala.brasao)).not.toBe(chave(a.sala.brasao));
+    // vencida, outra criança ganha (o sorteio no primeiro livre, e também pedindo)
+    s.andarRelogio(2 * 24 * 60 * 60_000);
+    expect(chave((await levarComBrasao(s, 'caio', a.sala.brasao)).sala.brasao)).toBe(chave(a.sala.brasao));
   });
 
   it('a varredura tira do índice o brasão do mundo de tema que saiu', async () => {
@@ -246,7 +286,7 @@ describe('a porta e o brasão de cada sala (spec 041)', () => {
       brasao: { bicho: 'unicornio', cor: 'arco-iris', enfeite: 'coroa' } as unknown as Brasao,
     });
     const b = canal('5.6.7.8');
-    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo: velha.codigo }));
+    await s.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo: velha.codigo }));
     const ativa = s.g.ativas.get(velha.codigo)!;
     expect(ativa.sala.porta).toMatch(PORTA_VALIDA);
     expect(brasaoValido(ativa.sala.brasao)).toBe(true);
@@ -339,5 +379,65 @@ describe('a bandeirinha: o brasão no estado da sala acompanha o emprestado (spe
     const n = caio.recebidas.filter((m) => m.t === 'sala').length;
     await s.avancar(3000);
     expect(caio.recebidas.filter((m) => m.t === 'sala').length).toBe(n);
+  });
+});
+
+describe('os consertos da revisão nos índices (spec 041)', () => {
+  it('B6: a porta é derivada do mundo e do dono: a mesma ao recarregar e em outro servidor', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem);
+    const { sala } = await criarSala(s, 'ana');
+    expect(sala.porta).toBe(portaDaSala(sala));
+    expect(sala.porta).toMatch(PORTA_VALIDA);
+    // uma sala gravada sem porta (por um servidor de antes) ganha a mesma porta
+    const semPorta = { ...sala, porta: undefined };
+    await armazem.gravarSala(semPorta);
+    const outro = servidor(armazem);
+    const b = canal();
+    await outro.g.receber(b, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('ana'), codigo: sala.codigo }));
+    expect(outro.g.ativas.get(sala.codigo)!.sala.porta).toBe(sala.porta);
+  });
+
+  it('M6: a sala esquecida (sem acesso há mais de 30 dias) não segura o brasão', async () => {
+    const armazem = armazemMemoria();
+    // o relógio de mentira começa em 1 000 000: "mais de 30 dias" antes é negativo
+    await salaDeAntes(armazem, { brasao: brasaoDoIndice(0), acessadoEm: 1_000_000 - INDICE_BRASOES_MS - 1 });
+    await salaDeAntes(armazem, { brasao: brasaoDoIndice(1), acessadoEm: 1_000_000 - 1000 });
+    const s = servidor(armazem, () => 0);
+    await s.g.varrerTemasQueSairam();
+    const { sala } = await criarSala(s, 'ana');
+    expect(chave(sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+  });
+
+  it('B7: uma leitura de salas velha (de antes do devolver) não põe o brasão de volta no índice', async () => {
+    const armazem = armazemMemoria();
+    const s = servidor(armazem, () => 0);
+    const a = await criarSala(s, 'ana');
+    const velha = await armazem.listarSalas();
+    await s.g.receber(a.c, JSON.stringify({ t: 'dono', acao: 'devolver' }));
+    // a varredura lê a lista velha (a sala da ana ainda nela)
+    armazem.listarSalas = async () => velha;
+    await s.g.varrerTemasQueSairam();
+    expect(s.g.brasoesEmUso.has(a.sala.mundoId)).toBe(false);
+  });
+
+  it('B1: o brasão que a lista mostra emprestado não vai para um mundo novo como próprio', async () => {
+    const armazem = armazemMemoria();
+    const mesmo = brasaoDoIndice(5);
+    const a = await salaDeAntes(armazem, { brasao: mesmo, dono: 'ana', chaveDono: resumo('chave-secreta-de-ana-123') });
+    const b = await salaDeAntes(armazem, { brasao: mesmo, dono: 'caio', chaveDono: resumo('chave-secreta-de-caio-123') });
+    // o sorteio sempre no primeiro livre (o 0, depois o 1...)
+    const s = servidor(armazem, () => 0);
+    const caio = canal();
+    for (const [quem, codigo, c] of [['ana', a.codigo, canal()], ['caio', b.codigo, caio]] as const)
+      await s.g.receber(c, JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident(quem), codigo }));
+    await s.avancar(1000);
+    // o caio mostra um emprestado (o primeiro livre: o 0)
+    const doCaio = (caio.recebidas.filter((m) => m.t === 'sala' || m.t === 'bemvindo') as { sala: { brasao?: Brasao } }[]).at(-1)!;
+    expect(chave(doCaio.sala.brasao)).toBe(chaveDoBrasao(brasaoDoIndice(0)));
+    // um mundo novo não ganha como próprio o 0 que a lista mostra emprestado
+    const { sala } = await criarSala(s, 'duda');
+    expect(chave(sala.brasao)).not.toBe(chaveDoBrasao(brasaoDoIndice(0)));
+    expect(chave(sala.brasao)).not.toBe(chave(mesmo));
   });
 });

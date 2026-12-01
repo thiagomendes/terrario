@@ -85,6 +85,21 @@ export interface Armazem {
   listarSalas(): Promise<Sala[]>;
   /** Spec 034: apaga a pasta inteira do mundo (mundo, regiões e jogadores); o que já não existe é ignorado. */
   apagarMundo(id: string): Promise<void>;
+  /**
+   * Spec 041 (M5 da revisão): os brasões reservados para o dono de um mundo que voltou para o
+   * aparelho (por 30 dias): ninguém mais ganha esse brasão, e o mesmo dono o pede de volta.
+   */
+  listarReservas(): Promise<ReservaBrasao[]>;
+  gravarReserva(r: ReservaBrasao): Promise<void>;
+  apagarReserva(brasao: string): Promise<void>;
+}
+
+/** Spec 041: um brasão (pela chave, "girafa.laranja.laco") reservado para um dono. */
+export interface ReservaBrasao {
+  brasao: string;
+  /** O resumo da chave do dono (só ele pede o brasão de volta). */
+  chaveDono: string;
+  ate: number;
 }
 
 /** Armazém em memória (testes e servidor local de desenvolvimento). */
@@ -93,9 +108,19 @@ export function armazemMemoria(): Armazem & { gravacoes: number } {
   const mundos = new Map<string, string>();
   const regioes = new Map<string, Map<string, string>>();
   const jogadores = new Map<string, string>();
+  const reservas = new Map<string, ReservaBrasao>();
   const copia = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   const a = {
     gravacoes: 0,
+    async listarReservas() {
+      return [...reservas.values()].map(copia);
+    },
+    async gravarReserva(r: ReservaBrasao) {
+      reservas.set(r.brasao, copia(r));
+    },
+    async apagarReserva(b: string) {
+      reservas.delete(b);
+    },
     async lerSala(c: string) {
       return salas.has(c) ? copia(salas.get(c)!) : null;
     },

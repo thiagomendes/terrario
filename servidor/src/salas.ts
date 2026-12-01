@@ -34,6 +34,7 @@ import {
   type RespostaServidor,
 } from '../../src/rede/protocolo';
 import { limparApelido } from '../../src/jogo/apelido';
+import { apelidoAceito } from './apelidoCartao';
 import {
   BICHOS,
   CORES,
@@ -43,7 +44,14 @@ import {
   sortearBrasao,
   type Brasao,
 } from '../../src/rede/brasao';
-import { FORMATO_MUNDO, regiaoDe, type Armazem, type MundoGuardado, type Sala } from './armazem';
+import {
+  FORMATO_MUNDO,
+  regiaoDe,
+  type Armazem,
+  type MundoGuardado,
+  type ReservaBrasao,
+  type Sala,
+} from './armazem';
 import { IDS_TEMAS, TEMAS_QUE_SAIRAM } from '../../src/temas/tipos';
 
 /**
@@ -84,7 +92,15 @@ const ID_VALIDO = /^[A-Za-z0-9_-]{2,64}$/;
 const JANELA = 600_000;
 /** Spec 041: a porta de cada sala, 9 bytes sorteados em base64url (12 caracteres). */
 export const PORTA_VALIDA = /^[A-Za-z0-9_-]{12}$/;
-const novaPorta = () => randomBytes(9).toString('base64url');
+/**
+ * Spec 041 (B6 da revisão): a porta derivada do id do mundo e do resumo da chave do dono (os 12
+ * primeiros caracteres do sha256 em base64url): a mesma em qualquer réplica e para sempre.
+ */
+export const portaDaSala = (s: Pick<Sala, 'mundoId' | 'chaveDono'>) =>
+  createHash('sha256').update(`${s.mundoId}${s.chaveDono}`).digest('base64url').slice(0, 12);
+/** M5 e M6 da revisão: a reserva do brasão devolvido e a idade das salas no índice. */
+export const RESERVA_BRASAO_MS = 30 * 24 * 60 * 60_000;
+export const INDICE_BRASOES_MS = 30 * 24 * 60 * 60_000;
 /** Spec 041: conexões de saguão por endereço e no total, e quanto tempo uma fica só olhando. */
 const SAGUAO_POR_ENDERECO = 6;
 const SAGUAO_MAX = 500;
@@ -102,6 +118,8 @@ export const BATIDAS_POR_MINUTO = 6;
 export const BATIDAS_JUNTAS_POR_ENDERECO = 3;
 export const BATIDAS_POR_ENDERECO = 30;
 export const BATIDAS_PENDENTES_MAX = 200;
+/** M4 da revisão: batidas pendentes de um mesmo endereço num mesmo mundo. */
+export const BATIDAS_POR_ENDERECO_E_MUNDO = 1;
 export const BLOQUEIO_DO_X = 3 * 60_000;
 /**
  * Spec 041 (T03a): a batida. Em cada mundo, um cartão por vez e no máximo 3 batidas pendentes
@@ -154,6 +172,8 @@ interface SalaAtiva {
   vaziaDesde: number | null;
   ultimaGravacao: number;
   expulsos: Set<string>;
+  /** Spec 041: o resumo da chave de cada expulso (de quem estava na sala), só na memória. */
+  expulsoChave?: Map<string, string>;
   /** Muda cada vez que a sala é aberta (o navegador percebe que o servidor recomeçou). */
   instancia: string;
   /** Último erro registrado no passo (para não encher o log). */
@@ -162,18 +182,6 @@ interface SalaAtiva {
   encerrada?: boolean;
   /** Spec 041: o brasão que foi no último estado da sala (o da bandeirinha), pela chave. */
   brasaoEnviado?: string;
-}
-
-/** O que a tela "Entrar no mundo de…" mostra antes de entrar. */
-export interface PreviaMundo {
-  codigo: string;
-  nome: string;
-  tema: string;
-  modo: string;
-  dono: string;
-  presentes: string[];
-  fechado: boolean;
-  cheio: boolean;
 }
 
 export interface OpcoesGerenciador {
@@ -244,31 +252,69 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    * `trocarCodigo`, no `devolver` e na varredura.
    */
   const codigoDaPorta = new Map<string, string>();
-  /** As salas lidas do armazém entram no índice (junta: nada do que já estava sai daqui). */
+  /**
+   * B7 da revisão: os mundos que saíram por aqui (devolvidos ou de tema que saiu). Uma leitura
+   * de salas velha (de antes de saírem) não os põe de volta no índice.
+   */
+  const mundosSoltos = new Set<string>();
+  /**
+   * M5 da revisão: os brasões reservados (pela chave) para o dono de um mundo que voltou para o
+   * aparelho, por 30 dias: ninguém mais os ganha, e o mesmo dono os pede de volta no `criar`.
+   */
+  const reservas = new Map<string, { chaveDono: string; ate: number }>();
+  /** B1 da revisão: os brasões que a lista mostra agora (os emprestados inclusive). */
+  const mostradosNaLista = new Set<string>();
+  const reservaViva = (k: string) => (reservas.get(k)?.ate ?? 0) > agora();
+  /** O brasão não pode ir para um mundo novo: em uso, na lista ou reservado. */
+  const brasaoEmUso = (k: string) =>
+    (usoDoBrasao.get(k) ?? 0) > 0 || mostradosNaLista.has(k) || reservaViva(k);
+
+  /**
+   * As salas lidas do armazém entram no índice (junta: nada do que já estava sai daqui). M6 da
+   * revisão: só as acessadas nos últimos 30 dias contam (as esquecidas não seguram o brasão).
+   */
   function lembrarBrasoes(lista: readonly Sala[]): void {
     for (const s of lista) {
+      if (mundosSoltos.has(s.mundoId)) continue;
       const b = limparBrasao(s.brasao);
-      if (b && !brasaoDoMundo.has(s.mundoId)) marcarBrasao(s.mundoId, b);
-      if (typeof s.porta === 'string' && PORTA_VALIDA.test(s.porta) && !codigoDaPorta.has(s.porta))
-        codigoDaPorta.set(s.porta, s.codigo);
+      const recente = agora() - (Number(s.acessadoEm) || 0) <= INDICE_BRASOES_MS;
+      if (b && recente && !brasaoDoMundo.has(s.mundoId)) marcarBrasao(s.mundoId, b);
+      const porta = portaDaSala(s);
+      if (!codigoDaPorta.has(porta)) codigoDaPorta.set(porta, s.codigo);
     }
   }
-  /** O índice pronto: lê as salas uma vez; se a leitura falha, tenta de novo na próxima. */
+  function lembrarReservas(lista: readonly ReservaBrasao[]): void {
+    for (const r of lista)
+      if (r && typeof r.brasao === 'string' && r.ate > agora() && !reservas.has(r.brasao))
+        reservas.set(r.brasao, { chaveDono: r.chaveDono, ate: r.ate });
+  }
+  /**
+   * O índice pronto: lê as salas e as reservas uma vez; se a leitura falha, tenta de novo na
+   * próxima.
+   */
   function garantirIndice(): Promise<void> {
     if (!indiceDosBrasoes)
-      indiceDosBrasoes = armazem.listarSalas().then(lembrarBrasoes, (e) => {
-        log(`índice dos brasões: a lista das salas falhou (${nomeDoErro(e)})`);
-        indiceDosBrasoes = null;
-      });
+      indiceDosBrasoes = Promise.all([armazem.listarSalas(), armazem.listarReservas()]).then(
+        ([salas, rs]) => {
+          lembrarBrasoes(salas);
+          lembrarReservas(rs);
+        },
+        (e) => {
+          log(`índice dos brasões: a lista das salas falhou (${nomeDoErro(e)})`);
+          indiceDosBrasoes = null;
+        },
+      );
     return indiceDosBrasoes;
   }
-  const sortearBrasaoLivre = () => sortearBrasao((k) => (usoDoBrasao.get(k) ?? 0) > 0, sorteio);
+  const sortearBrasaoLivre = () => sortearBrasao(brasaoEmUso, sorteio);
   /**
    * A porta e o brasão da sala: a sala de antes (sem eles) ganha os dois aqui, e eles vão na
-   * gravação seguinte. O brasão guardado entra no índice como está (mesmo repetido).
+   * gravação seguinte. O brasão guardado entra no índice como está (mesmo repetido). A porta
+   * (B6 da revisão) é derivada do mundo e do dono: estável entre duas réplicas e para a sala de
+   * antes gravada por um servidor que não a conhecia.
    */
   function vestirSala(sala: Sala): void {
-    if (typeof sala.porta !== 'string' || !PORTA_VALIDA.test(sala.porta)) sala.porta = novaPorta();
+    sala.porta = portaDaSala(sala);
     const b = limparBrasao(sala.brasao) ?? sortearBrasaoLivre();
     sala.brasao = b;
     marcarBrasao(sala.mundoId, b);
@@ -342,6 +388,13 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     `${id}|${chave}|${mundoId}`;
   const bloqueado = (id: string, chave: string, mundoId: string) =>
     (bloqueios.get(chaveDoBloqueio(id, chave, mundoId)) ?? 0) > agora();
+  /** M4 da revisão: o ✗ bloqueia também o endereço naquele mundo (a identidade se inventa). */
+  const chaveDoBloqueioDoEndereco = (ip: string, mundoId: string) => `ip|${ip}|${mundoId}`;
+  /** Esta conexão está bloqueada naquele mundo (pela criança ou pelo endereço). */
+  function bloqueadoNo(no: NoSaguao, s: SalaAtiva): boolean {
+    if (bloqueado(no.id, no.chave, s.mundo.id)) return true;
+    return (bloqueios.get(chaveDoBloqueioDoEndereco(no.ip, s.mundo.id)) ?? 0) > agora();
+  }
   /** Batidas novas por identidade (id com o resumo da chave) no último minuto. */
   const batidasPorIdentidade = new Map<string, number[]>();
   /** Batidas novas por endereço nos últimos 10 min. */
@@ -354,7 +407,19 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   let ordemDaLista = 0;
   /** A sala da lista de cada porta, e quantos mundos abertos há de cada tema (as abas). */
   const salaDaPorta = new Map<string, SalaAtiva>();
+  /** As salas da lista pelo id do dono (achar o mundo de quem olha sem varrer a lista). */
+  const salasDoDono = new Map<string, SalaAtiva[]>();
   const abertosPorTema = new Map<string, number>();
+
+  /**
+   * O mundo é desta criança: o id e o resumo da chave do dono (B5 da revisão: só o id, que a
+   * visita sabe, entregaria qual mundo da lista é de uma criança).
+   */
+  const ehDoNo = (s: SalaAtiva, no: NoSaguao) =>
+    s.sala.dono === no.id && s.sala.chaveDono === no.chave;
+  /** A expulsão desta criança (pelo id e pela chave de quando foi expulsa). */
+  const expulsoNo = (s: SalaAtiva, no: NoSaguao) =>
+    s.expulsos.has(no.id) && s.expulsoChave?.get(no.id) === no.chave;
 
   /**
    * A sala aparece na lista: aberta, com o dono nela e conectado e com um tema conhecido. A
@@ -362,6 +427,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
    */
   function abertaNaLista(s: SalaAtiva): boolean {
     if (s.encerrada || s.sala.fechado || ativas.get(s.sala.codigo) !== s) return false;
+    // (M3 da revisão: o mundo que está sendo devolvido já não abre a porta)
+    if (devolvidos.has(s.sala.codigo)) return false;
     if (!s.presentes.get(s.sala.dono)?.canal) return false;
     if (typeof s.sala.porta !== 'string' || !PORTA_VALIDA.test(s.sala.porta)) return false;
     if (!limparBrasao(s.sala.brasao)) return false;
@@ -401,7 +468,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       // todos os 512 já na lista: fica com o que mostrava (estável), repetido na lista inteira
       if (mostrados.size >= TOTAL_BRASOES) continue;
       // um livre na lista, de preferência um que nenhuma sala conhecida usa
-      const livre = sortearBrasao((k) => mostrados.has(k) || (usoDoBrasao.get(k) ?? 0) > 0, sorteio);
+      const livre = sortearBrasao((k) => mostrados.has(k) || brasaoEmUso(k), sorteio);
       const b = mostrados.has(chaveDoBrasao(livre))
         ? sortearBrasao((k) => mostrados.has(k), sorteio)
         : livre;
@@ -410,9 +477,15 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
     salaDaPorta.clear();
     abertosPorTema.clear();
-    for (const s of naLista.keys()) {
+    salasDoDono.clear();
+    mostradosNaLista.clear();
+    for (const [s, n] of naLista) {
+      mostradosNaLista.add(chaveDoBrasao(n.brasao));
       salaDaPorta.set(s.sala.porta!, s);
       abertosPorTema.set(s.mundo.tema, (abertosPorTema.get(s.mundo.tema) ?? 0) + 1);
+      const doDono = salasDoDono.get(s.sala.dono);
+      if (doDono) doDono.push(s);
+      else salasDoDono.set(s.sala.dono, [s]);
     }
     // a bandeirinha acompanha: o mundo cujo brasão mostrado mudou (emprestou, devolveu, saiu da
     // lista) avisa quem está nele com o estado da sala
@@ -462,7 +535,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   function atualizarOrdem(no: NoSaguao, refazer: boolean): void {
     if (refazer) {
       no.ordem = [...naLista.entries()]
-        .filter(([s]) => s.sala.dono !== no.id && casaFiltro(s, no.filtro))
+        .filter(([s]) => !ehDoNo(s, no) && casaFiltro(s, no.filtro))
         .sort((a, b) => a[0].presentes.size - b[0].presentes.size || a[1].ordem - b[1].ordem)
         .slice(0, MAX_NA_LISTA)
         .map(([s]) => s);
@@ -474,7 +547,7 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       // (o mapa da lista está na ordem de chegada: quem chega entra no fim)
       for (const s of naLista.keys()) {
         if (ficam.length >= MAX_NA_LISTA) break;
-        if (!tem.has(s) && s.sala.dono !== no.id && casaFiltro(s, no.filtro)) ficam.push(s);
+        if (!tem.has(s) && !ehDoNo(s, no) && casaFiltro(s, no.filtro)) ficam.push(s);
       }
     }
     no.ordem = ficam;
@@ -512,20 +585,20 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const vistos = new Set<string>();
     for (const porta of no.visitados) {
       const s = salaDaPorta.get(porta);
-      if (!s || s.sala.dono === no.id || ja.includes(s)) continue;
+      if (!s || ehDoNo(s, no) || ja.includes(s)) continue;
       const k = chaveDoBrasao(naLista.get(s)!.brasao);
       if (vistos.has(k)) continue;
       vistos.add(k);
       ja.push(s);
     }
     // as abas: os temas com algum mundo aberto (sem contar o mundo dela)
-    const proprio = [...naLista.keys()].find((s) => s.sala.dono === no.id);
+    const proprio = salasDoDono.get(no.id)?.find((s) => ehDoNo(s, no));
     const temas = IDS_TEMAS.filter(
       (t) => (abertosPorTema.get(t) ?? 0) - (proprio?.mundo.tema === t ? 1 : 0) > 0,
     );
     // os esmaecidos só desta resposta (o ✗ de menos de 3 min ou a expulsão)
     const esmaecidos = [...new Set([...itens, ...ja])]
-      .filter((s) => s.expulsos.has(no.id) || bloqueado(no.id, no.chave, s.mundo.id))
+      .filter((s) => expulsoNo(s, no) || bloqueadoNo(no, s))
       .map((s) => s.sala.porta!)
       .sort();
     return {
@@ -615,7 +688,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       id: jog.id,
       chave: resumo(jog.chave),
       ip: canal.ip,
-      apelido: limparApelido(String(jog.apelido ?? '')) || 'Jogador',
+      // (spec 041: filtrado; o sugerido, se sobrar vazio, sai com o tema do mundo na batida)
+      apelido: limparApelido(String(jog.apelido ?? '')),
       aparencia,
       desde: agora(),
       enviadaEm: 0,
@@ -673,9 +747,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     const agoraNao = () => enviar(canal, { t: 'porta', estado: 'agoraNao' });
     if (
       !alvo ||
-      alvo.sala.dono === no.id ||
+      ehDoNo(alvo, no) ||
       alvo.expulsos.has(no.id) ||
-      bloqueado(no.id, no.chave, alvo.mundo.id) ||
+      bloqueadoNo(no, alvo) ||
       // lotado (8 de 8): a porta não aceita pedido agora, nem de quem já foi convidada
       alvo.presentes.size >= MAX_JOGADORES
     )
@@ -688,18 +762,22 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
     if (batidasDe(alvo).length >= BATIDAS_POR_MUNDO) return agoraNao();
     // spec 041 (T03c): os limites (a volta de quem caiu, acima, não conta como batida nova)
-    const quem = `${resumo(no.id)}|${no.chave}`;
+    const quem = `${no.id}|${no.chave}`;
     const doMinuto = (batidasPorIdentidade.get(quem) ?? []).filter((t) => agora() - t < 60_000);
     let juntasDaCrianca = 0;
     let juntasDoEndereco = 0;
+    let doEnderecoNesteMundo = 0;
     for (const b of batidas.values()) {
       if (b.jogId === no.id && b.chave === no.chave) juntasDaCrianca++;
       if (b.ip === no.ip) juntasDoEndereco++;
+      if (b.ip === no.ip && b.sala === alvo) doEnderecoNesteMundo++;
     }
     if (
       juntasDaCrianca >= 1 ||
       doMinuto.length >= BATIDAS_POR_MINUTO ||
       juntasDoEndereco >= BATIDAS_JUNTAS_POR_ENDERECO ||
+      // M4 da revisão: um endereço não ocupa a fila inteira de um mundo (a identidade se inventa)
+      doEnderecoNesteMundo >= BATIDAS_POR_ENDERECO_E_MUNDO ||
       excedeu(batidasPorEndereco, no.ip, BATIDAS_POR_ENDERECO) ||
       batidas.size >= BATIDAS_PENDENTES_MAX
     ) {
@@ -718,7 +796,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       jogId: no.id,
       chave: no.chave,
       ip: no.ip,
-      apelido: no.apelido,
+      // spec 041 (A1): sem números nem palavras proibidas (ou o sugerido, se não sobrar nada)
+      apelido: apelidoAceito(no.apelido, no.aparencia, alvo.mundo.tema),
       aparencia: no.aparencia,
       pedidaEm: agora(),
       caiuEm: null,
@@ -788,12 +867,24 @@ export function criarGerenciador(op: OpcoesGerenciador) {
   ): Promise<void> {
     const b = typeof p.id === 'string' ? batidas.get(p.id) : undefined;
     if (!b || b.sala !== s || b.mostradaEm === null) return;
+    // B4 da revisão: a resposta que chega depois do prazo (a manutenção ainda não passou) não
+    // vale: "agora não" e o cartão some do dono
+    if (agora() - b.mostradaEm >= PRAZO_CARTAO || agora() - b.pedidaEm >= ESPERA_MAXIMA)
+      return tirarBatida(b.id, 'agoraNao');
     if (p.abrir !== true) {
-      // spec 041 (T03c): o ✗ bloqueia este mundo para esta criança por 3 min
+      // spec 041 (T03c): o ✗ bloqueia este mundo para esta criança por 3 min, e também para
+      // aquele endereço (M4 da revisão: a identidade se inventa)
       bloqueios.set(chaveDoBloqueio(b.jogId, b.chave, s.mundo.id), agora() + BLOQUEIO_DO_X);
+      bloqueios.set(chaveDoBloqueioDoEndereco(b.ip, s.mundo.id), agora() + BLOQUEIO_DO_X);
       return tirarBatida(b.id, 'agoraNao', false);
     }
-    if (s.encerrada || s.sala.fechado || s.presentes.size >= MAX_JOGADORES)
+    // (M3 da revisão: o mundo que está sendo devolvido não grava convite nem ressuscita a sala)
+    if (
+      s.encerrada ||
+      devolvidos.has(s.sala.codigo) ||
+      s.sala.fechado ||
+      s.presentes.size >= MAX_JOGADORES
+    )
       return tirarBatida(b.id, 'agoraNao', false);
     const id = resumo(b.jogId);
     // (sai também o convite antigo desta criança: ela fica com um só, o de agora)
@@ -1003,8 +1094,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       if (atual.porta) codigoDaPorta.delete(atual.porta);
       apagadas.push(sala.codigo);
     }
-    // spec 041: o brasão do mundo que saiu fica livre
+    // spec 041: o brasão do mundo que saiu fica livre (e uma leitura velha não o põe de volta)
     desmarcarBrasao(id);
+    mundosSoltos.add(id);
     await armazem.apagarMundo(id);
     const codigos = apagadas.join(', ') || 'nenhuma';
     log(`mundo de tema que saiu apagado: sala ${codigos}, id ${id}, tema ${tema}`);
@@ -1027,7 +1119,10 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
     // spec 041: a mesma leitura monta o índice dos brasões (os que saírem abaixo são tirados)
     lembrarBrasoes(todas);
-    indiceDosBrasoes ??= Promise.resolve();
+    indiceDosBrasoes ??= armazem.listarReservas().then(lembrarReservas, (e) => {
+      log(`índice dos brasões: a lista das reservas falhou (${nomeDoErro(e)})`);
+      indiceDosBrasoes = null;
+    });
     let n = 0;
     for (const id of ids) {
       try {
@@ -1149,7 +1244,19 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     // o mundo que já teve um (guardado no aparelho) volta com ele, se ninguém o pegou
     await garantirIndice();
     const pedido = limparBrasao(c.brasao);
-    if (pedido && (usoDoBrasao.get(chaveDoBrasao(pedido)) ?? 0) === 0) sala.brasao = pedido;
+    if (pedido) {
+      const k = chaveDoBrasao(pedido);
+      const reserva = reservaViva(k) ? reservas.get(k) : undefined;
+      // livre (fora do índice e da lista), e a reserva, se há, é deste dono (M5 e B1)
+      const livre = (usoDoBrasao.get(k) ?? 0) === 0 && !mostradosNaLista.has(k);
+      if (livre && (!reserva || reserva.chaveDono === sala.chaveDono)) {
+        sala.brasao = pedido;
+        if (reserva) {
+          reservas.delete(k);
+          await armazem.apagarReserva(k).catch(() => undefined);
+        }
+      }
+    }
     vestirSala(sala);
     // levar para a nuvem: o mundo vai inteiro; o que era do jogador fica com o dono
     // o mundo do aparelho vem como o cliente mandou: o que tem posição fora do mundo (um
@@ -1211,7 +1318,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     )
       return recusar('identidade');
     // o apelido vai para os avisos dos outros e para o Storage: passa a limpo como no aparelho
-    jog.apelido = limparApelido(String(jog.apelido ?? '')) || 'Jogador';
+    // (spec 041: sem números nem palavra proibida; vazio, vira o sugerido)
+    jog.apelido = apelidoAceito(jog.apelido, jog.aparencia, p.criar?.tema);
     const chave = resumo(jog.chave);
     let s: SalaAtiva | null;
     let guardado: Awaited<ReturnType<Armazem['lerJogador']>> = null;
@@ -1247,8 +1355,14 @@ export function criarGerenciador(op: OpcoesGerenciador) {
       if (!aqui || (!jaDentro && !aqui.presentes.get(aqui.sala.dono)?.canal))
         return recusar('semDono');
       guardado = await armazem.lerJogador(aqui.mundo.id, jog.id);
-      // (a sala pode ter dormido ou mudado enquanto esperávamos)
-      if (ativas.get(aqui.sala.codigo) !== aqui || !conviteDe(aqui.sala, jog.id, chave))
+      // (a sala pode ter dormido ou mudado enquanto esperávamos, e o dono pode ter caído: B3)
+      const aindaDentro = aqui.presentes.get(jog.id)?.chave === chave;
+      if (
+        ativas.get(aqui.sala.codigo) !== aqui ||
+        devolvidos.has(aqui.sala.codigo) ||
+        !conviteDe(aqui.sala, jog.id, chave) ||
+        (!aindaDentro && !aqui.presentes.get(aqui.sala.dono)?.canal)
+      )
         return recusar('semDono');
       s = aqui;
       pelaPorta = true;
@@ -1270,6 +1384,14 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         return;
       }
       s = null;
+      // spec 041 (M2): quem não é o dono nem está voltando de uma queda não acorda a sala
+      // (nem faz ler o mundo); a conferência de verdade vem depois, na sala aberta
+      const aberta = codigo ? (ativas.get(codigo) ?? antigos.get(codigo)) : undefined;
+      if (codigo && aberta?.presentes.get(jog.id)?.chave !== chave) {
+        const guardada = aberta?.sala ?? (await armazem.lerSala(codigo));
+        if (!guardada || guardada.dono !== jog.id || guardada.chaveDono !== chave)
+          return recusar('codigo');
+      }
       // a sala pode dormir enquanto esperamos: confere de novo e, se for o caso, recarrega
       for (let tentativa = 0; codigo && tentativa < 3; tentativa++) {
         s = await salaDoCodigo(codigo, jog.id);
@@ -1279,6 +1401,12 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         s = null;
       }
       if (!s) return recusar('codigo');
+      // spec 041 (M2 da revisão): o código é só do dono (levar o mundo e voltar a ele) e de quem
+      // já está na sala e volta de uma queda, dentro da tolerância; a visita nova entra só pela
+      // porta, depois do verde
+      const doDono = s.sala.dono === jog.id && s.sala.chaveDono === chave;
+      const voltando = s.presentes.get(jog.id)?.chave === chave;
+      if (!doDono && !voltando) return recusar('codigo');
       contar(erros, canal.ip, -1);
     }
     const ehDono = s.sala.dono === jog.id && s.sala.chaveDono === resumo(jog.chave);
@@ -1390,6 +1518,9 @@ export function criarGerenciador(op: OpcoesGerenciador) {
         if (!s.sala.convidados.length) delete s.sala.convidados;
       }
       const alvo = s.presentes.get(p.id);
+      // spec 041 (B5 da revisão): a chave de quem saiu expulso, para o esmaecido da lista só
+      // aparecer para ela (e não para quem só sabe o id)
+      if (alvo) (s.expulsoChave ??= new Map()).set(p.id, alvo.chave);
       if (alvo) {
         enviar(alvo.canal, { t: 'expulso' });
         alvo.canal?.fechar();
@@ -1471,10 +1602,23 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     ativas.delete(s.sala.codigo);
     for (const [c, a] of antigos) if (a === s) antigos.delete(c);
     await armazem.apagarSala(s.sala.codigo);
-    // spec 041: o brasão fica livre (o aparelho guarda o dele e o pede de volta depois), e a
-    // porta deixa de levar a algum lugar
+    // spec 041: a porta deixa de levar a algum lugar, e o brasão sai do índice, mas fica
+    // reservado para este dono por 30 dias (M5 da revisão: um estranho não o pega para si; o
+    // aparelho guarda o brasão e o pede de volta no próximo criar)
     desmarcarBrasao(s.sala.mundoId);
+    mundosSoltos.add(s.sala.mundoId);
     if (s.sala.porta) codigoDaPorta.delete(s.sala.porta);
+    if (brasao) {
+      const reserva: ReservaBrasao = {
+        brasao: chaveDoBrasao(brasao),
+        chaveDono: s.sala.chaveDono,
+        ate: agora() + RESERVA_BRASAO_MS,
+      };
+      reservas.set(reserva.brasao, { chaveDono: reserva.chaveDono, ate: reserva.ate });
+      await armazem
+        .gravarReserva(reserva)
+        .catch((e) => log(`reserva do brasão: falhou (${nomeDoErro(e)})`));
+    }
     log(`${s.sala.codigo}: o dono levou o mundo de volta para o aparelho`);
     s.presentes.clear();
     pr.canal?.fechar();
@@ -1490,9 +1634,18 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     if (!p || typeof p !== 'object') return;
     const quem = deCanal.get(canal);
     if (!quem) {
-      // spec 041: o saguão (olhar a lista e bater na porta)
-      if (p.t === 'olhar') return olhar(canal, p);
-      if (p.t === 'bater') return bater(canal, p);
+      // spec 041: o saguão (olhar a lista e bater na porta); com um entrar desta conexão em
+      // andamento, nada (B2 da revisão: ela ficaria no saguão e numa sala ao mesmo tempo)
+      if (p.t === 'olhar' || p.t === 'bater') {
+        if (entrando.has(canal)) return;
+        return p.t === 'olhar' ? olhar(canal, p) : bater(canal, p);
+      }
+      // a visita tocou em voltar na espera: a batida sai na hora, e o cartão some do dono
+      if (p.t === 'desistir') {
+        const no = saguao.get(canal);
+        if (no?.batida) tirarBatida(no.batida);
+        return;
+      }
       // um "entrar" por vez em cada conexão (rajadas não criam salas nem fantasmas)
       if (p.t !== 'entrar' || entrando.has(canal)) return;
       // entrar encerra o saguão e a batida desta conexão
@@ -1713,8 +1866,8 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     for (const m of [erros, criacoes, previas])
       for (const [ip, e] of m) if (agora() - e.desde > JANELA) m.delete(ip);
     for (const [c, s] of antigos) if (ativas.get(s.sala.codigo) !== s) antigos.delete(c);
-    // spec 041: a lista do saguão (só das salas na memória; nunca lê o armazém)
-    manterSaguao();
+    // (spec 041: o saguão tem o relógio próprio de 1 s, `manterSaguao`, fora daqui: esta volta
+    // espera o Storage de cada sala, e os prazos da batida não podem andar no ritmo dele)
   }
 
   async function manter(codigo: string, s: SalaAtiva): Promise<void> {
@@ -1748,56 +1901,20 @@ export function criarGerenciador(op: OpcoesGerenciador) {
     }
   }
 
-  /**
-   * Prévia do mundo para a tela "Entrar no mundo de…" (spec 011): nome, tema, o dono e quem
-   * está lá. Nada de id nem chave. Conta como tentativa de código (mesmo limite do entrar).
-   */
-  async function previa(codigoBruto: string, ip: string): Promise<PreviaMundo | 'limite' | null> {
-    if (excedeu(erros, ip, TENTATIVAS) || excedeu(previas, ip, PREVIAS)) return 'limite';
-    contar(erros, ip);
-    contar(previas, ip);
-    const codigo = normalizarCodigo(codigoBruto);
-    if (!codigo || devolvidos.has(codigo)) return null;
-    const ativa = ativas.get(codigo);
-    const sala = ativa?.sala ?? (await armazem.lerSala(codigo));
-    if (!sala) return null;
-    contar(erros, ip, -1);
-    const mundo = ativa?.mundo ?? (await lerMundoAtual(sala.mundoId))?.mundo;
-    if (!mundo) return null;
-    const apelidoDe = (id: string) => ativa?.nucleo.estado.jogadores.get(id)?.perfil.apelido;
-    const dono =
-      apelidoDe(sala.dono) ??
-      sala.apelidoDono ??
-      (await armazem.lerJogador(sala.mundoId, sala.dono))?.perfil.apelido ??
-      '';
-    const presentes = ativa
-      ? [...ativa.presentes.values()]
-          .filter((p) => p.canal)
-          .map((p) => apelidoDe(p.id) ?? '')
-          .filter(Boolean)
-      : [];
-    // "cheio" conta como o entrar: todos os presentes (inclusive quem caiu e pode voltar)
-    const ocupados = ativa?.presentes.size ?? 0;
-    return {
-      codigo: sala.codigo,
-      nome: mundo.nome,
-      tema: mundo.tema,
-      modo: mundo.modo,
-      dono,
-      presentes,
-      fechado: sala.fechado,
-      cheio: ocupados >= MAX_JOGADORES,
-    };
-  }
+  // (spec 041, M2 da revisão: a prévia pelo código saiu, com o /previa do servidor)
 
   return {
     receber,
     caiu,
-    previa,
     passo,
     manutencao,
     gravarTudo,
     varrerTemasQueSairam,
+    /**
+     * Spec 041: a lista ao vivo, a fila e os prazos das batidas, os convites e os bloqueios. Não
+     * lê nem grava o armazém (é síncrona): roda no relógio próprio de 1 s do servidor.
+     */
+    manterSaguao,
     get resumo() {
       let jogadores = 0;
       for (const s of ativas.values()) jogadores += s.presentes.size;

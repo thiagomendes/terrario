@@ -43,10 +43,13 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 
 ## O que muda
 ### 1. A porta e o brasão de cada sala
-- **A porta:** cada sala ganha um id sorteado (`Sala.porta`). É o único jeito de achar a sala pela lista. Ele nunca é o código, o `mundo.id` nem o `mundo.nome`.
+- **A porta:** cada sala ganha um id (`Sala.porta`). É o único jeito de achar a sala pela lista. Ele nunca é o código, o `mundo.id` nem o `mundo.nome`.
+  - Pela revisão de código (B6), a porta é derivada, não sorteada: os 12 primeiros caracteres, em base64url, do sha256 do `mundoId` com o resumo da chave do dono. Ela é a mesma em qualquer réplica e para a sala de antes, e não deixa adivinhar nem o mundo nem o dono.
 - **O brasão:** `Sala.brasao { bicho, cor, enfeite }`, sorteado entre os que nenhuma sala conhecida usa.
   - O servidor monta esse índice na subida, pela mesma leitura das salas que a varredura da 034 já faz.
   - O índice é mantido em `criar`, `devolver`, `trocarCodigo` e na varredura.
+  - Pela revisão de código: o índice conta só as salas acessadas nos últimos 30 dias (M6), e o brasão que a lista mostra emprestado também conta como em uso (B1).
+  - **Ao devolver** o mundo ao aparelho (M5), o brasão fica reservado por 30 dias para o mesmo dono (o resumo da chave), gravado na tabela das salas. Ninguém mais o ganha, nem pedindo; o mesmo dono o pede de volta ao levar o mundo para a nuvem.
 - **As salas de antes** ganham porta e brasão ao serem carregadas, gravados na gravação seguinte.
 - **O mundo do aparelho** guarda o brasão na `MetaMundo` e o pede de volta quando volta para a nuvem.
 - **`trocarCodigo` não muda a porta nem o brasão.**
@@ -54,7 +57,8 @@ O dono, em 29 nov 2026: os filhos dele (3 e 4 anos, não leem) não conseguem en
 - **Onde ficam os ids:** os ids dos 16 bichos, das 8 cores e dos 4 enfeites (nenhum, chapéu, laço e estrelinha) ficam num arquivo puro, `src/rede/brasao.ts`, que o servidor importa. Todos são originais e sem arco-íris.
 
 ### 2. O saguão e a lista
-- **Conexão do saguão:** antes de entrar numa sala, a conexão aceita `olhar { versao, jogador }` e `bater { porta }`. `Entrar` encerra a batida dessa conexão.
+- **Conexão do saguão:** antes de entrar numa sala, a conexão aceita `olhar { versao, jogador }`, `bater { porta }` e `desistir`. `Entrar` encerra a batida dessa conexão.
+  - **`desistir`** (orquestrador, 1 dez): a visita que toca em voltar na espera tira a batida na hora. Se o cartão já estava com o dono, ele recebe `batidaSaiu` e o cartão some; se ainda estava na fila, o dono não vê nada.
 - **A lista:** o servidor responde `lista { mundos }`.
   - Ele manda de novo só quando a lista muda, no máximo uma vez por segundo, por um contador de versão avaliado na manutenção.
   - A lista é montada só com as salas ativas na memória (nunca lê o armazém, nem acorda uma sala que dorme).
@@ -133,8 +137,11 @@ A lista pode crescer muito, então entram quatro jeitos de achar, todos sem ler:
 ### 7. Limites e privacidade
 - **Por identidade** (id com o resumo da chave): uma batida por vez, 6 por minuto.
 - **Por endereço:** 3 batidas ao mesmo tempo, 30 em 10 min e 6 conexões de saguão. O `olhar` conta como as prévias: 60 em 10 min.
+  - Pela revisão de código (M4): **uma batida pendente por endereço em cada mundo**, e o ✗ bloqueia por 3 min também o endereço naquele mundo (além do id com a chave). Assim, trocar de identidade no mesmo aparelho não repete a campainha para o dono.
+  - **Endereço compartilhado (B11):** numa operadora com CGNAT, ou numa escola, muitas famílias saem pelo mesmo endereço. Os limites por endereço (as 3 batidas, as 30 em 10 min, as 6 conexões do saguão, a batida por mundo e o bloqueio do ✗) passam a valer para todas elas juntas: uma criança do mesmo endereço pode ouvir "agora não" por causa de outra. Fica assim nesta spec; se aparecer na rodada em família ou no ar, vira ajuste.
 - **Por mundo:** como na seção 3.
 - **Global:** 500 conexões de saguão e 200 batidas pendentes.
+  - **O teto de 200 pode ser esgotado (M4):** com muitos endereços diferentes batendo ao mesmo tempo, as batidas novas ouvem "agora não" até alguma sair (pelo prazo de 60 s, no máximo). Ninguém fica bloqueado, e a criança tenta de novo; é o preço de não deixar o servidor crescer sem fim.
 - **O que fica guardado:**
   - na tabela, `brasao` e `porta`, enquanto a sala existir;
   - `convidados`, com o id resumido e o prazo, apagado ao vencer;
@@ -148,7 +155,10 @@ A lista pode crescer muito, então entram quatro jeitos de achar, todos sem ler:
 - Os hashes de `tests/temas/paridade-*.test.ts` não mudam; se mudarem, é defeito. A paridade 36/36 roda mesmo assim.
 
 ### 9. Protocolo e publicação
-- Entram as mensagens novas: `olhar`, `lista`, `bater`, `porta`, `batida`, `batidaSaiu`, `entrar { porta }` e a resposta do dono.
+- Entram as mensagens novas: `olhar`, `lista`, `bater`, `desistir`, `porta`, `batida`, `batidaSaiu`, `entrar { porta }` e a resposta do dono.
+- **A trava do código (M2 da revisão, orquestrador, 1 dez):** o `entrar { codigo }` só vale para o dono (id e resumo da chave do dono) e para quem já está na sala e volta de uma queda, dentro da tolerância. Qualquer outro ouve `recusado: codigo`, a mesma resposta de um código que não existe, sem acordar a sala nem ler o mundo. A visita nova entra só pela porta, depois do verde.
+  - **Sai o `/previa`** do servidor (a prévia do mundo pelo código): ela entregava o nome do mundo e os apelidos de quem estava lá a quem soubesse o código.
+  - Os e2e que punham o segundo jogador por `?sala=<código>` passam a entrar pela porta (T06).
 - `VERSAO_REDE` 22. O servidor publica antes do site. O `servidor.yml` espera pelos `jogadores`, e quem só olha a lista não conta, porque a lista se reconecta sozinha.
 - Revisão de código por um `engenheiro-nucleo-rede` novo, cobrindo também `src/nuvem.ts` e `src/cliente/conexaoNuvem.ts`.
 - `ARCHITECTURE.md` com o saguão. A suíte nova entra numa área de `e2e/areas.json`, e os arquivos novos nos gatilhos.
