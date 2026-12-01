@@ -26,12 +26,35 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
       await expect(botao.locator('.icone-titulo svg'), `${sel}: o ícone novo`).toHaveCount(1);
       await expect(botao.locator('.pixicone'), `${sel}: sem pixicone`).toHaveCount(0);
     }
+    // o menu não cresce com o ícone novo (a coluna do título foi acertada para acabar acima da
+    // turma): a altura de cada botão e do menu, com o ícone novo e com ele na caixa de 1em do
+    // pixicone que ele substituiu
+    const alturas = () =>
+      page.evaluate(() => {
+        const sels = ['[data-jogar-titulo]', '[data-abrir-mundos]', '[data-abrir-personagem]', '[data-abrir-config]', '[data-entrar-com-codigo]', '.menu-titulo'];
+        return sels.map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().height * 10) / 10);
+      });
+    const novas = await alturas();
+    await page.addStyleTag({ content: '.icone-titulo-svg { width: 1em !important; height: 1em !important; margin: 0 !important; }' });
+    const antigas = await alturas();
+    await page.evaluate(() => document.querySelectorAll('style').forEach((s) => s.textContent?.includes('1em !important') && s.remove()));
+    console.log(`ALTURAS ${tela} novas ${JSON.stringify(novas)} na caixa antiga ${JSON.stringify(antigas)}`);
+    novas.forEach((h, i) => expect(h, `altura ${i}`).toBeLessThanOrEqual(antigas[i] + 0.5));
     if (FOTOS) {
       mkdirSync(PASTA, { recursive: true });
       const nome = tela === 'pc' ? 'computador' : tela;
       await page.waitForTimeout(2500);
-      await page.screenshot({ path: `${PASTA}/titulo-${nome}.jpg`, type: 'jpeg', quality: 88 });
       await page.locator('.menu-titulo').screenshot({ path: `${PASTA}/botoes-${nome}.png` });
+      if (tela === 'pc') {
+        // (o título inteiro do computador a 1×, como num monitor comum)
+        const ctx1 = await browser.newContext(TAMANHOS.pc);
+        const p1 = await ctx1.newPage();
+        await p1.goto('/');
+        await p1.waitForFunction(() => window.__brumaluz?.ready === true, null, { timeout: 180_000 });
+        await p1.waitForTimeout(2500);
+        await p1.screenshot({ path: `${PASTA}/titulo-${nome}.jpg`, type: 'jpeg', quality: 90 });
+        await ctx1.close();
+      } else await page.screenshot({ path: `${PASTA}/titulo-${nome}.jpg`, type: 'jpeg', quality: 88 });
       console.log(`FOTO ${PASTA}/titulo-${nome}`);
     }
     await ctx.close();

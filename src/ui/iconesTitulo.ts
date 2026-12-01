@@ -71,10 +71,7 @@ export const ehIconeTitulo = (nome: string): nome is NomeIconeTitulo => nome in 
 
 /** O tamanho: um tico maior que o pixicone, que tinha a borda de massinha ocupando a caixa. */
 export const CSS_ICONES_TITULO = `
-.icone-titulo-svg { width: 1.2em; height: 1.2em; overflow: visible; }
-/* no computador, o título aumentava o pixicone para 1,4 (pequeno, a massinha embolava); o vetor
-   não embola, e grande assim o "Personagem" quebrava a linha */
-@media (min-aspect-ratio: 1/1) and (min-height: 521px) {
-  .titulo-menu > .menu-titulo .botao-jogo .icone.icone-titulo { font-size: 1.12em; }
-}
+/* (o desenho com 1,2 da letra, mas a caixa com 1, como a do pixicone: a margem negativa tira a
+   sobra, e a coluna do título, acertada para acabar acima da turma, não cresce) */
+.icone-titulo-svg { width: 1.2em; height: 1.2em; margin: -0.1em; overflow: visible; }
 `;

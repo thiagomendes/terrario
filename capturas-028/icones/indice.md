@@ -21,8 +21,15 @@ A cor é a do texto do botão: tinta no amarelo e no creme, branco no azul.
 - **Configurações:** a engrenagem de oito dentes retos e iguais, com o furo no meio.
 - **Entrar com código:** a chave de esguelha, com a argola furada e dois dentes.
 
-No computador, o título aumentava o ícone para 1,4 por causa da massinha dos pixicones. Com o
-vetor, isso não é preciso, e o tamanho voltou ao dos outros (grande, o "Personagem" quebrava a linha).
+O desenho tem 1,2 da letra, mas a caixa continua com 1, a mesma do pixicone (a margem negativa
+tira a sobra). Por isso nenhum botão nem o menu crescem. O e2e mede as alturas nas três telas e
+cai se elas crescerem, porque a coluna do título foi acertada para acabar acima da turma.
+
+As fotos de perto são a 2×. O título inteiro do computador é a 1×, como num monitor comum.
+
+## O que ficou fraco
+- No computador a 1×, o ícone tem uns 17 px: o bonequinho vira uma silhueta com o rostinho
+  miúdo, e a porta da casinha quase some. A leitura vem da silhueta.
 
 ## Fora desta troca
 - O Voltar da tela do Personagem e o resto do jogo seguem com os pixicones.
