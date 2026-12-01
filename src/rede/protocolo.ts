@@ -113,12 +113,23 @@ import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
  * (quem está no passeio da torre); a n5 entrega na sala; e os mundos da parte 1 passam pela
  * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
  * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20
- * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 22.
+ * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 23 (a
+ * 22 ficou com a 041).
  * Vai junto, na mesma versão, o conserto do balão de presente da Dona Flor (Vila Neon, f6): o
  * comando `vila` ganhou o `soltarBalao`, os eventos ganharam o `vilaBalaoSolto` e o
  * `vilaBalaoNovo` (o toque na Dona Flor dá outro a quem já fez a f6).
+ *
+ * 22: spec 041 (Brincar junto). O saguão: os pedidos `olhar` (com o filtro, a página e as portas
+ * visitadas) e `bater`, as respostas `lista` (a página de 6, o total de páginas, os "já brinquei
+ * aqui", as abas e os esmaecidos), `porta`, `batida` e `batidaSaiu`; a resposta do dono
+ * `{ t: 'dono', acao: 'porta', id, abrir }`; o `entrar { porta }` só para os convidados; a recusa
+ * `semDono`; o `EstadoSala` sem código para quem não é o dono (`EstadoSalaVisita`) e com o
+ * `brasao` da bandeirinha; o `criar` com o `brasao` pedido de volta e o `devolvido` com o brasão
+ * do mundo. Não há volta: um servidor 21 não conhece o saguão nem a porta, e um navegador 21
+ * contaria com o código no estado da sala. O servidor publica antes do site. A 027, parte 3,
+ * passa para a 23.
  */
-export const VERSAO_REDE = 21;
+export const VERSAO_REDE = 22;
 /** Jogadores por mundo. */
 export const MAX_JOGADORES = 8;
 
