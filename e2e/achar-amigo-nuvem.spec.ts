@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { MORROS, PASTA, esperarChunks, foto } from './achar-amigo-palco';
 import { telasDoFluxo } from './telas';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 021 "Achar o amigo" com dois jogadores de verdade na nuvem (servidor de salas do
@@ -114,9 +115,7 @@ for (const tela of telasDoFluxo(TELAS, (t) => t.pre === 'celular')) {
     await ana.waitForURL(/sala=/, { timeout: 60_000 });
     await pronto(ana);
     await jogar(ana);
-    const codigo = await ana
-      .locator('[data-codigo-mundo]')
-      .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+    await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
     await ana.keyboard.press('Escape');
     await ana.evaluate(() => document.querySelector<HTMLElement>('.amigos [data-fechar], .amigos .fechar')?.click());
 
@@ -128,9 +127,8 @@ for (const tela of telasDoFluxo(TELAS, (t) => t.pre === 'celular')) {
       { viewport: { width: 960, height: 540 } },
       { corpo: 'feminino', cabeloEstilo: 5, cabeloCor: 1, pele: 1, fantasia: { id: 'fazendeira', cor: 0 } },
     );
-    await bia.goto(`/?sala=${codigo}`);
-    await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-    await pronto(bia);
+    // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
+    await convidarEEntrar(ana, bia);
     await jogar(bia);
     await ana.waitForFunction(
       () => (window.__brumaluz!.outrosJogadores?.() ?? []).some((o) => o.apelido === 'Bia'),

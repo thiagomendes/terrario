@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { PASTA_CAPTURAS } from '../playwright.config';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 014, T11: as regras da Cidade Grande na tela, no jogo de verdade (núcleo no trabalhador
@@ -176,21 +177,12 @@ test('duas crianças na nuvem ajudam na mesma obra e as duas ganham o capacete',
   await ana.locator('[data-com-amigos]').check();
   await ana.locator('[data-novo-apelido]').fill('Ana');
   await ana.locator('[data-criar-mundo]').click();
-  const codigo = await ana
-    .locator('[data-painel-amigos] [data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 120_000 });
-  expect(codigo).toMatch(/^[A-Z]+-[A-Z]+-\d\d$/);
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 120_000 });
   await pronto(ana);
 
-  // a Bia entra pelo link, no celular
+  // spec 041: a Bia entra pelo "Brincar junto", no celular (acha o mundo, bate, a Ana abre)
   const bia = await jogador(browser, `bia-${sufixo}`, 'Bia', true);
-  await bia.goto(`/?sala=${codigo}`);
-  await expect(bia.locator('[data-tela-entrar]')).toContainText('Cidade Grande', {
-    timeout: 60_000,
-  });
-  await bia.locator('[data-entrar-apelido]').fill('Bia');
-  await bia.locator('[data-entrar-mundo]').tap();
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await expect(ana.locator('[data-lista-jogadores] li')).toHaveCount(2, { timeout: 30_000 });
   await ana.locator('[data-comecar-a-jogar]').click();
   for (const p of [ana, bia]) {

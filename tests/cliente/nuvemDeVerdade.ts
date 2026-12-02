@@ -12,7 +12,8 @@ import { conexaoNuvem, type ConexaoNuvem, type OpcoesNuvem } from '../../src/cli
 import { criarEstadoCliente, type OpcoesEstadoCliente } from '../../src/cliente/estado';
 import { criarInventario } from '../../src/jogo/inventario';
 import { estadoInicial } from '../../src/jogo/sobrevivencia';
-import type { Identidade } from '../../src/rede/protocolo';
+import type { Identidade, RespostaServidor } from '../../src/rede/protocolo';
+import { convidarEEntrar } from '../../servidor/testes/ajudaPorta';
 
 export const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -43,6 +44,10 @@ export function criarNuvem(ip: string) {
   if (global.WebSocket === undefined) global.WebSocket = { OPEN: 1 };
   const g = criarGerenciador({ armazem: armazemMemoria(), depuracao: true });
   const tic = setInterval(() => g.passo(), 50);
+  // o relógio próprio do saguão (spec 041), como no servidor
+  const ticSaguao = setInterval(() => g.manterSaguao(), 1000);
+  /** A conexão de agora de cada jogador no servidor (com o que o servidor mandou a ela). */
+  const canais = new Map<string, Canal & { recebidas: RespostaServidor[] }>();
   /** Códigos com que o navegador fechou as conexões (4001: ressincronizar). */
   const fechamentos: number[] = [];
   /** Conexões abertas por jogador (a primeira de cada página e as que vieram depois). */
@@ -99,12 +104,16 @@ export function criarNuvem(ip: string) {
       if (soAVolta) surda = true;
       else muda = true;
     });
-    const canal: Canal = {
+    const recebidas: RespostaServidor[] = [];
+    const canal: Canal & { recebidas: RespostaServidor[] } = {
       ip,
-      enviar: (t: string) =>
+      recebidas,
+      enviar: (t: string) => {
+        recebidas.push(JSON.parse(t) as RespostaServidor);
         setTimeout(() => {
           if (ws.readyState === 1 && !muda && !surda) ws.onmessage?.({ data: t });
-        }, 0),
+        }, 0);
+      },
       fechar: () => {
         if (ws.readyState === 3) return;
         ws.readyState = 3;
@@ -120,6 +129,7 @@ export function criarNuvem(ip: string) {
         ws.readyState = 1;
         ws.onopen?.();
       }, 0);
+    canais.set(quem, canal);
     const fila = segurados.get(quem);
     if (fila) fila.push(abrir);
     else abrir();
@@ -171,6 +181,8 @@ export function criarNuvem(ip: string) {
       });
       const bv = await c.pronta;
       c.encerrar();
+      // quem cria é o dono, e o dono recebe o código (spec 041)
+      if (!bv.sala.codigo) throw new Error('o dono ficou sem o código');
       return bv.sala.codigo;
     },
     /** A internet de `quem` cai (a conexão de agora). */
@@ -194,8 +206,25 @@ export function criarNuvem(ip: string) {
       segurados.delete(quem);
       for (const f of fila) f();
     },
+    /**
+     * Spec 041 (M2): `visita` bate na porta da sala do `codigo` (por uma conexão do saguão) e o
+     * `dono` (na conexão de agora dele) abre; devolve a porta, para `conectar(visita, { porta })`.
+     */
+    convidar(visita: string, dono: string, codigo: string): Promise<string> {
+      const doDono = canais.get(dono);
+      if (!doDono) throw new Error(`${dono} não está conectado`);
+      return convidarEEntrar(g, {
+        dono: doDono,
+        codigo,
+        jogador: ident(visita),
+        canal: { ip, enviar: () => undefined, fechar: () => undefined },
+        avancar: espera,
+        entrar: false,
+      });
+    },
     parar(): void {
       clearInterval(tic);
+      clearInterval(ticSaguao);
     },
   };
 }

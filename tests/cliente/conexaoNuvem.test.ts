@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { conexaoNuvem, type EstadoConexao } from '../../src/cliente/conexaoNuvem';
+import {
+  VOLTAS_SEM_DONO,
+  conexaoNuvem,
+  type EstadoConexao,
+} from '../../src/cliente/conexaoNuvem';
 import { criarAvisoConexao } from '../../src/ui/amigos';
 
 /** WebSocket de mentira: o teste abre, manda mensagens e fecha. */
@@ -273,5 +277,106 @@ describe('a ressincronização da conexão', () => {
     c.ressincronizar();
     expect(abertos).toHaveLength(1);
     expect(c.estado).toBe('reconectando');
+  });
+});
+
+describe('a visita que entrou pela porta (spec 041)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('entra, reconecta e ressincroniza pela porta, sem nunca mandar um código', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', FalsoWS);
+    const abertos: FalsoWS[] = [];
+    const c = conexaoNuvem({
+      url: 'wss://x',
+      jogador: { id: 'bia', chave: 'k', apelido: 'Bia', aparencia: {} } as never,
+      porta: 'portaDaAna12',
+      abrir: () => {
+        const w = new FalsoWS();
+        abertos.push(w);
+        return w as unknown as WebSocket;
+      },
+    });
+    abertos[0].abriu();
+    const primeiro = JSON.parse(abertos[0].enviadas[0]);
+    expect(primeiro).toMatchObject({ t: 'entrar', porta: 'portaDaAna12' });
+    expect(primeiro.codigo).toBeUndefined();
+    // a visita recebe o estado sem código
+    abertos[0].chega({ ...bemvindo, voce: 'bia', sala: { fechado: false, constroem: true, dono: 'ana' } });
+    abertos[0].chega({ t: 'sala', sala: { fechado: true, constroem: true, dono: 'ana' } });
+    // a internet cai: volta pela porta
+    abertos[0].close(1006);
+    vi.advanceTimersByTime(10_000);
+    expect(abertos.length).toBeGreaterThanOrEqual(2);
+    abertos[1].abriu();
+    const volta = JSON.parse(abertos[1].enviadas[0]);
+    expect(volta).toMatchObject({ t: 'entrar', porta: 'portaDaAna12' });
+    expect(volta.codigo).toBeUndefined();
+    abertos[1].chega({ ...bemvindo, voce: 'bia', sala: { fechado: true, constroem: true, dono: 'ana' } });
+    // e a ressincronização também
+    c.ressincronizar();
+    const ultima = abertos.at(-1)!;
+    ultima.abriu();
+    expect(JSON.parse(ultima.enviadas[0])).toMatchObject({ t: 'entrar', porta: 'portaDaAna12' });
+  });
+
+  it('na volta, com o dono ainda fora ("semDono"), tenta de novo por um tempo; na primeira entrada, para', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', FalsoWS);
+    const abertos: FalsoWS[] = [];
+    const estados: EstadoConexao[] = [];
+    const nova = () =>
+      conexaoNuvem({
+        url: 'wss://x',
+        jogador: { id: 'bia', chave: 'k', apelido: 'Bia', aparencia: {} } as never,
+        porta: 'portaDaAna12',
+        abrir: () => {
+          const w = new FalsoWS();
+          abertos.push(w);
+          return w as unknown as WebSocket;
+        },
+      });
+    const recusa = (w: FalsoWS) => {
+      w.abriu();
+      w.chega({ t: 'recusado', motivo: 'semDono' });
+      w.close(1000);
+    };
+    // a primeira entrada com o dono fora: para de vez (a tela diz "agora não")
+    const primeira = nova();
+    primeira.pronta.catch(() => undefined);
+    primeira.aoEstado((e) => estados.push(e));
+    recusa(abertos[0]);
+    vi.advanceTimersByTime(60_000);
+    expect(abertos).toHaveLength(1);
+    expect(estados).toContain('recusado');
+    // já dentro: a internet cai (o servidor reiniciou) e o dono ainda não voltou
+    abertos.length = 0;
+    const c = nova();
+    abertos[0].abriu();
+    abertos[0].chega({ ...bemvindo, voce: 'bia', sala: { fechado: false, constroem: true, dono: 'ana' } });
+    abertos[0].close(1006);
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(10_000);
+      recusa(abertos.at(-1)!);
+    }
+    expect(c.estado).toBe('reconectando');
+    // o dono voltou: a próxima entra
+    vi.advanceTimersByTime(10_000);
+    abertos.at(-1)!.abriu();
+    abertos.at(-1)!.chega({ ...bemvindo, voce: 'bia', sala: { fechado: false, constroem: true, dono: 'ana' } });
+    expect(c.estado).toBe('conectado');
+    // e se ele não volta nunca: depois de VOLTAS_SEM_DONO tentativas, para
+    abertos.at(-1)!.close(1006);
+    for (let i = 0; i <= VOLTAS_SEM_DONO; i++) {
+      vi.advanceTimersByTime(10_000);
+      recusa(abertos.at(-1)!);
+    }
+    expect(c.estado).toBe('recusado');
+    const total = abertos.length;
+    vi.advanceTimersByTime(60_000);
+    expect(abertos).toHaveLength(total);
   });
 });

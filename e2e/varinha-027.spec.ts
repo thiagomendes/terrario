@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { criarMundo } from './guia-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 027 (T16): a varinha de condão, com duas amigas na nuvem. A Ana, de bruxinha, toca no
@@ -52,15 +53,14 @@ test('dois na nuvem: a Bia vê a florzinha da varinha da Ana, e ela some sozinha
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await jogar(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
   await ana.evaluate(() => document.querySelector<HTMLElement>('.amigos [data-fechar], .amigos .fechar')?.click());
   // a Ana de bruxinha (com a varinha)
   await ana.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-027-varinha', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await jogar(bia);
   for (const p of [ana, bia])
     await p.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });

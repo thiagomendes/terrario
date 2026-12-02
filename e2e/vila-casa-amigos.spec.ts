@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { criarMundo } from './guia-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 026 (parte 3), dois navegadores no mesmo mundo da nuvem: a Ana e a Bia na sala da Casa
@@ -112,14 +113,11 @@ test('dois navegadores na sala da casa: a TV e o disco são de todos, com a espe
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogador(browser, 'bia-casa', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await entrarNoJogo(bia);
   for (const [p, outra] of [
     [ana, 'Bia'],

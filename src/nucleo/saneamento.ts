@@ -42,6 +42,9 @@ export function sanearAparencia(a: unknown): Record<string, unknown> | null {
   // spec 014: os desbloqueios (capacete e colete do canteiro) não viajam: são do aparelho
   const out: Record<string, unknown> = { ...normalizarAparencia(a) };
   delete out.desbloqueios;
+  // spec 041 (A1): o nome do boneco que viaja passa pelo mesmo filtro do apelido (sem números
+  // nem palavra proibida)
+  if (typeof out.nome === 'string') out.nome = limparApelido(out.nome);
   return out;
 }
 

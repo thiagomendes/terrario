@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { abrirMundo, andarPelaTrilha, assentar, criarMundo, escolherNaRoda, tocar, type Tamanho } from './guia-palco';
 import { contarGl, lerGl } from './gl-vivo';
 import { telasDoFluxo } from './telas';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 027: as missões n1 a n5 da Noite das Fantasias na tela, com o dedo de verdade.
@@ -770,13 +771,12 @@ test('T20: duas amigas na nuvem, na n2 (a lanterna da Ana conta para a Bia), na 
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await jogar(ana);
-  const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
   await ana.evaluate(() => document.querySelector<HTMLElement>('.amigos [data-fechar], .amigos .fechar')?.click());
+  // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
   const bia = await jogadora(browser, 'bia-027-t20', 'Bia');
-  await bia.goto(`/?sala=${codigo}`);
-  await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-  await pronto(bia);
+  await convidarEEntrar(ana, bia);
   await jogar(bia);
   for (const p of [ana, bia]) await p.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
   const pl = await ana.evaluate(() => {

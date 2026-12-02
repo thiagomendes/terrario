@@ -81,12 +81,15 @@ test('créditos dos sons em Configurações → Áudio', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto('/');
   await pronto(page);
-  await expect(page.locator('.rodape-titulo span').first()).toContainText('gravadas');
+  // (spec 041: o rodapé do título saiu; a música gravada e os sons feitos pelo jogo ficam nos
+  // créditos de Configurações → Áudio)
   await page.locator('[data-abrir-config]').first().click();
   await page.locator('.abas [data-aba="audio"]').click();
   const cred = page.locator('[data-creditos-sons]');
   await expect(cred).toBeVisible();
   await cred.locator('summary').click();
+  await expect(cred).toContainText('gravada');
+  await expect(cred).toContainText('gerados na hora pelo jogo');
   await expect(cred).toContainText('FluidR3_GM');
   await expect(cred).toContainText('Wikimedia Commons');
   await expect(cred).toContainText('BigSoundBank');

@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { criarMundo, TAMANHOS } from './guia-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 027 (T11): o abraço do Bento.
@@ -211,13 +212,12 @@ test.describe('spec 027 (T11): o abraço do Bento', () => {
     await ana.waitForURL(/sala=/, { timeout: 60_000 });
     await pronto(ana);
     await jogar(ana);
-    const codigo = await ana.locator('[data-codigo-mundo]').getAttribute('data-codigo-mundo', { timeout: 30_000 });
+    await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
     await ana.keyboard.press('Escape');
     await ana.evaluate(() => document.querySelector<HTMLElement>('.amigos [data-fechar], .amigos .fechar')?.click());
+    // spec 041: a Bia entra pelo "Brincar junto" (acha o mundo, bate, a Ana abre a porta)
     const bia = await jogador(browser, 'bia-027-abraco', 'Bia');
-    await bia.goto(`/?sala=${codigo}`);
-    await bia.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-    await pronto(bia);
+    await convidarEEntrar(ana, bia);
     await jogar(bia);
     // as duas no palco: a Ana na frente do Bento, a Bia do lado, a uns 3 blocos
     const posto = await ana.evaluate(() => window.__brumaluz!.baile!()!.pontos.postos.bento as V3);

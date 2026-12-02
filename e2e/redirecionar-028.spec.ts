@@ -76,7 +76,16 @@ test('o antigo vai ao novo com o caminho, a consulta e o fragmento, sem o jogo a
   await expect.poll(() => arrancou, { timeout: 90_000 }).toContain(NOVO);
   expect(arrancou, 'o jogo antigo arrancou por baixo').not.toContain(ANTIGO);
   expect(servidorAntigo(), 'o jogo antigo foi ao servidor das salas').toEqual([]);
-  expect(page.url()).toBe(`${NOVO}/?sala=${SALA}&direto=1#y`);
+  // spec 041 (M3, decisão do dono: só o dono entra pelo código): no novo, quem não é dono
+  // daquele código volta para a lista do "Brincar junto" (?brincar=1), e o arranque limpa o
+  // endereço; o fragmento fica. A ida em si (com a consulta inteira) foi conferida acima.
+  await page.waitForURL(`${NOVO}/#y`, { timeout: ATRASO_NOVO_MS + 30_000 });
+  // (a lista abre por cima do título, e a página nova termina de chegar antes de o teste
+  // fechar: nenhuma busca da rota fica pendurada)
+  await expect(page.locator('[data-brincar-junto-tela]')).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('load');
+  expect(arrancou, 'o jogo antigo arrancou por baixo').not.toContain(ANTIGO);
+  expect(servidorAntigo(), 'o jogo antigo foi ao servidor das salas').toEqual([]);
 });
 
 test('o e2e desliga a ida com __kubitoyFicar: o jogo arranca no endereço antigo', async ({ page }) => {

@@ -1,4 +1,5 @@
 import type { DadosMundo } from '../jogo/mundos';
+import type { Brasao } from '../rede/brasao';
 /**
  * Conexão com o servidor da nuvem (spec 010): o mesmo contrato da conexão local, por
  * WebSocket. Entra (ou cria) o mundo, renumera os comandos a cada conexão, guarda o que
@@ -8,7 +9,7 @@ import type { Comando, Mensagem, Quadro } from '../nucleo/protocolo';
 import { substituivel } from '../jogo/plantio';
 import {
   VERSAO_REDE,
-  type EstadoSala,
+  type EstadoSalaRecebido,
   type Identidade,
   type MotivoRecusa,
   type PedidoCliente,
@@ -40,9 +41,11 @@ export interface ConexaoNuvem extends Conexao {
   readonly estado: EstadoConexao;
   readonly quedaNaRessincronizacao: boolean;
   aoEstado(f: (e: EstadoConexao, motivo?: MotivoRecusa) => void): void;
-  aoSala(f: (s: EstadoSala) => void): void;
+  /** O estado da sala (o do dono traz o código; o da visita, spec 041, não). */
+  aoSala(f: (s: EstadoSalaRecebido) => void): void;
   /** O mundo voltou para este aparelho (o dono parou de jogar com amigos). */
-  aoDevolvido(f: (dados: DadosMundo) => void): void;
+  /** O mundo voltou para o aparelho (com o brasão dele, spec 041, para pedir de volta depois). */
+  aoDevolvido(f: (dados: DadosMundo, brasao?: Brasao) => void): void;
   /** O servidor recomeçou e abriu a sala de novo (o que está na tela pode estar à frente). */
   aoReaberta(f: () => void): void;
   /**
@@ -50,6 +53,10 @@ export interface ConexaoNuvem extends Conexao {
    * ressincronização), antes de qualquer quadro da conexão nova. A sala reaberta não conta.
    */
   aoBemVindo(f: (bv: BemVindo) => void): void;
+  /** Spec 041: alguém bateu na porta (só o dono recebe): o cartão do aceite. */
+  aoBatida(f: (b: { id: string; apelido: string; aparencia: Record<string, unknown> }) => void): void;
+  /** Spec 041: a batida saiu (quem bateu foi embora, o prazo venceu): o cartão some. */
+  aoBatidaSaiu(f: (id: string) => void): void;
   /** Painel do dono e o diário/mapa do jogador. */
   pedir(p: PedidoCliente): void;
   ressincronizar(): void;
@@ -59,6 +66,11 @@ export interface OpcoesNuvem {
   url: string;
   jogador: Identidade;
   codigo?: string;
+  /**
+   * Spec 041: entrar pela porta (depois do verde do dono). Quem entrou assim reconecta e
+   * recarrega pela porta, nunca por código (ela não recebe o código).
+   */
+  porta?: string;
   criar?: Extract<PedidoCliente, { t: 'entrar' }>['criar'];
   /** Para testes: cria o WebSocket. */
   abrir?: (url: string) => WebSocket;
@@ -66,6 +78,11 @@ export interface OpcoesNuvem {
   agora?: () => number;
 }
 
+/**
+ * Spec 041: quantas voltas seguidas a visita tenta quando o dono ainda não voltou (com as
+ * esperas de sempre, uns 2 min) antes de parar.
+ */
+export const VOLTAS_SEM_DONO = 15;
 /** Espera entre tentativas de reconexão (cresce até 8 s). */
 const ESPERAS = [500, 1000, 2000, 4000, 8000];
 /**
@@ -98,10 +115,16 @@ const INTERVALO_FATIA = 1000;
 export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   const ouvintes: ((m: Mensagem) => void)[] = [];
   const ouvintesEstado: ((e: EstadoConexao, motivo?: MotivoRecusa) => void)[] = [];
-  const ouvintesDevolvido: ((dados: DadosMundo) => void)[] = [];
-  const ouvintesSala: ((s: EstadoSala) => void)[] = [];
+  const ouvintesDevolvido: ((dados: DadosMundo, brasao?: Brasao) => void)[] = [];
+  const ouvintesSala: ((s: EstadoSalaRecebido) => void)[] = [];
   const ouvintesReaberta: (() => void)[] = [];
   const ouvintesBemVindo: ((bv: BemVindo) => void)[] = [];
+  const ouvintesBatida: ((b: {
+    id: string;
+    apelido: string;
+    aparencia: Record<string, unknown>;
+  }) => void)[] = [];
+  const ouvintesBatidaSaiu: ((id: string) => void)[] = [];
   /** O prazo da ressincronização em andamento (5 s até o bem-vindo). */
   let prazoRessinc: ReturnType<typeof setTimeout> | undefined;
   /** A queda de agora veio do prazo da ressincronização (o estado não zera a conta por ela). */
@@ -111,6 +134,10 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
   let ws: WebSocket | null = null;
   let estado: EstadoConexao = 'conectando';
   let codigo = op.codigo;
+  // spec 041: a porta de quem entrou pelo "Brincar junto" (reconecta por ela)
+  const porta = op.porta;
+  /** Spec 041: voltas seguidas que ouviram "o dono não está" (zera no bem-vindo). */
+  let semDono = 0;
   let criar = op.criar;
   let tentativa = 0;
   let encerrada = false;
@@ -288,7 +315,8 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
           t: 'entrar',
           versao: VERSAO_REDE,
           jogador: op.jogador,
-          codigo,
+          // quem entrou pela porta volta por ela; os outros, pelo código
+          ...(porta ? { porta } : { codigo }),
           criar,
         } satisfies PedidoCliente),
       );
@@ -303,10 +331,12 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         return;
       }
       if (m.t === 'bemvindo') {
-        // criado uma vez: daqui em diante, reconectar é entrar pelo código
+        // criado uma vez: daqui em diante, reconectar é entrar pelo código (o dono) ou pela
+        // porta (a visita, que não recebe código: spec 041)
         criar = undefined;
-        codigo = m.sala.codigo;
+        codigo = m.sala.codigo ?? codigo;
         tentativa = 0;
+        semDono = 0;
         clearTimeout(prazoRessinc);
         const { t: _t, ...bv } = m;
         void _t;
@@ -342,6 +372,14 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         // a volta: a página acerta o que mudou no mundo com ela fora (os quadros vêm depois)
         if (volta) for (const f of ouvintesBemVindo) f(bv);
       } else if (m.t === 'recusado') {
+        // spec 041: a visita que volta pela porta (uma queda, uma nova versão do servidor) e
+        // chega antes do dono tenta de novo por um tempo, em vez de parar de vez (o convite
+        // continua valendo); a primeira entrada, não
+        if (m.motivo === 'semDono' && !primeira && semDono < VOLTAS_SEM_DONO) {
+          semDono++;
+          // (o servidor fecha esta conexão: o `onclose` agenda a próxima tentativa)
+          return;
+        }
         encerrada = true;
         mudar('recusado', m.motivo);
         rejeitar(new Error(m.motivo));
@@ -356,10 +394,26 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
         mudar('substituido');
       } else if (m.t === 'devolvido') {
         encerrada = true;
-        for (const f of ouvintesDevolvido) f(m.dados);
+        for (const f of ouvintesDevolvido) f(m.dados, m.brasao);
       } else if (m.t === 'sala') {
-        codigo = m.sala.codigo;
+        codigo = m.sala.codigo ?? codigo;
         for (const f of ouvintesSala) f(m.sala);
+      } else if (m.t === 'lista' || m.t === 'porta') {
+        // spec 041: a lista é do saguão (outra conexão); esta, a da sala, nunca pede
+      } else if (m.t === 'batida') {
+        // spec 041: o cartão do aceite no dono (o apelido vai como texto, nunca como HTML)
+        if (typeof m.id !== 'string') return;
+        const b = {
+          id: m.id,
+          apelido: typeof m.apelido === 'string' ? m.apelido : '',
+          aparencia:
+            m.aparencia && typeof m.aparencia === 'object' && !Array.isArray(m.aparencia)
+              ? m.aparencia
+              : {},
+        };
+        for (const f of ouvintesBatida) f(b);
+      } else if (m.t === 'batidaSaiu') {
+        if (typeof m.id === 'string') for (const f of ouvintesBatidaSaiu) f(m.id);
       } else {
         if (m.t === 'quadro') confirmar(m);
         chegou(m);
@@ -440,6 +494,12 @@ export function conexaoNuvem(op: OpcoesNuvem): ConexaoNuvem {
     },
     aoBemVindo: (f) => {
       ouvintesBemVindo.push(f);
+    },
+    aoBatida: (f) => {
+      ouvintesBatida.push(f);
+    },
+    aoBatidaSaiu: (f) => {
+      ouvintesBatidaSaiu.push(f);
     },
     ressincronizar,
     encerrar() {

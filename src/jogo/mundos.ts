@@ -1,6 +1,7 @@
 import type { EdicoesExportadas } from '../world/edicoes';
 import { TEMA_PADRAO } from '../temas';
 import { TEMAS_QUE_SAIRAM } from '../temas/tipos';
+import { limparBrasao, type Brasao } from '../rede/brasao';
 
 export type ModoJogo = 'criativo' | 'sobrevivencia';
 
@@ -22,6 +23,11 @@ export interface MetaMundo {
   versao?: number;
   /** Levado para a nuvem: o código da sala (abrir o mundo leva até ela). */
   nuvem?: string;
+  /**
+   * Spec 041: o brasão que o mundo teve na nuvem (o servidor manda ao devolver); levado de novo,
+   * o mundo pede o mesmo brasão de volta.
+   */
+  brasao?: Brasao;
 }
 
 export interface JogadorSalvo {
@@ -139,6 +145,8 @@ export interface RepositorioMundos {
   marcarNuvem(id: string, codigo: string): Promise<void>;
   /** O mundo voltou da nuvem para o aparelho (spec 011): deixa de ter código. */
   desmarcarNuvem(id: string): Promise<void>;
+  /** Spec 041: guarda o brasão que o mundo teve na nuvem (o que não for brasão é ignorado). */
+  guardarBrasao(id: string, brasao: unknown): Promise<void>;
   /**
    * Spec 016: apaga os mundos de um formato antigo (só os mundos) e marca o formato de agora.
    * Devolve quantos mundos foram apagados (0 na maioria das vezes). Chamar antes de listar.
@@ -268,6 +276,13 @@ export function criarRepositorioMundos(
       await atualizar(id, (m) => {
         m.nuvem = codigo;
         m.jogadoEm = agora();
+      });
+    },
+    async guardarBrasao(id, brasao) {
+      const b = limparBrasao(brasao);
+      if (!b) return;
+      await atualizar(id, (m) => {
+        m.brasao = b;
       });
     },
     async desmarcarNuvem(id) {

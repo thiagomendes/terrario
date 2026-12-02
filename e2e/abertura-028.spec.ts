@@ -37,7 +37,8 @@ const nomePronto = (page: Page) =>
   page.evaluate(() => document.fonts.check('800 40px "Baloo 2"'));
 const fotoPronta = (page: Page) =>
   page.evaluate(() => {
-    const i = document.querySelector<HTMLImageElement>('#carregando .fundo img');
+    // (1º dez: a foto é a da turma do logotipo, no céu liso da marca)
+    const i = document.querySelector<HTMLImageElement>('#carregando .turma img');
     return !!i && i.complete && i.naturalWidth > 0;
   });
 
@@ -101,27 +102,73 @@ for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
   });
 }
 
+/** Onde estão a turma, o nome e o slogan (na abertura ou no título). */
+const caixasDaMarca = (page: Page, raiz: string) =>
+  page.evaluate((r) => {
+    const caixa = (s: string) => {
+      const b = document.querySelector(`${r} ${s}`)!.getBoundingClientRect();
+      return [b.left, b.top, b.width, b.height].map((v) => Math.round(v * 10) / 10);
+    };
+    return { turma: caixa('.turma'), nome: caixa('.nome'), slogan: caixa('.slogan') };
+  }, raiz);
+
 for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
-  test(`antes de a foto chegar, a turma aparece desfocada, nunca o azul vazio (${tela})`, async ({ browser }) => {
+  // (1º dez, pedido do dono: o fundo é o céu liso da marca, que já é a cor, e só a turma tem
+  // prévio. A guarda agora é essa: a caixa da turma já reservada no tamanho dela, com o prévio
+  // desfocado dentro, e o nome no lugar de sempre, que não pula quando a foto chega)
+  test(`antes de a foto chegar, a turma aparece desfocada no lugar dela e o nome não pula (${tela})`, async ({ browser }) => {
     test.setTimeout(60_000);
     const ctx = await browser.newContext(TAMANHOS[tela]);
     const page = await ctx.newPage();
     await segurarJogo(page);
-    // a foto da turma nunca chega: só o prévio embutido no index.html
-    await page.route(/\/abertura\/.*\.webp(\?.*)?$/, () => new Promise<void>(() => undefined));
+    // a foto da turma segurada: só o prévio embutido no index.html
+    let soltarFoto!: () => void;
+    const foto = new Promise<void>((r) => (soltarFoto = r));
+    await page.route(/\/abertura\/.*\.webp(\?.*)?$/, async (rota) => {
+      await foto;
+      await rota.continue();
+    });
     await page.goto('/', { waitUntil: 'commit' });
     await expect.poll(() => nomePronto(page), { timeout: 10_000, intervals: [25] }).toBe(true);
     expect(await fotoPronta(page)).toBe(false);
     const previo = await page.evaluate(() => {
-      const f = document.querySelector('#carregando .fundo');
+      const f = document.querySelector('#carregando .turma');
       return f ? getComputedStyle(f, '::before').backgroundImage : '';
     });
     expect(previo).toContain('data:image/webp');
+    const antes = await caixasDaMarca(page, '#carregando');
+    expect(antes.turma[2], 'a caixa da turma reservada').toBeGreaterThan(80);
+    expect(antes.turma[3], 'a caixa da turma reservada').toBeGreaterThan(40);
     if (process.env.FOTOS_ABERTURA) {
       mkdirSync(PASTA, { recursive: true });
       await page.waitForTimeout(200);
       await page.screenshot({ path: `${PASTA}/abertura-previo-${tela}.png` });
     }
+    soltarFoto();
+    await expect.poll(() => fotoPronta(page), { timeout: 15_000 }).toBe(true);
+    expect(await caixasDaMarca(page, '#carregando'), 'nada pula quando a foto chega').toEqual(antes);
+    await ctx.close();
+  });
+}
+
+for (const tela of ['empe', 'deitado', 'pc'] as Tamanho[]) {
+  // 1º dez: da abertura para o título, a turma, o nome e o slogan ficam parados (só os botões
+  // aparecem): as caixas deles, nas duas, a meio pixel uma da outra
+  test(`da abertura para o título, o logotipo com a turma não pula (${tela})`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const ctx = await browser.newContext(TAMANHOS[tela]);
+    const page = await ctx.newPage();
+    const soltar = await segurarJogo(page);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect.poll(() => nomePronto(page), { timeout: 10_000, intervals: [25] }).toBe(true);
+    await expect.poll(() => fotoPronta(page), { timeout: 15_000 }).toBe(true);
+    const abertura = await caixasDaMarca(page, '#carregando');
+    soltar();
+    await page.waitForFunction(() => window.__brumaluz?.ready === true, null, { timeout: 180_000 });
+    await expect(page.locator('.entrada .marca-titulo .turma.chegou')).toHaveCount(1);
+    const titulo = await caixasDaMarca(page, '.entrada .marca-titulo');
+    for (const k of ['turma', 'nome', 'slogan'] as const)
+      abertura[k].forEach((v, i) => expect(Math.abs(titulo[k][i] - v), `${k}[${i}]: ${abertura[k]} e ${titulo[k]}`).toBeLessThanOrEqual(0.5));
     await ctx.close();
   });
 }

@@ -135,77 +135,90 @@
         opacity: 0;
         pointer-events: none;
       }
-      #carregando .fundo,
-      #carregando .fundo img {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-      }
-      #carregando .fundo {
-        overflow: hidden;
-      }
       /*
-       * Spec 028 (4ª revisão): o enquadramento da foto da turma é um só, o mesmo na abertura e no
-       * fundo do título (`.entrada .fundo-marca`, a cópia desta foto): da abertura para o título,
-       * nada mexe e só os botões aparecem. Em pé, a foto um tico mais perto, ancorada no céu: a
-       * turma inteira, com os pés, embaixo dos botões do título.
+       * 1º dez (pedido do dono): a abertura e o título no céu liso da marca, com nuvens macias de
+       * brinquedo (sem cenário), e o logotipo com a turma (a variação "comTurma" da prancha da
+       * marca): os quatro bonecos ao lado do nome, deitado e no computador, e em cima dele, em pé.
+       * O fundo, a turma, o nome e o slogan são os mesmos aqui e no título (`.entrada .fundo-marca`
+       * e `.entrada .marca-titulo`): da abertura para o título, nada mexe e só os botões aparecem.
        */
-      #carregando .fundo img,
-      .entrada .fundo-marca img {
-        object-fit: cover;
-        object-position: 50% 82%;
-        transform: scale(1.08);
-        transform-origin: 50% 0;
-      }
-      /* o prévio: a mesma foto, bem pequena e desfocada, embutida aqui (aparece na hora, antes
-         da foto de verdade chegar: nunca o azul vazio) */
-      #carregando .fundo::before,
-      .entrada .fundo-marca::before {
-        content: '';
+      #carregando .fundo,
+      .entrada .fundo-marca {
         position: absolute;
         inset: 0;
-        background: url('data:image/webp;base64,UklGRjgFAABXRUJQVlA4WAoAAAAgAAAAHQAAQAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggSgMAAHAOAJ0BKh4AQQA+rT6cSaYjIqEzPVoAwBWJbAC7M6GB6SR45Aptn+ei0wDeWZ9fywhR1RDgVxfJlZMfd3QW5wPq32Cukr+2PsW/sAn/2AlKQMwYTfUx95b1fe/EM7DbHxt1bIjBsBNLFF2U9qIbubtVssYfQOxm72ybYeAA/u/DjlBQFm4dmEqvG/mairMV3xHlon2KDqr3tXiuJPxjqlgub/tSA7FMH5IQ8A5LwbQU/Fp6qdvvWQRNerfUUvGkKS6psDQjmj0QQ4VW2qwA4dZu2mg0RqLSjE8kPk/mtwFnQq0UAw6LYzB8KsyfjoHfMR31B5G96FwmPYlQWwGZnso0mMh8/7f6wh3yNpEbaZ7eA7/e809/0iT7UVwdLJ18K5Ovw0XI2UpslNOH2HunmrEbTgEhspu3r4rErNUpwgJQYADamhuVZ9J/kU4dgGS+O6z+f+cMoxKdTWf6hcTkyHJA4zfCX2kYX8nl4n87l6OSm9elpYlhA1RUhYHvTcEkOuA9/Ve+rm5KsJyIRvXuA8dDZG8kQHCOuBwBH9xZX0+i2vH5oYw3I0ZhL0H3ANiOahWYS65pS8NKbHMIvDa5Zaf84bGYtvaCSoKYxohici/ywfe8Sg8rhiyn/x+mP6RSSfzb5gKGNtiAEInJFH4o1iphDUGzWZwE74xka9iqbM4feE0eskWVHjatVIACwBX/azYmyYUMe+51Z+uhYxZ684aQAQvqDKC+56n3235+XL9JlkGdX0LiiisfcvX5EG3WXOWJHIgcxTgfdUV8ecD1qVEplmsESyd+9bxHjCviMzw9UCNo9gui1TpRvNZ7i28Y3e8rnlG1i1kbReXy+28/ZWNVWbIuALBmJYpVdU8H3oEf9rahOk+XvnEPnfrn/R6h6IK9MhN9mJJpPVIe3F/9k/nSaUQig+eAPLqubESzEVvxO65Mwl6fM7JZQ0i81cFGAYQNqvvWNuZ0iGgHK5qc0kNBVObQSCCSxRam/zOJff5/pM5/Des76yxVx3ZDoWOaqWgh5BfO5LBJGJT12ZYmSoaTRDE2bTIS7UA/1JsipOGHj+v6rXJqEZmtO1jlp8q2nvyjq7wsrc6m9AOOLHjlw7OSj/KEvAgAAAAA')
-          50% 82% / cover no-repeat;
-        transform: scale(1.12);
-        transform-origin: 50% 0;
-        filter: blur(14px);
+        overflow: hidden;
+        pointer-events: none;
+        background-color: #5bb6f0;
+        background-image:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M22 54Q6 54 6 42Q6 30 20 30Q22 14 40 14Q50 2 66 8Q80 2 88 16Q104 14 108 28Q118 32 116 44Q114 54 100 54Z' fill='%23fff' fill-opacity='.88'/%3E%3C/svg%3E"),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M22 54Q6 54 6 42Q6 30 20 30Q22 14 40 14Q50 2 66 8Q80 2 88 16Q104 14 108 28Q118 32 116 44Q114 54 100 54Z' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E"),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M22 54Q6 54 6 42Q6 30 20 30Q22 14 40 14Q50 2 66 8Q80 2 88 16Q104 14 108 28Q118 32 116 44Q114 54 100 54Z' fill='%23fff' fill-opacity='.88'/%3E%3C/svg%3E"),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M22 54Q6 54 6 42Q6 30 20 30Q22 14 40 14Q50 2 66 8Q80 2 88 16Q104 14 108 28Q118 32 116 44Q114 54 100 54Z' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        /* (em pé: duas nuvens pequenas no alto, nos cantos, e duas grandes embaixo, no céu vazio
+           abaixo dos botões) */
+        background-position: 4% 3%, 98% 1.5%, -10% 96%, 112% 84%;
+        background-size: 30vmin auto, 22vmin auto, 58vmin auto, 50vmin auto;
       }
-      /* deitado e no computador: a foto da capa, encostada à direita (a turma à esquerda da coluna
-         dos botões do título) */
-      @media (min-aspect-ratio: 1/1) {
-        #carregando .fundo img,
-        .entrada .fundo-marca img {
-          object-position: 100% 70%;
-          transform: none;
-        }
-        #carregando .fundo::before,
-        .entrada .fundo-marca::before {
-          background-image: url('data:image/webp;base64,UklGRuoEAABXRUJQVlA4WAoAAAAgAAAAPwAAHgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg/AIAAHAOAJ0BKkAAHwA+qUaXSaYkIiEz/MqowBUJbACdMoRlXzBLK1NIwFd31AbbnxVf1V93T0T7wB6AHS3/5O0O9yuJpmmUXPXHPSuXvevIN7/G1QTW6Zkx93ZCj9g3B0Nupz9wkh3x/ZRhQaZT6cVXWtwm7nAIkW82LXRLEgAA/vmB6B7IwJuPGTzHhGPFW2vsx3beNq3agH7Bk/+cOzcYepf9Uyv3nouIoUOzoUVTcYz/WuF/uxH/ItzK7wF/jKwz3P6t2d3B/8MpXzekjcWCf+xeGbuF3ts/NGt74Mn8YRp6bxC8OaCM82/b54b+W79rbTQ7Q+stIS2WC4CD2srhc+3yBJbF+UfDs/gULZVDLo5OJrvgvOOrBZSHzeKp2gvfp/ygY23nWjfCV8dAkUaiS3OaTej1aPljZqQW1zCdrkdRL7KkRycRzPHKgSrJc5QLQ4NN0NGqDjqcFnA2S/9/8vOuAISZFa5xFcOxQcXoEUl/hMw32KZvEwnTlIgV8DP2S0gdUw/0iLlrPx9p3PNMbI9yMgMKOZwUAEA88Mncq5FmV7kzGOUb1e4qipiParZRXsHPQwrTY6WsfpvMW58Rdyw5Hudr5+kcI7ujXGX1YDhD6wVAHoKKwEjxpLSD/7wwQoY+QmCUoXKleyOtC6jwkE8xq2QUWck3Z1+7D/WkdSmywFXRN3MQpqwpcEDIcaZs9RTHglZqq7lH7S2c2/Y0YHWDYSM/nI3iFUT4+hxOUrvSESYHJ/NpJcjzvRWDg6rE5rgNkLpfrJGWl/fqIM892rreqPU/jeP4s19+gF3ePtxaIIvq2avTSuC9z5w3mmJu+NYERzCwxd5/sYNMXaNvu5iEC8tGekX9vI39C+yKpbiCvJwzbdtYZN0hndO1pvwiwI8GYtN+Bok96zAAU/8y95VZMC1eGhruJb4d7P7CLBvd6ZXaaoHQ8YNyANTr8fcIUbdXOWu9RV7MIpIMkqCVm97ActnlbQq8mZfJmv7BmEMfKEW3DSy71zKpTsAA');
-          background-position: 100% 70%;
-          transform: scale(1.06);
-          transform-origin: 50% 50%;
-        }
+      /* o logotipo com a turma: em pé, a turma em cima do nome e o slogan embaixo */
+      #carregando .marca,
+      .entrada .marca-titulo {
+        --fs: min(18.5vw, 9vh);
+        /* (nas telas baixas, a turma encolhe primeiro: o cartão de criar mundo do título sempre
+           cabe, com folga, numa tela de 640 de altura) */
+        --turma-h: min(50vw, 25vh, calc(100vh - 495px));
+        display: grid;
+        grid-template-areas: 'turma' 'nome' 'slogan';
+        justify-items: center;
+        align-items: center;
+        row-gap: 0.4vh;
+        margin: 0;
+        pointer-events: none;
       }
-      /* (deitado no celular, a foto nítida cobre a tela inteira, como nas outras: a turma fica à
-         esquerda e o unicórnio aparece no vão entre os botões e o cartão do título) */
       #carregando .marca {
         position: absolute;
         left: 0;
         right: 0;
-        /* (alto, no céu: mais embaixo, o slogan passava por cima da pipa) */
         top: max(7.5vh, calc(env(safe-area-inset-top) + 12px));
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.4vh;
-        pointer-events: none;
+      }
+      /* a turma: a caixa já reservada no tamanho certo (o nome nunca pula quando ela chega) e, até
+         a foto chegar, o prévio bem pequenininho, desfocado, embutido aqui */
+      #carregando .turma,
+      .entrada .marca-titulo .turma {
+        grid-area: turma;
+        position: relative;
+        height: var(--turma-h);
+        aspect-ratio: 800 / 459;
+      }
+      #carregando .turma::before,
+      .entrada .marca-titulo .turma::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url('data:image/webp;base64,UklGRs4DAABXRUJQVlA4WAoAAAAwAAAAHwAAEQAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZBTFBIaQAAAAF3oLaNJDV5d08pM4UYEQFS9eYYpa0X/wquWtt2oh0+29WGBJQQlBKm923itWQURPR/AoCFxiNabDm04lUlXhRepvthtsd8If6n2EbhVHHooXFoVMHXVQ3Q4yMcpklg5mhCnUmvwtaRAgBWUDggbgEAAJAIAJ0BKiAAEgA+0VykTKglI6IwGAgBABoJbACdMuOCv+g4DEY9QA/TPgMEaB0aeazUA6LnoAfpKGCNsdEMR5uvpY+ADM/b1lurqdIAAPPpAgmEi7MEkLU/5CdlzkaZhpPXV3feWEzjN/vgBjVMPUI2soqNBqkkpA3rrRuhfeXAMWiUlYmRYh5YyFXvE4ueZ5peKRyPM4WTSllLbA0Y/dST6LcUvIre7VbLQlEadyF46XbtCMfBe0xHaUT+TDlSz/fVPXYwM8v6h7WyKT29cteT2++gYnUG9wZm4pthw5iONVDe3oEXrdd6XMEueM1ysHLN0QtJ61i7RKkJ88kEZTBkBOAODph8ZCDYrGQmtQon9xh0KvzXi6+3B/yZ06E6Dq4wFkjDrLcx4fkfMY6VtskOCY+S1kU7P18IvR5jo/4/mYjyndYkImIdc+gZFoeRIsFKXHLqh+ox7TN39C08gdBu/oWnkDx3PQrvfEFAAA==')
+          center / 100% 100% no-repeat;
+        filter: blur(5px);
+        transition: opacity 0.25s ease;
+      }
+      #carregando .turma.chegou::before,
+      .entrada .marca-titulo .turma.chegou::before {
+        opacity: 0;
+      }
+      #carregando .turma img,
+      .entrada .marca-titulo .turma img {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 100%;
       }
       /* o nome: "Kubi" branco e "toy" em mel claro, com o contorno da Noite (a versão clara) */
-      #carregando .nome {
+      #carregando .nome,
+      .entrada .marca-titulo .nome {
+        grid-area: nome;
+        font-family: 'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
         margin: 0;
         font-weight: 800;
-        font-size: min(18.5vw, 9vh);
+        font-size: var(--fs);
         line-height: 1;
         letter-spacing: -0.01em;
         white-space: nowrap;
@@ -221,13 +234,18 @@
           -0.028em -0.028em 0 #1e2a5a,
           0 0.1em 0 #1e2a5a;
       }
-      #carregando .nome span {
+      #carregando .nome span,
+      .entrada .marca-titulo .nome span {
         color: #ffc23d;
       }
-      #carregando .slogan {
+      #carregando .slogan,
+      .entrada .marca-titulo .slogan {
+        grid-area: slogan;
+        font-family: 'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
         margin: 0;
         font-weight: 800;
         font-size: min(5.4vw, 2.6vh);
+        white-space: nowrap;
         line-height: 1.2;
         letter-spacing: 0.01em;
         color: #fff;
@@ -249,8 +267,8 @@
         position: absolute;
         left: 0;
         right: 0;
-        /* (em pé, no céu, logo abaixo do slogan: embaixo, ficavam nos pés do dragãozinho) */
-        top: max(25vh, calc(env(safe-area-inset-top) + 190px));
+        /* (em pé, logo abaixo do slogan, onde os botões do título vão aparecer) */
+        top: calc(max(7.5vh, calc(env(safe-area-inset-top) + 12px)) + min(50vw, 25vh, calc(100vh - 495px)) + min(18.5vw, 9vh) + min(5.4vw, 2.6vh) * 1.2 + 6vh);
         display: flex;
         justify-content: center;
         gap: 12px;
@@ -289,33 +307,63 @@
           animation-duration: 3s;
         }
       }
-      /* deitado e no computador: a foto da capa, o nome no céu do alto, menor */
+      /* deitado e no computador: a turma e o nome numa linha, o slogan embaixo do nome, no meio
+         do espaço à esquerda da coluna dos botões do título (`--coluna`: a largura dela e a folga
+         da beira, as mesmas do titulo.ts) */
       @media (min-aspect-ratio: 1/1) {
-        #carregando .marca {
-          top: max(3vh, calc(env(safe-area-inset-top) + 8px));
-          gap: 0.2vh;
+        #carregando .fundo,
+        .entrada .fundo-marca {
+          /* (a nuvem de baixo longe das bolinhas da abertura, que ficam no meio do lado esquerdo) */
+          background-position: 3% 6%, 46% 3%, 2% 104%, 64% 108%;
+          background-size: 24vmin auto, 17vmin auto, 34vmin auto, 30vmin auto;
         }
-        #carregando .nome {
-          font-size: min(10vh, 7vw);
+        #carregando .marca,
+        .entrada .marca-titulo {
+          --coluna: calc(min(300px, 26vw) + max(16px, env(safe-area-inset-right)));
+          --fs: min(9vw, 17vh, calc((100vw - var(--coluna) - 64px) / 7.6));
+          /* (a turma um tico mais alta que o nome com o slogan, como na prancha da marca) */
+          --turma-h: calc(var(--fs) * 2.1);
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: max(16px, env(safe-area-inset-left));
+          right: calc(var(--coluna) + 16px);
+          grid-template-areas: 'turma nome' 'turma slogan';
+          grid-template-columns: auto auto;
+          grid-template-rows: auto auto;
+          place-content: center;
+          column-gap: calc(var(--fs) * 0.18);
+          row-gap: calc(var(--fs) * 0.08);
         }
-        #carregando .slogan {
-          font-size: min(3.8vh, 2.6vw);
+        #carregando .nome,
+        .entrada .marca-titulo .nome {
+          align-self: end;
+        }
+        #carregando .slogan,
+        .entrada .marca-titulo .slogan {
+          align-self: start;
+          font-size: calc(var(--fs) * 0.27);
         }
         #carregando .bolinhas {
           top: auto;
-          bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px));
+          right: calc(min(300px, 26vw) + max(16px, env(safe-area-inset-right)) + 16px);
+          bottom: max(5vh, calc(env(safe-area-inset-bottom) + 10px));
         }
         #carregando .bolinhas i {
           width: clamp(12px, 2.2vh, 16px);
           height: clamp(12px, 2.2vh, 16px);
         }
       }
-      /* deitado no celular: o nome um tico para a esquerda (o meio em 45% da tela), o mesmo do
-         título, para o slogan não encostar na coluna dos botões; mais para a esquerda, ele caía
-         em cima do balão */
+      /* deitado no celular: a coluna dos botões é a mais larga (36% da tela) */
       @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
-        #carregando .marca {
-          right: 10vw;
+        #carregando .marca,
+        .entrada .marca-titulo {
+          --coluna: calc(min(310px, 36vw) + env(safe-area-inset-right, 0px) + 12px);
+          --fs: min(9vw, 18vh, calc((100vw - var(--coluna) - 48px) / 7.6));
+          left: max(12px, env(safe-area-inset-left));
+        }
+        #carregando .bolinhas {
+          right: calc(min(310px, 36vw) + env(safe-area-inset-right, 0px) + 24px);
         }
       }
       /* o aviso: só para o leitor de tela, até a abertura falhar */
@@ -389,23 +437,19 @@
   </head>
   <body>
     <div id="carregando" role="status" aria-live="polite" data-carregando>
-      <picture class="fundo" aria-hidden="true">
-        <source
-          media="(min-aspect-ratio: 1/1)"
-          type="image/webp"
-          srcset="/abertura/turma-paisagem-1024.webp 1024w, /abertura/turma-paisagem-1600.webp 1600w"
-          sizes="max(100vw, 205vh)"
-        />
-        <img
-          src="/abertura/turma-retrato-720.webp"
-          srcset="/abertura/turma-retrato-720.webp 720w, /abertura/turma-retrato-1080.webp 1080w"
-          sizes="max(100vw, 46vh)"
-          alt=""
-          fetchpriority="high"
-          decoding="async"
-        />
-      </picture>
+      <div class="fundo" aria-hidden="true"></div>
       <div class="marca" aria-hidden="true">
+        <div class="turma">
+          <img
+            src="/abertura/turma-ceu.webp"
+            width="800"
+            height="459"
+            alt=""
+            fetchpriority="high"
+            decoding="async"
+            onload="this.parentNode.classList.add('chegou')"
+          />
+        </div>
         <p class="nome">Kubi<span>toy</span></p>
         <p class="slogan">Vida em modo brinquedo</p>
       </div>

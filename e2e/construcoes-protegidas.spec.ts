@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { Bloco, obterBloco } from '../src/world/blocks';
 import { escolherPeloTeclado, esperarItem } from './roleta-palco';
+import { convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 016 (T03 e T04): construções protegidas com três jogadores na nuvem. A Ana é a dona
@@ -192,17 +193,14 @@ test('três amigos na nuvem: casa da vila, parede do amigo, passagem, baú, forn
   await ana.waitForURL(/sala=/, { timeout: 60_000 });
   await pronto(ana);
   await entrarNoJogo(ana);
-  const codigo = await ana
-    .locator('[data-codigo-mundo]')
-    .getAttribute('data-codigo-mundo', { timeout: 30_000 });
+  await expect(ana.locator('[data-painel-amigos]')).toBeVisible({ timeout: 30_000 });
   await ana.keyboard.press('Escape');
 
+  // spec 041: a Bia e o Léo entram pelo "Brincar junto" (acham o mundo, batem, a Ana abre)
   const bia = await jogador(browser, `bia-${sufixo}`, 'Bia');
   const leo = await jogador(browser, `leo-${sufixo}`, 'Léo');
   for (const p of [bia, leo]) {
-    await p.goto(`/?sala=${codigo}`);
-    await p.locator('[data-entrar-mundo]').click({ timeout: 60_000 });
-    await pronto(p);
+    await convidarEEntrar(ana, p);
     await entrarNoJogo(p);
   }
   const todos = [ana, bia, leo];

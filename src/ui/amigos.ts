@@ -1,13 +1,14 @@
 import { perguntar } from './dialogo';
 /**
- * Jogar com amigos (spec 010): entrar com código, o painel do convite (código ilustrado,
- * copiar, compartilhar, QR Code), quem está no mundo, o painel do dono e os avisos de
- * conexão. Tudo com textos para crianças: nada de "erro 1006".
+ * Jogar com amigos (spec 010): quem está no mundo, o painel do dono e os avisos de conexão.
+ * Tudo com textos para crianças: nada de "erro 1006". Spec 041: o código, o link, o QR e o
+ * "Entrar com código" saíram (entrar no mundo de outra pessoa é só pelo "Brincar junto"), e o
+ * mundo do aparelho ganhou o botão de porta.
  */
-import qrcode from 'qrcode-generator';
 import { criarModal } from './mundos';
-import { normalizarCodigo } from '../jogo/codigos';
-import type { EstadoSala, MotivoRecusa } from '../rede/protocolo';
+import { tocarSomInterface } from '../audio/somInterface';
+import { estiloBrincar, ICONE_PORTA_ABERTA } from './brincar/marca';
+import type { EstadoSalaRecebido, MotivoRecusa } from '../rede/protocolo';
 import type { EstadoConexao } from '../cliente/conexaoNuvem';
 import { enderecosDaPagina, origemDoConvite } from '../rede/enderecos';
 
@@ -136,13 +137,15 @@ export const TEXTO_RECUSA: Record<
   MotivoRecusa | 'sem-internet' | 'servidor' | 'encerrada' | 'substituido',
   string
 > = {
-  codigo: 'Esse código não existe. Confere com quem te mandou?',
+  // (spec 041: o código é só do dono, para abrir o mundo dele; nenhum texto pede código)
+  codigo: 'Este mundo não está mais com os amigos. Ele abre no seu aparelho.',
+  semDono: 'O dono deste mundo não está nele agora. Tente de novo daqui a pouco.',
   cheio: 'O mundo está cheio (8 amigos). Tenta daqui a pouco.',
   fechado: 'O dono fechou este mundo para visitas por enquanto.',
   expulso: 'O dono pediu para você sair deste mundo. Que tal jogar no seu?',
   versao: 'Tem uma versão nova do jogo. Recarregue a página para entrar.',
-  limite: 'Muitas tentativas de código. Espere uns minutos e tente de novo.',
-  identidade: 'Não deu para entrar com este aparelho. Peça um código novo ao dono.',
+  limite: 'Muitas tentativas. Espere uns minutos e tente de novo.',
+  identidade: 'Não deu para entrar com este aparelho.',
   erro: 'Algo deu errado do nosso lado. Tente de novo daqui a pouco.',
   'sem-internet': 'Você está sem internet, mas seus mundos do aparelho continuam aqui.',
   substituido: 'Este mundo foi aberto em outra aba ou em outro aparelho.',
@@ -151,8 +154,20 @@ export const TEXTO_RECUSA: Record<
 };
 
 /**
+ * Spec 041 (B10 da revisão): a recusa de quem entra pela porta (depois do verde do dono, ou de
+ * volta de uma queda). Nada fala de código: a criança volta à lista e bate de novo.
+ */
+export const TEXTO_RECUSA_PORTA: typeof TEXTO_RECUSA = {
+  ...TEXTO_RECUSA,
+  codigo: 'A porta deste mundo fechou. Bata de novo para entrar.',
+  identidade: 'Não deu para entrar com este aparelho. Bata de novo para entrar.',
+};
+
+/**
  * O link do convite: o caminho de agora na origem do convite (spec 028: aberto num endereço
- * antigo, leva ao `https://kubitoy.com`; na própria máquina, continua nela).
+ * antigo, leva ao `https://kubitoy.com`; na própria máquina, continua nela). Spec 041: o painel
+ * não mostra mais o link; um link antigo com `?sala=` abre o título com a lista do "Brincar
+ * junto".
  */
 export function linkDoMundo(codigo: string, href = location.href): string {
   const atual = new URL(href);
@@ -161,92 +176,6 @@ export function linkDoMundo(codigo: string, href = location.href): string {
   u.pathname = atual.pathname;
   u.searchParams.set('sala', codigo);
   return u.toString();
-}
-
-export interface OpcoesEntrar {
-  apelido: string;
-  /** Tenta entrar; rejeita com a mensagem a mostrar. */
-  aoEntrar(codigo: string, apelido: string): Promise<void>;
-}
-
-/** "Entrar com código": campo grande, apelido e uma mensagem clara se não der. */
-export function criarEntrarComCodigo(raiz: HTMLElement, op: OpcoesEntrar) {
-  const m = criarModal('Entrar com código', 'data-entrar-codigo', 'amigos');
-  m.corpo.classList.add('amigos');
-  const dica = document.createElement('p');
-  dica.className = 'dica';
-  dica.textContent = 'Peça o código para quem abriu o mundo. São duas palavras e um número.';
-  const campo = (rot: string, input: HTMLInputElement) => {
-    const c = document.createElement('div');
-    c.className = 'campo';
-    const l = document.createElement('label');
-    l.textContent = rot;
-    input.id = `campo-${Math.random().toString(36).slice(2)}`;
-    l.htmlFor = input.id;
-    c.append(l, input);
-    return c;
-  };
-  const codigo = document.createElement('input');
-  codigo.type = 'text';
-  codigo.placeholder = 'LUA-COMETA-48';
-  codigo.autocomplete = 'off';
-  codigo.setAttribute('autocapitalize', 'characters');
-  codigo.spellcheck = false;
-  codigo.setAttribute('data-campo-codigo', '');
-  const apelido = document.createElement('input');
-  apelido.type = 'text';
-  apelido.className = 'apelido';
-  apelido.placeholder = 'Seu nome para os amigos';
-  apelido.maxLength = 22;
-  apelido.value = op.apelido;
-  apelido.setAttribute('data-campo-apelido', '');
-  const erro = document.createElement('div');
-  erro.className = 'erro';
-  erro.setAttribute('role', 'alert');
-  const acoes = document.createElement('div');
-  acoes.className = 'acoes';
-  const entrar = document.createElement('button');
-  entrar.type = 'button';
-  entrar.className = 'btn primario';
-  entrar.textContent = 'Entrar';
-  entrar.setAttribute('data-entrar', '');
-  acoes.append(entrar);
-  m.corpo.append(dica, campo('Código do mundo', codigo), campo('Seu nome', apelido), erro, acoes);
-  raiz.appendChild(m.fundo);
-
-  async function tentar(): Promise<void> {
-    const c = normalizarCodigo(codigo.value);
-    if (!c) {
-      erro.textContent =
-        'Esse código não parece certo. Escreva as duas palavras e o número, como LUA-COMETA-48.';
-      codigo.focus();
-      return;
-    }
-    erro.textContent = '';
-    entrar.disabled = true;
-    entrar.textContent = 'Entrando…';
-    try {
-      await op.aoEntrar(c, apelido.value);
-    } catch (e) {
-      erro.textContent = e instanceof Error ? e.message : String(e);
-    } finally {
-      entrar.disabled = false;
-      entrar.textContent = 'Entrar';
-    }
-  }
-  entrar.addEventListener('click', () => void tentar());
-  for (const i of [codigo, apelido])
-    i.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') void tentar();
-    });
-  return {
-    abrir(preenchido?: string) {
-      if (preenchido) codigo.value = preenchido;
-      m.abrir();
-      requestAnimationFrame(() => (codigo.value ? apelido : codigo).focus());
-    },
-    fechar: () => m.fechar(),
-  };
 }
 
 export interface JogadorNaLista {
@@ -260,7 +189,6 @@ export interface OpcoesPainelAmigos {
   /** Mundo na nuvem: comandos do dono. */
   dono?: {
     expulsar(id: string): void;
-    trocarCodigo(): void;
     fechar(fechado: boolean): void;
     construir(pode: boolean): void;
     /** Parar de jogar com amigos: o mundo volta inteiro para o aparelho. */
@@ -270,7 +198,10 @@ export interface OpcoesPainelAmigos {
   aoComecar?(): void;
 }
 
-/** "Jogar com amigos": convite (código, link, QR), quem está no mundo e o painel do dono. */
+/**
+ * "Jogar com amigos": quem está no mundo e o painel do dono. Spec 041: sem código, link, QR nem
+ * "Copiar convite" para ninguém (entrar no mundo de outra pessoa é só pelo "Brincar junto").
+ */
 export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
   const m = criarModal('Jogar com amigos', 'data-painel-amigos', 'amigos');
   m.corpo.classList.add('amigos');
@@ -279,7 +210,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
   m.fundo.addEventListener('click', (e) => {
     if (e.target === m.fundo) m.fechar();
   });
-  let sala: EstadoSala | null = null;
+  let sala: EstadoSalaRecebido | null = null;
   let eu = '';
   let jogadores: JogadorNaLista[] = [];
   /** Convite de quem acabou de criar: título de boas-vindas e o botão de começar. */
@@ -319,9 +250,9 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
       const passos = document.createElement('ol');
       passos.className = 'passos';
       for (const t of [
-        'Toque em “Abrir para amigos”: o mundo vai para a nuvem e ganha um código.',
-        'Mande o código (ou o QR Code) para quem vai jogar.',
-        'Eles tocam em “Entrar com código” na tela de início. Pronto!',
+        'Toque em “Abrir para amigos”: o mundo vai para a nuvem e ganha uma bandeirinha.',
+        'Os amigos tocam em “Brincar junto” na tela de início e acham a bandeirinha.',
+        'Eles batem na porta, e você toca no verde para abrir. Pronto!',
       ]) {
         const li = document.createElement('li');
         li.textContent = t;
@@ -354,74 +285,6 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
       m.corpo.append(p, passos, erro, acoes);
       return;
     }
-    // código ilustrado: palavras grandes para uma criança ler para outra
-    const titulo = document.createElement('p');
-    titulo.className = 'dica';
-    titulo.textContent = 'Código do mundo:';
-    const cod = document.createElement('div');
-    cod.className = 'codigo';
-    cod.setAttribute('data-codigo-mundo', sala.codigo);
-    cod.setAttribute('aria-label', `Código: ${sala.codigo.split('-').join(' ')}`);
-    sala.codigo.split('-').forEach((parte, i) => {
-      if (i) {
-        const pt = document.createElement('span');
-        pt.className = 'ponto';
-        pt.textContent = '·';
-        pt.setAttribute('aria-hidden', 'true');
-        cod.appendChild(pt);
-      }
-      const s = document.createElement('span');
-      s.className = 'peca';
-      s.textContent = parte;
-      cod.appendChild(s);
-    });
-    const link = linkDoMundo(sala.codigo);
-    const qr = document.createElement('div');
-    qr.className = 'qr';
-    const q = qrcode(0, 'M');
-    q.addData(link);
-    q.make();
-    const img = document.createElement('img');
-    img.src = q.createDataURL(4, 2);
-    img.alt = 'QR Code para entrar no mundo';
-    const leg = document.createElement('small');
-    leg.textContent = 'Aponte a câmera do outro celular';
-    qr.append(img, leg);
-    const acoes = document.createElement('div');
-    acoes.className = 'acoes';
-    const copiar = botao(
-      'Copiar convite',
-      async () => {
-        try {
-          await navigator.clipboard.writeText(
-            `Vem jogar Kubitoy comigo! Código ${sala!.codigo}: ${link}`,
-          );
-          copiar.textContent = 'Copiado!';
-          setTimeout(() => (copiar.textContent = 'Copiar convite'), 1500);
-        } catch {
-          copiar.textContent = 'Não deu para copiar';
-        }
-      },
-      'data-copiar-convite',
-      'btn primario',
-    );
-    acoes.appendChild(copiar);
-    if (typeof navigator.share === 'function') {
-      acoes.appendChild(
-        botao(
-          'Compartilhar',
-          () =>
-            void navigator
-              .share({
-                title: 'Kubitoy',
-                text: `Vem jogar comigo! Código ${sala!.codigo}`,
-                url: link,
-              })
-              .catch(() => undefined),
-          'data-compartilhar',
-        ),
-      );
-    }
     const quem = document.createElement('p');
     quem.className = 'dica';
     quem.textContent = 'No mundo agora:';
@@ -448,7 +311,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
           async () => {
             const ok = await perguntar({
               titulo: 'Pedir para sair',
-              texto: `Pedir para ${j.apelido} sair do mundo? Quem sair não volta com este código.`,
+              texto: `Pedir para ${j.apelido} sair do mundo? Quem sair não volta mais a este mundo.`,
               confirmar: 'Pedir para sair',
               perigo: true,
             });
@@ -462,7 +325,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
       lista.appendChild(li);
     }
     for (const j of jogadores) vistos.add(j.id);
-    m.corpo.append(titulo, cod, qr, acoes, quem, lista);
+    m.corpo.append(quem, lista);
     if (jogadores.length <= 1) {
       const esp = document.createElement('div');
       esp.className = 'esperando';
@@ -509,18 +372,6 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
         ),
         chave('Fechar para novas visitas', sala.fechado, (v) => d.fechar(v), 'data-fechado'),
         botao(
-          'Trocar o código',
-          async () => {
-            const ok = await perguntar({
-              titulo: 'Trocar o código',
-              texto: 'O código antigo para de funcionar na hora (quem já está no mundo continua).',
-              confirmar: 'Trocar',
-            });
-            if (ok === true) d.trocarCodigo();
-          },
-          'data-trocar-codigo',
-        ),
-        botao(
           'Parar de jogar com amigos',
           async () => {
             const ok = await perguntar({
@@ -558,7 +409,7 @@ export function criarPainelAmigos(raiz: HTMLElement, op: OpcoesPainelAmigos) {
     get aberto() {
       return m.aberto;
     },
-    definirSala(s: EstadoSala, voce: string) {
+    definirSala(s: EstadoSalaRecebido, voce: string) {
       // só redesenha se algo mudou (redesenhar tira o foco e corta o "Copiado!")
       const igual = JSON.stringify(s) === JSON.stringify(sala) && voce === eu;
       sala = s;
@@ -626,128 +477,30 @@ export function criarBotaoAmigos(raiz: HTMLElement, aoClicar: () => void) {
   return { definir };
 }
 
-/** O que a tela de entrar mostra do mundo (vem do servidor antes de entrar). */
-export interface PreviaNaTela {
-  nome: string;
-  tema: string;
-  nomeTema: string;
-  dono: string;
-  presentes: string[];
-}
-
 /**
- * "Entrar no mundo de Ana" (spec 011, T03): pelo link ou pelo QR. O tema do mundo em cima, o
- * nome, quem está lá, "Seu nome" e um botão. O mesmo cartão mostra o progresso e, se não der,
- * o motivo (nunca uma tela nova vazia).
+ * Spec 041: no mundo do aparelho, o botão só de ícone (a porta aberta) que leva o mundo para a
+ * nuvem num toque, sem pedir nome. No mesmo lugar do botão de amigos dos mundos da nuvem.
  */
-export function criarTelaEntrar(op: {
-  apelido: string;
-  /** Cada toque em "Entrar" (dentro do gesto: o áudio já pode ser preparado aqui). */
-  aoEntrar(apelido: string): void;
-  aoVoltar(): void;
-}) {
-  const el = document.createElement('div');
-  el.className = 'tela-entrar';
-  el.setAttribute('data-tela-entrar', '');
-  const c = document.createElement('div');
-  c.className = 'cartao';
-  c.setAttribute('role', 'dialog');
-  c.setAttribute('aria-modal', 'true');
-  const arte = document.createElement('div');
-  arte.className = 'arte';
-  const miolo = document.createElement('div');
-  miolo.className = 'miolo';
-  const h = document.createElement('h2');
-  h.textContent = 'Entrar no mundo';
-  c.setAttribute('aria-label', h.textContent);
-  const nm = document.createElement('p');
-  nm.className = 'nome-mundo';
-  const quem = document.createElement('p');
-  quem.className = 'quem';
-  quem.setAttribute('data-quem-esta', '');
-  quem.textContent = 'Procurando o mundo…';
-  const rot = document.createElement('label');
-  rot.textContent = 'Seu nome';
-  const nome = document.createElement('input');
-  nome.type = 'text';
-  nome.maxLength = 22;
-  nome.setAttribute('autocomplete', 'nickname');
-  nome.value = op.apelido;
-  nome.setAttribute('data-entrar-apelido', '');
-  rot.appendChild(nome);
-  const erro = document.createElement('div');
-  erro.className = 'erro';
-  erro.setAttribute('role', 'alert');
-  const barra = document.createElement('div');
-  barra.className = 'barra';
-  barra.hidden = true;
-  const i = document.createElement('i');
-  barra.appendChild(i);
-  const entrar = document.createElement('button');
-  entrar.type = 'button';
-  entrar.className = 'btn primario';
-  entrar.textContent = 'Entrar';
-  entrar.setAttribute('data-entrar-mundo', '');
-  miolo.append(h, nm, quem, rot, erro, barra, entrar);
-  c.append(arte, miolo);
-  el.appendChild(c);
-  document.body.appendChild(el);
-  let nomeEscrito = false;
-  nome.addEventListener('input', () => (nomeEscrito = true));
-  const ir = () => {
-    if (entrar.disabled) return;
-    erro.textContent = '';
-    entrar.disabled = true;
-    entrar.textContent = 'Entrando…';
-    nome.disabled = true;
-    barra.hidden = false;
-    i.style.width = '10%';
-    op.aoEntrar(nome.value);
-  };
-  entrar.addEventListener('click', ir);
-  nome.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') ir();
+export function criarBotaoPorta(raiz: HTMLElement, aoTocar: () => Promise<void>) {
+  estiloBrincar();
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'botao-amigos botao-porta';
+  b.setAttribute('data-botao-porta', '');
+  b.setAttribute('aria-label', 'Abrir para os amigos');
+  b.innerHTML = ICONE_PORTA_ABERTA;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (b.disabled) return;
+    b.disabled = true;
+    b.classList.add('levando');
+    tocarSomInterface('dimDom');
+    aoTocar().catch(() => {
+      // sem internet ou o servidor sem resposta: a porta volta, para tentar de novo
+      b.disabled = false;
+      b.classList.remove('levando');
+    });
   });
-  requestAnimationFrame(() => entrar.focus());
-  return {
-    /** A prévia chegou: o tema, de quem é o mundo e quem está lá. */
-    definirPrevia(p: PreviaNaTela, sugestao: string) {
-      arte.style.backgroundImage = `url(/temas/${encodeURIComponent(p.tema)}.jpg)`;
-      const chip = document.createElement('span');
-      chip.className = 'chip-tema';
-      chip.textContent = p.nomeTema;
-      arte.replaceChildren(chip);
-      h.textContent = p.dono ? `Entrar no mundo de ${p.dono}` : 'Entrar no mundo';
-      c.setAttribute('aria-label', h.textContent);
-      nm.textContent = p.nome;
-      quem.textContent = p.presentes.length
-        ? `No mundo agora: ${p.presentes.join(', ')}`
-        : 'Ninguém está jogando agora: você chega primeiro!';
-      if (!nomeEscrito && !nome.disabled) nome.value = sugestao;
-    },
-    /** Sem prévia (servidor sem resposta ainda): fica só o que dá para dizer. */
-    semPrevia() {
-      quem.textContent = '';
-    },
-    passo(fracao: number) {
-      i.style.width = `${Math.round(fracao * 100)}%`;
-    },
-    erro(t: string) {
-      erro.textContent = t;
-      barra.hidden = true;
-      nome.disabled = false;
-      entrar.disabled = false;
-      entrar.textContent = 'Tentar de novo';
-      if (!c.querySelector('[data-voltar-meu-mundo]')) {
-        const v = document.createElement('button');
-        v.type = 'button';
-        v.className = 'btn';
-        v.textContent = 'Voltar ao meu mundo';
-        v.setAttribute('data-voltar-meu-mundo', '');
-        v.addEventListener('click', op.aoVoltar);
-        miolo.appendChild(v);
-      }
-    },
-    fechar: () => el.remove(),
-  };
+  raiz.appendChild(b);
+  return b;
 }

@@ -8,6 +8,7 @@ import type { EstiloMundo } from '../temas/tipos';
 import type { Comando, Mensagem } from '../nucleo/protocolo';
 import type { DonosExportados } from '../world/edicoes';
 import type { ObraSalva } from '../nucleo/saneamento';
+import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
 
 /**
  * Sobe quando estas mensagens mudam de formato. 3: spec 016 (dono nos blocos e tabela de
@@ -112,12 +113,23 @@ import type { ObraSalva } from '../nucleo/saneamento';
  * (quem está no passeio da torre); a n5 entrega na sala; e os mundos da parte 1 passam pela
  * conversão de uma vez (`extras.baile.v`, a devolução em `extras.baile.dv`). Não há volta: um
  * servidor 20 geraria as casas fechadas e recusaria os comandos novos, e um navegador 20
- * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 22.
+ * preveria as paredes da parte 1. O servidor publica antes do site. A parte 3 fica com a 23 (a
+ * 22 ficou com a 041).
  * Vai junto, na mesma versão, o conserto do balão de presente da Dona Flor (Vila Neon, f6): o
  * comando `vila` ganhou o `soltarBalao`, os eventos ganharam o `vilaBalaoSolto` e o
  * `vilaBalaoNovo` (o toque na Dona Flor dá outro a quem já fez a f6).
+ *
+ * 22: spec 041 (Brincar junto). O saguão: os pedidos `olhar` (com o filtro, a página e as portas
+ * visitadas) e `bater`, as respostas `lista` (a página de 6, o total de páginas, os "já brinquei
+ * aqui", as abas e os esmaecidos), `porta`, `batida` e `batidaSaiu`; a resposta do dono
+ * `{ t: 'dono', acao: 'porta', id, abrir }`; o `entrar { porta }` só para os convidados; a recusa
+ * `semDono`; o `EstadoSala` sem código para quem não é o dono (`EstadoSalaVisita`) e com o
+ * `brasao` da bandeirinha; o `criar` com o `brasao` pedido de volta e o `devolvido` com o brasão
+ * do mundo. Não há volta: um servidor 21 não conhece o saguão nem a porta, e um navegador 21
+ * contaria com o código no estado da sala. O servidor publica antes do site. A 027, parte 3,
+ * passa para a 23.
  */
-export const VERSAO_REDE = 21;
+export const VERSAO_REDE = 22;
 /** Jogadores por mundo. */
 export const MAX_JOGADORES = 8;
 
@@ -147,8 +159,17 @@ export type PedidoCliente =
       jogador: Identidade;
       /** Entrar num mundo que já existe. */
       codigo?: string;
+      /**
+       * Spec 041: ou pela porta, depois do verde do dono (só quem está nos convidados dele, com
+       * a mesma chave); a reconexão e a recarga de quem entrou assim também usam a porta.
+       */
+      porta?: string;
       /** Ou criar um (com os dados de um mundo local, para levar para a nuvem). */
-      criar?: Omit<MundoNuvem, 'id'> & { dados?: DadosMundo };
+      criar?: Omit<MundoNuvem, 'id'> & {
+        dados?: DadosMundo;
+        /** Spec 041: o brasão que o mundo tinha (guardado no aparelho): volta com ele, se livre. */
+        brasao?: Brasao;
+      };
     }
   | { t: 'dono'; acao: 'expulsar'; id: string }
   | { t: 'dono'; acao: 'trocarCodigo' }
@@ -156,9 +177,58 @@ export type PedidoCliente =
   | { t: 'dono'; acao: 'construir'; pode: boolean }
   /** Parar de jogar com amigos (spec 011): o mundo volta inteiro para o aparelho do dono. */
   | { t: 'dono'; acao: 'devolver' }
+  /**
+   * Spec 041: a resposta do dono ao cartão da batida (o id é o da batida): verde abre a porta,
+   * o ✗ diz "agora não".
+   */
+  | { t: 'dono'; acao: 'porta'; id: string; abrir: boolean }
   /** Diário e mapa do jogador (guardados com os dados dele neste mundo). */
   | { t: 'guardar'; dados: unknown }
+  /**
+   * Spec 041: o saguão do "Brincar junto", antes de entrar numa sala: olhar a lista dos mundos
+   * abertos (ela chega e volta a chegar quando muda) e bater na porta de um deles.
+   */
+  | {
+      t: 'olhar';
+      versao: number;
+      jogador: Identidade;
+      /** Spec 041 (2b): só um tema, um bicho e uma cor (o enfeite não entra no filtro). */
+      filtro?: FiltroLista;
+      /** A página aberta (de 0); o "ao vivo" vale só para ela. */
+      pagina?: number;
+      /** As portas onde a criança já entrou (as VISITADOS_MAX mais recentes do aparelho). */
+      visitados?: string[];
+    }
+  | { t: 'bater'; porta: string }
+  /** Spec 041: a visita desistiu de esperar (tocou em voltar): a batida sai na hora. */
+  | { t: 'desistir' }
   | Comando;
+
+/** Spec 041 (2b): o filtro da lista (cada parte é opcional). */
+export interface FiltroLista {
+  tema?: string;
+  bicho?: IdBicho;
+  cor?: IdCor;
+}
+/** Spec 041 (2b): cartões por página, mundos na conta da lista e portas visitadas no `olhar`. */
+export const POR_PAGINA = 6;
+export const MAX_NA_LISTA = 200;
+export const VISITADOS_MAX = 20;
+
+/**
+ * Spec 041: um mundo aberto na lista do "Brincar junto". Exatamente estas chaves: nada de nome,
+ * apelido, boneco, código nem id do mundo (quem olha não sabe quem está lá dentro).
+ */
+export interface MundoAberto {
+  porta: string;
+  bicho: IdBicho;
+  cor: IdCor;
+  enfeite: IdEnfeite;
+  tema: string;
+  /** Quantos estão no mundo agora. */
+  gente: number;
+}
+export const CHAVES_MUNDO_ABERTO = ['porta', 'bicho', 'cor', 'enfeite', 'tema', 'gente'] as const;
 
 export type MotivoRecusa =
   | 'codigo'
@@ -168,21 +238,42 @@ export type MotivoRecusa =
   | 'versao'
   | 'limite'
   | 'identidade'
+  /**
+   * Spec 041: a convidada voltou pela porta com o dono fora do mundo: "agora não", sem
+   * bloqueio (o mundo só existe para os outros com o dono lá; o convite continua valendo).
+   */
+  | 'semDono'
   | 'erro';
 
-/** Estado da sala que o dono controla (todos recebem). */
+/** Estado da sala que o dono controla (todos recebem; o código, só o dono). */
 export interface EstadoSala {
   codigo: string;
   fechado: boolean;
   constroem: boolean;
   dono: string;
+  /**
+   * Spec 041: o brasão que o mundo mostra agora (o da bandeirinha): o dele, ou o emprestado
+   * enquanto outro da lista mostra o mesmo. Muda ao vivo (chega um `sala` novo).
+   */
+  brasao?: Brasao;
 }
+
+/**
+ * Spec 041: o estado da sala para quem não é o dono, sem o código (entrar num mundo de outra
+ * pessoa é só pelo "Brincar junto"; o código é do dono, para levar o mundo e voltar a ele).
+ */
+export interface EstadoSalaVisita extends Omit<EstadoSala, 'codigo'> {
+  codigo?: undefined;
+}
+
+/** O estado da sala que chega a cada um: o do dono (com código) ou o da visita (sem). */
+export type EstadoSalaRecebido = EstadoSala | EstadoSalaVisita;
 
 export type RespostaServidor =
   | {
       t: 'bemvindo';
       mundo: MundoNuvem;
-      sala: EstadoSala;
+      sala: EstadoSalaRecebido;
       voce: string;
       /** Muda quando a sala é aberta de novo (servidor recomeçou): o navegador recarrega. */
       instancia?: string;
@@ -201,12 +292,51 @@ export type RespostaServidor =
       pos: { x: number; y: number; z: number; yaw: number; pitch: number };
     }
   | { t: 'recusado'; motivo: MotivoRecusa }
-  | { t: 'sala'; sala: EstadoSala }
+  | { t: 'sala'; sala: EstadoSalaRecebido }
   | { t: 'expulso' }
   /** O mundo voltou para o aparelho do dono: os dados para gravar lá (só o dono recebe). */
-  | { t: 'devolvido'; dados: DadosMundo }
+  | {
+      t: 'devolvido';
+      dados: DadosMundo;
+      /** Spec 041: o brasão do mundo, que o aparelho guarda e pede de volta no próximo `criar`. */
+      brasao?: Brasao;
+    }
   /** O dono parou de jogar com amigos: a sala acabou (os outros recebem). */
   | { t: 'encerrada' }
   /** O mesmo jogador abriu o mundo em outra aba ou aparelho: esta conexão para (sem reconectar). */
   | { t: 'substituido' }
+  /** Spec 041: a lista dos mundos abertos (no saguão; chega de novo quando muda, até 1 por s). */
+  | {
+      t: 'lista';
+      /** Os itens da página aberta (até POR_PAGINA; os lotados no fim da página). */
+      mundos: MundoAberto[];
+      /** A página mandada (de 0) e quantas há (com o filtro de agora). */
+      pagina: number;
+      paginas: number;
+      /** Spec 041 (2b): os "já brinquei aqui" abertos agora (das portas visitadas). */
+      jaBrinquei: MundoAberto[];
+      /** Os temas com algum mundo aberto (as abas que aparecem), sem o filtro de tema. */
+      temas: string[];
+      /**
+       * Spec 041 (T03c): as portas desta resposta que aparecem esmaecidas para quem olha (o ✗
+       * de menos de 3 min ou a expulsão daquele mundo); tocar nelas não faz nada. Fora dos
+       * itens, que continuam com as chaves de `MundoAberto`.
+       */
+      esmaecidos?: string[];
+    }
+  /**
+   * Spec 041: a resposta da porta a quem bateu (nada de quem está lá dentro). `porta` ecoa a
+   * porta em que ela bateu (vazia, se a pedida não tinha o formato): o navegador descarta a
+   * resposta de outra porta (a corrida entre o `desistir` e uma batida nova).
+   */
+  | { t: 'porta'; estado: EstadoPorta; porta: string }
+  /**
+   * Spec 041: alguém bateu na porta (só o dono recebe): o apelido e o boneco de quem bateu,
+   * sem o nome livre do personagem. O `id` é só da batida, nunca o id do jogador.
+   */
+  | { t: 'batida'; id: string; apelido: string; aparencia: Record<string, unknown> }
+  /** Spec 041: a batida saiu (quem bateu foi embora ou ela acabou): o cartão some. */
+  | { t: 'batidaSaiu'; id: string }
   | Mensagem;
+
+export type EstadoPorta = 'esperando' | 'aceito' | 'agoraNao';

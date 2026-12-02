@@ -463,14 +463,11 @@ for (const [nomeVp, vp] of [
     await tirar('fornalha');
     await fecharX();
     await page.waitForTimeout(400);
-    // jogar com amigos e entrar com código
+    // jogar com amigos (spec 041: o "Entrar com código" saiu; a lista do "Brincar junto" tem as
+    // fotos dela em brincar-junto-041)
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:amigos')));
     await page.waitForTimeout(700);
     await tirar('amigos');
-    await fechar();
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:entrarCodigo')));
-    await page.waitForTimeout(700);
-    await tirar('codigo');
     await fechar();
     // pausa, modo foto e a tela de morte
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:pausar')));

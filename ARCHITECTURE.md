@@ -35,6 +35,18 @@ A spec 009-servidor-local separou o mundo do desenho. O **núcleo** (`src/nucleo
 - Regra: nada em `src/nucleo/` importa desenho, interface, áudio de verdade, Babylon ou DOM (`tests/nucleo/fronteira.test.ts`).
 - Salvamento: o núcleo devolve a parte do mundo; a cena junta a câmera, o slot na mão, o diário e os marcadores e grava no IndexedDB, no mesmo formato de antes (mundos antigos abrem iguais).
 
+## O saguão do "Brincar junto" (spec 041)
+
+Entrar no mundo de outra pessoa é só pelo saguão: achar o mundo numa lista, bater na porta e o dono aceitar. O código fica com o dono, para levar o mundo dele à nuvem e voltar a ele. O mundo só existe para os outros com o dono nele e conectado.
+
+- **A porta e o brasão** (`servidor/src/salas.ts`, `src/rede/brasao.ts`): cada sala tem uma porta (12 caracteres sorteados; nunca o código, o id nem o nome do mundo) e um brasão (bicho, cor e enfeite: 512). Os índices dos brasões em uso e de porta para código vêm da leitura das salas na subida (a mesma da varredura da 034) e são mantidos em `criar`, `devolver`, `trocarCodigo` e na varredura. A sala de antes ganha os dois ao ser carregada. O mundo do aparelho guarda o brasão (`MetaMundo.brasao`, que chega no `devolvido`) e o pede de volta no `criar`.
+- **A lista** (`olhar` → `lista`): só as salas na memória, com o dono conectado, sem `encerrada` nem `fechado`, com um tema do jogo; a lotada aparece (o `gente` cheio). Cada conexão tem a sua ordem (os de menos gente primeiro ao abrir e ao trocar o filtro, até 200; depois, quem chega entra no fim), o filtro por tema, bicho e cor, páginas de 6 sem brasão repetido, os "já brinquei aqui" (as portas visitadas que o aparelho manda) e os esmaecidos (o ✗ de menos de 3 min e a expulsão). Cada item tem exatamente `{ porta, bicho, cor, enfeite, tema, gente }`: nada de nome, apelido, boneco, código nem id. O "ao vivo" manda de novo só quando a resposta daquela conexão muda (até 1 por segundo, na manutenção).
+- **A batida** (`bater` → `porta` e, no dono, `batida`): um cartão por vez em cada mundo e até 2 esperando atrás; 30 s de prazo a partir de quando o cartão chega ao dono, 60 s de espera total e 3 s entre cartões; quem bateu e caiu volta ao mesmo lugar em até 10 s; o dono que volta recebe de novo o cartão. O dono vê o apelido e o boneco de quem bateu; quem bate não sabe quem está lá dentro.
+- **A resposta do dono** (`dono` / `porta`): o ✗ diz "agora não" e bloqueia aquele mundo para aquela criança por 3 min (só o ✗ bloqueia). O verde põe a criança em `Sala.convidados` (o resumo do id e o da chave, com o prazo: enquanto ela está no mundo e até 15 min depois que sai) e ela entra com `entrar { porta }`. Quem entra pela porta recebe o `EstadoSalaVisita`, sem código, e na primeira vez nasce ao lado do dono, virada para ele (`OpcoesConexao.perto` no núcleo).
+- **Limites**: o `olhar` conta como as prévias; 6 conexões de saguão por endereço e 500 no total; por criança, uma batida por vez e 6 por minuto; por endereço, 3 ao mesmo tempo e 30 em 10 min; 200 batidas pendentes no total. O saguão fecha em 10 min sem batida, e quem só olha não conta como jogador.
+- **A bandeirinha**: o `EstadoSala.brasao` é o que o mundo mostra agora (o emprestado, se outro da lista já mostra o mesmo) e chega de novo quando muda.
+- Testes: `servidor/testes/saguao.test.ts`, `servidor/testes/listaGrande.test.ts` (1000 salas: a página em menos de 300 ms e a mensagem abaixo de 4 KB) e `servidor/testes/brasoes.test.ts`, com o relógio trocado.
+
 ## Stack
 
 - TypeScript 5.6.3, Vite 5.4.10, Babylon.js (`@babylonjs/core` 7.31.0, imports por módulo para tree-shaking).

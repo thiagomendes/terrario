@@ -27,6 +27,7 @@ import { diferencaDasEdicoes } from '../../src/cliente/diferencaEdicoes';
 import { nomesDaObra, obrasQueFicaramProntas } from '../../src/cliente/obrasDaVolta';
 import { sanearObras } from '../../src/nucleo/saneamento';
 import { ligarEstado } from './nuvemDeVerdade';
+import { convidarEEntrar } from '../../servidor/testes/ajudaPorta';
 
 /**
  * Spec 035, seção 3, na Cidade Grande e no servidor de verdade (com o relógio dele trocado).
@@ -86,6 +87,7 @@ async function montar() {
       g.passo();
     }
     await g.manutencao();
+    g.manterSaguao();
   };
   const a = canal('1.2.3.4');
   await g.receber(
@@ -104,7 +106,9 @@ async function montar() {
       },
     }),
   );
+  // a ana criou: é a dona e recebe o código (spec 041)
   const codigo = bemvindo(a).sala.codigo;
+  if (!codigo) throw new Error('a dona ficou sem o código');
   await avancar(300);
   const nucleo = g.ativas.get(codigo)!.nucleo;
   definirEstiloMundo(CIDADE.mundo);
@@ -190,12 +194,18 @@ async function montar() {
     estado.reconferir();
     return { prontas, mudancas };
   };
+  // spec 041 (M2): a Bia entra pela porta, depois do verde da Ana; e volta por ela, como o
+  // cliente da visita (que não recebe o código)
+  let porta: string | undefined;
   const entraBia = async () => {
     const b = canal('5.6.7.8', daBia);
-    await g.receber(
-      b,
-      JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), codigo }),
-    );
+    if (!porta)
+      porta = await convidarEEntrar(g, { dono: a, codigo, jogador: ident('bia'), canal: b, avancar });
+    else
+      await g.receber(
+        b,
+        JSON.stringify({ t: 'entrar', versao: VERSAO_REDE, jogador: ident('bia'), porta }),
+      );
     return b;
   };
   return { g, avancar, nucleo, plano, por, tela, obrasDaBia, estado, entraBia, voltar };

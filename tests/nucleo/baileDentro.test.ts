@@ -101,8 +101,8 @@ const vestir = (n: Nucleo, quem: string, fantasia: { id: string; cor: number } |
 const tempo = (n: Nucleo) => n.estado.baile!.vistaDe('ana').t;
 
 describe('spec 027 (parte 2): o protocolo', () => {
-  it('a rede é a 21, e o cabide e a torre passam a limpo', () => {
-    expect(VERSAO_REDE).toBe(21);
+  it('a rede é a 21 ou mais nova (a 041 subiu para a 22), e o cabide e a torre passam a limpo', () => {
+    expect(VERSAO_REDE).toBeGreaterThanOrEqual(21);
     for (let i = 0; i <= 5; i++) expect(sanear({ t: 'baile', a: 'cabide', i, x: 1 })).toEqual({ t: 'baile', a: 'cabide', i });
     expect(sanear({ t: 'baile', a: 'cabide', i: 6 })).toBeNull();
     expect(sanear({ t: 'baile', a: 'cabide', i: 1.5 })).toBeNull();

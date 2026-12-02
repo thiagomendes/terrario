@@ -48,10 +48,10 @@ body { font-family: var(--jogo); }
   box-shadow: 0 1px 0 var(--f), 0 3px 6px rgba(60, 35, 10, 0.25), inset 0 2px 0 rgba(255, 255, 255, 0.75);
 }
 .botao-jogo.primario, .btn.primario { --c: var(--amarela); --f: var(--amarela-fundo); }
-.botao-jogo.azul, .btn.azul, .botao-jogo[data-entrar-com-codigo] {
+.botao-jogo.azul, .btn.azul {
   --c: var(--azul-peca); --f: var(--azul-peca-fundo); color: #fff; text-shadow: 0 1px 0 rgba(20, 50, 110, 0.45);
 }
-.botao-jogo.azul .sub, .botao-jogo[data-entrar-com-codigo] .sub { color: #fff; }
+.botao-jogo.azul .sub { color: #fff; }
 .btn.perigo { color: var(--vermelha); }
 .btn:disabled, .botao-jogo:disabled {
   cursor: not-allowed; filter: saturate(0.4); opacity: 0.6; transform: none;

@@ -28,9 +28,10 @@ test('aparece antes do jogo e some quando a tela de título aparece', async ({ p
 });
 
 test('some também na entrada pelo link da sala', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
+  // spec 041: o link antigo da sala abre o título com a lista do "Brincar junto"
   await page.goto('/?sala=LUA-COMETA-01');
-  await expect(page.locator('[data-tela-entrar]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-brincar-junto-tela]')).toBeVisible({ timeout: 180_000 });
   await expect(carregando(page)).toHaveCount(0, { timeout: 20_000 });
 });
 

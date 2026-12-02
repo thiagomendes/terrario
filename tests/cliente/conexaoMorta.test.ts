@@ -65,7 +65,10 @@ function ligarTela(c: ConexaoNuvem, bv: BemVindo) {
   return { tela, est, recusas, bloco: (p: P) => tela.obter(p.x, p.y, p.z) ?? Bloco.AR };
 }
 
-/** O filho cria o mundo (a ida para a nuvem), o pai entra pelo código: os dois na sala. */
+/**
+ * O filho cria o mundo (a ida para a nuvem), o pai entra pela porta depois do verde do filho
+ * (spec 041): os dois na sala.
+ */
 async function montar(
   ip: string,
   modo: 'criativo' | 'sobrevivencia' = 'criativo',
@@ -75,7 +78,8 @@ async function montar(
   const codigo = await nuvem.criarSala('filho', 'doce-reino', modo);
   const c2 = nuvem.conectar('filho', { codigo });
   const filho = ligarTela(c2, await c2.pronta);
-  const c3 = nuvem.conectar('pai', { codigo, ...(relogioDoPai ? { agora: relogioDoPai } : {}) });
+  const porta = await nuvem.convidar('pai', 'filho', codigo);
+  const c3 = nuvem.conectar('pai', { porta, ...(relogioDoPai ? { agora: relogioDoPai } : {}) });
   const bv3 = await c3.pronta;
   const pai = ligarTela(c3, bv3);
   await ate(() => pai.est.quadrosRecebidos > 5, 3000, 'o pai receber quadros');
