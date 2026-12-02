@@ -372,12 +372,10 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
     for (let i = 0; i < MAX_JOGADORES; i++) gente.append(document.createElement('i'));
     const n = document.createElement('b');
     gente.append(n);
-    mini.innerHTML = svgBrasao(b);
+    // (5º portão: o cadeado do lotado preso ao brasão, no canto de baixo dele: o mesmo lugar em
+    // todas as telas, seja qual for o tamanho do cartão)
+    mini.innerHTML = `<div class="veu"></div><div class="selo-cartao">${svgBrasao(b)}<div class="cadeado">${ICONE_CADEADO}</div></div><div class="coracao">${CORACAO}</div>`;
     mini.prepend(gente);
-    mini.insertAdjacentHTML(
-      'beforeend',
-      `<div class="veu"></div><div class="cadeado">${ICONE_CADEADO}</div><div class="coracao">${CORACAO}</div>`,
-    );
     const nome = document.createElement('div');
     nome.className = 'nome-mundo';
     nome.textContent = nomeDoMundo(b);
@@ -592,7 +590,8 @@ export function criarTelaBrincarJunto(op: OpcoesBrincarJunto): TelaBrincarJunto 
       const p = palco.querySelector<HTMLElement>('.porta')?.getBoundingClientRect();
       const s = sino.getBoundingClientRect();
       if (!p) return;
-      sino.style.left = `${Math.min(window.innerWidth - s.width - 8, p.right - s.width * 0.35)}px`;
+      // (5º portão: com o anel das ondas, que cresce até uns 55% da campainha para cada lado)
+      sino.style.left = `${Math.min(window.innerWidth - s.width * 1.6 - 6, p.right - s.width * 0.35)}px`;
       sino.style.top = `${p.top - s.height * 0.75}px`;
     });
     tocarSomInterface('dimDom');

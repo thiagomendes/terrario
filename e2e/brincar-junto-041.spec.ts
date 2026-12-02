@@ -27,7 +27,7 @@ const EMPE = { viewport: { width: 390, height: 844 }, toque: true } as const;
  * mundo na lista, bate na porta, e o dono responde no cartão. As fotos de prova vão para
  * `capturas-041/tela/`.
  */
-const PASTA = 'capturas-041/tela4';
+const PASTA = 'capturas-041/tela5';
 mkdirSync(PASTA, { recursive: true });
 const foto = (p: Page, nome: string) =>
   p.screenshot({ path: `${PASTA}/${nome}.jpg`, type: 'jpeg', quality: 82 });
@@ -244,11 +244,29 @@ test('a lista grande: páginas com deslizar e bolinhas, abas, já brinquei aqui,
     await expect(p.locator('[data-bj-paginas] button')).toHaveCount(2);
     await expect(p.locator('[data-bj-ja-brinquei] button')).toHaveCount(3);
     await expect(p.locator('[data-bj-abas] button')).toHaveCount(5);
+    // 5º portão: as abas numa linha só (a que não cabe rola de lado, não desce)
+    const topos = await p.locator('[data-bj-abas] button').evaluateAll((bs) =>
+      bs.map((b) => Math.round(b.getBoundingClientRect().top)),
+    );
+    expect(new Set(topos).size, `as abas quebram linha no ${tela.nome}: ${topos}`).toBe(1);
     await expect(p.locator('[data-bj-grade] [data-bj-lotado]')).toHaveCount(1);
     await expect(p.locator('[data-bj-grade] [data-bj-esmaecido]')).toHaveCount(1);
     await temOsDoisAmigos(p, '[data-brincar-junto-tela] .selo-topo');
     await p.waitForTimeout(600);
     await foto(p, `${tela.nome}-9-lista-grande`);
+    // 5º portão: o brasão de bom tamanho em toda tela, e as bolinhas de gente fora de cima dele
+    const brasoes = await grade.evaluateAll((cs) =>
+      cs.map((c) => {
+        const b = c.querySelector('.brasao')!.getBoundingClientRect();
+        const g = c.querySelector('.gente')!.getBoundingClientRect();
+        const cruza = g.left < b.right && g.right > b.left && g.top < b.bottom && g.bottom > b.top;
+        return { altura: Math.round(b.height), cruza };
+      }),
+    );
+    for (const b of brasoes) {
+      expect(b.altura, `brasão pequeno no ${tela.nome}`).toBeGreaterThanOrEqual(64);
+      expect(b.cruza, `as bolinhas cobrem o brasão no ${tela.nome}`).toBe(false);
+    }
     // deslizar para o lado: a segunda página (3 mundos)
     const caixa = (await p.locator('.grade-vista').boundingBox())!;
     const y = caixa.y + caixa.height / 2;
@@ -306,6 +324,10 @@ test('a lista grande: páginas com deslizar e bolinhas, abas, já brinquei aqui,
       return nomes;
     });
     expect(encostaNoX, `o "x" do filtro encosta em algo no ${tela.nome}`).toEqual([]);
+    const toposVazia = await p.locator('[data-bj-abas] button').evaluateAll((bs) =>
+      bs.map((b) => Math.round(b.getBoundingClientRect().top)),
+    );
+    expect(new Set(toposVazia).size, `as abas quebram linha na lista vazia (${tela.nome})`).toBe(1);
     await p.locator('[data-bj-tirar-filtro]').click();
     await expect(grade).toHaveCount(6);
     // depois de deslizar, o toque num cartão bate de verdade (o deslizar não engole o toque)

@@ -7,6 +7,7 @@
  */
 import type { Scene } from '@babylonjs/core/scene';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -42,6 +43,40 @@ interface Lugar {
   z: number;
   giro: number;
   ladoPano: 1 | -1;
+}
+
+/** Deitado, a tela é baixa: a bandeira inteira um tanto maior, para não virar um ponto. */
+const ESCALA_DEITADA = 1.3;
+const PONTOS_NA_TELA = 6;
+
+/**
+ * Os retângulos do HUD na tela (em px da página), um tico folgados: os botões, o minimapa e a
+ * barra de baixo que estão à vista, e o lugar do sininho do "Brincar junto" (no alto do meio),
+ * mesmo escondido, porque ele aparece quando alguém bate.
+ */
+function retangulosDoHud(tela: DOMRect): { x0: number; y0: number; x1: number; y1: number }[] {
+  const folga = 6;
+  const rs: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  const els = document.querySelectorAll<HTMLElement>(
+    'button, .minimapa, .bussola, .joystick, .barra, .barra-atalhos',
+  );
+  for (const el of els) {
+    if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    // (nada que cubra meia tela: um painel aberto não é HUD)
+    if (r.width * r.height > tela.width * tela.height * 0.4) continue;
+    if (r.right < tela.left || r.left > tela.right || r.bottom < tela.top || r.top > tela.bottom) continue;
+    rs.push({
+      x0: r.left - tela.left - folga,
+      y0: r.top - tela.top - folga,
+      x1: r.right - tela.left + folga,
+      y1: r.bottom - tela.top + folga,
+    });
+  }
+  // o sininho (62 px, uns 46 px abaixo do alto, no meio)
+  rs.push({ x0: tela.width / 2 - 44, y0: 30, x1: tela.width / 2 + 44, y1: 124 });
+  return rs;
 }
 
 /** O rumo (no chão) em que o pano sai do mastro, conforme o lado. */
@@ -139,8 +174,42 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
     }
     const s = Math.sin(giroCam);
     const c = Math.cos(giroCam);
+    // (5º portão: e na tela, fora do HUD: a bandeira inteira dentro da tela, longe dos botões,
+    // do minimapa, da barra de baixo e do lugar do sininho, no alto do meio)
+    const motor = scene.getEngine();
+    const tela = motor.getRenderingCanvas()?.getBoundingClientRect();
+    const escala = motor.getRenderWidth() > motor.getRenderHeight() * 1.25 ? ESCALA_DEITADA : 1;
+    const hud = tela ? retangulosDoHud(tela) : [];
+    const transformacao = scene.getTransformMatrix();
+    const naTela = (l: Lugar, rot: number): number => {
+      if (!camera || !tela) return PONTOS_NA_TELA;
+      const vp = camera.viewport.toGlobal(tela.width, tela.height);
+      const ex = Math.cos(rot);
+      const ez = -Math.sin(rot);
+      let limpos = 0;
+      // o alto e o pé do mastro e os quatro cantos do pano (o pano vai de 0,08 a 2,18 do mastro)
+      for (const [d, h] of [
+        [0, 3.5],
+        [0, 0.1],
+        [0.08, 3.29],
+        [2.18, 3.29],
+        [2.18, 1.71],
+        [0.08, 1.71],
+      ]) {
+        const p = Vector3.Project(
+          new Vector3(l.x + ex * d * escala, l.y + h * escala, l.z + ez * d * escala),
+          Matrix.IdentityReadOnly,
+          transformacao,
+          vp,
+        );
+        const fora = p.z < 0 || p.z > 1 || p.x < 8 || p.y < 8 || p.x > tela.width - 8 || p.y > tela.height - 8;
+        const noHud = hud.some((r) => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1);
+        if (!fora && !noHud) limpos++;
+      }
+      return limpos;
+    };
     let melhor: Lugar | null = null;
-    let vistosDoMelhor = -1;
+    let notaDoMelhor = -1;
     // à frente de quem chega, um tico para o lado (o boneco fica no meio da tela), do mais perto
     // do lugar de sempre para o mais longe
     for (const frente of [5, 6, 4, 7, 3, 8])
@@ -171,10 +240,13 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
         // (a bandeira de frente para a câmera de chegada)
         const lugar: Lugar = { x: cx + 0.5, y, z: cz + 0.5, giro: giroCam, ladoPano };
         const vistos = aVista(lugar.x, y, lugar.z, rot);
-        if (vistos === 7) return lugar;
-        if (vistos > vistosDoMelhor) {
+        const limpos = naTela(lugar, rot);
+        if (vistos === 7 && limpos === PONTOS_NA_TELA) return lugar;
+        // (a tela limpa pesa mais que um ponto tapado: atrás do botão, a bandeira some de vez)
+        const nota = limpos * 2 + vistos;
+        if (nota > notaDoMelhor) {
           melhor = lugar;
-          vistosDoMelhor = vistos;
+          notaDoMelhor = nota;
         }
       }
     // (a câmera de chegada fechada por algum lado: o chão livre de onde mais se vê a bandeira)
@@ -252,11 +324,12 @@ export function colocarBandeirinha(cena: CenaDaBandeirinha, semente: number) {
       t += motor.getDeltaTime() / 1000;
       pano.rotation.y = Math.sin(t * 1.6) * 0.12;
       const claro = sol ? Math.min(1, Math.max(0, sol.intensity / 1.1)) : 1;
-      const brilho = 0.62 + 0.3 * claro;
+      // (5º portão: à noite um tanto mais escura, junto com a cena, sem apagar)
+      const brilho = 0.5 + 0.42 * claro;
       texPano.level = brilho;
       // (4º portão: deitado, a tela é baixa e a bandeira virava um ponto: maior ali)
       const deitada = motor.getRenderWidth() > motor.getRenderHeight() * 1.25;
-      r.scaling.setAll(deitada ? 1.35 : 1);
+      r.scaling.setAll(deitada ? ESCALA_DEITADA : 1);
     });
     desenhado = '';
     pintar();

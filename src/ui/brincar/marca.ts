@@ -320,7 +320,9 @@ export const CSS_BRINCAR = `
 /* o "x" do filtro (44 px: dedo de criança) numa casa própria no fim da linha das abas: ao
    lado delas, nunca por cima (4º portão) */
 .bj-tela .linha-abas { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.bj-tela .linha-abas .abas { flex: 1; min-width: 0; }
+/* (5º portão: uma linha só, que rola de lado; o ".abas" das Configurações é global e trazia o
+   quebrar linha e a margem de baixo) */
+.bj-tela .linha-abas .abas { flex: 1; min-width: 0; flex-wrap: nowrap; margin-bottom: 0; }
 .bj-tela .linha-abas:not(:has(> :not([hidden]))) { display: none; }
 .bj-tela .tirar-filtro { position: static; inset: auto; flex: none; width: 44px; height: 44px; margin-bottom: 4px; box-shadow: 0 4px 0 #e3cfa8, 0 6px 12px rgba(30,42,90,.2); }
 .bj-tela .tirar-filtro svg { width: 24px; height: 24px; }
@@ -382,7 +384,8 @@ export const CSS_BRINCAR = `
 .bj-tela .cartao-mundo:active { transform: translateY(4px); box-shadow: 0 2px 0 #e3cfa8; }
 .bj-tela .cartao-mundo .miniatura { position: relative; width: 100%; height: 100%; min-height: 0; border-radius: 18px; background: center / cover no-repeat #cfe9fb; }
 /* o brasão inteiro dentro da miniatura (o laço e o chapéu também), longe do nome */
-.bj-tela .cartao-mundo .brasao { position: absolute; left: 50%; bottom: 6%; height: 74%; max-width: 64%; aspect-ratio: 1; transform: translateX(-50%); filter: drop-shadow(0 4px 0 rgba(30,42,90,.18)); }
+.bj-tela .cartao-mundo .selo-cartao { position: absolute; z-index: 2; left: 50%; bottom: 6%; height: 74%; max-width: 64%; aspect-ratio: 1; transform: translateX(-50%); }
+.bj-tela .cartao-mundo .selo-cartao .brasao { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 0 rgba(30,42,90,.18)); }
 .bj-tela .cartao-mundo .gente { position: absolute; z-index: 2; top: 6px; right: 6px; display: flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px; background: rgba(255,248,236,.94); }
 .bj-tela .cartao-mundo .gente i { width: 8px; height: 8px; border-radius: 50%; background: rgba(30,42,90,.14); }
 .bj-tela .cartao-mundo .gente i.acesa { background: ${MEL}; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); }
@@ -394,12 +397,14 @@ export const CSS_BRINCAR = `
    inteiro e opaco: não some na grama) */
 .bj-tela .cartao-mundo .veu { position: absolute; inset: 0; z-index: 1; border-radius: inherit; display: none; pointer-events: none; }
 /* lotado: o véu azul-noite (fechado) e o cadeado escuro grande, no canto, sem cobrir o bicho */
-.bj-tela .cartao-mundo .cadeado { position: absolute; right: 5%; bottom: 6%; width: 40px; height: 40px; display: none; z-index: 2;
+/* (5º portão: preso ao brasão, no canto de baixo à direita dele, do mesmo tamanho relativo
+   nas três telas) */
+.bj-tela .cartao-mundo .cadeado { position: absolute; right: -14%; bottom: -6%; width: 42%; aspect-ratio: 1; display: none; z-index: 3;
   filter: drop-shadow(0 3px 0 rgba(255,248,236,.7)) drop-shadow(0 4px 8px rgba(30,42,90,.35)); }
 /* (o véu escurece só a foto: o brasão fica por cima dele, com as cores e o contraste dele) */
 .bj-tela .cartao-mundo.lotado .veu { display: block; background: rgba(30,42,90,.42); }
-.bj-tela .cartao-mundo.lotado .brasao { z-index: 2; }
 .bj-tela .cartao-mundo.lotado .cadeado { display: block; }
+.bj-tela .cartao-mundo .cadeado svg, .bj-tela .cartao-mundo .coracao svg { display: block; width: 100%; height: 100%; }
 .bj-tela .cartao-mundo.lotado .nome-mundo { opacity: .7; }
 /* esmaecido (o "agora não" de há pouco): um véu creme leve, as cores de verdade, e o coração da
    porta da recusa no canto */
@@ -419,6 +424,11 @@ export const CSS_BRINCAR = `
 /* a lupa: os 16 bichos e, depois, as 8 cores do bicho escolhido */
 .bj-tela .painel-lupa { position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; background: rgba(30,42,90,.35); padding: 16px; }
 .bj-tela .painel-lupa[hidden] { display: none; }
+/* (5º portão: com a lupa aberta, a lista de trás se apaga; nada de cartão nem bolinha
+   aparecendo pelas bordas da janela) */
+.bj-tela:has(.painel-lupa:not([hidden])) .corpo,
+.bj-tela:has(.painel-lupa:not([hidden])) .lupa,
+.bj-tela:has(.painel-lupa:not([hidden])) .voltar { visibility: hidden; }
 .bj-tela .painel-lupa .caixa { position: relative; width: min(92vw, 560px); max-height: calc(100% - 8px); box-sizing: border-box; padding: 16px 14px 14px; border-radius: 30px; background: ${CREME};
   box-shadow: 0 8px 0 #e3cfa8, 0 18px 36px rgba(30,42,90,.3); display: grid; gap: 10px; overflow: auto; }
 .bj-tela .painel-lupa .bichos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -455,8 +465,13 @@ export const CSS_BRINCAR = `
   .bj-tela .selo-topo { --bj-h: 34px; min-height: 48px; padding: 2px 14px 2px 10px; border-radius: 18px; }
   .bj-tela .selo-topo .bj-texto { display: block; font-size: 1rem; }
   .bj-tela .faixas { padding-left: 222px; }
-  .bj-tela .cartao-mundo { padding: 6px 6px 4px; border-radius: 20px; }
-  .bj-tela .cartao-mundo .nome-mundo { margin-top: 8px; font-size: .66rem; }
+  .bj-tela .cartao-mundo { padding: 6px 6px 4px 100px; border-radius: 20px; }
+  .bj-tela .cartao-mundo .nome-mundo { margin-top: 4px; font-size: .66rem; }
+  /* (5º portão: deitado, a miniatura fica baixa; o brasão sai dela e vai para o lado, na
+     altura do cartão inteiro, com o enfeite inteiro e longe das bolinhas de gente) */
+  .bj-tela .cartao-mundo .selo-cartao { left: -94px; top: -1px; bottom: auto; transform: none; height: min(92px, calc(100% + 30px)); max-width: none; }
+  .bj-tela .cartao-mundo .gente { top: 4px; right: 4px; gap: 2px; padding: 3px 6px; }
+  .bj-tela .cartao-mundo .gente i { width: 7px; height: 7px; }
   /* (as bolinhas menores, a área do dedo continua de 44 px, e um respiro dos cartões) */
   .bj-tela .pontos { min-height: 22px; margin-top: 2px; }
   .bj-tela .pontos button { height: 26px; margin: -2px 0; }
@@ -548,9 +563,16 @@ export const CSS_BRINCAR = `
 /* (a porta, o mesmo desenho das três: maior que o "x", para se ler no verde) */
 .bj-dono .sim svg { width: clamp(58px, 13vmin, 88px); filter: drop-shadow(0 2px 0 rgba(20,90,50,.35)); }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
-  .bj-dono .cartao { grid-template-columns: auto 1fr; width: min(80vw, 600px); align-items: center; }
-  .bj-dono .quem-col { display: grid; gap: 8px; justify-items: center; }
-  .bj-dono .botoes { grid-template-columns: 1fr; }
+  /* (5º portão: deitado, o cartão no meio livre, entre o minimapa e os botões da esquerda e os
+     da direita, e acima da barra de baixo: estreito e baixo, sem encostar no HUD) */
+  .bj-dono { padding: 12px 16px 84px; }
+  .bj-dono .cartao { grid-template-columns: auto 1fr; width: min(50vw, 420px); align-items: center; padding: 12px 14px; gap: 14px; }
+  .bj-dono .quem-col { display: grid; gap: 6px; justify-items: center; }
+  .bj-dono .quem { width: clamp(84px, 24vmin, 120px); }
+  .bj-dono .botoes { grid-template-columns: 1fr; gap: 12px; }
+  .bj-dono .sim, .bj-dono .nao { min-height: 62px; }
+  .bj-dono .sim svg { width: 50px; }
+  .bj-dono .nao svg { width: 40px; }
 }
 .bj-dono .quem-col { display: grid; gap: 10px; justify-items: center; }
 /* o sininho na borda: o cartão escondido, esperando (toca para abrir de novo) */
