@@ -67,3 +67,10 @@
 | 1 dez | áreas nucleo-rede e nuvem-amigos no bb8de0fa (16 suítes, worktree próprio) | 28 passaram, 3 caíram no lote; as 3 passaram sozinhas no ramo e na main (carga, classificado pelo orquestrador); relatório com asserção e linha de cada uma | 17 min + as repetições | não |
 | 1 dez | paridade 36/36 no d95a4c45 | 36/36, arrumação feita | 15,6 min | não (só avisou que o timeout 590 do comando não bastava; a rodada terminou bem) |
 | 1 dez | conferência completa da 041 com 1 trabalhador (20460fef) e a repetição sozinha das 6 falhas, no ramo e na main | Vitest, build e paridade ok; 6 falhas relatadas com linha e asserção; 4 passaram sozinhas (carga), 2 caem sozinhas no ramo e passam na main (amigos-sem-atrito e redirecionar-028), classificadas pelo orquestrador | 156 min + 30 min | um `--help` disparou uma conferência por engano, que ele matou; e apagou 4 fotos soltas não rastreadas de outra suíte ao limpar o worktree |
+
+## Publicação (1 dez 2026, por volta das 22h45)
+- Merge do feat/041-tela na `main` (0e783329), com o Vitest inteiro na `main` (2870/2870), o tsc do projeto e do servidor.
+- O servidor saiu primeiro (`servidor:0e78332`, sem ninguém jogando, `/saude` ok); o site depois (o `publicar.yml` cancelado e disparado de novo). No ar: o pacote do `kubitoy.com` tem o "Brincar junto", e o WebSocket com `Origin: https://kubitoy.com` dá 101.
+- **Conferência** (operador, 1 trabalhador, 156 min): Vitest, build e paridade 36/36 ok. Das 6 falhas, 4 eram carga (passam sozinhas no ramo e na main). 2 eram do caminho novo da 041 (amigos-sem-atrito e redirecionar-028), que passaram a medir o caminho da porta com a régua da spec (dc541e2b); as duas passaram depois (4/4).
+- **Portão visual:** 5 rodadas; a última (tela5) conferida pelo orquestrador, com o brincar-junto-041 7/7.
+- **Faltam:** a sala de teste da nuvem pelo `kubitoy.com` com dois jogadores; a rodada em família; o defeito da câmera de chegada dentro de construção (backlog, fora da 041); tirar do código a função `linkDoMundo` e o modal "Entrar com código", que ficaram sem uso.

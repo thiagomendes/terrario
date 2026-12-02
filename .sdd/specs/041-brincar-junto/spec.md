@@ -1,7 +1,7 @@
 ---
 id: 041-brincar-junto
 title: 'Brincar junto: achar um mundo aberto e bater na porta, com o aceite do dono'
-status: APPROVED
+status: DONE
 base_branch: main
 created_at: 2026-11-29T20:30:00Z
 ---
