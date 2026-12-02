@@ -74,3 +74,9 @@
 - **Conferência** (operador, 1 trabalhador, 156 min): Vitest, build e paridade 36/36 ok. Das 6 falhas, 4 eram carga (passam sozinhas no ramo e na main). 2 eram do caminho novo da 041 (amigos-sem-atrito e redirecionar-028), que passaram a medir o caminho da porta com a régua da spec (dc541e2b); as duas passaram depois (4/4).
 - **Portão visual:** 5 rodadas; a última (tela5) conferida pelo orquestrador, com o brincar-junto-041 7/7.
 - **Faltam:** a sala de teste da nuvem pelo `kubitoy.com` com dois jogadores; a rodada em família; o defeito da câmera de chegada dentro de construção (backlog, fora da 041); tirar do código a função `linkDoMundo` e o modal "Entrar com código", que ficaram sem uso.
+
+## Sala de teste da nuvem (2 dez, 7h05)
+- `e2e-nuvem/brincar-junto.spec.ts` contra o kubitoy.com publicado: 1/1 em 56 s. A Ana (computador) num mundo novo com amigos; a Bia (celular em pé) acha pelo brasão da bandeirinha, bate, a Ana dá o verde, a Bia entra e as duas se veem; um bloco da Ana chega à Bia; nenhuma mensagem técnica.
+- No ar: da batida ao cartão 420 ms, do verde ao aceito 77 ms, a porta até a página sair 1334 ms, da saída até jogando 9850 ms.
+- O `e2e-nuvem/convite.spec.ts` (pelo código) saiu, coberto pelo novo.
+- As duas suítes reescritas em dc541e2b (amigos-sem-atrito e redirecionar-028) já tinham passado em 1 dez (4/4).
