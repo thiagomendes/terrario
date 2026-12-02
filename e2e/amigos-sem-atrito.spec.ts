@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { IDS_TEMAS } from './temas';
-import { abrirLista, acharCartao, brasaoDoMundo, convidarEEntrar } from './brincar-palco';
+import { abrirLista, acharCartao, agoraMs, brasaoDoMundo, convidarEEntrar } from './brincar-palco';
 
 /**
  * Spec 011, amigos sem atrito: o mundo já nasce para jogar junto e entrar é um toque.
@@ -136,6 +136,29 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
     timeout: 5_000,
   });
 
+  // a meta da spec 041 para a entrada (no lugar do "do toque em Entrar até jogando" do link, que
+  // entrava sem trocar de página e saiu por decisão do dono): da saída da página pela porta até
+  // jogando, no máximo a entrada da mesma visita pelo código mais 0,5 s, na mesma rodada e na
+  // mesma máquina. Cada lado vale a melhor de duas (a carga de página varia segundos de uma vez
+  // para outra): a porta é a primeira entrada e a volta recarregando pelo mesmo endereço; o
+  // código, duas idas pelo endereço do código (o servidor aceita o código de quem já esteve lá)
+  const tVolta = agoraMs();
+  await bia.reload();
+  await pronto(bia);
+  const voltaPelaPorta = agoraMs() - tVolta;
+  const entradaPelaPorta = Math.min(linkAteJogando - medidaBia.ateEndereco, voltaPelaPorta);
+  const cargasPorCodigo: number[] = [];
+  for (let k = 0; k < 2; k++) {
+    const tc = agoraMs();
+    await bia.goto(`/?sala=${codigo}&direto=1`);
+    await pronto(bia);
+    cargasPorCodigo.push(agoraMs() - tc);
+  }
+  const visitaPorCodigo = Math.min(...cargasPorCodigo);
+  await expect(ana.locator('[data-botao-amigos]')).toHaveAttribute('data-quantos', '3', {
+    timeout: 30_000,
+  });
+
   // a Bia constrói: depois de parar, a construção dela fica no mundo da Ana
   const cel = await bia.evaluate(() => {
     const e = window.__brumaluz!;
@@ -184,10 +207,17 @@ test('criar com amigos, entrar pelo link e pelo código, e parar de jogar com am
   });
   expect(new URL(dani.url()).searchParams.get('sala')).toBeNull();
 
-  console.log(`MEDIDAS ${JSON.stringify({ ateCodigo, linkAteJogando })}`);
+  console.log(
+    `MEDIDAS ${JSON.stringify({ ateCodigo, linkAteJogando, entradaPelaPorta, voltaPelaPorta, visitaPorCodigo, cargasPorCodigo })}`,
+  );
   // critérios de tempo (GPU da máquina de teste)
   expect(ateCodigo).toBeLessThan(15_000);
-  expect(linkAteJogando).toBeLessThan(15_000);
+  // (spec 041: a porta abrindo até a página sair, 1 s da porta mais a saída; e a entrada
+  // contra a mesma visita pelo código, mais 0,5 s)
+  expect(medidaBia.ateEndereco, 'a porta abrindo até a página sair').toBeLessThanOrEqual(1000 + 600);
+  expect(entradaPelaPorta, 'da saída da página pela porta até jogando').toBeLessThanOrEqual(
+    visitaPorCodigo + 500,
+  );
 });
 
 const TEMAS = IDS_TEMAS;
