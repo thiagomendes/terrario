@@ -25,7 +25,7 @@ Você é o desenvolvedor de jogo do Terrário, um jogo voxel de brinquedo no nav
 ## Como trabalhar
 - Edite código só com Edit/Write; nada de sed, heredoc ou script reescrevendo arquivo.
 - Feche cada fase com `npx tsc --noEmit -p .`, os testes que tocou, um commit `tipo(NNN-slug): frase em pt-BR` e fotos da mudança em `capturas-NNN/`.
-- Testes na placa de vídeo: `E2E_ENV="-u 1000:1000 -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`.
+- Testes na placa de vídeo: `E2E_ENV="-u $(id -u):$(id -g) -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`.
   - Pare os contêineres que subiu.
   - Na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília.
 - Nunca pule, desligue ou afrouxe teste para passar: ache a causa.

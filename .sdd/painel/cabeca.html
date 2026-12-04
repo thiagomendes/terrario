@@ -1,0 +1,126 @@
+<title>Painel do Terrário</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Leiaute: faixa de céu do jogo no topo; "O dia" em largura cheia; depois cartões de brinquedo em uma coluna no celular e duas no computador. */
+:root {
+  --ceu: #8fcaf5;
+  --ceu-2: #c4e6fc;
+  --chao: #f7efe0;
+  --cartao: #fffaf0;
+  --borda: #ead9bb;
+  --tinta: #3b2a1e;
+  --tinta-2: #7a6250;
+  --laranja: #b5531a;
+  --amarelo: #ffc53d;
+  --serie: #c0651f;
+  --grade: #ead9bb;
+  --feito: #2f8a4c;
+  --feito-bg: #e2f3e6;
+  --andando: #b86e00;
+  --andando-bg: #fff0cf;
+  --falta: #7a6250;
+  --falta-bg: #f1e8da;
+  --alerta: #b73a2a;
+  --alerta-bg: #fde4df;
+  --sombra: 0 3px 0 #e2cfaa;
+  --display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --texto: "Nunito", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ceu: #1d3b57; --ceu-2: #22334a; --chao: #17130f; --cartao: #231d17; --borda: #3e3326;
+    --tinta: #f4e9d8; --tinta-2: #c4b19c; --laranja: #ff9d5c; --amarelo: #ffcf5c;
+    --serie: #f0965a; --grade: #3e3326;
+    --feito: #7fd59a; --feito-bg: #1f3a28; --andando: #ffc35a; --andando-bg: #3d2f12;
+    --falta: #c4b19c; --falta-bg: #2e261d; --alerta: #ff8a7a; --alerta-bg: #43201b;
+    --sombra: 0 3px 0 #0e0b08; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ceu: #1d3b57; --ceu-2: #22334a; --chao: #17130f; --cartao: #231d17; --borda: #3e3326;
+  --tinta: #f4e9d8; --tinta-2: #c4b19c; --laranja: #ff9d5c; --amarelo: #ffcf5c;
+  --serie: #f0965a; --grade: #3e3326;
+  --feito: #7fd59a; --feito-bg: #1f3a28; --andando: #ffc35a; --andando-bg: #3d2f12;
+  --falta: #c4b19c; --falta-bg: #2e261d; --alerta: #ff8a7a; --alerta-bg: #43201b;
+  --sombra: 0 3px 0 #0e0b08; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--chao); color: var(--tinta); font-family: var(--texto); font-size: 15px; line-height: 1.5; }
+.ceu {
+  background: linear-gradient(var(--ceu), var(--ceu-2));
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1.6rem);
+  padding-bottom: 2.6rem;
+}
+.miolo { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.05; margin: 0; color: #fff; text-shadow: 0 3px 0 rgba(120, 70, 20, .35); text-wrap: balance; }
+.sub { margin: .4rem 0 0; color: #fff; font-weight: 700; opacity: .95; }
+.pilha { display: grid; gap: 16px; margin-top: -1.6rem; padding-bottom: 2rem; }
+.grade { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 820px) { .grade { grid-template-columns: 1.15fr .85fr; align-items: start; } }
+.col { display: grid; gap: 16px; min-width: 0; }
+.cartao { background: var(--cartao); border: 2px solid var(--borda); border-radius: 18px; box-shadow: var(--sombra); padding: 18px 18px 16px; min-width: 0; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.25rem; margin: 0 0 .6rem; color: var(--laranja); text-wrap: balance; }
+h3 { font-family: var(--display); font-weight: 600; font-size: 1.02rem; margin: 1.1rem 0 .4rem; }
+p { margin: .3rem 0; }
+.rotulo { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; color: var(--tinta-2); }
+.spec-nome { font-family: var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1.15; margin: .15rem 0 .2rem; }
+.barra { height: 14px; border-radius: 999px; background: var(--falta-bg); overflow: hidden; display: flex; margin: .8rem 0 .3rem; }
+.barra i { display: block; height: 100%; }
+.barra .f { background: var(--feito); }
+.barra .a { background: var(--amarelo); }
+.conta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: .85rem; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.agora { margin-top: .9rem; padding: 10px 12px; border-radius: 12px; background: var(--andando-bg); color: var(--tinta); font-weight: 600; }
+ul.tarefas { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: 6px; }
+ul.tarefas li { display: grid; grid-template-columns: 6.2rem 1fr; gap: 10px; align-items: baseline; }
+.chip { display: inline-block; text-align: center; font-size: .72rem; font-weight: 800; letter-spacing: .03em; padding: 2px 8px; border-radius: 999px; }
+.chip.feito { background: var(--feito-bg); color: var(--feito); }
+.chip.andando { background: var(--andando-bg); color: var(--andando); }
+.chip.falta { background: var(--falta-bg); color: var(--falta); }
+.voce { border-color: var(--amarelo); }
+.lista { margin: .4rem 0 0; padding-left: 1.1rem; }
+.lista li { margin: .3rem 0; }
+.fila { list-style: none; padding: 0; margin: .4rem 0 0; display: grid; gap: 10px; counter-reset: f; }
+.fila li { display: grid; grid-template-columns: 1.8rem 1fr; gap: 8px; counter-increment: f; }
+.fila li::before { content: counter(f); font-family: var(--display); font-weight: 700; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--amarelo); color: #3b2a1e; display: grid; place-items: center; font-size: .9rem; }
+.fila b { display: block; }
+.fila span { color: var(--tinta-2); font-size: .9rem; }
+.risco { background: var(--alerta-bg); border-radius: 12px; padding: 10px 12px; margin-top: .6rem; }
+.risco b { color: var(--alerta); }
+.mundos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: .5rem; }
+.mundos span { font-size: .82rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--borda); }
+.mundos .padrao { background: var(--amarelo); border-color: var(--amarelo); color: #3b2a1e; }
+.hist { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.hist td { padding: 5px 0; border-top: 1px solid var(--borda); vertical-align: top; }
+.hist td:first-child { width: 3.2rem; font-weight: 800; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.rodape { color: var(--tinta-2); font-size: .8rem; padding-bottom: 2rem; }
+
+/* O dia */
+.dia-topo { display: grid; grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 820px) { .dia-topo { grid-template-columns: 1.1fr .9fr; } }
+.entrou { list-style: none; padding: 0; margin: .3rem 0 0; display: grid; gap: 8px; }
+.entrou li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; }
+.marca { font-size: .7rem; font-weight: 800; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.marca.ar { background: var(--feito-bg); color: var(--feito); }
+.marca.ok { background: var(--andando-bg); color: var(--andando); }
+.marca.novo { background: var(--falta-bg); color: var(--tinta); }
+.numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: .2rem; }
+.num { border: 2px solid var(--borda); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.num b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.num span { font-size: .82rem; color: var(--tinta-2); }
+
+.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: .6rem; }
+.fotos figure { margin: 0; min-width: 0; }
+.fotos img { width: 100%; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; display: block; border: 2px solid var(--borda); }
+.fotos figcaption { font-size: .8rem; color: var(--tinta-2); margin-top: 4px; }
+.fotos-retrato { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: .6rem; }
+.fotos-retrato figure { margin: 0; min-width: 0; }
+.fotos-retrato img { width: 100%; border-radius: 12px; display: block; border: 2px solid var(--borda); }
+.fotos-retrato figcaption { font-size: .8rem; color: var(--tinta-2); margin-top: 4px; }
+.amanha { list-style: none; padding: 0; margin: .3rem 0 0; display: grid; gap: 6px; counter-reset: a; }
+.amanha li { counter-increment: a; display: grid; grid-template-columns: 1.6rem 1fr; gap: 8px; }
+.amanha li::before { content: counter(a); font-weight: 800; color: var(--laranja); font-family: var(--display); }
+</style>

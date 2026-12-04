@@ -22,6 +22,26 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
 - **Agente parado à toa** (17 e 21 nov): o dono quer a fila andando. Conferir na hora se o agente que diz "esperando" está mesmo esperando algo. A vigia não escreve no chat.
 - **Agentes editam código só com Edit e Write** (16 nov): script de shell que reescreve arquivo é barrado pelo modo automático.
 
+## Como o orquestrador vinha trabalhando (passagem para a nuvem, 4 dez 2026)
+- **Agentes:** lançar sempre pelo perfil (`subagent_type`: `artista-voxel`, `desenvolvedor-jogo`, `engenheiro-nucleo-rede`, `testador`, `revisor-visual`, `operador`), nunca pelo general-purpose. Cada perfil já traz o modelo e o esforço. Vale também:
+  - cada agente num worktree e ramo próprios (`git worktree add -b <ramo> ../<pasta> main`);
+  - o pedido diz o objetivo, as regras e como saber que ficou pronto;
+  - continuar o mesmo agente com SendMessage;
+  - no máximo 2 ao mesmo tempo.
+- **Enquanto um agente trabalha:** `scripts/vigia-agente.sh <worktree>` em segundo plano. Quando ela termina, o agente parou: olhar e cutucar.
+- **O operador (Sonnet) está em teste:** cada tarefa dele entra na tabela "O operador (Sonnet), medição", na `tasks.md` da spec (ver a da 041). Ele não decide se uma falha é carga ou defeito: quem decide é o orquestrador, rodando o teste sozinho no ramo e na `main`.
+- **Falha na conferência:** rodar sozinho no ramo e na `main`. Se passa nos dois, é carga. Se cai só no ramo, é defeito nosso: achar a causa. Teste que mudou de caminho por decisão de spec é medido de novo pela régua da spec, nunca afrouxado.
+- **Publicar com mudança de protocolo:**
+  1. conferir `/saude`;
+  2. merge na `main` e push;
+  3. cancelar o `publicar.yml`;
+  4. esperar o `servidor.yml`;
+  5. disparar o `publicar.yml` (`gh workflow run publicar.yml`);
+  6. conferir que o pacote no ar tem a mudança.
+- **Sala de teste da nuvem:** `npx playwright test -c playwright.nuvem.config.ts e2e-nuvem/<suíte>`, contra o kubitoy.com publicado.
+- **Painel:** ver `.sdd/painel/LEIA.md`.
+- **Conselheiro Fable:** o dono ligou o `/advisor fable` na sessão principal em 1 dez. Na nuvem, é preciso ligar de novo se ele quiser. Os agentes nunca usam Fable.
+
 ## O que é capricho para o dono
 - **Capricho visual é inegociável** (15 nov). Ele prefere menos recurso e muito mais acabamento (13 nov). Recurso que não fica refinado é cortado, com aviso a ele.
 - **O portão visual** (17 nov):

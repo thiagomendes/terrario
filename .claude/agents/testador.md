@@ -19,7 +19,7 @@ Você é o testador do Terrário, um jogo voxel de brinquedo no navegador (Babyl
 - **O que só falha na ponte da placa do WSL** (perda do contexto WebGL com o celular deitado) fica com a nota "conferir no aparelho".
 
 ## Como rodar
-- **Na placa de vídeo:** `E2E_ENV="-u 1000:1000 -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`.
+- **Na placa de vídeo:** `E2E_ENV="-u $(id -u):$(id -g) -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`.
   - Se o `-g` tiver espaços ou `|`, use aspas simples por dentro.
   - No máximo 2 trabalhadores; 1 quando outro agente também usa a placa.
   - Pare os contêineres que subiu.
