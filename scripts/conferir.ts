@@ -94,7 +94,8 @@ if (SECO) process.exit(0);
 // ------------------------------------------------------------------------------- rodar
 const PASTA = join(tmpdir(), `terrario-conferir-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(PASTA, { recursive: true });
-const ENV_BASE = process.env.E2E_ENV ?? '-u 1000:1000 -e HOME=/tmp';
+// o contêiner escreve como o dono da pasta (1000 no computador do dono; root na sessão na nuvem)
+const ENV_BASE = process.env.E2E_ENV ?? `-u ${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000} -e HOME=/tmp`;
 
 interface Parte {
   nome: string;

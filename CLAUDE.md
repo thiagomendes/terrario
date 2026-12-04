@@ -1,6 +1,6 @@
 # Terrário: como trabalhamos
 
-Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois filhos do dono, de 3 e 4 anos). No ar em terrario.tmdevlab.com (Azure). Stack, estrutura e núcleo/cliente: `ARCHITECTURE.md`. Como rodar: `README.md`.
+Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois filhos do dono, de 3 e 4 anos). Hoje se chama Kubitoy e está no ar em kubitoy.com (Azure). Stack, estrutura e núcleo/cliente: `ARCHITECTURE.md`. Como rodar: `README.md`. As decisões e preferências do dono que valem para todas as specs estão em `.sdd/memoria.md`: ler no começo de cada sessão e anotar lá as novas.
 
 ## Papéis
 - **O dono** decide o produto: escopo, ordem do backlog, o que a criança vê, regra do jogo, economia, cortar algo visível. Fala em português; responda sempre em português.
@@ -86,7 +86,10 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 ## Boletim para o dono (decisão de 20 nov 2026)
 - **De 3 em 3 horas** (dono, 1 dez 2026; antes era de hora em hora): às 10h, 13h, 16h e 19h nos dias úteis, e às 11h, 14h, 17h e 20h no fim de semana. E na hora, quando algo precisa dele (decisão, aperitivo, publicação, problema).
 - **Relatório do dia, às 22h de Brasília**, no painel publicado "Painel do Terrário" (sempre no mesmo endereço): no topo, o dia (o que entrou, as decisões, as fotos, o que fica para amanhã); depois o estado da spec, o que precisa do dono, a fila e o que já está no ar. No chat vai só o link com 2 ou 3 linhas.
-- **Agendamentos:** o boletim e o relatório do dia são agendamentos da própria sessão, que fica no computador do dono (desde 20 nov 2026, uma sessão só). Eles caem quando a sessão reinicia: ao retomar, recriar os dois. Às 22h param com o resto e voltam às 7h (às 8h no sábado e no domingo).
+- **Agendamentos:** desde 4 dez 2026 o trabalho roda numa sessão do Claude Code na nuvem (ver "Na nuvem", em Técnico), e não mais no computador do dono. Continua uma sessão só.
+  - O boletim e o relatório do dia são tarefas agendadas na nuvem (claude.ai/code, Agendadas). Cada rodada começa do zero e só enxerga o GitHub.
+  - Por isso, a Situação da spec em andamento (`tasks.md`) fica sempre atualizada e publicada no GitHub.
+  - Às 22h param com o resto e voltam às 7h (às 8h no sábado e no domingo).
 - **A vigia dos agentes não escreve no chat** (dono, 21 nov 2026): nada de agendamento de 15 em 15 min respondendo no chat. Enquanto um agente trabalha, roda em segundo plano o `scripts/vigia-agente.sh <worktree>`, que confere a cada 5 min se há contêiner de pé ou arquivo mexido no worktree, e só termina quando o agente fica parado (uns 25 min sem nada). Só então o orquestrador olha, cutuca o agente e, se for problema, fala com o dono. Os avisos automáticos dos agentes também não viram mensagem no chat, a não ser que tragam algo relevante.
 - **No chat, sem página publicada** (dono, 20 nov): só o que o chat mostra (título, barra de progresso em texto, tabela, listas), sem detalhe técnico, horário de Brasília:
 
@@ -101,14 +104,13 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 
 ## Ritmo
 - Uma spec por vez.
-- Trabalho só das 7h às 22h (hora de Brasília) em dia útil, e das 8h às 22h no sábado e no domingo (dono, 20 nov 2026), no computador do dono. Às 22h:
+- Trabalho só das 7h às 22h (hora de Brasília) em dia útil, e das 8h às 22h no sábado e no domingo (dono, 20 nov 2026). Às 22h:
   - parar os agentes, a vigia e os contêineres;
-  - mandar o relatório do dia;
-  - avisar o dono;
-  - agendar a retomada às 7h (às 8h no sábado e no domingo).
-- **Permissões e Azure** (dono, 20 nov 2026):
-  - quando precisar de acesso (site no ar, sala de teste na nuvem, logs), é só pedir ao dono, que aprova na janela de permissão;
-  - a sessão tem o `az` para olhar os recursos da Azure.
+  - deixar a Situação da spec publicada no GitHub (o relatório do dia sai dela);
+  - avisar o dono.
+- **Permissões e Azure** (dono, 20 nov e 4 dez 2026):
+  - quando precisar de acesso (site no ar, sala de teste na nuvem), é só pedir ao dono, que aprova na janela de permissão;
+  - na nuvem, o `az` entra com uma identidade só de leitura no `rg-terrario` (`scripts/nuvem-sessao.sh`), que dá para olhar os recursos e os registros. Mudar algo na Azure continua com o dono.
 
 ## Regras do produto
 - **Capricho visual é inegociável.**
@@ -141,15 +143,19 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
   - unitários: `npx vitest run`;
   - e2e: `npx playwright test <arquivo>`;
   - capturas em `test-results/screens`; fotos e medidas que precisam sobreviver vão em `capturas-NNN/` (o Playwright apaga `test-results`).
-- **No computador do dono (WSL):**
+- **Na nuvem (Claude Code na web, desde 4 dez 2026):**
+  - o ambiente "Kubitoy" em claude.ai/code: o roteiro de preparo é o `scripts/nuvem-ambiente.sh` (a cópia colada lá é a que vale), e a rede é "Limitada", com os endereços do jogo liberados;
+  - **no começo de cada sessão:** `scripts/nuvem-sessao.sh`, que instala as dependências, monta a imagem `terrario-workspace` e entra na Azure só para ler;
+  - não há placa de vídeo: o `scripts/e2e-gpu.sh` (e a `conferir.ts`) roda o mesmo contêiner desenhando por software (SwiftShader), mais devagar;
+  - **os testes de tempo, de quadros e da roleta valem só no aparelho** (dono, 4 dez 2026): eles saem da conferência da nuvem, com o motivo no `e2e/areas.json`, e são conferidos na rodada em família;
+  - no máximo 2 trabalhadores (`--workers 2`);
+  - comando longo (a conferência) vai em segundo plano, com aviso quando acabar.
+- **No computador do dono (WSL), se voltar a rodar lá:**
   - o ambiente Docker fica em `docker/` (imagem `terrario-workspace`, gerada com `docker compose -f docker/compose.yaml build`);
   - `scripts/e2e-gpu.sh <spec>` roda o e2e na placa de vídeo;
   - depois, `scripts/limpar-restos-root.sh <pasta>` limpa os restos de root;
-  - medidas de quadros por segundo só valem lá ou no aparelho.
-- **Se um dia rodar na nuvem (Claude Code na web):**
-  - sem placa de vídeo: o e2e roda por software (SwiftShader), mais devagar, e os testes de tempo e da roleta caem;
-  - `E2E_CHROMIUM=/opt/pw-browsers/chromium`;
-  - no máximo 2 trabalhadores (`--workers 2`).
+  - medidas de quadros por segundo só valem lá ou no aparelho;
+  - nada de teste depois das 21h30 (a ventoinha).
 - **Publicar com mudança de protocolo:**
   - o servidor tem que sair antes do site;
   - o `servidor.yml` do push espera ninguém estar jogando (até 2 h), enquanto o `publicar.yml` sai na hora;
