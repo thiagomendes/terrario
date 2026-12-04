@@ -66,7 +66,7 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
    - Mudança em `package.json`, configuração ou `docker/` liga o `--tudo` sozinha. Fora isso, o `--tudo` roda uma vez por semana, de dia, para medir o que as áreas deixaram passar.
    - As três telas só nos testes de leiaute (`e2e/telas.ts`); o resto roda no celular em pé.
    - Suíte nova entra numa área, e arquivo novo de `src/` num gatilho (o `tests/e2e-areas.test.ts` cai se faltar).
-   - Em pedaços de no máximo 2 trabalhadores; nada de teste depois das 21h30 (a ventoinha).
+   - Em pedaços de no máximo 2 trabalhadores. Na nuvem, a qualquer hora; no computador do dono, nada de teste depois das 21h30 (a ventoinha).
    - O que falhar fora da quarentena é conferido contra a `main`. Instável vai para a quarentena com o motivo e só sai dela consertado.
    - Registrar na Situação o tempo da conferência e, depois, os defeitos que escaparam (no ar, na rodada em família ou no `--tudo` da semana).
    - Nunca pular, desligar ou afrouxar teste para passar: achar a causa.
@@ -89,7 +89,7 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 - **Agendamentos:** desde 4 dez 2026 o trabalho roda numa sessão do Claude Code na nuvem (ver "Na nuvem", em Técnico), e não mais no computador do dono. Continua uma sessão só.
   - O boletim e o relatório do dia são tarefas agendadas na nuvem (claude.ai/code, Agendadas). Cada rodada começa do zero e só enxerga o GitHub.
   - Por isso, a Situação da spec em andamento (`tasks.md`) fica sempre atualizada e publicada no GitHub.
-  - Às 22h param com o resto e voltam às 7h (às 8h no sábado e no domingo).
+  - O trabalho segue 24 horas, mas os boletins ficam nos horários acima, que são quando o dono lê.
 - **A vigia dos agentes não escreve no chat** (dono, 21 nov 2026): nada de agendamento de 15 em 15 min respondendo no chat. Enquanto um agente trabalha, roda em segundo plano o `scripts/vigia-agente.sh <worktree>`, que confere a cada 5 min se há contêiner de pé ou arquivo mexido no worktree, e só termina quando o agente fica parado (uns 25 min sem nada). Só então o orquestrador olha, cutuca o agente e, se for problema, fala com o dono. Os avisos automáticos dos agentes também não viram mensagem no chat, a não ser que tragam algo relevante.
 - **No chat, sem página publicada** (dono, 20 nov): só o que o chat mostra (título, barra de progresso em texto, tabela, listas), sem detalhe técnico, horário de Brasília:
 
@@ -104,10 +104,9 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 
 ## Ritmo
 - Uma spec por vez.
-- Trabalho só das 7h às 22h (hora de Brasília) em dia útil, e das 8h às 22h no sábado e no domingo (dono, 20 nov 2026). Às 22h:
-  - parar os agentes, a vigia e os contêineres;
-  - deixar a Situação da spec publicada no GitHub (o relatório do dia sai dela);
-  - avisar o dono.
+- **Na nuvem, sem limite de horário** (dono, 4 dez 2026: "pode seguir direto, 24/7"): o trabalho e os testes seguem a qualquer hora, inclusive de noite e no fim de semana. A antiga janela das 7h às 22h valia por causa do computador do dono.
+  - O que precisa do dono (decisão, aprovação de esboço) espera o próximo boletim. Enquanto isso, segue o que não depende dele.
+  - Ao fim de cada etapa, a Situação da spec fica publicada no GitHub, porque o relatório do dia sai dela.
 - **Permissões e Azure** (dono, 20 nov e 4 dez 2026):
   - quando precisar de acesso (site no ar, sala de teste na nuvem), é só pedir ao dono, que aprova na janela de permissão;
   - na nuvem, o `az` entra com uma identidade só de leitura no `rg-terrario` (`scripts/nuvem-sessao.sh`), que dá para olhar os recursos e os registros. Mudar algo na Azure continua com o dono.

@@ -23,7 +23,7 @@ Você é o testador do Terrário, um jogo voxel de brinquedo no navegador (Babyl
   - Se o `-g` tiver espaços ou `|`, use aspas simples por dentro.
   - No máximo 2 trabalhadores; 1 quando outro agente também usa a placa.
   - Pare os contêineres que subiu.
-- **Nada de teste depois das 21h30 de Brasília** (`TZ=America/Sao_Paulo date`): a ventoinha incomoda o dono à noite.
+- **Horário:** na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília (`TZ=America/Sao_Paulo date`): a ventoinha incomoda o dono à noite.
 
 ## Como trabalhar
 - Edite só com Edit/Write; nada de sed, heredoc ou script reescrevendo arquivo.

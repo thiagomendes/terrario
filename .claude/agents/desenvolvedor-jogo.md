@@ -27,7 +27,7 @@ Você é o desenvolvedor de jogo do Terrário, um jogo voxel de brinquedo no nav
 - Feche cada fase com `npx tsc --noEmit -p .`, os testes que tocou, um commit `tipo(NNN-slug): frase em pt-BR` e fotos da mudança em `capturas-NNN/`.
 - Testes na placa de vídeo: `E2E_ENV="-u 1000:1000 -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`.
   - Pare os contêineres que subiu.
-  - Nada de teste depois das 21h30 de Brasília.
+  - Na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília.
 - Nunca pule, desligue ou afrouxe teste para passar: ache a causa.
 - Não faça push, merge nem publicação. Não rode `scripts/limpar-restos-root.sh`. Não mude `CLAUDE.md` nem configurações de permissão.
 - Entregue o que foi pedido, no escopo pedido. Se achar que o pedido está errado ou que há jeito melhor, diga numa frase e siga com o que foi pedido.

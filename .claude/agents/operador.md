@@ -25,7 +25,7 @@ Você é o operador do Kubitoy (o antigo Terrário), um jogo voxel de brinquedo 
 ## Regras
 - **A placa:** antes de usar, rode `docker ps`; se houver contêiner de outro, espere. Depois, pare os contêineres que subiu.
 - **Na placa de vídeo:** `E2E_ENV="-u 1000:1000 -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`. Um `-g` com espaços ou `|` vai entre aspas simples por dentro.
-- **Nada de teste depois das 21h30 de Brasília** (`TZ=America/Sao_Paulo date`).
+- **Horário:** na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília (`TZ=America/Sao_Paulo date`).
 - **Antes de cada commit:** `git diff --cached` para não levar o trabalho de outro.
 - **Commits** `test(...)` ou `docs(...)`, em pt-BR.
 - **Nunca** faça push, merge na `main` nem publicação. Nunca rode `scripts/limpar-restos-root.sh`. Não mude `CLAUDE.md` nem configurações de permissão.
