@@ -572,6 +572,8 @@
     "som": {
       "nome": "Som (motor, trilha, vozes, sons da interface)",
       "gatilhos": [
+        "src/jogo/abrigo.ts",
+        "src/jogo/abrigoProntos.ts",
         "src/audio/amostras.ts",
         "src/audio/creditosSons.ts",
         "src/audio/indiceSons.ts",

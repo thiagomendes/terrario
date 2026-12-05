@@ -89,6 +89,15 @@ Uma função pura, `medirAbrigo(leitor, ouvinte)`, em `src/jogo/abrigo.ts`, que 
 - O vão da porta dar `fora` é aceitável (é a passagem). A Vovó da semente 42 é o primeiro caso do T02.
 - Se, calibrada, a regra ainda errar um lugar pronto, o abrigo soma a região do plano (`dentroDoBaile`, `dentroDaCasa`) à dele, e isso fica escrito no código.
 
+**A calibração do T02 (5 dez):** as constantes ficaram como estão, e entrou a soma com o plano (`src/jogo/abrigoProntos.ts`), só para os lugares prontos sem porta que fecha (D1) e só com teto de construção em cima da criança.
+- Só pela regra: a Vovó da semente 42 dá `fora` (8 aberturas em 33 de borda: uma janelinha vazada a mais); 3 cantos da Loja (a sala tem 13 de largura, e os raios de 12 não alcançam); 6 células de uma fileira da Casa anos 80; e, nos povoados, a cúpula do Doce Reino e a casa da Lua (9 aberturas em 16: as janelinhas na altura da cabeça) e uma oficina do Rancho.
+- Com a soma do plano, todos os pontos de dentro dão `aberto`, nas três sementes; os de fora continuam `fora`.
+- Aumentar o raio ou a razão consertaria a Loja, mas faria o pergolado e a marquise da criança virarem casa: a soma do plano é mais segura.
+- As portas de bloco (as casinhas da rua da Vila Neon e os prédios da Cidade Grande) acertam só pela regra: fechada, `fechado`; aberta, `aberto`; do outro lado, `fora`.
+- Custo medido: a Casa anos 80, até 8 300 leituras por medida; a Loja, 5 000; o Castelinho, 3 600; as casas dos povoados e as da criança de até 10 × 10, abaixo de 4 000; ao ar livre e na caverna natural, abaixo de 60.
+- Um efeito pequeno: o nicho de uma só coluna na frente de alguns prédios da Cidade (teto em cima e parede dos dois lados) conta como `aberto`, como uma casinha de 1 × 1. Fica assim.
+- O corredor de 1 de largura com abertura nas duas pontas dá `fora` inteiro (os dois raios do comprido escapam): é quase um túnel aberto, e não troca de estado no meio.
+
 **Quando mede, e o custo:**
 - **Só quando precisa:** o boneco mudou de bloco, ou mudou a versão de algum chunk da área da última medida (`versoes` por chunk, e não o `versaoGeral`: um amigo construindo longe ou a horta replantada não fazem medir de novo). Abrir ou fechar a porta muda a versão do chunk dela. Parado, zero.
 - **O leitor sem alocar:** o abrigo não usa o `blocoEm`. Ele ganha um leitor próprio, que guarda o vetor do chunk e o mapa de edições daquele chunk durante a medida e lê por índice, sem criar objeto nem string por leitura.

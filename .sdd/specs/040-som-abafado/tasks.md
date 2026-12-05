@@ -60,7 +60,8 @@ Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenhei
 | Levantamento do código | feito em 5 dez (`desenvolvedor-jogo`), com uma sonda da regra do "dentro" sobre o plano da Noite das Fantasias (na spec): Castelinho certo, Loja quase toda, Vovó errada numa semente |
 | Decisões | D1 pelo dono (casas prontas sem porta no nível "porta aberta"); D2, D3, D4 e o piso da chuva pelo orquestrador. **Nada espera o dono** |
 | Revisão da spec | por um `desenvolvedor-jogo` novo em 5 dez: 20 apontamentos, nenhum bloqueava, todos aceitos (lista na seção "Revisão" da spec). **APPROVED** |
-| Código | não começou |
+| Fase 1 (T01 e T02) | **feita** em 5 dez: `src/jogo/abrigo.ts` e `src/jogo/abrigoProntos.ts`; 29 testes (casas da criança, natural é fora, custo, e os lugares prontos de verdade nas três sementes). A regra sozinha errava a Vovó (semente 42), 3 cantos da Loja, 6 células da Casa anos 80 e 3 formas de casa de povoado: entrou a soma com o plano (só nos prontos sem porta e com teto de construção). Constantes sem mudança |
+| Fases 2 e 3 | a fazer |
 
 **Áreas de `e2e/areas.json` que a spec toca:**
 - `som`: o motor, o `sons.ts`, o `ligador.ts`, as vozes, as réguas, a suíte nova, a régua nova e o gatilho do `src/jogo/abrigo.ts` e do `src/audio/lugarDosSons.ts`;
