@@ -15,7 +15,9 @@ docker pull mcr.microsoft.com/playwright:v1.48.2-noble || true
 
 # A Azure só de leitura (a chave fica nas variáveis do ambiente) e o ffmpeg dos vídeos para o
 # celular do dono
-pip install --quiet azure-cli || true
+# num Python à parte: o pip do sistema esbarra no argcomplete do Debian e não instala (5 dez 2026)
+(python3 -m venv /opt/az && /opt/az/bin/pip install --quiet azure-cli \
+  && ln -sf /opt/az/bin/az /usr/local/bin/az) || true
 (apt-get update -qq && apt-get install -y -qq ffmpeg) || true
 
 exit 0

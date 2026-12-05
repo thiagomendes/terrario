@@ -17,7 +17,12 @@ const LANCAR = process.env.E2E_GPU
         '--use-angle=gl-egl',
       ],
     }
-  : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] };
+  : {
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+      // Claude Code na nuvem: o Chromium já instalado no ambiente (E2E_CHROMIUM=/opt/pw-browsers/chromium),
+      // de outra versão que a do Playwright do projeto (igual ao playwright.config.ts)
+      ...(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {}),
+    };
 
 /**
  * Teste contra o site publicado e o servidor da nuvem (spec 010, critério 12): sem

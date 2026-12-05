@@ -13,6 +13,12 @@ fi
 docker image inspect terrario-workspace:latest >/dev/null 2>&1 \
   || docker compose -f docker/compose.yaml build
 
+# o az, se o preparo do ambiente não deixou (o mesmo jeito do scripts/nuvem-ambiente.sh)
+if ! command -v az >/dev/null 2>&1; then
+  (python3 -m venv /opt/az && /opt/az/bin/pip install --quiet azure-cli \
+    && ln -sf /opt/az/bin/az /usr/local/bin/az) >/dev/null 2>&1 \
+    || echo "Azure: o az não instalou; a Azure fica sem leitura nesta sessão"
+fi
 if [ -n "${AZURE_CLIENT_ID:-}" ] && command -v az >/dev/null 2>&1; then
   az login --service-principal -u "$AZURE_CLIENT_ID" -p "$AZURE_CLIENT_SECRET" \
     --tenant "$AZURE_TENANT_ID" --output none && echo "Azure: entrou só para ler"
