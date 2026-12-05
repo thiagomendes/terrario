@@ -157,11 +157,12 @@ Os números ficam num lugar só (`ABRIGO`, em `src/audio/motor.ts`), e o teste t
 | Estado | Caminho de fora (e o resto da natureza) | Ramo da chuva |
 |---|---|---|
 | fora | 20 kHz, 0 dB | 20 kHz, 0 dB |
-| aberto (porta ou vão aberto) | 1 800 Hz, −6 dB | 4 000 Hz, −4 dB |
-| fechado | 1 000 Hz, −9 dB | 2 500 Hz, −6 dB |
+| aberto (porta ou vão aberto) | 1 800 Hz, −6 dB | 4 000 Hz, −6 dB |
+| fechado | 1 000 Hz, −9 dB | 2 500 Hz, −9 dB |
 
 **O método da conta** (o mesmo no teste): a potência do ruído branco que passa, numa grade de 20 Hz a 20 kHz de 5 em 5 Hz, multiplicando o módulo ao quadrado de cada filtro (`respostaBiquad`, Q 0,707 no passa-baixa) e somando; a perda é `10·log10` da soma com o caminho de fora sobre a soma sem ele, mais o ganho.
-- **A chuva** (passa-alta de 900 Hz, Q 0,4), pela conta: uns **−13 dB** no `aberto` (4 000 Hz tira uns 8,9 dB, mais −4) e uns **−18 dB** no `fechado` (2 500 Hz tira uns 12,4 dB, mais −6). Fica acima do piso de −20 dB, e o `fechado` abafa mais que o `aberto`.
+- **A chuva** (passa-alta de 900 Hz, Q 0,4), pela conta: uns **−13 dB** no `aberto` (−12,8: o corte de 4 000 Hz mais −6) e uns **−18 dB** no `fechado` (−18,1: o corte de 2 500 Hz mais −9); a régua no navegador mediu −12,7 e −18,0.
+  - **Ajuste na implementação (orquestrador, 5 dez):** o Web Audio lê o Q do passa-baixa e do passa-alta em dB. Com 0,707 lido em dB, o abafador tinha pico no corte e abafava uns 4 dB a menos que a conta. O abafador passou a usar Q −3,01 dB (o 0,707 da conta, `Q_ABAFADOR_DB`), a conta lê o Q como o Web Audio, e o ganho da chuva foi de −4 e −6 para −6 e −9 dB, para cair nos mesmos −13 e −18 dB. Fica acima do piso de −20 dB, e o `fechado` abafa mais que o `aberto`.
   - Com o corte da natureza (1 000 Hz e −9 dB), a chuva cairia uns −30 dB, abaixo do piso: por isso o ramo próprio.
 - **O vento** (passa-banda de 380 Hz) perde quase só o ganho: −6 dB e −9 dB.
 - **A voz de um bicho** em 1 kHz: uns −7 dB no aberto e uns −12 dB no fechado.
