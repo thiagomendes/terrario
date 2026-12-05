@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { lerBytes, lerTexto } from './arquivos';
+import { espiarLugares } from './falso';
 import {
   ATRASO_APLAUSO,
   ESCALA_LADRILHO,
@@ -413,7 +414,7 @@ async function montar(volumes?: () => { musica: number; natureza: number }) {
   };
   const fonteDe = (id: string) =>
     ctx.fontes.filter((f) => (f.buffer as { id?: string } | null)?.id === id && f.inicio !== null);
-  return { ctx, som, pedidos, calar, calarNatureza, tocados, vista, passo, fonteDe, D };
+  return { ctx, motor, som, pedidos, calar, calarNatureza, tocados, vista, passo, fonteDe, D };
 }
 
 describe('o tocador do show (contexto falso)', () => {
@@ -613,6 +614,51 @@ describe('o tocador do show (contexto falso)', () => {
     expect(som.info().ambiente).toBe('neon');
     await passo(7, vista(), PERTO);
     expect(som.info().ambiente).toBeNull();
+  });
+
+  it('spec 040: o show soa do palco por uma saída que dura; o neon é de fora; a batida e os brinquedos, normais', async () => {
+    const { motor, som, vista, passo, fonteDe, tocados } = await montar();
+    const lugares = espiarLugares(motor as never);
+    // as caixas soltas: o barramento do palco sai pela saída com lugar, não pelo grupo direto
+    await passo(10.1, vista({ cx: [true, true, false] }));
+    await passo(10.15, vista({ cx: [true, true, false] }));
+    const [a] = fonteDe('bateria_verso');
+    const [b] = fonteDe('guitarra_verso');
+    const busA = (a.ligados[0] as No).ligados[0] as No;
+    const busB = (b.ligados[0] as No).ligados[0] as No;
+    expect(busA).toBe(busB);
+    expect(busA.ligados).toHaveLength(1);
+    const saida = busA.ligados[0] as No;
+    // (a entrada da saída com lugar: o par perto e fora)
+    expect(saida.ligados).toHaveLength(2);
+    // a primeira voz acabar não leva a saída junto (ela é do barramento, não da voz)
+    a.onended?.();
+    const desligada = vi.spyOn(saida, 'disconnect');
+    b.onended?.();
+    expect(desligada).not.toHaveBeenCalled();
+    // as vozes do show em si vão sem lugar (o lugar está no barramento)
+    expect(lugares.slice(0, tocados.length).every((l) => l === undefined)).toBe(true);
+    // de noite na rua: o neon vem de fora; no rinque, a batida é de onde a criança está
+    lugares.length = 0;
+    tocados.length = 0;
+    som.quadro(vista(), 106, { x: 350, z: 10 }, 1);
+    await new Promise((r) => setTimeout(r, 0));
+    som.quadro(vista(), 106.1, { x: 350, z: 10 }, 1);
+    expect(tocados).toContain('neon');
+    expect(lugares[tocados.indexOf('neon')]).toBe('fora');
+    // um brinquedo (o toque da própria criança): normal
+    lugares.length = 0;
+    tocados.length = 0;
+    await passo(110, vista());
+    expect(som.tocarBrinquedo('ladrilho')).toBe(true);
+    // (o clipe ainda abrindo entra assim que abrir)
+    await passo(110.05, vista());
+    expect(tocados).toContain('ladrilho');
+    expect(lugares[tocados.indexOf('ladrilho')]).toBeUndefined();
+    // ao sair do mundo, a saída do palco é solta
+    const solta = vi.spyOn(saida, 'disconnect');
+    som.liberar();
+    expect(solta).toHaveBeenCalled();
   });
 });
 

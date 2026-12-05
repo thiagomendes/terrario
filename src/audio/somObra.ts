@@ -6,18 +6,20 @@
  * da colher), tocada por `gravada`; a sintetizada daqui fica de reserva (o pacote ainda não
  * chegou, ou falhou) e de régua (a gravada nunca soa mais alto que ela).
  */
-import type { MotorAudio } from './motor';
+import type { LugarSom, MotorAudio } from './motor';
 import { tocarNotas, type NotaCurta } from './sons';
 
 /**
  * Toca o som gravado da obra (`chave`, a fatia `indice`), ou chama `reserva` (a sintetizada)
- * se ele não estiver pronto.
+ * se ele não estiver pronto. `lugar` (spec 040): de onde vem (a obra, o bloco do amigo); sem ele,
+ * o da própria criança.
  */
 export type TocadorObra = (
   chave: string,
   volume: number,
   reserva: () => boolean,
   indice?: number,
+  lugar?: LugarSom,
 ) => void;
 
 /** A escala que a obra toca, bloco a bloco (pentatônica de dó, subindo). */
@@ -34,13 +36,13 @@ export function notaDaObra(cheias: number, total: number): number {
   return ESCALA_OBRA[indiceDaNota(cheias, total)];
 }
 
-const tocar = (motor: MotorAudio, notas: NotaCurta[], ganho: number) => {
-  tocarNotas(motor, notas, ganho);
+const tocar = (motor: MotorAudio, notas: NotaCurta[], ganho: number, lugar?: LugarSom) => {
+  tocarNotas(motor, notas, ganho, 'efeitos', lugar);
   return true;
 };
 
 /** O "plim" sintetizado de uma nota (com o sopro de poeirinha). */
-export function plimSintetizado(motor: MotorAudio, f: number, volume = 1): boolean {
+export function plimSintetizado(motor: MotorAudio, f: number, volume = 1, lugar?: LugarSom): boolean {
   return tocar(
     motor,
     [
@@ -49,40 +51,52 @@ export function plimSintetizado(motor: MotorAudio, f: number, volume = 1): boole
       { t: 0, f: 700, tipo: 'ruido', pico: 0.18, queda: 0.08 },
     ],
     0.2 * volume,
+    lugar,
   );
 }
 
-/** "Plim" de cada bloco posto, com um sopro de poeirinha. */
+/** "Plim" de cada bloco posto, com um sopro de poeirinha. `lugar`: o bloco de um amigo. */
 export function plimDaObra(
   motor: MotorAudio,
   cheias: number,
   total: number,
   volume = 1,
   gravada?: TocadorObra,
+  lugar?: LugarSom,
 ): void {
   const i = indiceDaNota(cheias, total);
-  const reserva = () => plimSintetizado(motor, ESCALA_OBRA[i], volume);
-  if (gravada) gravada('plim', volume, reserva, i);
+  const reserva = () => plimSintetizado(motor, ESCALA_OBRA[i], volume, lugar);
+  if (gravada) gravada('plim', volume, reserva, i, lugar);
   else reserva();
 }
 
-export function acordeSintetizado(motor: MotorAudio, volume = 1): boolean {
+export function acordeSintetizado(motor: MotorAudio, volume = 1, lugar?: LugarSom): boolean {
   const notas: NotaCurta[] = [];
   [262, 330, 392, 523].forEach((f, i) => {
     notas.push({ t: i * 0.025, f, tipo: 'triangle', pico: 0.4, queda: 0.7 });
     notas.push({ t: i * 0.025, f: f * 2, pico: 0.1, queda: 0.5 });
   });
-  return tocar(motor, notas, 0.16 * volume);
+  return tocar(motor, notas, 0.16 * volume, lugar);
 }
 
-/** Acorde curto de piano ao fechar uma camada. */
-export function acordeDaCamada(motor: MotorAudio, volume = 1, gravada?: TocadorObra): void {
-  const reserva = () => acordeSintetizado(motor, volume);
-  if (gravada) gravada('acorde', volume, reserva);
+/** Acorde curto de piano ao fechar uma camada. `lugar`: a obra. */
+export function acordeDaCamada(
+  motor: MotorAudio,
+  volume = 1,
+  gravada?: TocadorObra,
+  lugar?: LugarSom,
+): void {
+  const reserva = () => acordeSintetizado(motor, volume, lugar);
+  if (gravada) gravada('acorde', volume, reserva, undefined, lugar);
   else reserva();
 }
 
-export function taDaSintetizado(motor: MotorAudio, grande = false, volume = 1): boolean {
+export function taDaSintetizado(
+  motor: MotorAudio,
+  grande = false,
+  volume = 1,
+  lugar?: LugarSom,
+): boolean {
   const notas: NotaCurta[] = [];
   [392, 523, 659, 784].forEach((f, i) =>
     notas.push({ t: i * 0.09, f, tipo: 'triangle', pico: 0.45, queda: 0.4 }),
@@ -102,13 +116,19 @@ export function taDaSintetizado(motor: MotorAudio, grande = false, volume = 1): 
         pico: 0.15,
         queda: 0.25,
       });
-  return tocar(motor, notas, 0.2 * volume);
+  return tocar(motor, notas, 0.2 * volume, lugar);
 }
 
-/** O "ta-dá" da obra feita: piano subindo e a buzininha de brinquedo. */
-export function taDa(motor: MotorAudio, grande = false, volume = 1, gravada?: TocadorObra): void {
-  const reserva = () => taDaSintetizado(motor, grande, volume);
-  if (gravada) gravada(grande ? 'tadaGrande' : 'tada', volume, reserva);
+/** O "ta-dá" da obra feita: piano subindo e a buzininha de brinquedo. `lugar`: a obra. */
+export function taDa(
+  motor: MotorAudio,
+  grande = false,
+  volume = 1,
+  gravada?: TocadorObra,
+  lugar?: LugarSom,
+): void {
+  const reserva = () => taDaSintetizado(motor, grande, volume, lugar);
+  if (gravada) gravada(grande ? 'tadaGrande' : 'tada', volume, reserva, undefined, lugar);
   else reserva();
 }
 

@@ -16,7 +16,8 @@
  *   (cheio até 6 blocos, some até 28), um intervalo mínimo por som e no máximo 6 vozes juntas.
  * - Nada vai para o console; sem o som ligado (sem gesto ainda), tudo é um "não faz nada".
  */
-import type { ContextoAudio, FonteAudio, MotorAudio, NoAudio } from './motor';
+import type { ContextoAudio, FonteAudio, LugarSom, MotorAudio, NoAudio } from './motor';
+import { lugarDoPonto } from './lugarDosSons';
 import {
   REALEJO,
   TAXA_PARQUE,
@@ -237,6 +238,8 @@ export function criarSomParque(op: OpcoesSomParque) {
       offset?: number;
       entrada?: number;
       dur: number;
+      /** Spec 040: de onde vem (o parque é ao ar livre). */
+      lugar?: LugarSom;
     },
   ): Tocando | null {
     let res: Tocando | null = null;
@@ -265,7 +268,7 @@ export function criarSomParque(op: OpcoesSomParque) {
         };
         return f;
       },
-      { grupo: o.grupo, prioridade: o.laco ? 'alta' : 'normal' },
+      { grupo: o.grupo, prioridade: o.laco ? 'alta' : 'normal', lugar: o.lugar },
     );
     if (!ok || !res) return null;
     const x = res as Tocando;
@@ -328,6 +331,7 @@ export function criarSomParque(op: OpcoesSomParque) {
         offset: posicaoNoLaco(relogio.nucleo(t), 0, REALEJO.duracao),
         entrada: tau,
         dur: REALEJO.duracao,
+        lugar: carrossel,
       });
       ganhoLaco = alvo;
       caladoDesde = null;
@@ -366,6 +370,8 @@ export function criarSomParque(op: OpcoesSomParque) {
         offset: posicaoNoLaco(relogio.nucleo(t), 0, 2),
         entrada: TAU_ZUMBIDO,
         dur: 2,
+        // spec 040: as lâmpadas do parque, ao ar livre
+        lugar: 'fora',
       });
       ganhoZumb = alvo;
       zumbCaladoDesde = null;
@@ -453,6 +459,7 @@ export function criarSomParque(op: OpcoesSomParque) {
       ganho: dbLin(GANHO_PARQUE[qual]) * v,
       t: ag + 0.01,
       dur,
+      lugar: lugarDoPonto(onde),
     });
     if (!x) return false;
     ultimo.set(qual, ag);

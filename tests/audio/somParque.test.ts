@@ -12,6 +12,7 @@ import {
 import { GANHO_SHOW, posicaoNoLaco } from '../../src/audio/somVila';
 import { nivelTrilha } from '../../src/audio/trilha';
 import type { PontosParque } from '../../src/world/vilaParque';
+import { espiarLugares } from './falso';
 
 interface Ponto {
   t: string;
@@ -389,5 +390,22 @@ describe('o tocador do parque (contexto falso)', () => {
     expect(som.info().tocando).toEqual([]);
     expect(som.info().prontos).toBe(0);
     expect(som.tocar('algodao')).toBe(false);
+  });
+
+  it('spec 040: o realejo soa do carrossel, as lâmpadas de fora, e o toque de onde foi', async () => {
+    const { som, preparar, andar, motor, tocados } = await montar();
+    const lugares = espiarLugares(motor as never);
+    preparar({ x: 2, z: 0 });
+    andar(40, 41, { x: 2, z: 0 }, 1);
+    som.tocar('algodao', { x: 4, z: 1 });
+    som.tocar('risada');
+    // (cada voz aceita pelo motor tem o seu `aoTocar`, na mesma ordem)
+    expect(lugares).toHaveLength(tocados.length);
+    const lugarDe = (id: string) => lugares[tocados.indexOf(id)];
+    expect(lugarDe('realejo')).toEqual({ x: PARQUE.carrossel.x, z: PARQUE.carrossel.z });
+    expect(lugarDe('zumbido')).toBe('fora');
+    expect(lugarDe('algodao')).toEqual({ x: 4, z: 1 });
+    expect(tocados).toContain('risada');
+    expect(lugarDe('risada')).toBeUndefined();
   });
 });

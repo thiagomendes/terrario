@@ -19,6 +19,8 @@
  * LUFS momentâneo no arquivo nem na saída do jogo).
  */
 import { volumeNaDistancia } from './somVila';
+import type { LugarSom } from './motor';
+import { lugarDoAmbienteDaFesta, lugarDoPonto } from './lugarDosSons';
 import type { Gerador } from './variacao';
 
 export type SomFesta =
@@ -168,14 +170,22 @@ export interface OpcoesSomBaile {
    * Toca um som do pacote do tema; false se não deu (pacote longe, sem a chave). `indice`: a versão
    * certa (a nota do órgão); sem ele, uma sorteada.
    */
-  extra(secao: 'festa' | 'lugar', chave: string, volume: number, grupo: 'efeitos' | 'ambiente', indice?: number): boolean;
+  extra(
+    secao: 'festa' | 'lugar',
+    chave: string,
+    volume: number,
+    grupo: 'efeitos' | 'ambiente',
+    indice?: number,
+    /** Spec 040: de onde vem (o ponto do toque; `'fora'` no ambiente das zonas). */
+    lugar?: LugarSom,
+  ): boolean;
   /**
    * Parte 2 (T31): a sala de dentro onde a criança está (a da Vovó, a loja ou o castelinho), ou
    * null; vale antes das zonas.
    */
   dentro?(x: number, z: number): 'vovo' | 'loja' | 'castelo' | null;
-  /** Sem o pacote: o som de antes (o "plim" ou o brilho). */
-  reserva?(som: SomFesta, volume: number): void;
+  /** Sem o pacote: o som de antes (o "plim" ou o brilho), do mesmo lugar (spec 040). */
+  reserva?(som: SomFesta, volume: number, lugar?: LugarSom): void;
   /** Volume da natureza (0 a 1), o do ambiente nas configurações. */
   natureza(): number;
   rng: Gerador;
@@ -214,11 +224,12 @@ export function criarSomBaile(op: OpcoesSomBaile) {
       const t = agora();
       if (t - (ultimo.get(som) ?? -Infinity) < ESPERA_FESTA[som]) return false;
       ultimo.set(som, t);
-      if (op.extra('festa', som, v, 'efeitos', indice)) {
+      const lugarSom = lugarDoPonto(onde);
+      if (op.extra('festa', som, v, 'efeitos', indice, lugarSom)) {
         op.aoTocar?.(`festa:${som}`);
         return true;
       }
-      op.reserva?.(som, v);
+      op.reserva?.(som, v, lugarSom);
       op.aoTocar?.(`reserva:${som}`);
       return false;
     },
@@ -246,7 +257,8 @@ export function criarSomBaile(op: OpcoesSomBaile) {
       ultimoDoLugar.set(vez.lugar, i);
       const v = vez.peso * Math.max(0, Math.min(1, op.natureza()));
       if (v <= 0.02) return;
-      if (op.extra('lugar', sons[i].chave, v, 'ambiente')) {
+      const deDentro = vez.lugar === 'casaVovo' || vez.lugar === 'lojaDentro' || vez.lugar === 'castelinho';
+      if (op.extra('lugar', sons[i].chave, v, 'ambiente', undefined, lugarDoAmbienteDaFesta(deDentro))) {
         tocados++;
         op.aoTocar?.(`ambiente:${vez.lugar}:${sons[i].chave}`);
       }

@@ -279,3 +279,56 @@ describe('os toques da festa', () => {
     expect(reserva).toEqual(['risadinha']);
   });
 });
+
+describe('spec 040: de onde vem cada som da festa', () => {
+  it('o toque soa do ponto dele (a reserva também); o da própria criança, sem lugar', () => {
+    const lugares: unknown[] = [];
+    const reservas: unknown[] = [];
+    let pacote = true;
+    let agora = 0;
+    const sb = criarSomBaile({
+      zonas: ZONAS,
+      extra: (_s, _c, _v, _g, _i, lugar) => {
+        if (!pacote) return false;
+        lugares.push(lugar);
+        return true;
+      },
+      reserva: (_som, _v, lugar) => reservas.push(lugar),
+      natureza: () => 1,
+      rng: criarGerador(3),
+      agora: () => agora,
+    });
+    sb.tocar('campainha', { x: 2, z: 1 }, { x: 0, z: 0 });
+    sb.tocar('varinha', null, null);
+    expect(lugares).toEqual([{ x: 2, z: 1 }, undefined]);
+    pacote = false;
+    agora += 10000;
+    sb.tocar('risadinha', { x: 3, z: 0 }, { x: 0, z: 0 });
+    expect(reservas).toEqual([{ x: 3, z: 0 }]);
+  });
+
+  it('o ambiente das zonas é de fora; o das salas, de dentro (sem lugar)', () => {
+    const lugares: { chave: string; lugar: unknown }[] = [];
+    let sala: 'vovo' | null = null;
+    const sb = criarSomBaile({
+      zonas: ZONAS,
+      extra: (_s, chave, _v, _g, _i, lugar) => {
+        lugares.push({ chave, lugar });
+        return true;
+      },
+      dentro: () => sala,
+      natureza: () => 1,
+      rng: criarGerador(7),
+    });
+    // no bosque, de noite
+    for (let i = 0; i < 600; i++) sb.quadro(0.1, { x: 5, z: 25 }, 1);
+    expect(lugares.length).toBeGreaterThan(2);
+    expect(lugares.every((q) => q.lugar === 'fora')).toBe(true);
+    lugares.length = 0;
+    sala = 'vovo';
+    for (let i = 0; i < 900; i++) sb.quadro(0.1, { x: 32, z: 5 }, 1);
+    const daVovo = lugares.filter((q) => q.chave === 'chaleira' || q.chave === 'crepitar');
+    expect(daVovo.length).toBeGreaterThan(1);
+    expect(daVovo.every((q) => q.lugar === undefined)).toBe(true);
+  });
+});

@@ -51,6 +51,31 @@ describe('sons do canteiro gravados', () => {
     expect(reservas).toBe(4);
   });
 
+  it('spec 040: a obra e o bloco do amigo soam deles, gravados ou na reserva', () => {
+    const pedidos: unknown[] = [];
+    const g: TocadorObra = (_c, _v, reserva, _i, lugar) => {
+      pedidos.push(lugar);
+      reserva();
+    };
+    const vozes: unknown[] = [];
+    const motor = {
+      estado: 'ativo',
+      tocar: (_d: unknown, op?: { lugar?: unknown }) => {
+        vozes.push(op?.lugar);
+        return true;
+      },
+    } as unknown as MotorAudio;
+    const bloco = { x: 1.5, y: 2.5, z: 3.5 };
+    const obra = { x: 10, z: 20 };
+    plimDaObra(motor, 1, 5, 0.7, g, bloco);
+    acordeDaCamada(motor, 1, g, obra);
+    taDa(motor, true, 1, g, obra);
+    // o "hum?" do pedreiro é para a própria criança: sem lugar
+    humDoPedreiro(motor, 1, g);
+    expect(pedidos).toEqual([bloco, obra, obra, undefined]);
+    expect(vozes).toEqual([bloco, obra, obra, undefined]);
+  });
+
   it('o pacote da cidade tem todos os sons do canteiro e da rua, com ganho medido', () => {
     const t = INDICE.temas['cidade-grande'];
     expect(t.obra!.plim).toHaveLength(ESCALA_OBRA.length);

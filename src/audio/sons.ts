@@ -14,6 +14,7 @@ import {
   type EstadoAbrigoSom,
   type FonteAudio,
   type GrupoAudio,
+  type LugarSom,
   type MotorAudio,
   type NoAudio,
 } from './motor';
@@ -1310,23 +1311,27 @@ export const SONS_NOVOS_019: readonly EventoSom[] = [
   'comerJunto',
 ];
 
-let observador: ((evento: EventoSom) => void) | null = null;
-/** Só os testes de tela: avisa cada som que tocou (null desliga). */
-export function observarSons(f: ((evento: EventoSom) => void) | null): void {
+let observador: ((evento: EventoSom, lugar?: LugarSom) => void) | null = null;
+/** Só os testes de tela: avisa cada som que tocou, com o lugar dele (null desliga). */
+export function observarSons(f: ((evento: EventoSom, lugar?: LugarSom) => void) | null): void {
   observador = f;
 }
 
-/** Toca o som; devolve os parâmetros usados ou null se nenhuma voz foi criada. */
+/**
+ * Toca o som; devolve os parâmetros usados ou null se nenhuma voz foi criada. `lugar` (spec 040):
+ * de onde vem, para abafar com a criança dentro de casa; sem ele, como sempre.
+ */
 export function tocarSom(
   motor: MotorAudio,
   evento: EventoSom,
   grupo: GrupoMaterial = 'pedra',
+  lugar?: LugarSom,
 ): ParametrosSom | null {
   if (motor.estado !== 'ativo') return null;
   const perfil = perfilDoSom(evento, grupo);
   const par = parametrosVariados(perfil, variadorDe(evento, grupo)(), rngSom);
-  const ok = motor.tocar(desenharSom(par, evento, grupo), { grupo: perfil.grupoAudio });
-  if (ok) observador?.(evento);
+  const ok = motor.tocar(desenharSom(par, evento, grupo), { grupo: perfil.grupoAudio, lugar });
+  if (ok) observador?.(evento, lugar);
   return ok ? par : null;
 }
 
@@ -2310,6 +2315,8 @@ export function tocarNotas(
   notas: readonly NotaCurta[],
   ganho = 0.22,
   grupo: GrupoAudio = 'efeitos',
+  /** Spec 040: de onde vem (a obra, o bloco do amigo); sem ele, como sempre. */
+  lugar?: LugarSom,
 ): boolean {
   if (motor.estado !== 'ativo' || notas.length === 0) return false;
   return motor.tocar(
@@ -2346,6 +2353,6 @@ export function tocarNotas(
           };
       return ultima.fonte;
     },
-    { grupo },
+    { grupo, lugar },
   );
 }

@@ -25,7 +25,8 @@
  *   'campainha'; os eventos tocam o "plim" do estojo, o "tum" da caixa e o "bé" da lhama.
  */
 import { lerIndiceSons } from './indiceSons';
-import type { ContextoAudio, FonteAudio, GrupoAudio, MotorAudio, NoAudio } from './motor';
+import type { ContextoAudio, FonteAudio, GrupoAudio, LugarSom, MotorAudio, NoAudio } from './motor';
+import { lugarDoAmbienteVila } from './lugarDosSons';
 import { GANHO_TRILHA_GRAVADA, nivelTrilha } from './trilha';
 import {
   ACORDES_SHOW,
@@ -544,6 +545,8 @@ export function criarSomVila(op: OpcoesSomVila) {
   let ganhoBus = 0;
   let ganhoAmb = 0;
   let destinoAmbiente: NoAudio | null = null;
+  /** Spec 040: a saída do barramento do show, com o lugar do palco (dura até `liberar`). */
+  let saidaShow: { no: NoAudio; soltar(): void } | null = null;
   let vistaAgora: VilaVista | null = null;
   let manutencao = 0;
 
@@ -634,6 +637,8 @@ export function criarSomVila(op: OpcoesSomVila) {
       fim?: number;
       taxa?: number;
       entrada?: number;
+      /** Spec 040: de onde vem (o show já soa do palco, pelo barramento dele). */
+      lugar?: LugarSom;
     },
   ): Tocando | null {
     const c = ind?.clips[id];
@@ -659,8 +664,12 @@ export function criarSomVila(op: OpcoesSomVila) {
             busShow = ctx.createGain();
             ganhoBus = ganhoDoBus();
             busShow.gain.value = ganhoBus;
-            busShow.connect(destino);
-            destinoAmbiente = destino;
+            // spec 040: o show soa do palco (de dentro de casa, abafa). O barramento é de várias
+            // vozes: a saída com lugar dura com ele, e não morre com a primeira voz
+            saidaShow = motor.saidaComLugar?.('ambiente', meioPalco) ?? null;
+            const saida = saidaShow?.no ?? destino;
+            busShow.connect(saida);
+            destinoAmbiente = saida;
           }
           g.connect(busShow);
         } else g.connect(destino);
@@ -689,7 +698,11 @@ export function criarSomVila(op: OpcoesSomVila) {
         }
         return f;
       },
-      { grupo, prioridade: o.laco || dur > 4 ? 'alta' : 'normal' },
+      {
+        grupo,
+        prioridade: o.laco || dur > 4 ? 'alta' : 'normal',
+        lugar: o.bus === 'show' ? undefined : o.lugar,
+      },
     );
     if (!ok || !res) return null;
     const r = res as Tocando;
@@ -941,6 +954,8 @@ export function criarSomVila(op: OpcoesSomVila) {
           laco: true,
           dentro: posicaoNoLaco(t, ancora, c.laco / ind.taxa),
           entrada: TAU_ZONA * 3,
+          // spec 040: o zumbido do neon é da rua; a batida do rinque é de onde a criança está
+          lugar: lugarDoAmbienteVila(quer),
         });
         if (x) {
           amb = { id: quer, t: x };
@@ -964,6 +979,8 @@ export function criarSomVila(op: OpcoesSomVila) {
         ganho: dbLin(GANHO_BRINQUEDO.campainha) * v.natureza,
         bus: 'ambiente',
         taxa: 0.96 + rng() * 0.08,
+        // spec 040: a bicicleta passa na rua
+        lugar: 'fora',
       });
       proximaCampainha = ag + 25 + rng() * 30;
     }
@@ -1270,6 +1287,8 @@ export function criarSomVila(op: OpcoesSomVila) {
       pronto = false;
       carregando = false;
       busShow = null;
+      saidaShow?.soltar();
+      saidaShow = null;
     },
   };
 }

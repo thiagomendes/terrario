@@ -574,6 +574,7 @@
       "gatilhos": [
         "src/jogo/abrigo.ts",
         "src/jogo/abrigoProntos.ts",
+        "src/audio/lugarDosSons.ts",
         "src/audio/amostras.ts",
         "src/audio/creditosSons.ts",
         "src/audio/indiceSons.ts",

@@ -171,6 +171,11 @@ export interface MotorAudio {
   atualizar(agoraS: number): void;
   /** De que lado o som soaria agora: pelo caminho de fora, de dentro, ou normal (sem lugar). */
   ladoDe(lugar: LugarSom | undefined): 'fora' | 'dentro' | 'normal';
+  /**
+   * Uma saída com lugar que dura mais que uma voz (o barramento do show, onde várias vozes
+   * tocam): o par perto e fora fica de pé até `soltar`. Null sem som ativo.
+   */
+  saidaComLugar(grupo: GrupoAudio, lugar: LugarSom): { no: NoAudio; soltar(): void } | null;
 }
 
 export const GANHOS_PADRAO: Record<GrupoAudio, number> = {
@@ -215,6 +220,8 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
   let saidaFinal: NoAudio | null = null;
   const volumes: Record<GrupoAudio, number> = { efeitos: 1, passos: 1, ambiente: 1, vozes: 1 };
   const vozes: Voz[] = [];
+  /** As saídas com lugar que duram (`saidaComLugar`): revistas como as vozes. */
+  const fixas: Voz[] = [];
   let abrigo: EstadoAbrigoSom = 'fora';
   let dentro: ((x: number, y: number | undefined, z: number) => boolean) | null = null;
   const ouvintes = new Set<(e: EstadoAbrigoSom) => void>();
@@ -278,6 +285,20 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
     const t = ctx.currentTime;
     rampaAbrigo(v.perto.gain, 1 - lado, t, agoraJa);
     rampaAbrigo(v.fora.gain, lado, t, agoraJa);
+  }
+
+  /** Spec 040: dois ganhos (perto e fora) que se cruzam conforme o ponto está dentro ou fora. */
+  function montarPar(g: GrupoAudio, l: Exclude<LugarSom, 'fora'>): Partial<Voz> | null {
+    if (!ctx || !grupos || !foras) return null;
+    const entrada = ctx.createGain();
+    const perto = ctx.createGain() as NoAudio & { gain: ParametroRampa };
+    const fora = ctx.createGain() as NoAudio & { gain: ParametroRampa };
+    entrada.gain.value = 1;
+    entrada.connect(perto);
+    entrada.connect(fora);
+    perto.connect(grupos[g]);
+    fora.connect(foras[g].entrada);
+    return { lugar: l, perto, fora, entrada, lado: -1 };
   }
 
   function encerrar(voz: Voz) {
@@ -392,18 +413,12 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
       let extra: Partial<Voz> = {};
       if (l === 'fora') {
         if (foras) destino = foras[g].entrada;
-      } else if (l && foras) {
-        // spec 040: dois ganhos (perto e fora) que se cruzam conforme o ponto está dentro ou fora
-        const entrada = ctx.createGain();
-        const perto = ctx.createGain() as NoAudio & { gain: ParametroRampa };
-        const fora = ctx.createGain() as NoAudio & { gain: ParametroRampa };
-        entrada.gain.value = 1;
-        entrada.connect(perto);
-        entrada.connect(fora);
-        perto.connect(grupos[g]);
-        fora.connect(foras[g].entrada);
-        destino = entrada;
-        extra = { lugar: l, perto, fora, entrada, lado: -1 };
+      } else if (l) {
+        const par = montarPar(g, l);
+        if (par) {
+          destino = par.entrada!;
+          extra = par;
+        }
       }
       const fonte = desenho(ctx, destino);
       const voz: Voz = { fonte, alta, inicio: t, ...extra };
@@ -427,7 +442,31 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
       if (ctx && foras && mudou) for (const g of GRUPOS) abafarPara(foras[g], e, ctx.currentTime);
       // a região pode ter mudado mesmo com o estado igual: revê as vozes com lugar
       for (const v of vozes) cruzar(v, false);
+      for (const v of fixas) cruzar(v, false);
       if (mudou) for (const f of ouvintes) f(e);
+    },
+    saidaComLugar(g, l) {
+      if (!ctx || !grupos || !foras) return null;
+      if (l === 'fora') return { no: foras[g].entrada, soltar: () => {} };
+      const par = montarPar(g, l);
+      if (!par) return null;
+      const fixa = { fonte: null as unknown as FonteAudio, alta: true, inicio: agora(), ...par } as Voz;
+      cruzar(fixa, true);
+      fixas.push(fixa);
+      return {
+        no: fixa.entrada!,
+        soltar() {
+          const i = fixas.indexOf(fixa);
+          if (i < 0) return;
+          fixas.splice(i, 1);
+          for (const n of [fixa.entrada, fixa.perto, fixa.fora])
+            try {
+              n?.disconnect();
+            } catch {
+              // já desligado
+            }
+        },
+      };
     },
     alvoAbrigo() {
       const a = ABRIGO[abrigo];
@@ -441,6 +480,7 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
       if (agoraS - revistoEm < REVER_LUGAR_S) return;
       revistoEm = agoraS;
       for (const v of vozes) if (typeof v.lugar === 'function') cruzar(v, false);
+      for (const v of fixas) if (typeof v.lugar === 'function') cruzar(v, false);
     },
     ladoDe(l) {
       if (!l) return 'normal';

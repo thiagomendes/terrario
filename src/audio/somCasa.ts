@@ -13,7 +13,8 @@
  * - **A régua (019):** tudo em -23 dBFS "enquanto soa" (`acabarRua`); os ganhos em dB valem como os
  *   da rua.
  */
-import type { ContextoAudio, FonteAudio, MotorAudio, NoAudio } from './motor';
+import type { ContextoAudio, FonteAudio, LugarSom, MotorAudio, NoAudio } from './motor';
+import { lugarDoPonto } from './lugarDosSons';
 import { TAXA_PARQUE, rmsSoando } from './realejo';
 import { RelogioVila, posicaoNoLaco, volumeNaDistancia } from './somVila';
 import { acabarRua, passaBanda, sorteioRua, vazioRua } from './vozBoba';
@@ -677,7 +678,15 @@ export function criarSomCasa(op: OpcoesSomCasa) {
   function iniciar(
     id: string,
     b: unknown,
-    o: { ganho: number; t: number; laco?: boolean; offset?: number; filtro?: number },
+    o: {
+      ganho: number;
+      t: number;
+      laco?: boolean;
+      offset?: number;
+      filtro?: number;
+      /** Spec 040: de onde vem (a TV, o disco, o toque); com a criança na casa, soa normal. */
+      lugar?: LugarSom;
+    },
   ): Tocando | null {
     let res: Tocando | null = null;
     const ok = motor.tocar(
@@ -707,7 +716,11 @@ export function criarSomCasa(op: OpcoesSomCasa) {
         res = { id, fonte: f, ganho: g, filtro, fim: o.laco ? Infinity : o.t + dur + 0.05, parado: false };
         return f;
       },
-      { grupo: o.laco ? 'ambiente' : 'efeitos', prioridade: o.laco ? 'alta' : 'normal' },
+      {
+        grupo: o.laco ? 'ambiente' : 'efeitos',
+        prioridade: o.laco ? 'alta' : 'normal',
+        lugar: o.lugar,
+      },
     );
     if (!ok || !res) return null;
     const x = res as Tocando;
@@ -776,6 +789,7 @@ export function criarSomCasa(op: OpcoesSomCasa) {
         laco: id !== 'filme',
         offset: id === 'filme' ? Math.max(0, passou) : posicaoNoLaco(relogio.nucleo(t), desde, dur),
         filtro: corte,
+        lugar: lugarDoPonto(onde),
       });
       chaveLaco[qual] = chave;
       return v;
@@ -838,7 +852,11 @@ export function criarSomCasa(op: OpcoesSomCasa) {
           : 1;
       if (v <= 0.001) return false;
       if (vozes.length >= MAX_VOZES) return false;
-      const x = iniciar(qual, b, { ganho: dbLin(GANHO_CASA[qual]) * v, t: ag + 0.01 });
+      const x = iniciar(qual, b, {
+        ganho: dbLin(GANHO_CASA[qual]) * v,
+        t: ag + 0.01,
+        lugar: lugarDoPonto(onde),
+      });
       if (!x) return false;
       ultimo.set(qual, ag);
       vozes.push(x);

@@ -9,7 +9,7 @@
  *   sumindo até 24. Com a musiquinha perto, a trilha do mundo cala (uma música por vez, 019).
  * - **A régua (019):** -23 dBFS "enquanto soa", e o ganho em dB vale como o do disco da Casa.
  */
-import type { ContextoAudio, MotorAudio, NoAudio } from './motor';
+import type { ContextoAudio, LugarSom, MotorAudio, NoAudio } from './motor';
 import { ALVO_RMS_DB, TAXA_PARQUE, rmsSoando } from './realejo';
 import { RelogioVila, volumeNaDistancia } from './somVila';
 import { DURA_MUSICA } from '../jogo/ligados';
@@ -226,7 +226,14 @@ export function criarSomMoveis(op: OpcoesSomMoveis) {
     }
   }
 
-  function iniciar(ctx: Ctx, chave: string, offset: number, ganho: number): Tocando | null {
+  function iniciar(
+    ctx: Ctx,
+    chave: string,
+    offset: number,
+    ganho: number,
+    /** Spec 040: o aparelho de som (o meio do bloco, pela coluna). */
+    lugar?: LugarSom,
+  ): Tocando | null {
     const b = oBuffer(ctx);
     if (!b) return null;
     let res: Tocando | null = null;
@@ -247,7 +254,7 @@ export function criarSomMoveis(op: OpcoesSomMoveis) {
         res = { chave, fonte: f, ganho: g, parado: false };
         return f as never;
       },
-      { grupo: 'ambiente', prioridade: 'alta' },
+      { grupo: 'ambiente', prioridade: 'alta', lugar },
     );
     if (!ok || !res) return null;
     const x = res as Tocando;
@@ -288,7 +295,10 @@ export function criarSomMoveis(op: OpcoesSomMoveis) {
           const alvo = dbLin(GANHO_MUSICA_DB) * v * (op.musica?.() ?? 0.6) * 1.4;
           const x = tocando.get(chave);
           if (!x || x.parado) {
-            const novo = iniciar(ctx, chave, Math.max(0, passou), alvo);
+            const novo = iniciar(ctx, chave, Math.max(0, passou), alvo, {
+              x: e.x + 0.5,
+              z: e.z + 0.5,
+            });
             if (novo) tocando.set(chave, novo);
           } else {
             const g = x.ganho.gain;

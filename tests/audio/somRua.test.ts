@@ -14,6 +14,7 @@ import {
   type ToqueRua,
 } from '../../src/audio/somRua';
 import { FALAS, duracaoDaFala, falaDoOrelhao } from '../../src/audio/vozBoba';
+import { espiarLugares } from './falso';
 
 const TAXA = TAXA_RUA;
 const media = (x: Float32Array) => x.reduce((s, v) => s + v, 0) / x.length;
@@ -394,5 +395,15 @@ describe('o tocador da rua (contexto falso)', () => {
     expect(som.info().tocando).toEqual([]);
     expect(som.info().prontos).toBe(0);
     expect(som.tocar('vovo')).toBe(false);
+  });
+
+  it('spec 040: o toque soa de onde foi; sem lugar, é o da própria criança', async () => {
+    const { som, preparar, passo, motor } = await montar();
+    const lugares = espiarLugares(motor as never);
+    preparar({ x: 0, z: 0 });
+    passo(50, { x: 0, z: 0 });
+    expect(som.tocar('campainha', { x: 2, z: 1 })).toBe(true);
+    expect(som.tocar('vovo')).toBe(true);
+    expect(lugares).toEqual([{ x: 2, z: 1 }, undefined]);
   });
 });

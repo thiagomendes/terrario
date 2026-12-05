@@ -17,7 +17,15 @@
 import { lerIndiceSons } from './indiceSons';
 import { desenharVoz } from './sons';
 import { criarGerador, type Gerador } from './variacao';
-import type { ContextoAudio, Desenho, FonteAudio, GrupoAudio, MotorAudio, NoAudio } from './motor';
+import type {
+  ContextoAudio,
+  Desenho,
+  FonteAudio,
+  GrupoAudio,
+  LugarSom,
+  MotorAudio,
+  NoAudio,
+} from './motor';
 import type { PioCriatura } from '../temas/tipos';
 import type { TipoCriatura } from '../jogo/criaturas';
 
@@ -279,7 +287,7 @@ export interface ReservaVozes {
   /** A voz sintetizada de hoje para o morador. */
   morador(momento: MomentoMorador): PioCriatura | undefined;
   /** O baque de hoje (amostra de material), sem o vidro: só quando o pacote não veio. */
-  golpe(): void;
+  golpe(lugar?: LugarSom): void;
 }
 
 export interface OpcoesVozesGravadas {
@@ -295,8 +303,8 @@ export interface OpcoesVozesGravadas {
   rng?: Gerador;
   /** Relógio em ms (esperas entre momentos). */
   agora?: () => number;
-  /** Testes de tela: o que tocou (`gravada:...` ou `sintese:...`). */
-  aoTocar?: (id: string) => void;
+  /** Testes de tela: o que tocou (`gravada:...` ou `sintese:...`), com o lugar (spec 040). */
+  aoTocar?: (id: string, lugar?: LugarSom) => void;
 }
 
 export interface OpcoesToque {
@@ -306,6 +314,8 @@ export interface OpcoesToque {
   quem?: number | string;
   /** Multiplica o tom sorteado (recusa gentil um pouco mais grave). */
   tom?: number;
+  /** Spec 040: de onde vem (o bicho, o morador): abafa com a criança dentro de casa. */
+  lugar?: LugarSom;
 }
 
 export interface OpcoesExtra {
@@ -313,6 +323,8 @@ export interface OpcoesExtra {
   volume?: number;
   indice?: number;
   grupo?: GrupoAudio;
+  /** Spec 040: de onde vem (a rua gravada e o ambiente das zonas da festa: `'fora'`). */
+  lugar?: LugarSom;
   /** Sem o gravado: o som de antes (devolve se tocou). */
   reserva?: () => boolean;
 }
@@ -559,6 +571,7 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
     duracao: number,
     montar: (ctx: ContextoAudio, saida: NoAudio) => FonteAudio,
     ganho: number,
+    lugar?: LugarSom,
   ): boolean {
     const t = agora();
     for (let i = ativas.length - 1; i >= 0; i--) if (ativas[i].fimMs <= t) ativas.splice(i, 1);
@@ -572,7 +585,7 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
       ativa = { fonte, saida, fimMs: t + duracao * 1000 + 100 };
       return fonte;
     };
-    if (!motor.tocar(desenho, { grupo }) || !ativa) return false;
+    if (!motor.tocar(desenho, { grupo, lugar }) || !ativa) return false;
     const a = ativa as Ativa;
     ativas.push(a);
     // o motor pôs o aviso de fim dele: o nosso vem junto
@@ -596,6 +609,7 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
     ganho: number,
     tom: number,
     atraso = 0,
+    lugar?: LugarSom,
   ): boolean {
     const dur = (r.b.duration - r.ini) / tom + atraso;
     return tocarNoTeto(
@@ -611,13 +625,14 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
         return s;
       },
       ganho,
+      lugar,
     );
   }
 
-  function tocarPio(pio: PioCriatura, volume: number, tom: number): boolean {
+  function tocarPio(pio: PioCriatura, volume: number, tom: number, lugar?: LugarSom): boolean {
     const dur = Math.max(1, pio.repeticoes) * (pio.dur + pio.intervalo) + 0.05;
     const desenho = desenharVoz(pio, Math.min(1, volume), 0.5 + (tom - 1) / 0.08);
-    return tocarNoTeto('vozes', dur, (ctx, saida) => desenho(ctx, saida), 1);
+    return tocarNoTeto('vozes', dur, (ctx, saida) => desenho(ctx, saida), 1, lugar);
   }
 
   /** Toca um clipe gravado; se não der (pacote longe, falhou), chama a reserva. */
@@ -629,6 +644,7 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
     tom: number,
     reservaToque: () => boolean,
     atraso = 0,
+    lugar?: LugarSom,
   ): void {
     let alvo: ReturnType<typeof pegar> = null;
     try {
@@ -638,15 +654,15 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
       alvo = null;
     }
     if (!alvo || !Array.isArray(alvo.lista) || alvo.lista.length === 0) {
-      if (reservaToque()) op.aoTocar?.(`sintese:${id}`);
+      if (reservaToque()) op.aoTocar?.(`sintese:${id}`, lugar);
       return;
     }
     const clip = alvo.lista[sortear(alvo.lista.length, alvo.chave)];
     void fatia(alvo.qual, clip).then((r) => {
       if (!podeTocar()) return;
       if (r) {
-        if (tocarBuffer(r, grupo, ganho, tom, atraso)) op.aoTocar?.(`gravada:${id}`);
-      } else if (reservaToque()) op.aoTocar?.(`sintese:${id}`);
+        if (tocarBuffer(r, grupo, ganho, tom, atraso, lugar)) op.aoTocar?.(`gravada:${id}`, lugar);
+      } else if (reservaToque()) op.aoTocar?.(`sintese:${id}`, lugar);
     });
   }
 
@@ -689,8 +705,10 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
         t,
         () => {
           const pio = reserva.bicho(slot, momento);
-          return !!pio && tocarPio(pio, v, t);
+          return !!pio && tocarPio(pio, v, t, o?.lugar);
         },
+        0,
+        o?.lugar,
       );
     },
     golpe(slot, o) {
@@ -709,9 +727,11 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
           ganho.baque * v,
           tom(),
           () => {
-            reserva.golpe();
+            reserva.golpe(o?.lugar);
             return true;
           },
+          0,
+          o?.lugar,
         );
       }
       if (!esperou(`${quem}:ai`, 'ai')) return;
@@ -727,9 +747,10 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
         t,
         () => {
           const pio = reserva.bicho(slot, 'ai');
-          return !!pio && tocarPio(pio, v, t);
+          return !!pio && tocarPio(pio, v, t, o?.lugar);
         },
         ATRASO_AI,
+        o?.lugar,
       );
     },
     derrota(slot, o) {
@@ -750,8 +771,10 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
         () => {
           // sem o pacote: o susto sintetizado (nunca mais o farfalhar de arbusto)
           const pio = reserva.bicho(slot, 'susto');
-          return !!pio && tocarPio(pio, v, t);
+          return !!pio && tocarPio(pio, v, t, o?.lugar);
         },
+        0,
+        o?.lugar,
       );
     },
     morador(genero, momento, o) {
@@ -770,8 +793,10 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
         t,
         () => {
           const pio = reserva.morador(momento);
-          return !!pio && tocarPio(pio, v, t);
+          return !!pio && tocarPio(pio, v, t, o?.lugar);
         },
+        0,
+        o?.lugar,
       );
     },
     extra(secao, chave, o) {
@@ -790,6 +815,8 @@ export function criarVozesGravadas(op: OpcoesVozesGravadas): VozesGravadas {
         ganhoExtra(op.tema, secao, chave) * v,
         1,
         () => o.reserva?.() ?? false,
+        0,
+        o.lugar,
       );
     },
     temExtra(secao, chave) {

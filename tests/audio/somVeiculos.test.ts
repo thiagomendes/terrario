@@ -17,6 +17,10 @@ import {
 } from '../../src/audio/somVeiculos';
 import { ACELERACAO, FREADA, VEL_RETA } from '../../src/jogo/veiculos';
 import { criarGerador } from '../../src/audio/variacao';
+import { criarSomVeiculos } from '../../src/audio/somVeiculos';
+import { lugarDoVeiculo } from '../../src/audio/lugarDosSons';
+import type { MotorAudio } from '../../src/audio/motor';
+import { FonteFalsa, NoFalso } from './falso';
 
 /** Simula o motor numa sequência de trechos (aceleração constante) e devolve a curva. */
 function rodar(perfil = PERFIS_MOTOR.carro, trechos: [number, number][]) {
@@ -186,5 +190,40 @@ describe('musiquinha do sorvete', () => {
       expect(r.tocar).toBeNull();
       e = r.estado;
     }
+  });
+});
+
+describe('spec 040: os veículos soam de fora', () => {
+  it('lugarDoVeiculo é de fora, e a sirene vai por ele (os veículos nunca entram em casa)', () => {
+    expect(lugarDoVeiculo()).toBe('fora');
+    const ctx = {
+      currentTime: 0,
+      sampleRate: 8000,
+      createBuffer: (_c: number, n: number, taxa: number) => {
+        const d = new Float32Array(n);
+        return { getChannelData: () => d, duration: n / taxa };
+      },
+      createBufferSource: () => new FonteFalsa(),
+      createGain: () => new NoFalso(),
+    };
+    const lugares: unknown[] = [];
+    const motor = {
+      estado: 'ativo',
+      mudo: false,
+      contexto: ctx,
+      tocar(d: (c: unknown, destino: unknown) => unknown, op?: { lugar?: unknown }) {
+        lugares.push(op?.lugar);
+        d(ctx, new NoFalso());
+        return true;
+      },
+    } as unknown as MotorAudio;
+    const som = criarSomVeiculos({ motor, carregarIndice: () => new Promise(() => {}) });
+    som.evento(
+      'sirene',
+      { id: 1, tipo: 'ambulancia', x: 3, z: 0, v: 0, a: 0 },
+      { x: 0, z: 0, rx: 1, rz: 0 },
+      0,
+    );
+    expect(lugares).toEqual(['fora']);
   });
 });

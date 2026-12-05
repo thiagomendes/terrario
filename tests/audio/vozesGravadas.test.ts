@@ -18,7 +18,7 @@ import {
 import { criarGerador } from '../../src/audio/variacao';
 import { TIPOS_ANIMAIS } from '../../src/jogo/criaturas';
 import type { PioCriatura } from '../../src/temas/tipos';
-import { ContextoFalso, FonteFalsa, NoFalso } from './falso';
+import { ContextoFalso, FonteFalsa, NoFalso, espiarLugares } from './falso';
 
 const INDICE = JSON.parse(readFileSync('public/sons/indice.json', 'utf8')) as IndiceSons & {
   ordem: string[];
@@ -59,8 +59,15 @@ class ContextoVoz extends ContextoFalso {
 
 const PIO: PioCriatura = { onda: 'sine', de: 400, ate: 500, dur: 0.2, repeticoes: 1, intervalo: 0 };
 
-function reservaFalsa(golpes: string[] = []): ReservaVozes {
-  return { bicho: () => PIO, morador: () => PIO, golpe: () => golpes.push('golpe') };
+function reservaFalsa(golpes: string[] = [], lugaresGolpe: unknown[] = []): ReservaVozes {
+  return {
+    bicho: () => PIO,
+    morador: () => PIO,
+    golpe: (lugar) => {
+      golpes.push('golpe');
+      lugaresGolpe.push(lugar);
+    },
+  };
 }
 
 async function montar(op: { falhar?: boolean; decodificarFalha?: boolean } = {}) {
@@ -74,10 +81,13 @@ async function montar(op: { falhar?: boolean; decodificarFalha?: boolean } = {})
   const tocados: string[] = [];
   const golpes: string[] = [];
   const baixados: string[] = [];
+  /** Spec 040: o lugar de cada `aoTocar` e o da reserva do golpe. */
+  const lugaresTocados: unknown[] = [];
+  const lugaresGolpe: unknown[] = [];
   const vozes = criarVozesGravadas({
     motor,
     tema: 'rancho-alegre',
-    reserva: reservaFalsa(golpes),
+    reserva: reservaFalsa(golpes, lugaresGolpe),
     carregarIndice: async () => {
       if (op.falhar) throw new Error('sem rede');
       return INDICE;
@@ -93,11 +103,25 @@ async function montar(op: { falhar?: boolean; decodificarFalha?: boolean } = {})
     },
     rng: criarGerador(7),
     agora: () => relogio,
-    aoTocar: (id) => tocados.push(id),
+    aoTocar: (id, lugar) => {
+      tocados.push(id);
+      lugaresTocados.push(lugar);
+    },
   });
   const passar = (ms: number) => (relogio += ms);
   const esperar = () => new Promise((r) => setTimeout(r, 0));
-  return { ctx, motor, vozes, tocados, golpes, baixados, passar, esperar };
+  return {
+    ctx,
+    motor,
+    vozes,
+    tocados,
+    golpes,
+    baixados,
+    passar,
+    esperar,
+    lugaresTocados,
+    lugaresGolpe,
+  };
 }
 
 describe('sorteio das versões', () => {
@@ -323,6 +347,37 @@ describe('tocador de vozes gravadas', () => {
     vozes.carregar();
     await esperar();
     expect(vozes.pronto).toBe(true);
+  });
+
+  it('spec 040: o lugar vai com a voz, gravada ou sintetizada, e com a reserva do golpe', async () => {
+    const bicho = { x: 4, y: 1.5, z: 2 };
+    // sem o pacote: a sintetizada e a reserva do golpe levam o lugar
+    const a = await montar({ falhar: true });
+    const la = espiarLugares(a.motor as never);
+    a.vozes.bicho('cervo', 'chamado', { lugar: bicho });
+    a.vozes.golpe('espectro', { quem: 3, lugar: 'fora' });
+    a.vozes.morador('feminino', 'contente');
+    expect(a.tocados).toEqual([
+      'sintese:chamado:cervo',
+      'sintese:baque:espectro',
+      'sintese:ai:espectro',
+      'sintese:morador:feminino:contente',
+    ]);
+    expect(a.lugaresTocados).toEqual([bicho, 'fora', 'fora', undefined]);
+    expect(a.lugaresGolpe).toEqual(['fora']);
+    // (a reserva do golpe é da cena; o motor viu as vozes sintetizadas)
+    expect(la).toEqual([bicho, 'fora', undefined]);
+    // com o pacote: a gravada e o extra levam o lugar até o motor
+    const b = await montar();
+    const lb = espiarLugares(b.motor as never);
+    b.vozes.carregar();
+    await b.esperar();
+    b.vozes.derrota('peixe', { lugar: bicho });
+    b.vozes.extra('ambiente', 'x', { lugar: 'fora', reserva: () => false });
+    await b.esperar();
+    expect(b.tocados).toEqual(['gravada:derrota:plop']);
+    expect(b.lugaresTocados).toEqual([bicho]);
+    expect(lb).toEqual([bicho]);
   });
 });
 

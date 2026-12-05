@@ -91,6 +91,23 @@ export class FiltroFalso extends NoFalso {
   Q = { value: 1 };
 }
 
+/**
+ * Spec 040: anota o `lugar` de cada voz que o motor aceitou (o teste de cada módulo de som
+ * confere que ele manda o lugar). `undefined`: sem lugar (o da própria criança).
+ */
+export function espiarLugares(motor: {
+  tocar: (d: never, op?: { lugar?: unknown }) => boolean;
+}): unknown[] {
+  const lugares: unknown[] = [];
+  const tocar = motor.tocar.bind(motor);
+  motor.tocar = (d, op) => {
+    const ok = tocar(d, op);
+    if (ok) lugares.push(op?.lugar);
+    return ok;
+  };
+  return lugares;
+}
+
 /** O contexto falso com passa-baixa e rampas (spec 040). */
 export class ContextoFalsoComFiltro extends ContextoFalso {
   filtros: FiltroFalso[] = [];

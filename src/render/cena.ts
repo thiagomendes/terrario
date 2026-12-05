@@ -363,7 +363,14 @@ import {
   planejarEfeito,
 } from './efeitos';
 import { criarGerador } from '../audio/variacao';
-import { criarMotorAudio, type ContextoAudio } from '../audio/motor';
+import { criarMotorAudio, type ContextoAudio, type LugarSom } from '../audio/motor';
+import {
+  lugarDaRuaGravada,
+  lugarDoBicho,
+  lugarDoBloco,
+  lugarDoPonto,
+  lugarDoTrovao,
+} from '../audio/lugarDosSons';
 import {
   ativarNoPrimeiroGesto,
   ligarAudio,
@@ -2544,7 +2551,12 @@ export function criarCena(
         som: (qual, onde) => {
           const j = controle.jogador;
           if (Math.hypot(onde.x - j.x, onde.z - j.z) > 14) return;
-          somEfeito(qual === 'fichinha' ? 'moeda' : qual === 'pulo' ? 'puf' : 'recusa', 80);
+          // (spec 040: do brinquedo, de onde acontece)
+          somEfeito(
+            qual === 'fichinha' ? 'moeda' : qual === 'pulo' ? 'puf' : 'recusa',
+            80,
+            lugarDoPonto(onde),
+          );
         },
         preparar: prepararEfeito,
       })
@@ -2579,7 +2591,12 @@ export function criarCena(
         som: (qual, onde) => {
           const j = controle.jogador;
           if (Math.hypot(onde.x - j.x, onde.z - j.z) > 14) return;
-          somEfeito(qual === 'fichinha' ? 'moeda' : qual === 'pulo' ? 'puf' : 'recusa', 80);
+          // (spec 040: do brinquedo, de onde acontece)
+          somEfeito(
+            qual === 'fichinha' ? 'moeda' : qual === 'pulo' ? 'puf' : 'recusa',
+            80,
+            lugarDoPonto(onde),
+          );
         },
         preparar: prepararEfeito,
       })
@@ -5969,7 +5986,10 @@ export function criarCena(
   const refeicoes = criarRefeicoes(scene, {
     som: (ev, onde, meu) => {
       const j = controle.jogador;
-      if (meu || Math.hypot(onde.x - j.x, onde.z - j.z) < 10) somEfeito(ev, 60);
+      // (spec 040: a refeição de um amigo soa de onde ele está)
+      if (meu) somEfeito(ev, 60);
+      else if (Math.hypot(onde.x - j.x, onde.z - j.z) < 10)
+        somEfeito(ev, 60, { x: onde.x, y: onde.y, z: onde.z });
     },
     coracoes: (x, y, z, n) => coracoes.soltar(x, y, z, n),
     brilho: (x, y, z) =>
@@ -6621,16 +6641,20 @@ export function criarCena(
   const sonsTocados: string[] = [];
   /** Spec 019 (T05): os sons novos (ações, mundo, gestos, interface), com espera entre dois iguais. */
   const ultimoEfeito = new Map<EventoSom, number>();
-  function somEfeito(ev: EventoSom, esperaMs = 120): void {
+  /** `lugar` (spec 040): de onde vem (o trovão, o amigo); sem ele, o da própria criança. */
+  function somEfeito(ev: EventoSom, esperaMs = 120, lugar?: LugarSom): void {
     const t = performance.now();
     if (t - (ultimoEfeito.get(ev) ?? -Infinity) < esperaMs) return;
     ultimoEfeito.set(ev, t);
-    tocarSom(motorAudio, ev);
+    tocarSom(motorAudio, ev, 'pedra', lugar);
   }
+  /** Spec 040: o registro guarda o lado do som que passou pelo caminho de fora (`@fora`). */
+  const ladoNoRegistro = (lugar: LugarSom | undefined) =>
+    lugar !== undefined && motorAudio.ladoDe(lugar) === 'fora' ? '@fora' : '';
   if (ehTesteDeTela())
-    observarSons((ev) => {
+    observarSons((ev, lugar) => {
       if (!SONS_NOVOS_019.includes(ev)) return;
-      sonsTocados.push(`efeito:${ev}`);
+      sonsTocados.push(`efeito:${ev}${ladoNoRegistro(lugar)}`);
       if (sonsTocados.length > 300) sonsTocados.shift();
     });
   // a interface pede o som pela janela (ela não conhece o motor)
@@ -6664,40 +6688,41 @@ export function criarCena(
         const v = povoadoDoTema().vozes;
         return m === 'cumprimento' ? v.contente : m === 'surpresa' ? v.susto : v[m];
       },
-      // sem o pacote: o baque abafado de sempre (nunca o vidro)
-      golpe: () => void tocarSom(motorAudio, 'golpe', 'terra'),
+      // sem o pacote: o baque abafado de sempre (nunca o vidro), do mesmo lugar
+      golpe: (lugar) => void tocarSom(motorAudio, 'golpe', 'terra', lugar),
     },
-    // só nos testes de tela: o que tocou, para conferir sem ouvir
+    // só nos testes de tela: o que tocou, para conferir sem ouvir (e o lado, spec 040)
     aoTocar: ehTesteDeTela()
-      ? (id) => {
-          sonsTocados.push(id);
+      ? (id, lugar) => {
+          sonsTocados.push(`${id}${ladoNoRegistro(lugar)}`);
           if (sonsTocados.length > 300) sonsTocados.shift();
         }
       : undefined,
   });
   /** Spec 014 (T09): os sons do canteiro gravados no pacote da cidade (a sintetizada é a reserva). */
-  const somObraGravado: TocadorObra = (chave, volume, reserva, indice) =>
-    vozes.extra('obra', chave, { volume, indice, reserva });
+  const somObraGravado: TocadorObra = (chave, volume, reserva, indice, lugar) =>
+    vozes.extra('obra', chave, { volume, indice, reserva, lugar });
   // spec 027 (T21): os sons da festa e o ambiente de cada lugar, do pacote de vozes do tema (sem o
   // pacote, a reserva de antes: a risadinha sintetizada da fantasminha, o "plim" e o brilho)
   if (planoBaile) {
     const sb = criarSomBaile({
       zonas: planoBaile.zonas,
-      extra: (secao, chave, volume, grupo, indice) => {
+      extra: (secao, chave, volume, grupo, indice, lugar) => {
         if (!vozes.temExtra(secao, chave)) return false;
-        vozes.extra(secao, chave, { volume, grupo, indice });
+        vozes.extra(secao, chave, { volume, grupo, indice, lugar });
         return true;
       },
       // parte 2 (T31): o ambiente de dentro vale pela sala onde a criança está (o poço da torre é
       // do castelinho)
       dentro: (x, z) => dentroDoBaile(planoBaile, x, controle.jogador.y, z)?.lugar ?? null,
-      reserva: (som, v) => {
-        if (som === 'risadinha') vozes.bicho('espectro', 'contente', { volume: v * 0.6, quem: 'lulu' });
+      reserva: (som, v, lugar) => {
+        if (som === 'risadinha')
+          vozes.bicho('espectro', 'contente', { volume: v * 0.6, quem: 'lulu', lugar });
         // (parte 2: sem o pacote, a arara faz o "plim" de antes; o órgão e o escorregador calam,
         // em vez de um som fora da nota)
         else if (som === 'arara') tocarSomInterface('plim');
         else if (som === 'orgao' || som === 'escorregador') return;
-        else somEfeito(som === 'campainha' || som === 'abobora' ? 'coleta' : 'brilho', 80);
+        else somEfeito(som === 'campainha' || som === 'abobora' ? 'coleta' : 'brilho', 80, lugar);
       },
       natureza: () => configAtual?.volumeAmbiente ?? 0.8,
       rng: criarGerador(0x5027),
@@ -6976,12 +7001,26 @@ export function criarCena(
   let moradorDaTroca = 0;
   let trocasNaVisita = 0;
   /** Voz do bicho (gravada, ou a sintetizada enquanto o pacote não chegou). */
-  const vozBicho = (c: { id: number; tipo: TipoSer }, momento: MomentoBicho, volume = 1) => {
-    if (c.tipo !== 'morador') vozes.bicho(c.tipo, momento, { volume, quem: c.id });
+  const vozBicho = (
+    c: { id: number; tipo: TipoSer; x: number; y: number; z: number },
+    momento: MomentoBicho,
+    volume = 1,
+  ) => {
+    // spec 040: o bicho soa de onde está (o do quintal abafa com a criança dentro de casa)
+    if (c.tipo !== 'morador')
+      vozes.bicho(c.tipo, momento, { volume, quem: c.id, lugar: lugarDoBicho(c) });
   };
   /** Voz do morador no gênero dele (conjunto A do esboço). */
   const vozMorador = (
-    c: { id: number; morador?: { povoado: string; n: number; profissao: Profissao } } | undefined,
+    c:
+      | {
+          id: number;
+          x: number;
+          y: number;
+          z: number;
+          morador?: { povoado: string; n: number; profissao: Profissao };
+        }
+      | undefined,
     momento: MomentoMorador,
     volume = 1,
     tom = 1,
@@ -6990,7 +7029,7 @@ export function criarCena(
       c?.morador && generoDoMorador(c.morador.povoado, c.morador.n, c.morador.profissao) === 'm'
         ? 'masculino'
         : 'feminino';
-    vozes.morador(g, momento, { volume, quem: c?.id ?? 'morador', tom });
+    vozes.morador(g, momento, { volume, quem: c?.id ?? 'morador', tom, lugar: lugarDoBicho(c) });
   };
   const detector = criarDetectorMovimento();
   let ambiente: Ambiente | null = null;
@@ -7022,7 +7061,7 @@ export function criarCena(
       // spec 014 (T09): os sons gravados da rua (só os temas que têm: a Cidade Grande)
       ambiente.definirSonsDaRua((som, volume) => {
         if (!vozes.temExtra('ambiente', som)) return false;
-        vozes.extra('ambiente', som, { volume, grupo: 'ambiente' });
+        vozes.extra('ambiente', som, { volume, grupo: 'ambiente', lugar: lugarDaRuaGravada() });
         return true;
       });
       if (configAtual)
@@ -8634,10 +8673,10 @@ export function criarCena(
 
   const criaturaPorId = (id: number) => replicaCriaturas.lista.find((c) => c.id === id);
   /** O volume do golpe ou da derrota de um bicho: o meu tem piso; o dos outros, pela distância. */
+  const golpeMeu = (id: number) => id === meuAlvo.id && performance.now() - meuAlvo.em < MEU_GOLPE_MS;
   const volumeDoGolpe = (id: number) => {
     const c = criaturaPorId(id);
-    const meu = id === meuAlvo.id && performance.now() - meuAlvo.em < MEU_GOLPE_MS;
-    return volumeDoGolpeNoBicho(c ? volumeDaDistancia(c) : null, meu);
+    return volumeDoGolpeNoBicho(c ? volumeDaDistancia(c) : null, golpeMeu(id));
   };
   // ------------------------------------------------ canteiro de obras (spec 014, T06)
 
@@ -9069,17 +9108,23 @@ export function criarCena(
     if (!e.feita) {
       // o "plim" de quem pôs já saiu na previsão; o dos amigos sai aqui (se perto)
       if (!e.meu && perto && e.x !== undefined) {
-        plimDaObra(motorAudio, e.cheias, e.total, 0.7, somObraGravado);
+        plimDaObra(motorAudio, e.cheias, e.total, 0.7, somObraGravado, {
+          x: e.x + 0.5,
+          y: e.y! + 0.5,
+          z: e.z! + 0.5,
+        });
         aplicarPlano('colocacao', { x: e.x, y: e.y!, z: e.z!, bloco: Bloco.TIJOLOS });
       }
-      if (e.camada && perto) acordeDaCamada(motorAudio, 1, somObraGravado);
+      // (spec 040: a obra soa dela)
+      if (e.camada && perto)
+        acordeDaCamada(motorAudio, 1, somObraGravado, { x: centro![0], z: centro![2] });
       return;
     }
     obraFicouPronta(e.canteiro, e.nomes ?? []);
     const todas = obrasFeitas().length >= 6;
     if (perto) {
       festaDaObra(e.canteiro, todas);
-      taDa(motorAudio, todas, 1, somObraGravado);
+      taDa(motorAudio, todas, 1, somObraGravado, { x: centro![0], z: centro![2] });
       // a criança também bate palmas (sem travar o controle)
       gestos?.evento({ e: 'gesto', gesto: 'aplaudir', jogador: voce });
     }
@@ -9354,11 +9399,19 @@ export function criarCena(
         if (!e.meu) {
           aplicarPlano(e.e, e);
           // a festa da colheita dos outros sai no evento 'colheu'
-          tocarSomDoBloco(motorAudio, e.e === 'quebra' ? 'quebra' : 'colocar', e.bloco, 'terra');
+          // (spec 040: do bloco do amigo)
+          tocarSomDoBloco(
+            motorAudio,
+            e.e === 'quebra' ? 'quebra' : 'colocar',
+            e.bloco,
+            'terra',
+            lugarDoBloco(e),
+          );
         }
         break;
       case 'porta':
-        tocarSom(motorAudio, 'colocar', 'madeira');
+        // spec 040: a porta soa dela (a porta da própria casa é parede dela: soa normal)
+        tocarSom(motorAudio, 'colocar', 'madeira', lugarDoBloco(e));
         break;
       case 'coletou':
         coletou(e.item, e.qtd);
@@ -9375,7 +9428,13 @@ export function criarCena(
         const c = criaturaPorId(e.id);
         // o morador não se machuca: só leva um susto ("opa!")
         if (e.tipo === 'morador') vozMorador(c, 'surpresa', v);
-        else vozes.golpe(e.tipo, { volume: v, quem: e.id });
+        else
+          vozes.golpe(e.tipo, {
+            volume: v,
+            quem: e.id,
+            // (spec 040: o golpe da própria criança soa como sempre; o dos outros, do bicho)
+            lugar: lugarDoBicho(c, golpeMeu(e.id)),
+          });
         break;
       }
       case 'criaturaMorreu':
@@ -9383,7 +9442,12 @@ export function criarCena(
         // (o espectro que o sol desfaz ao amanhecer longe daqui não soa)
         if (e.tipo !== 'morador') {
           const v = volumeDoGolpe(e.id);
-          if (v > 0) vozes.derrota(e.tipo, { volume: v, quem: e.id });
+          if (v > 0)
+            vozes.derrota(e.tipo, {
+              volume: v,
+              quem: e.id,
+              lugar: lugarDoBicho(criaturaPorId(e.id), golpeMeu(e.id)),
+            });
         }
         if (e.drops) window.dispatchEvent(new CustomEvent('brumaluz:derrotou', { detail: e.tipo }));
         break;
@@ -9422,7 +9486,11 @@ export function criarCena(
         // corações em quem ganhou comida (todos veem); o diário é de quem deu
         coracoes.soltar(e.x, e.y + CRIATURAS[e.tipo].alt + 0.2, e.z, e.novo ? 6 : 3);
         if (e.tipo !== 'morador')
-          vozes.bicho(e.tipo, 'contente', { volume: e.meu ? 1 : volumeDaDistancia(e), quem: e.id });
+          vozes.bicho(e.tipo, 'contente', {
+            volume: e.meu ? 1 : volumeDaDistancia(e),
+            quem: e.id,
+            lugar: lugarDoBicho(e),
+          });
         if (e.meu)
           window.dispatchEvent(
             new CustomEvent('brumaluz:alimentou', { detail: { id: e.id, novo: e.novo } }),
@@ -9439,7 +9507,11 @@ export function criarCena(
         break;
       case 'botouOvo':
         if (volumeDaDistancia(e) > 0.2)
-          vozes.bicho('coelho', 'chamado', { volume: volumeDaDistancia(e), quem: 'ovo' });
+          vozes.bicho('coelho', 'chamado', {
+            volume: volumeDaDistancia(e),
+            quem: 'ovo',
+            lugar: lugarDoBicho(e),
+          });
         break;
       case 'espantou':
         window.dispatchEvent(new CustomEvent('brumaluz:espantou', { detail: e.tipo }));
@@ -9511,7 +9583,7 @@ export function criarCena(
         if (!temaAtual.climaVisual.relampago && somTempestade !== 'estalo') break;
         if (temaAtual.climaVisual.relampago) flash = 1;
         setTimeout(() => {
-          somEfeito(somTempestade);
+          somEfeito(somTempestade, 120, lugarDoTrovao());
           legenda(temaAtual.textos.legendas.trovao);
         }, e.atrasoTrovao * 1000);
         break;

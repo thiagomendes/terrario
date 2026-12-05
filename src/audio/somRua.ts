@@ -18,6 +18,7 @@
  * - Nada vai para o console; sem o som ligado (sem gesto ainda), tudo é um "não faz nada".
  */
 import type { ContextoAudio, FonteAudio, MotorAudio, NoAudio } from './motor';
+import { lugarDoPonto } from './lugarDosSons';
 import { TAXA_PARQUE, rmsSoando } from './realejo';
 import { volumeNaDistancia } from './somVila';
 import {
@@ -778,7 +779,8 @@ export function criarSomRua(op: OpcoesSomRua) {
         res = { id: qual, fonte: f, ganho: g, fim: t + dur + 0.05, parado: false };
         return f;
       },
-      { grupo: 'efeitos', prioridade: 'normal' },
+      // spec 040: o toque soa de onde foi (sem lugar: o da própria criança)
+      { grupo: 'efeitos', prioridade: 'normal', lugar: lugarDoPonto(onde) },
     );
     if (!ok || !res) return false;
     const x = res as Tocando;

@@ -120,7 +120,8 @@ export function ligarCasaNaCena(d: DepsCasaNaCena) {
     deSkate: d.deSkate,
     pedir: (l) => d.enviar({ a: 'rampa', l }),
     camera: d.camera,
-    aoClac: () => d.som()?.tocar('clac', { x: d.jogador.x, z: d.jogador.z }),
+    // (spec 040: o clac do skate é da própria criança: sem lugar, cheio, como na distância zero)
+    aoClac: () => d.som()?.tocar('clac'),
   });
 
   // ------------------------------------------------------------------ a caixa de dentro e o corte

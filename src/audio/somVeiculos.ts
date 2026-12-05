@@ -28,6 +28,7 @@
 import { lerIndiceSons } from './indiceSons';
 import { inicioSemAtraso } from './vozesGravadas';
 import type { ContextoAudio, FonteAudio, GrupoAudio, MotorAudio, NoAudio } from './motor';
+import { lugarDoVeiculo } from './lugarDosSons';
 import { criarGerador, type Gerador } from './variacao';
 import { ABAIXAR_TRILHA_DB } from './sons';
 import { respostaBiquad as biquad } from './resposta';
@@ -728,7 +729,7 @@ export function criarSomVeiculos(op: OpcoesSomVeiculos) {
       if (!b || !podeTocar()) return;
       const ok = motor.tocar(
         (ctx, destino) => montarToque(ctx as CtxVeiculo, destino, b, c, ganho, lado).fonte,
-        { grupo },
+        { grupo, lugar: lugarDoVeiculo() },
       );
       if (ok) op.aoTocar?.(id);
     });
@@ -755,7 +756,7 @@ export function criarSomVeiculos(op: OpcoesSomVeiculos) {
           m = { ...r, fim: ctx.currentTime + b.duration, qual };
           return r.fonte;
         },
-        { grupo: 'ambiente', prioridade: 'alta' },
+        { grupo: 'ambiente', prioridade: 'alta', lugar: lugarDoVeiculo() },
       );
       if (ok && m) {
         const mm = m as Musiquinha;
@@ -864,7 +865,7 @@ export function criarSomVeiculos(op: OpcoesSomVeiculos) {
             voz = montarMotor(ctx as CtxVeiculo, destino, b, c, ganho, rng);
             return voz.fonte;
           },
-          { grupo: 'ambiente', prioridade: 'alta' },
+          { grupo: 'ambiente', prioridade: 'alta', lugar: lugarDoVeiculo() },
         );
         if (!ok || !voz) continue;
         vg = { veiculo: v.id, tipo: v.tipo, voz, laco: k, estado: motores.get(v.id)! };
@@ -915,7 +916,7 @@ export function criarSomVeiculos(op: OpcoesSomVeiculos) {
         }
         return montarToque(c, destino, b, { o: [0, 0], s: b.duration }, ganho, lado).fonte;
       },
-      { grupo: 'ambiente' },
+      { grupo: 'ambiente', lugar: lugarDoVeiculo() },
     );
     if (ok) op.aoTocar?.(`sirene:${tipo}`);
   }

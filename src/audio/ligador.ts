@@ -1,6 +1,6 @@
 import type { Barramento } from '../player/eventos';
 import { grupoDoBloco, type GrupoMaterial } from './materiais';
-import type { EstadoAudio, MotorAudio } from './motor';
+import type { EstadoAudio, LugarSom, MotorAudio } from './motor';
 import { tocarSom, type EventoSom } from './sons';
 import { Bloco } from '../world/blocks';
 
@@ -22,9 +22,11 @@ export function tocarSomDoBloco(
   evento: 'golpe' | 'quebra' | 'colocar',
   bloco: number,
   padrao: 'pedra' | 'terra' = 'pedra',
+  /** Spec 040: de onde vem (o bloco de um amigo); sem ele, o da própria criança. */
+  lugar?: LugarSom,
 ): void {
   const s = somDoBloco(evento, bloco, padrao);
-  tocarSom(motor, s.evento, s.grupo);
+  tocarSom(motor, s.evento, s.grupo, lugar);
 }
 
 export interface OpcoesLigarAudio {
