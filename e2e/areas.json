@@ -583,6 +583,7 @@
         "src/audio/materiais.ts",
         "src/audio/motor.ts",
         "src/audio/realejo.ts",
+        "src/audio/reguaChuva.ts",
         "src/audio/reguaTrilha.ts",
         "src/audio/reguaVozes.ts",
         "src/audio/resposta.ts",
@@ -599,6 +600,7 @@
       ],
       "suites": [
         "audio.spec.ts",
+        "chuva-regua-040.spec.ts",
         "som-abafado-040.spec.ts",
         "sons-resto.spec.ts",
         "trilha-iphone.spec.ts",

@@ -12,8 +12,8 @@ import { expect, test, type Page } from '@playwright/test';
 const PASTA = 'capturas-040';
 const ALVOS = {
   fora: { corteHz: 20000, ganhoDb: 0, chuvaCorteHz: 20000, chuvaGanhoDb: 0 },
-  aberto: { corteHz: 1800, ganhoDb: -6, chuvaCorteHz: 4000, chuvaGanhoDb: -4 },
-  fechado: { corteHz: 1000, ganhoDb: -9, chuvaCorteHz: 2500, chuvaGanhoDb: -6 },
+  aberto: { corteHz: 1800, ganhoDb: -6, chuvaCorteHz: 4000, chuvaGanhoDb: -6 },
+  fechado: { corteHz: 1000, ganhoDb: -9, chuvaCorteHz: 2500, chuvaGanhoDb: -9 },
 } as const;
 type Estado = keyof typeof ALVOS;
 
@@ -57,13 +57,23 @@ async function ligarSom(page: Page) {
   });
 }
 
-async function esperarAbrigo(page: Page, estado: Estado) {
+const medidas = (page: Page) => page.evaluate(() => window.__brumaluz!.abrigo!().medidas);
+
+/**
+ * Espera uma medida nova (depois de `antes`) com o estado e os alvos do motor (que ele recebe no
+ * quadro seguinte ao da medida; o teleporte zera o estado na hora, antes de medir).
+ */
+async function esperarAbrigo(page: Page, estado: Estado, antes: number) {
   await expect
-    .poll(() => page.evaluate(() => window.__brumaluz!.abrigo!().estado), { timeout: 20_000 })
-    .toBe(estado);
-  const a = await page.evaluate(() => window.__brumaluz!.abrigo!());
-  expect(a.alvo).toEqual(ALVOS[estado]);
-  return a;
+    .poll(
+      async () => {
+        const a = await page.evaluate(() => window.__brumaluz!.abrigo!());
+        return { estado: a.estado, alvo: a.alvo, mediuDeNovo: a.medidas > antes };
+      },
+      { timeout: 20_000 },
+    )
+    .toEqual({ estado, alvo: ALVOS[estado], mediuDeNovo: true });
+  return page.evaluate(() => window.__brumaluz!.abrigo!());
 }
 
 async function foto(page: Page, nome: string) {
@@ -155,19 +165,22 @@ test('a casinha com porta, a Casa anos 80, o bicho de fora e o trovão', async (
     );
 
   // dentro, com a porta aberta
+  let antes = await medidas(page);
   await ir(fx + 0.5, fz + 0.5);
-  const aberto = await esperarAbrigo(page, 'aberto');
+  const aberto = await esperarAbrigo(page, 'aberto', antes);
   // (as 25 colunas de dentro, e o vão da porta aberta pode entrar na região)
   expect(aberto.colunas).toBeGreaterThanOrEqual(25);
   expect(aberto.colunas).toBeLessThanOrEqual(26);
   await foto(page, 'casinha-porta-aberta');
   // a porta fecha: o abrigo mede de novo, sem sair do lugar
+  antes = await medidas(page);
   await porta(57);
-  await esperarAbrigo(page, 'fechado');
+  await esperarAbrigo(page, 'fechado', antes);
   await foto(page, 'casinha-porta-fechada');
   // um passo para fora (do lado da porta)
+  antes = await medidas(page);
   await ir(fx + 0.5, fz - 5.5);
-  await esperarAbrigo(page, 'fora');
+  await esperarAbrigo(page, 'fora', antes);
   await foto(page, 'casinha-fora');
 
   // a Casa anos 80 pronta (sem porta): no nível da porta aberta
@@ -192,16 +205,18 @@ test('a casinha com porta, a Casa anos 80, o bicho de fora e o trovão', async (
           melhor = [x, z];
         }
       }
+    const antes = e.abrigo!().medidas;
     if (melhor) e.teleportar!(melhor[0] + 0.5, melhor[1] + 0.5, c.y);
-    return melhor;
+    return { melhor, antes };
   });
-  expect(casa).not.toBeNull();
-  await esperarAbrigo(page, 'aberto');
+  expect(casa.melhor).not.toBeNull();
+  await esperarAbrigo(page, 'aberto', casa.antes);
   await foto(page, 'casa-anos-80');
 
   // de volta à casinha fechada, de noite: os bichos lá fora e o trovão passam pelo caminho de fora
+  antes = await medidas(page);
   await ir(fx + 0.5, fz + 0.5);
-  await esperarAbrigo(page, 'fechado');
+  await esperarAbrigo(page, 'fechado', antes);
   // (o registro guarda só os últimos 300: cada olhada junta o que viu)
   const vistos = new Set<string>();
   const novos = async () => {

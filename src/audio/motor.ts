@@ -81,9 +81,17 @@ export const ABRIGO: Readonly<
   Record<EstadoAbrigoSom, { corte: number; db: number; chuvaCorte: number; chuvaDb: number }>
 > = {
   fora: { corte: 20000, db: 0, chuvaCorte: 20000, chuvaDb: 0 },
-  aberto: { corte: 1800, db: -6, chuvaCorte: 4000, chuvaDb: -4 },
-  fechado: { corte: 1000, db: -9, chuvaCorte: 2500, chuvaDb: -6 },
+  // (a chuva: o ganho de −4 e −6 dB foi para −6 e −9 na régua do navegador, T08, quando a conta
+  // passou a ler o Q como o Web Audio: dá uns −13 e −18 dB, os da spec)
+  aberto: { corte: 1800, db: -6, chuvaCorte: 4000, chuvaDb: -6 },
+  fechado: { corte: 1000, db: -9, chuvaCorte: 2500, chuvaDb: -9 },
 };
+
+/**
+ * O Q do passa-baixa do abafador, em dB (como o Web Audio lê o Q do passa-baixa e do passa-alta):
+ * 20·log10(0,707), o Q 0,707 da conta (`respostaBiquad`, que usa o Q comum).
+ */
+export const Q_ABAFADOR_DB = 20 * Math.log10(Math.SQRT1_2);
 
 /** A rampa (constante de tempo, s): 95% do caminho em ~0,5 s. */
 export const TAU_ABRIGO = 0.17;
@@ -129,7 +137,9 @@ export function montarAbafador(c: ContextoAudio, destino: unknown): Abafador {
   const filtro = cf.createBiquadFilter();
   filtro.type = 'lowpass';
   filtro.frequency.value = ABRIGO.fora.corte;
-  if (filtro.Q) filtro.Q.value = Math.SQRT1_2;
+  // o Web Audio lê o Q do passa-baixa em dB: −3,01 dB é o Q 0,707 da conta (sem pico no corte).
+  // Com 0,707 "em dB" o filtro ficava com pico e abafava uns 4 dB menos que a conta (régua T08)
+  if (filtro.Q) filtro.Q.value = Q_ABAFADOR_DB;
   filtro.connect(ganho);
   return { entrada: filtro, ganho, filtro };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ABRIGO,
   criarMotorAudio,
+  Q_ABAFADOR_DB,
   REVER_LUGAR_S,
   TAU_ABRIGO,
   type EstadoAbrigoSom,
@@ -26,21 +27,33 @@ const m2 = (t: 'lowpass' | 'highpass', f0: number, q: number, f: number) => {
   const [r, i] = respostaBiquad(t, f0, q, f);
   return r * r + i * i;
 };
+/**
+ * O Web Audio lê o Q do passa-baixa e do passa-alta em dB (a régua da chuva no navegador, T08,
+ * mostrou: a conta com o Q comum errava uns 4 dB). `respostaBiquad` usa o Q comum: converte.
+ */
+const qDoWebAudio = (qDb: number) => 10 ** (qDb / 20);
 function perdaDb(corte: number, ganhoDb: number, fonte: (f: number) => number): number {
   let com = 0;
   let sem = 0;
   for (let f = 20; f < 20000; f += 5) {
     const p = fonte(f);
     sem += p;
-    com += p * m2('lowpass', corte, Math.SQRT1_2, f);
+    com += p * m2('lowpass', corte, qDoWebAudio(Q_ABAFADOR_DB), f);
   }
   return 10 * Math.log10(com / sem) + ganhoDb;
 }
-/** O chiado da chuva de hoje (`iniciarAmbiente`): ruído em passa-alta de 900 Hz, Q 0,4. */
-const chuva = (f: number) => m2('highpass', 900, 0.4, f);
+/** O chiado da chuva de hoje (`iniciarAmbiente`): ruído em passa-alta de 900 Hz, `Q.value` 0,4 (em dB). */
+const chuva = (f: number) => m2('highpass', 900, qDoWebAudio(0.4), f);
 const perdaChuva = (e: EstadoAbrigoSom) => perdaDb(ABRIGO[e].chuvaCorte, ABRIGO[e].chuvaDb, chuva);
 
 describe('spec 040: o quanto abafa (a conta)', () => {
+  it('o passa-baixa do abafador é o da conta: Q 0,707, escrito em dB para o Web Audio', () => {
+    expect(qDoWebAudio(Q_ABAFADOR_DB)).toBeCloseTo(Math.SQRT1_2, 6);
+    // (no corte, −3 dB: sem o pico que o 0,707 lido em dB dava)
+    const noCorte = 10 * Math.log10(m2('lowpass', 2500, qDoWebAudio(Q_ABAFADOR_DB), 2500));
+    expect(noCorte).toBeCloseTo(-3, 0);
+  });
+
   it('a chuva: −10 a −16 dB no aberto, −16 a −20 no fechado, nunca abaixo de −20', () => {
     const a = perdaChuva('aberto');
     const f = perdaChuva('fechado');

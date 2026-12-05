@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { criarMotorAudio } from '../../src/audio/motor';
+import { ABRIGO, criarMotorAudio } from '../../src/audio/motor';
 import { GRUPOS_MATERIAL } from '../../src/audio/materiais';
 import {
   EVENTOS_SOM,
@@ -221,12 +221,12 @@ describe('iniciarAmbiente', () => {
     expect(fNat.frequency.value).toBe(1800);
     expect(db(gNat)).toBeCloseTo(-6, 6);
     expect(fChuva.frequency.value).toBe(4000);
-    expect(db(gChuva)).toBeCloseTo(-4, 6);
+    expect(db(gChuva)).toBeCloseTo(ABRIGO.aberto.chuvaDb, 6);
     motor.definirAbrigo('fechado');
     expect(fNat.frequency.value).toBe(1000);
     expect(db(gNat)).toBeCloseTo(-9, 6);
     expect(fChuva.frequency.value).toBe(2500);
-    expect(db(gChuva)).toBeCloseTo(-6, 6);
+    expect(db(gChuva)).toBeCloseTo(ABRIGO.fechado.chuvaDb, 6);
     // a trilha (e todo o resto do ambiente) não mudou (D2)
     expect(outros.map((g) => g.gain.value)).toEqual(valores);
     // o volume da natureza vale também para a chuva

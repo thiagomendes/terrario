@@ -281,6 +281,7 @@ import { SinaisTrilha, RAIO_AMIGOS } from '../audio/sinaisTrilha';
 import type { EstadoTrilha } from '../audio/trilha';
 import type { ResultadoRegua } from '../audio/reguaTrilha';
 import type { ResultadoReguaVozes } from '../audio/reguaVozes';
+import type { ResultadoReguaChuva } from '../audio/reguaChuva';
 import { perfilDaQualidade, type Config, type GerenciadorConfig } from '../jogo/config';
 import { definirIconesBrinquedo, iconeDoItem } from '../ui/icones';
 import { gerarIconesBrinquedo } from './iconesBrinquedo';
@@ -1067,6 +1068,8 @@ export interface EstadoDepuracao {
   vozesGravadas?: () => { pronto: boolean; falhou: boolean; decodificadas: number };
   /** Spec 019 (só nos testes de tela): régua de volume das vozes e golpes gravados. */
   reguaVozes?: (cru?: boolean) => Promise<ResultadoReguaVozes>;
+  /** Spec 040 (só nos testes de tela): a régua da chuva nos três estados do abrigo. */
+  reguaChuva?: () => Promise<ResultadoReguaChuva>;
   /** Testes que constroem: põe o kit de blocos na barra (o mundo novo começa vazio). */
   darKit?: () => void;
   /** Testes e capturas: a lavoura avança como se tantos segundos tivessem passado. */
@@ -7063,6 +7066,8 @@ export function criarCena(
         import.meta.env.BASE_URL ?? '/',
         cru,
       );
+    // spec 040 (T08): a régua da chuva dentro de casa, também à parte
+    estado.reguaChuva = async () => (await import('../audio/reguaChuva')).medirReguaChuva();
   }
   /** O morador da conversa aberta e quantas trocas ela já teve (obrigado e depois contente). */
   let moradorDaTroca = 0;
