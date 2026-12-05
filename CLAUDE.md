@@ -49,7 +49,7 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
    - fotos e vídeo para o dono;
    - o esboço sai do código quando a spec é feita.
 3. **Spec** em `.sdd/specs/NNN-slug/spec.md` (Contexto, O que existia, Decisões do dono, O que muda, Experiência medida, Fora desta spec) e `tasks.md` (fases, tarefas P/M/G, Situação).
-   - Um agente novo revisa a spec (o especialista da área principal); cada apontamento é ajustado ou justificado até o consenso.
+   - Um agente novo revisa a spec (o especialista da área principal) quando ela mexe no núcleo, na rede, no servidor ou traz visual novo; spec pequena, só de cliente e sem visual novo, o orquestrador revisa sozinho (dono, 5 dez 2026). Cada apontamento é ajustado ou justificado até o consenso.
    - Spec aprovada vira `status: APPROVED`.
 4. **Código:**
    - o especialista faz uma fase por vez; cada fase fecha com `npx tsc --noEmit -p .`, os testes que tocou, commit e fotos;

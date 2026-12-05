@@ -815,6 +815,12 @@
       "titulo": "dois navegadores no mesmo mundo",
       "motivo": "prazo de tempo: o corpo da amiga tem 6 s para virar para onde ela anda. Cada quadro vale no máximo 1/30 s, então a ~1 quadro por segundo a Ana anda uns 30 vezes mais devagar; a velocidade que a Bia tira das posições fica abaixo de VEL_GIRAR (0,3) e o corpo nem começa a virar (ficou em pi/6, o yaw do começo, nas duas rodadas); antes estourava os 600 s do teste (3 de 3 na nuvem, 5 dez)",
       "conferirNoJogo": "Com dois aparelhos no mesmo mundo, pelo convite: cada uma vê a outra, o item na mão aparece, o boneco da amiga vira para onde ela anda e a hora é a mesma."
+    },
+    {
+      "suite": "abraco-027.spec.ts",
+      "titulo": "dois na nuvem: a Bia vê o abraço da Ana, e o soltar",
+      "motivo": "prazo entre duas páginas: o aviso de que a Ana soltou tem de chegar à Bia antes de o abraço de 2 s acabar; na nuvem a página da Bia desenha a 1,3 a 3 quadros por segundo, com até 2,6 s entre quadros (5 dez: na main passou 3 de 7, no ramo da 040 1 de 9; nesse teste o som não liga, então o caminho novo da 040 não roda)",
+      "conferirNoJogo": "Com dois aparelhos no mesmo mundo, uma criança abraça a outra e depois sai andando: no outro aparelho o abraço aparece e se desfaz na hora."
     }
   ]
 }
