@@ -147,6 +147,8 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
   - **no começo de cada sessão:** `scripts/nuvem-sessao.sh`, que instala as dependências, monta a imagem `terrario-workspace` e entra na Azure só para ler;
   - não há placa de vídeo: o `scripts/e2e-gpu.sh` (e a `conferir.ts`) roda o mesmo contêiner desenhando por software (SwiftShader), mais devagar;
   - **os testes de tempo, de quadros e da roleta valem só no aparelho** (dono, 4 dez 2026): eles saem da conferência da nuvem, com o motivo no `e2e/areas.json`, e são conferidos na rodada em família;
+  - **não haverá máquina com placa** (dono, 5 dez 2026): todo teste que não roda bem na nuvem sai da conferência dela (o motivo e "o que conferir no jogo" ficam no `e2e/areas.json`), e o orquestrador diz ao dono, a cada entrega, o que conferir jogando;
+  - **o orquestrador não roda nada demorado** (dono, 5 dez 2026): conferência, e2e e esperas vão para um agente em segundo plano, e o orquestrador fica livre para responder o dono;
   - no máximo 2 trabalhadores (`--workers 2`);
   - comando longo (a conferência) vai em segundo plano, com aviso quando acabar.
 - **No computador do dono (WSL), se voltar a rodar lá:**
