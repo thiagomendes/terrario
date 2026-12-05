@@ -6,7 +6,10 @@ import { CRIATURAS, type TipoSer } from '../jogo/criaturas';
 import { antesDeSair, saindoPorConta } from '../pagina';
 import { povoadosPerto } from '../jogo/povoados';
 import { generoDoMorador, nomeDoMorador } from '../temas/nomes';
-import { definirRegioesSemPovoado, regiaoDoChunk } from '../world/povoado';
+import { definirRegioesSemPovoado, regiaoDoChunk, type Lote } from '../world/povoado';
+import { criarAbrigo, type EstadoAbrigo } from '../jogo/abrigo';
+import { lugaresProntos } from '../jogo/abrigoProntos';
+import { criarLeitorAbrigo } from '../jogo/leitorAbrigo';
 import {
   candidatosDoCanto,
   cantoDoMundo,
@@ -842,6 +845,17 @@ export interface EstadoDepuracao {
   /** Hora do dia em [0, 1): 0 meia-noite, 0.5 meio-dia. Gravável nos testes. */
   /** Leva o jogador para o topo do terreno em (x, z) (testes e capturas). */
   teleportar?: (x: number, z: number, y?: number) => void;
+  /**
+   * Spec 040 (testes): o abrigo de quem ouve (fora, dentro com porta aberta ou fechado), o tamanho
+   * da última medida e os alvos do caminho de fora no motor de som.
+   */
+  abrigo?: () => {
+    estado: 'fora' | 'aberto' | 'fechado';
+    colunas: number;
+    leituras: number;
+    medidas: number;
+    alvo: { corteHz: number; ganhoDb: number; chuvaCorteHz: number; chuvaGanhoDb: number };
+  };
   /** Esboços e testes: um lote de edições de uma vez (valor = bloco | meta << 8), em pedaços de 4096. */
   editarLote?: (lote: { x: number; y: number; z: number; v: number }[]) => void;
   /** Pausa o relógio do dia (testes e capturas). */
@@ -4968,6 +4982,8 @@ export function criarCena(
     j.vy = 0;
     // sem dano de queda herdado do lugar de onde veio
     j.topoQueda = undefined;
+    // spec 040: noutro lugar, o abrigo mede de novo no chão
+    abrigoSom.zerar();
     // a câmera vai junto, sem atravessar o caminho, e o boneco chega de costas para ela
     orbita.encaixar();
     animador.definirYaw(camera.rotation.y);
@@ -6635,6 +6651,56 @@ export function criarCena(
     () => (contextoPreparado() ?? new AudioContext()) as unknown as ContextoAudio,
   );
   ligarAudio(barramento, motorAudio, { calarRecusa: () => performance.now() - protecaoEm < 60 });
+  // spec 040: o abrigo de quem ouve. Dentro de casa, o som de fora chega abafado. Só o som usa
+  // (não é regra do jogo): mede pelos blocos que o aparelho já tem, quando o boneco muda de
+  // bloco ou quando um chunk da área muda, e soma os lugares prontos do plano (D1)
+  const leitorAbrigo = criarLeitorAbrigo({
+    tem: (cx, cz) => provedor.tem(cx, cz),
+    obter: (cx, cz) => provedor.obter(cx, cz),
+    mapaDoChunk: (cx, cz) => edicoes.mapaDoChunk?.(cx, cz),
+  });
+  let lotesDoAbrigo: { x: number; z: number; lotes: readonly Lote[] } | null = null;
+  const abrigoSom = criarAbrigo({
+    leitor: leitorAbrigo.ler,
+    antesDeMedir: leitorAbrigo.novaMedida,
+    versaoDoChunk: (cx, cz) => edicoes.versaoDoChunk(cx, cz),
+    tem: (cx, cz) => provedor.tem(cx, cz),
+    pronto: lugaresProntos({
+      baile: planoBaile,
+      casa: planoVila?.pontos.casa ?? null,
+      // (os lotes perto só são refeitos depois de andar um pouco)
+      lotes: (x, z) => {
+        if (!lotesDoAbrigo || Math.hypot(x - lotesDoAbrigo.x, z - lotesDoAbrigo.z) > 16)
+          lotesDoAbrigo = { x, z, lotes: povoadosPerto(x, z, 120, semente).flatMap((p) => p.lotes) };
+        return lotesDoAbrigo.lotes;
+      },
+    }),
+  });
+  let abrigoMedidas = -1;
+  let abrigoEstado: EstadoAbrigo = 'fora';
+  /** Cada quadro, depois da física: mede (só apoiado) e avisa o motor quando a medida muda. */
+  function atualizarAbrigoSom(): void {
+    const j = controle.jogador;
+    // levado por um brinquedo, montado ou de skate: o abrigo esquece (de fora, transparente)
+    const levado = !!passeio?.lugar() || !!aparencia.montado || !!aparencia.skate;
+    if (levado) {
+      if (abrigoSom.ultima || abrigoSom.estado !== 'fora') abrigoSom.zerar();
+    } else abrigoSom.quadro(j, j.noChao || !!j.naAgua || noAssento?.fase === 'sentado');
+    // (o motor só revê as vozes quando a medida mudou: nada por quadro além do `atualizar`)
+    if (abrigoSom.medidas !== abrigoMedidas || abrigoSom.estado !== abrigoEstado) {
+      abrigoMedidas = abrigoSom.medidas;
+      abrigoEstado = abrigoSom.estado;
+      motorAudio.definirAbrigo(abrigoEstado, abrigoSom.dentro);
+    }
+    motorAudio.atualizar(performance.now() / 1000);
+  }
+  estado.abrigo = () => ({
+    estado: abrigoSom.estado,
+    colunas: abrigoSom.ultima?.colunas ?? 0,
+    leituras: abrigoSom.ultima?.leituras ?? 0,
+    medidas: abrigoSom.medidas,
+    alvo: motorAudio.alvoAbrigo(),
+  });
   // spec 019: vozes gravadas dos bichos e dos moradores, o baque do golpe e o "puf" da derrota.
   // O pacote do tema desce em segundo plano depois que o mundo abriu (nunca segura o mundo);
   // até chegar, ou se não vier, fica a voz sintetizada de antes.
@@ -7197,6 +7263,8 @@ export function criarCena(
     // o mesmo dt da física (o controle limita o passo a 0,05 s): em fps baixo o corpo anda
     // 0,05 s por quadro, então a velocidade (sinal da música) e o ritmo dos passos saem certos
     atualizarSomMovimento(Math.min(dtBruto, 0.05));
+    // spec 040: o abrigo de quem ouve (dentro de casa, o som de fora abafa)
+    atualizarAbrigoSom();
     // a câmera segue o boneco antes da mira: o alvo do quadro é o que a criança vê
     atualizarCameraVisao(Math.min(dtBruto, 0.1));
     // spec 037: a câmera de dentro vai para os olhos antes da mira (o dedo mira da câmera que a

@@ -447,6 +447,8 @@ export interface OpcoesAbrigo {
   regra?: RegraAbrigo;
   /** Os lugares prontos sem porta que fecha (D1), pelo plano (`lugaresProntos`). */
   pronto?: (x: number, y: number, z: number) => LugarPronto | null;
+  /** Antes de cada medida (o leitor esquece os chunks guardados da medida anterior). */
+  antesDeMedir?: () => void;
 }
 
 export interface Abrigo {
@@ -488,6 +490,7 @@ export function criarAbrigo(op: OpcoesAbrigo): Abrigo {
 
   function medir(x: number, y: number, z: number): void {
     medidas++;
+    op.antesDeMedir?.();
     const m = medirAbrigo(op.leitor, { x, y, z }, regra, op.pronto);
     ultima = m;
     ondeMediu = [x, z];
@@ -507,9 +510,17 @@ export function criarAbrigo(op: OpcoesAbrigo): Abrigo {
   return {
     quadro(pes, apoiado) {
       if (!apoiado) return estado;
-      const cel: [number, number, number] = [Math.floor(pes.x), Math.floor(pes.y + 1e-3), Math.floor(pes.z)];
-      const mudouCelula = !celula || cel[0] !== celula[0] || cel[1] !== celula[1] || cel[2] !== celula[2];
-      celula = cel;
+      // (sem criar objeto por quadro)
+      const cx = Math.floor(pes.x);
+      const cy = Math.floor(pes.y + 1e-3);
+      const cz = Math.floor(pes.z);
+      const mudouCelula = !celula || cx !== celula[0] || cy !== celula[1] || cz !== celula[2];
+      if (!celula) celula = [cx, cy, cz];
+      else {
+        celula[0] = cx;
+        celula[1] = cy;
+        celula[2] = cz;
+      }
       if (ultima?.estado === 'semMedida') {
         // (mede de novo quando o chunk que faltou chega, ou quando anda)
         const f = ultima.falta!;
