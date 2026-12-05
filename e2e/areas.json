@@ -7,7 +7,8 @@
     "comuns: os arquivos que quase toda spec toca (a cena, a entrada da página); sozinhos, rodam só a fumaça.",
     "tudo: mudou um destes, roda o regime antigo inteiro.",
     "fumaca: roda sempre; cada item é a suíte e, se tiver, o pedaço do título (o grep).",
-    "quarentena: não bloqueia a entrega; roda à parte no fim e diz quantos passaram."
+    "quarentena: não bloqueia a entrega; roda à parte no fim e diz quantos passaram.",
+    "soNoAparelho: os testes que só valem com placa de vídeo (dono, 4 e 5 dez 2026). Sem placa (sem /dev/dxg, a nuvem desenha por software a ~1 quadro por segundo), saem de toda a conferência; o dono confere jogando o que diz 'conferirNoJogo'. Na placa, rodam como os outros. Cada um passava na placa (fumaça 26 de 26 nas conferências da 039 e da 039b; na conferência completa da 041, 1 dez, as falhas foram 4 de carga, que passaram sozinhas, e 2 do caminho novo, consertadas)."
   ],
   "areas": {
     "nucleo-rede": {
@@ -734,6 +735,79 @@
       "titulo": "roleta com o dedo,",
       "motivo": "instável, igual na main (26 nov): o fechar sozinho mede ~8,9 s quase sempre, mas às vezes 7,0 s (1 em 6 na main a217838, 1 em 4 no ramo do olhar para baixo), e a régua pede mais de 7. O valor em dois grupos parece um relógio da roleta que não zera ao reabrir logo depois do Fechar",
       "nota": "conferir no jogo antes de tirar daqui; a criança não percebe 1 s"
+    }
+  ],
+  "soNoAparelho": [
+    {
+      "suite": "alma.spec.ts",
+      "titulo": "laço do Rancho: r1 até a Caipira",
+      "motivo": "roleta por lentidão: a ~1 quadro por segundo a roleta fecha sozinha (8 s) enquanto o teste rola até 'missoes', e o item 'mapa' some antes do toque (caiu 2 de 2 na nuvem, 5 dez; a mensagem lida é a da primeira)",
+      "conferirNoJogo": "No Rancho, abrir o quadro de missões pela roda, fazer a primeira missão até a festa da Caipira, ganhar as moedinhas, fechar e reabrir o jogo: tudo continua lá."
+    },
+    {
+      "suite": "comprar-comer.spec.ts",
+      "titulo": "sobrevivência: comprar e comer com fome",
+      "motivo": "prazo de tempo: depois do toque na comida, a refeição tem de começar em 3 s e a dica sumir em 1 s; a ~1 quadro por segundo não dá (3 de 3 na nuvem, 5 dez)",
+      "conferirNoJogo": "Com fome, comprar comida na barraca, tocar em 'comer': a dica some, o boneco come e a barrinha da fome sobe."
+    },
+    {
+      "suite": "gestos.spec.ts",
+      "titulo": "celular: segurar o botão da roda",
+      "motivo": "roleta por lentidão: a roda de gestos abre, mas fecha sozinha (8 s) enquanto o teste mede os botões um a um, quadro a quadro; o teste estoura os 300 s (caiu 2 de 2 na nuvem, 5 dez; a mensagem lida é a da primeira)",
+      "conferirNoJogo": "No celular, segurar o botão da roda abre os gestos; os botões grandes cabem na tela e um toque escolhe o gesto."
+    },
+    {
+      "suite": "guia-chegada.spec.ts",
+      "titulo": "r1 no Rancho",
+      "motivo": "roleta por lentidão: o toque no botão da roda não deixa a roleta aberta tempo bastante para o passo seguinte a ~1 quadro por segundo (caiu 2 de 2 na nuvem, 5 dez; a mensagem lida é a da primeira)",
+      "conferirNoJogo": "No Rancho, escolher a primeira missão: as pegadas levam até a lavoura madura e cada colheita ganha o sinal de certo."
+    },
+    {
+      "suite": "guia-chegada.spec.ts",
+      "titulo": "c5: a placa na cabeça da padeira",
+      "motivo": "roleta por lentidão: o mesmo do r1 no Rancho, a roleta não fica aberta até o passo seguinte (caiu 2 de 2 na nuvem, 5 dez; a mensagem lida é a da primeira)",
+      "conferirNoJogo": "Na Cidade Grande, escolher a missão da padeira: a plaquinha aparece na cabeça dela, as pegadas levam até ela e param quando a criança chega."
+    },
+    {
+      "suite": "lojinha.spec.ts",
+      "titulo": "lojinha premium (empe)",
+      "motivo": "roleta por lentidão: a roleta não assenta em 10 s a ~1 quadro por segundo ao rolar até a lojinha (caiu 2 de 2 na nuvem, 5 dez; a mensagem lida é a da primeira). O pc e o deitado não entram aqui: travam 10 min dentro do toque da roleta, a investigar",
+      "conferirNoJogo": "Abrir a lojinha pela roda no celular em pé: as figuras aparecem logo e as compras funcionam."
+    },
+    {
+      "suite": "mira-toque.spec.ts",
+      "titulo": "o toque age no bloco embaixo do dedo",
+      "motivo": "prazo de tempo: a dica da mira se refaz a cada 0,25 s contados por quadro (cada quadro vale no máximo 1/30 s), ou seja a cada 8 quadros; a ~1 quadro por segundo são 8 s, e o teste espera 5 s (3 de 3 na nuvem, 5 dez)",
+      "conferirNoJogo": "Com a enxada, encostar o dedo na grama: aparece 'Toque na grama para arar'; tocar ara, a semente planta na terra arada, quebrar funciona, e tocar longe só avisa."
+    },
+    {
+      "suite": "missoes-dinos-doce.spec.ts",
+      "titulo": "em pé: do brincar à festa",
+      "motivo": "roleta por lentidão: a roleta fecha sozinha antes de rolar até 'missoes' (a roleta não tem 'missoes' (tem: ) ou o item some); e1 caiu 2 de 2 e e2 1 de 1 na nuvem, 5 dez (a mensagem lida é a do e1; o e2 usa o mesmo caminho)",
+      "conferirNoJogo": "No Doce Reino, celular em pé: escolher uma missão pela roda e ir do brincar até a festa."
+    },
+    {
+      "suite": "vila-neon.spec.ts",
+      "titulo": "em pé: f",
+      "motivo": "roleta por lentidão: a roleta fecha sozinha antes de rolar até 'missoes', ou o item some antes do toque; f1 caiu 2 de 2, f2 e f4 1 de 1 na nuvem, 5 dez",
+      "conferirNoJogo": "Na Vila Neon, celular em pé: escolher uma missão pela roda e ir do brincar até a festa."
+    },
+    {
+      "suite": "achar-amigo-nuvem.spec.ts",
+      "motivo": "lentidão com dois navegadores: a segunda janela (a Bia) não fica pronta em 180 s depois do Brincar junto, desenhando por software (3 de 3 na nuvem, 5 dez)",
+      "conferirNoJogo": "Brincar junto em dois aparelhos: a carinha do amigo aparece, as pegadas levam até ele, e pular e chamar funcionam."
+    },
+    {
+      "suite": "entrada-nuvem.spec.ts",
+      "titulo": "B: o primeiro quadro perdido",
+      "motivo": "prazo de tempo: a meta é ver a amiga em até 3 s depois do mundo pronto; na nuvem mediu 9,4 s (a ~1 quadro por segundo, com dois navegadores), e antes estourava os 400 s do teste (3 de 3 na nuvem, 5 dez)",
+      "conferirNoJogo": "Entrar na sala de uma amiga: ela aparece logo, em uns 3 segundos depois que o mundo abre."
+    },
+    {
+      "suite": "multiplayer.spec.ts",
+      "titulo": "dois navegadores no mesmo mundo",
+      "motivo": "prazo de tempo: o corpo da amiga tem 6 s para virar para onde ela anda. Cada quadro vale no máximo 1/30 s, então a ~1 quadro por segundo a Ana anda uns 30 vezes mais devagar; a velocidade que a Bia tira das posições fica abaixo de VEL_GIRAR (0,3) e o corpo nem começa a virar (ficou em pi/6, o yaw do começo, nas duas rodadas); antes estourava os 600 s do teste (3 de 3 na nuvem, 5 dez)",
+      "conferirNoJogo": "Com dois aparelhos no mesmo mundo, pelo convite: cada uma vê a outra, o item na mão aparece, o boneco da amiga vira para onde ela anda e a hora é a mesma."
     }
   ]
 }

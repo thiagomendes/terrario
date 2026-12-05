@@ -6,6 +6,7 @@ import {
   areaDaSuite,
   arquivosDe,
   casa,
+  cobertos,
   ehSuite,
   fechoDoNucleo,
   grepDosItens,
@@ -68,7 +69,18 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     }
   });
 
-  it('cada item da fumaça e da quarentena pega pelo menos um teste (a lista do Playwright)', () => {
+  it('os testes só do aparelho dizem o motivo e o que o dono confere jogando', () => {
+    const daSuite = areaDaSuite(mapa);
+    expect(Array.isArray(mapa.soNoAparelho)).toBe(true);
+    for (const a of mapa.soNoAparelho) {
+      expect(daSuite.has(a.suite), `${a.suite} não está em área nenhuma`).toBe(true);
+      expect(`${a.suite} ${a.titulo ?? ''}`).not.toContain("'");
+      expect(a.motivo, `${a.suite}: diz por que só vale no aparelho`).toBeTruthy();
+      expect(a.conferirNoJogo, `${a.suite}: diz o que conferir jogando`).toBeTruthy();
+    }
+  });
+
+  it('cada item da fumaça, da quarentena e do só no aparelho pega pelo menos um teste (a lista do Playwright)', () => {
     // com todas as telas: a quarentena pode ter um teste que só roda no --tudo (o deitado)
     const r = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json'], {
       cwd: RAIZ,
@@ -86,7 +98,7 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     };
     for (const s of (JSON.parse(r.stdout) as { suites: Suite[] }).suites) andar(s, []);
     expect(titulos.length).toBeGreaterThan(400);
-    for (const it of [...mapa.fumaca, ...mapa.quarentena]) {
+    for (const it of [...mapa.fumaca, ...mapa.quarentena, ...mapa.soNoAparelho]) {
       const re = new RegExp(grepDosItens([it]));
       expect(titulos.filter((t) => re.test(t)).length, `${it.suite} ${it.titulo ?? ''}`).toBeGreaterThan(0);
     }
@@ -132,5 +144,19 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     expect(re.test(' lojinha.spec.ts pc lojinha premium (pc)')).toBe(false);
     expect(new RegExp(grepDosItens([{ suite: 'audio.spec.ts' }])).test(' vila-audio.spec.ts x')).toBe(false);
     expect(readFileSync(join(RAIZ, 'e2e/areas.json'), 'utf8')).toContain('"fumaca"');
+  });
+
+  it('sem placa: o item só do aparelho tira da fumaça o que ele cobre inteiro', () => {
+    const fum = [
+      { suite: 'lojinha.spec.ts', titulo: 'lojinha premium (empe)' },
+      { suite: 'achar-amigo-nuvem.spec.ts' },
+      { suite: 'temas.spec.ts', titulo: 'cria, joga' },
+    ];
+    const fora = cobertos(fum, [
+      { suite: 'lojinha.spec.ts', titulo: 'lojinha premium (' },
+      { suite: 'achar-amigo-nuvem.spec.ts' },
+      { suite: 'temas.spec.ts', titulo: 'outro título' },
+    ]);
+    expect(fora.map((f) => f.suite)).toEqual(['lojinha.spec.ts', 'achar-amigo-nuvem.spec.ts']);
   });
 });

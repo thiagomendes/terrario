@@ -9,7 +9,10 @@
  * Outras opções: --base <ref> (padrão origin/main), --lote <n> (arquivos por rodada do e2e,
  * padrão 12), --workers 1 (um trabalhador por rodada, com a placa dividida; padrão 2),
  * --sem-quarentena, --sem-vitest, --so-fumaca, --mudados a,b (no lugar do diff,
- * para simular uma mudança).
+ * para simular uma mudança), --sem-placa / --com-placa (no lugar de olhar o /dev/dxg).
+ *
+ * Sem placa de vídeo (a nuvem), os testes de `soNoAparelho` do mapa ficam fora de tudo (fumaça,
+ * áreas, quarentena e --tudo): o dono confere jogando (dono, 4 e 5 dez 2026).
  *
  * Roda, nesta ordem: o Vitest inteiro e o build (sempre); a fumaça (sempre); as áreas que o
  * ramo tocou (o mapa é o e2e/areas.json); a paridade, se mexeu no núcleo, na rede, no
@@ -24,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { areaDaSuite, grepDosItens, lerMapa, planejar, type ItemDeTeste } from './areas.ts';
+import { areaDaSuite, cobertos, grepDosItens, lerMapa, planejar, temPlaca, type ItemDeTeste } from './areas.ts';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(RAIZ);
@@ -78,6 +81,13 @@ const suitesDasAreas = [...plano.areas.flatMap((a) => mapa.areas[a].suites), ...
 const suitesTudo = Object.values(mapa.areas)
   .flatMap((a) => a.suites)
   .sort();
+// sem placa de vídeo, os testes que só valem no aparelho saem de tudo
+const PLACA = tem('--com-placa') || (!tem('--sem-placa') && temPlaca());
+const soAparelho = PLACA ? [] : mapa.soNoAparelho;
+const semAparelho = soAparelho.length ? grepDosItens(soAparelho) : undefined;
+const fumacaFora = cobertos(mapa.fumaca, soAparelho);
+const fumaca = mapa.fumaca.filter((f) => !fumacaFora.includes(f));
+const juntar = (...gs: (string | undefined)[]) => gs.filter(Boolean).join('|') || undefined;
 
 console.log(`\n== conferência (${plano.tudo ? 'regime antigo, tudo' : 'por área'}) ==`);
 console.log(`base: ${BASE}; ${mudados.length} arquivo(s) mudado(s)`);
@@ -88,7 +98,13 @@ if (plano.suitesAvulsas.length)
   console.log(`  e mais ${plano.suitesAvulsas.length} suítes pelo teste mudado: ${plano.suitesAvulsas.slice(0, 6).join(', ')}${plano.suitesAvulsas.length > 6 ? ', ...' : ''}`);
 console.log(`  paridade: ${plano.paridade ? `sim (${plano.porqueParidade.slice(0, 4).join(', ') || '--tudo'})` : 'não'}`);
 if (plano.soFumaca.length) console.log(`  só a fumaça: ${plano.soFumaca.slice(0, 8).join(', ')}${plano.soFumaca.length > 8 ? ', ...' : ''}`);
-console.log(`  fumaça: ${mapa.fumaca.length} itens; quarentena: ${quarentena.length} itens`);
+console.log(`  fumaça: ${fumaca.length} itens; quarentena: ${quarentena.length} itens`);
+if (PLACA) console.log('  placa de vídeo: sim (os testes só do aparelho rodam como os outros)');
+else {
+  console.log(`  placa de vídeo: não; ${soAparelho.length} testes só do aparelho ficam fora (o dono confere jogando):`);
+  for (const a of soAparelho) console.log(`    - ${a.suite}${a.titulo ? ` "${a.titulo}"` : ''}`);
+  if (fumacaFora.length) console.log(`  a fumaça sem eles: ${fumaca.map((f) => f.suite + (f.titulo ? ` "${f.titulo}"` : '')).join('; ')}`);
+}
 if (SECO) process.exit(0);
 
 // ------------------------------------------------------------------------------- rodar
@@ -231,20 +247,21 @@ if (buildOk) {
   const semQuarentena = quarentena.length ? grepDosItens(quarentena) : undefined;
   const telas = plano.tudo ? ['E2E_TELAS=todas'] : [];
   if (!plano.tudo) {
-    await passo('fumaça', true, async () => {
-      const c = await e2e('fumaca', [...new Set(mapa.fumaca.map((f) => f.suite))], {
-        grep: grepDosItens(mapa.fumaca),
-        inverso: semQuarentena,
+    if (fumaca.length)
+      await passo('fumaça', true, async () => {
+        const c = await e2e('fumaca', [...new Set(fumaca.map((f) => f.suite))], {
+          grep: grepDosItens(fumaca),
+          inverso: juntar(semQuarentena, semAparelho),
+        });
+        return { ok: c.falhou === 0, resumo: texto(c) + (c.falhas.length ? `\n      ${c.falhas.join('\n      ')}` : '') };
       });
-      return { ok: c.falhou === 0, resumo: texto(c) + (c.falhas.length ? `\n      ${c.falhas.join('\n      ')}` : '') };
-    });
     if (!tem('--so-fumaca') && suitesDasAreas.length)
       await passo(`áreas (${[...plano.areas, ...(plano.suitesAvulsas.length ? [`+${plano.suitesAvulsas.length} suítes`] : [])].join(', ')})`, true, () =>
         // o que a fumaça já rodou não roda de novo
-        lotesE2e('areas', suitesDasAreas, { inverso: [grepDosItens(mapa.fumaca), semQuarentena].filter(Boolean).join('|') }),
+        lotesE2e('areas', suitesDasAreas, { inverso: juntar(grepDosItens(mapa.fumaca), semQuarentena, semAparelho) }),
       );
   } else {
-    await passo('e2e inteiro (três telas)', true, () => lotesE2e('tudo', suitesTudo, { inverso: semQuarentena, env: telas }));
+    await passo('e2e inteiro (três telas)', true, () => lotesE2e('tudo', suitesTudo, { inverso: juntar(semQuarentena, semAparelho), env: telas }));
   }
   if (plano.paridade && !tem('--so-fumaca'))
     await passo('paridade', true, async () => {
@@ -255,6 +272,7 @@ if (buildOk) {
     await passo('quarentena (não bloqueia)', false, async () => {
       const c = await e2e('quarentena', [...new Set(quarentena.map((q) => q.suite))], {
         grep: grepDosItens(quarentena),
+        inverso: semAparelho,
         env: telas,
       });
       return { ok: c.falhou === 0, resumo: `${c.passou} de ${c.passou + c.falhou + c.instavel} passaram` + (c.falhas.length ? `\n      ${c.falhas.join('\n      ')}` : '') };
@@ -269,6 +287,7 @@ const linhas = [
   `== registro da conferência (${plano.tudo ? 'tudo' : 'por área'}) ==`,
   `ramo: ${git('rev-parse', '--abbrev-ref', 'HEAD')[0]} @ ${git('rev-parse', '--short', 'HEAD')[0]}; base ${BASE}`,
   `áreas: ${plano.tudo ? 'todas' : plano.areas.join(', ') || 'nenhuma (só a fumaça)'}; paridade: ${plano.paridade ? 'sim' : 'não'}`,
+  `placa de vídeo: ${PLACA ? 'sim' : `não (${soAparelho.length} testes só do aparelho ficaram fora; o dono confere jogando)`}`,
   ...partes.map((p) => `  ${p.ok ? 'ok   ' : p.bloqueia ? 'FALHA' : 'aviso'}  ${p.nome.padEnd(34)} ${min(p.s).padStart(12)}   ${p.resumo}`),
   `  total ${min((Date.now() - T0) / 1000)}; ${bloqueou.length ? `FALHOU: ${bloqueou.map((p) => p.nome).join(', ')}` : 'nada voltou para trás'}`,
   `  logs em ${PASTA}`,

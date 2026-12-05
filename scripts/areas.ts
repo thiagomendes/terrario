@@ -21,6 +21,8 @@ export interface ItemDeTeste {
   porque?: string;
   motivo?: string;
   nota?: string;
+  /** Só no aparelho: o que o dono confere jogando, em linguagem simples. */
+  conferirNoJogo?: string;
 }
 
 export interface Mapa {
@@ -30,6 +32,23 @@ export interface Mapa {
   paridade: { suite: string; gatilhos: string[]; fechoDoNucleo: boolean };
   fumaca: ItemDeTeste[];
   quarentena: ItemDeTeste[];
+  /**
+   * Os testes que só valem com placa de vídeo (dono, 4 e 5 dez 2026): sem placa (a nuvem, que
+   * desenha por software a ~1 quadro por segundo) ficam fora da conferência inteira, e o dono
+   * confere jogando. Na placa, rodam como os outros.
+   */
+  soNoAparelho: ItemDeTeste[];
+}
+
+/** Há placa de vídeo (a ponte do WSL, /dev/dxg)? Sem ela, os testes de `soNoAparelho` saem. */
+export const temPlaca = (): boolean => existsSync('/dev/dxg');
+
+/**
+ * Os itens de `itens` que um item de `fora` tira inteiros (a mesma suíte, e o título de fora
+ * contido no de dentro, ou fora sem título). Para contar o que a fumaça roda sem a placa.
+ */
+export function cobertos(itens: ItemDeTeste[], fora: ItemDeTeste[]): ItemDeTeste[] {
+  return itens.filter((i) => fora.some((f) => f.suite === i.suite && (!f.titulo || (i.titulo ?? '').includes(f.titulo))));
 }
 
 export function lerMapa(raiz: string): Mapa {
