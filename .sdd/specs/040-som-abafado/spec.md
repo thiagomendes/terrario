@@ -58,20 +58,34 @@ Não há máquina com placa (dono, 5 dez): tudo o que se mede aqui se confere pe
 ### 1. O abrigo: dentro ou fora, pelos blocos
 Uma função pura, `medirAbrigo(bloco, ouvinte)`, em `src/jogo/abrigo.ts`, que recebe a leitura de bloco (`(x, y, z) => número`) e a posição dos pés do boneco, e devolve `{ estado: 'fora' | 'aberto' | 'fechado', regiao }`.
 - **O que deixa o som passar:** o ar, a água, as plantas, a tocha, a porta aberta, a porteira aberta e as cercas e treliças. Todo o resto (inclusive o vidro, a janela, a laje, as folhas e a porta fechada) é parede ou teto. A lista fica numa função (`deixaPassar(bloco)`) com teste próprio.
-- **Coberta:** uma coluna (x, z) está coberta se, acima da cabeça, há parede ou teto a até 12 blocos.
+- **Coluna de dentro:** a coluna (x, z) tem teto (parede ou teto a até 12 blocos acima da cabeça) **e** paredes em volta: dos 4 raios retos na altura da cabeça (norte, sul, leste e oeste), pelo menos 3 batem em parede a até 12 blocos.
+  - Só o teto não basta: o beiral do telhado cobre uma faixa do lado de fora, em volta da casa. Na sonda de 5 dez (abaixo), só com o teto a Vovó e a Loja vazavam pelo beiral e davam `fora` lá dentro; com os raios, a faixa do beiral fica de fora (só um raio bate, o da parede da casa).
 - **Como mede:**
-  1. Se a coluna do boneco não está coberta, é **fora** (até 14 leituras).
-  2. Senão, ela se espalha em 2D pela camada do boneco (os pés e a cabeça), de coluna em coluna: passa para a vizinha se o som passa nos pés ou na cabeça **e** a vizinha está coberta. Vizinha por onde o som passa mas que não está coberta é uma **abertura**. Vizinha toda parede é **parede**.
+  1. Se a coluna do boneco não é de dentro, é **fora** (uns 14 a 60 leituras).
+  2. Senão, ela se espalha em 2D pela camada do boneco (os pés e a cabeça), de coluna em coluna: passa para a vizinha se o som passa nos pés ou na cabeça **e** a vizinha é de dentro. Vizinha por onde o som passa mas que não é de dentro é uma **abertura**. Vizinha toda parede é **parede**.
   3. O resultado:
      - **fechado:** nenhuma abertura;
      - **aberto:** as aberturas são no máximo 20% da borda (aberturas mais paredes);
      - **fora:** mais que 20% de aberturas (alpendre, debaixo da árvore, pergolado), ou a região passou de **900 colunas** (30 × 30: caverna e cobertura grande, ver D3).
+  - **As constantes** (12 blocos de teto, 12 de raio, 3 de 4 raios, 20% e 900 colunas) são o ponto de partida da sonda e **se calibram no T02** contra os gabaritos. Mudar uma delas é mudar o teste junto, com o motivo.
+- **A camada é a do chão:** a medida usa o bloco do chão sob os pés. No ar (pulo, queda, escada), não mede e fica o último estado; assim, pular dentro de casa não troca `aberto` por `fechado` duas vezes.
+
+**A sonda de 5 dez** (`vite-node`, fora do repositório, sobre o plano de verdade da Noite das Fantasias, sementes 1337, 42 e 7, gabarito `dentroDoBaile`, com a regra de cima):
+| Lugar | Pontos de dentro que deram `aberto` | Leituras por medida (máximo) |
+|---|---|---|
+| Castelinho | 128 de 128 nas três sementes | 4 700 |
+| Casa da Vovó | 41 de 41 em duas sementes; 0 de 41 na semente 42 (15 aberturas em 52 de borda: 29%, a achar no T02) | 2 400 |
+| Loja | 159 de 165; os 6 que dão `fora` são as células do vão da porta | 5 800 |
+| O nascimento, na praça | `fora`, com 12 leituras | 12 |
+- O vão da porta dar `fora` é aceitável (é a passagem). A Vovó da semente 42 é o primeiro caso do T02.
+- Se, calibrada, a regra ainda errar um lugar pronto, o abrigo soma a região do plano (`dentroDoBaile`, `dentroDaCasa`) à dele, e isso fica escrito no código.
 - **A região** (as colunas de dentro, com o piso e o teto) fica guardada: é ela que diz se uma fonte de som está do lado de dentro (seção 3).
 - **Quando mede (o custo):** só quando o boneco muda de bloco ou quando `edicoes.versaoGeral` muda (abrir ou fechar a porta é uma edição). Parado, custa zero.
-  - **Teto por medida:** no máximo 16 000 leituras de bloco (900 colunas × (2 da camada + até 12 do teto), mais a borda). O Vitest conta as leituras. O `blocoEm` é uma consulta a um mapa e a um vetor, sem alocar.
-  - Numa casa de verdade (25 a 200 colunas, teto a 3 ou 4 blocos), uma medida fica em uns 1 000 a 2 000 leituras. Andando (uns 4 blocos por segundo), são até 4 medidas por segundo. Ao ar livre, cada medida para na primeira coluna (até 14 leituras). Parado, zero.
-  - Se a medida de uma casa grande pesar no aparelho (rodada em família), ela se divide em pedaços por quadro; o teto de leituras já deixa isso pronto.
-- **Generaliza o `dentroDoBaile`:** o teste usa os lugares prontos como gabarito (seção "Experiência medida"). Se algum lugar pronto tiver teto ou parede só de peça (desenho) e não de bloco, o abrigo soma a região do plano (`dentroDoBaile`, `dentroDaCasa`) a dele, e isso fica escrito no código.
+  - **Teto por medida:** no máximo 20 000 leituras de bloco. O Vitest conta as leituras. O `blocoEm` é uma consulta a um mapa e a um vetor, sem alocar.
+  - Na sonda, os lugares prontos ficaram entre 1 300 e 5 800 leituras; uma casa pequena da criança, bem menos. Andando (uns 4 blocos por segundo), são até 4 medidas por segundo, só dentro de casa. Ao ar livre, a medida para na primeira coluna. Parado, zero.
+  - **O pior caso é a caverna e a floresta fechada:** lá a medida só dá `fora` ao passar de 900 colunas, e paga o teto inteiro a cada passo. Para não pagar isso andando, depois de um `fora` por tamanho, a medida seguinte só volta a se espalhar quando o boneco anda 4 blocos ou o mundo muda. O Vitest confere isso.
+  - Se a medida de um lugar grande pesar no aparelho (rodada em família), ela se divide em pedaços por quadro; o teto de leituras já deixa isso pronto.
+- **Generaliza o `dentroDoBaile`:** o teste usa os lugares prontos como gabarito (seção "Experiência medida").
 - O `dentroDoBaile`, o `dentroDaCasa` e a varredura de teto de hoje continuam como estão, para a câmera e a luz.
 
 ### 2. O motor: o caminho de fora
@@ -81,7 +95,7 @@ Uma função pura, `medirAbrigo(bloco, ouvinte)`, em `src/jogo/abrigo.ts`, que r
   - `'fora'`: sempre pelo caminho de fora (a natureza);
   - um ponto, ou uma função que devolve o ponto (para o que anda ou dura): a voz sai por um par de ganhos (perto e fora) que se cruzam conforme o ponto está dentro ou fora da região do abrigo, com a mesma rampa. As vozes com função são revistas quando o abrigo muda e a cada 0,25 s;
   - sem `lugar`: como hoje (os sons da própria criança e a interface).
-- **A natureza** (`iniciarAmbiente`) sai pelo caminho de fora do grupo `ambiente`, **depois** do `calarNatureza` e **antes** do envio ao eco (senão o eco da chuva vaza sem abafar). A trilha fica fora disso (D2).
+- **A natureza** (`iniciarAmbiente`) é uma voz só, com a trilha junto, e hoje manda o seu eco ao mesmo reverb da trilha. Por isso ela não usa o caminho de fora do grupo: ganha **um abafador próprio** (o mesmo passa-baixa e o mesmo ganho, com os mesmos alvos e a mesma rampa do `definirAbrigo`), logo depois do `calarNatureza` e **antes** do envio ao eco. Assim a chuva e o eco dela abafam juntos, e a trilha fica fora disso (D2).
 - **Como se soma ao que já existe:**
   - **debaixo d'água:** o filtro do mestre continua igual e vale por cima;
   - **o show da Vila Neon** (`calarNatureza`, `calar`): multiplica;
@@ -107,6 +121,7 @@ Cada `motor.tocar`, `vozes.*` e `somEfeito` do jogo entra numa tabela no código
 | o aparelho de som e os móveis da 039 (`somMoveis`) | o lugar do móvel |
 | a água (`somAgua`) | o lugar da água |
 | os passos, as ações, os itens e a voz da própria criança; a interface; o guia | sem lugar: normal |
+- **Fora de `src/audio/`**, os que chamam `.tocar(` (`src/ui/alma/`, `src/ui/toque.ts`, `src/ui/carinhasAmigos.ts`, `src/render/acharAmigo.ts` e `src/render/vila/casaNaCena.ts`) são da interface ou da própria criança e ficam **sem lugar, sem mexer**, menos o que a auditoria achar com lugar no mundo (a casaNaCena passa o lugar dos toques da casa).
 - Uma fonte que ficar sem lado na auditoria soa como hoje: nada piora.
 - Bicho, amigo ou rádio **dentro** da mesma casa soa normal; o de fora abafa.
 
@@ -130,13 +145,14 @@ Tudo pelo Vitest, menos o e2e curto; nada mede tempo de quadro.
 - **Dentro ou fora, nos lugares prontos** (a função pura, com o mundo de verdade gerado pela semente):
   - **Noite das Fantasias:** em todos os pontos andáveis das três salas (gabarito: `dentroDoBaile`), o abrigo diz `aberto`; a 3 blocos da porta, do lado de fora, `fora`; na praça e no bosque, `fora`;
   - **Casa anos 80:** em todos os pontos de `dentroDaCasa`, `aberto`; na calçada, `fora`;
-  - **as casas dos povoados** (um lote de cada um dos cinco mundos, pelo `Lote`): no miolo, `aberto`; na frente da porta, `fora`;
+  - **as casas dos povoados** (um lote de cada forma de casa, oficina e depósito de `construcoes.ts`, inclusive a cúpula, pelo `Lote`): no miolo, `aberto`; na frente da porta, `fora`;
+  - **o inventário dos lugares prontos de cada mundo** (os seis temas: Vila Neon, Noite das Fantasias, Cidade Grande, Rancho Alegre, Doce Reino e Exploração Lunar), com o tipo de porta de cada um (de bloco, vão ou enfeite), fica numa tabela no teste; cada lugar dela tem um ponto de dentro e um de fora;
   - **uma casinha da rua da Vila Neon e um prédio da Cidade Grande** (com porta de bloco): com a porta fechada, `fechado`; aberta, `aberto`.
 - **Casas da criança** (montadas no teste, bloco a bloco):
   - 5 × 5 com teto, porta fechada: `fechado`; porta aberta: `aberto`; sem teto: `fora`;
   - com janela de vidro: igual a sem janela; com janela vazada pequena: `aberto`;
   - quatro pilares e teto (pergolado): `fora`; debaixo de uma árvore: `fora`; numa caverna (região maior que 900 colunas): `fora`.
-- **O custo:** em todos os casos acima, no máximo 16 000 leituras por medida, e nas casas de até 100 colunas (as dos povoados, as da rua e as da criança) no máximo 2 000; ao ar livre, no máximo 14. Andar 100 blocos em linha reta por um povoado mede no máximo 101 vezes (só quando muda de bloco), e parado, zero.
+- **O custo:** em todos os casos acima, no máximo 20 000 leituras por medida, e nas casas de até 100 colunas (as dos povoados, as da rua e as da criança) no máximo 4 000; ao ar livre, no máximo 60. Andar 100 blocos em linha reta por um povoado mede no máximo 101 vezes (só quando muda de bloco), parado, zero, e no ar, zero. Andar 20 blocos numa caverna grande se espalha no máximo 5 vezes.
 - **A passagem:** o motor, com um contexto de áudio falso que registra as rampas, manda `setTargetAtTime` com constante de 0,17 s ao corte e ao ganho a cada troca de estado (95% do caminho em 0,5 s); nenhum `value =` direto depois de ligado. Trocar de estado no meio da rampa só agenda o alvo novo.
 - **Quanto abafa:** pela resposta dos filtros (`respostaBiquad`), a chuva de hoje fica entre −18 e −24 dB no `aberto` e entre −26 e −32 dB no `fechado`, e o `fechado` sempre abafa mais que o `aberto`. No `fora`, o caminho de fora fica a menos de 0,5 dB do de hoje até 10 kHz.
 - **O de dentro fica normal:** uma voz com lugar dentro da região não passa pelo filtro; a mesma voz com lugar fora passa; uma voz sem lugar nunca passa. A TV da Casa anos 80, com a criança dentro, soa como hoje.
@@ -160,4 +176,11 @@ Tudo pelo Vitest, menos o e2e curto; nada mede tempo de quadro.
 - Caverna como "dentro" (D3), e o eco de sala (reverberação de dentro de casa).
 - O som de dentro ouvido do lado de fora para outras casas além da Casa anos 80 (o espelho desta spec).
 - A direção do som (esquerda e direita) para as fontes que ainda não têm.
-- O tamborilar no telhado (D4, se o dono quiser, entra nesta spec).
+(O tamborilar no telhado da D4, se o dono quiser, entra nesta spec, numa tarefa a mais.)
+
+## Riscos
+- **A regra do "dentro" ainda não foi calibrada:** a sonda acertou o Castelinho e quase toda a Loja, mas errou a Vovó numa semente. O T02 calibra contra todos os gabaritos; se não fechar, entra a soma com a região do plano.
+- **A chuva do `fechado` (uns −30 dB) é conta, não ouvido:** ninguém ouviu ainda. Pode ficar baixa demais ou alta demais no alto-falante do celular; os números ficam num lugar só para ajustar depois da rodada em família.
+- **Sem placa e sem ouvido na nuvem:** o e2e confere o estado e os alvos, não o som. O que só se ouve fica na lista "O que conferir jogando".
+- **Uma fonte esquecida na auditoria** soa como hoje (sem abafar): não piora nada, mas a casa fica "vazando" aquele som.
+- **Caverna e floresta fechada:** é onde a medida mais custa; o teto de leituras e a espera de 4 blocos seguram, e o aparelho confirma na rodada em família.

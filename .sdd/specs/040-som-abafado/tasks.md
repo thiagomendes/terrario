@@ -4,11 +4,14 @@ Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenhei
 
 ## Fase 1: o abrigo (dentro ou fora, pelos blocos)
 - **T01 (M):** `src/jogo/abrigo.ts`, puro.
-  - `deixaPassar(bloco)` e `medirAbrigo(bloco, ouvinte)`, com os três estados, a região e o contador de leituras;
-  - o teto de 900 colunas e de 16 000 leituras;
+  - `deixaPassar(bloco)` e `medirAbrigo(bloco, ouvinte)`, com os três estados, a coluna de dentro (teto e 3 de 4 raios), a região e o contador de leituras;
+  - a camada do chão, sem medir no ar;
+  - o teto de 900 colunas e de 20 000 leituras, e a espera de 4 blocos depois de um `fora` por tamanho;
   - o arquivo novo num gatilho da área `som` de `e2e/areas.json`, e o núcleo sem importá-lo.
-- **T02 (M):** os testes do abrigo (`tests/jogo/abrigo.test.ts`), com os mundos de verdade gerados pela semente:
-  - os gabaritos (`dentroDoBaile`, `dentroDaCasa`, os lotes dos povoados dos cinco mundos, uma casinha da rua da Vila Neon e um prédio da Cidade Grande);
+- **T02 (M):** a calibração e os testes do abrigo (`tests/jogo/abrigo.test.ts`), com os mundos de verdade gerados pela semente:
+  - o inventário dos lugares prontos dos seis temas, com o tipo de porta;
+  - os gabaritos (`dentroDoBaile` nas três sementes, começando pela Vovó da semente 42; `dentroDaCasa`; cada forma de casa dos povoados; uma casinha da rua da Vila Neon e um prédio da Cidade Grande);
+  - as constantes calibradas, com o motivo de cada mudança;
   - as casas da criança (porta fechada e aberta, sem teto, vidro, janela vazada, pergolado, árvore, caverna);
   - o custo (as leituras por medida e as medidas ao andar).
   - Se um lugar pronto tiver teto ou parede só de peça, somar a região do plano e escrever isso no código.
@@ -21,7 +24,7 @@ Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenhei
   - os números em `ABRIGO`;
   - o estado e os alvos guardados mesmo sem som ativo;
   - os testes com o contexto falso ganhando passa-baixa e `setTargetAtTime` (`tests/audio/falso.ts`), e as faixas da chuva pela `respostaBiquad`.
-- **T04 (M):** a natureza do `iniciarAmbiente` pelo caminho de fora, depois do `calarNatureza` e antes do envio ao eco; a trilha conforme D2. Com teste.
+- **T04 (M):** o abafador próprio da natureza no `iniciarAmbiente`, com os alvos e a rampa do `definirAbrigo`, depois do `calarNatureza` e antes do envio ao eco; a trilha conforme D2. Com teste.
 - **T05 (G):** a auditoria das fontes (seção 3 da spec).
   - a tabela em `src/audio/lugarDosSons.ts`, com teste;
   - cada módulo manda o `lugar` (`somVila`, `somBaile`, `somRua`, `somParque`, `somVeiculos`, `somObra`, `somCasa`, `somMoveis`, `somAgua`, as vozes dos bichos e dos moradores, os amigos e o trovão);
@@ -40,7 +43,7 @@ Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenhei
 ## Situação (5 dez 2026)
 | Parte | Estado |
 |---|---|
-| Levantamento do código | feito em 5 dez (`desenvolvedor-jogo`) |
+| Levantamento do código | feito em 5 dez (`desenvolvedor-jogo`), com uma sonda da regra do "dentro" sobre o plano da Noite das Fantasias (na spec): Castelinho certo, Loja quase toda, Vovó errada numa semente |
 | Spec | **DRAFT**. Faltam as decisões do dono (D1 a D4) e a revisão por um `desenvolvedor-jogo` novo |
 | Código | não começou |
 
