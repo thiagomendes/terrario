@@ -6719,7 +6719,8 @@ export function criarCena(
     lugar !== undefined && motorAudio.ladoDe(lugar) === 'fora' ? '@fora' : '';
   if (ehTesteDeTela())
     observarSons((ev, lugar) => {
-      if (!SONS_NOVOS_019.includes(ev)) return;
+      // (spec 040: e o trovão, para o teste ver que ele vem de fora)
+      if (!SONS_NOVOS_019.includes(ev) && ev !== 'trovao') return;
       sonsTocados.push(`efeito:${ev}${ladoNoRegistro(lugar)}`);
       if (sonsTocados.length > 300) sonsTocados.shift();
     });

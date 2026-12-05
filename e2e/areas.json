@@ -599,6 +599,7 @@
       ],
       "suites": [
         "audio.spec.ts",
+        "som-abafado-040.spec.ts",
         "sons-resto.spec.ts",
         "trilha-iphone.spec.ts",
         "trilha-regua.spec.ts",
