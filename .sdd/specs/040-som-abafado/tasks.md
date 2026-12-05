@@ -1,40 +1,54 @@
 # 040 · O som de dentro de casa: tarefas
 
-Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenheiro-nucleo-rede` e sem paridade (ver "Decidi sozinho", na spec). Quem faz: o `desenvolvedor-jogo`.
+Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenheiro-nucleo-rede`. Sem paridade, desde que o abrigo só **leia** os arquivos que o núcleo importa (`blocks.ts`, `portas.ts`, `casa.ts`, `noiteFantasias.ts`); se uma tarefa precisar mudar um deles, a `conferir.ts` liga a paridade sozinha. Quem faz: o `desenvolvedor-jogo`.
 
 ## Fase 1: o abrigo (dentro ou fora, pelos blocos)
 - **T01 (M):** `src/jogo/abrigo.ts`, puro.
-  - `deixaPassar(bloco)` e `medirAbrigo(bloco, ouvinte)`, com os três estados, a coluna de dentro (teto e 3 de 4 raios), a região e o contador de leituras;
-  - a camada do chão, sem medir no ar;
-  - o teto de 900 colunas e de 20 000 leituras, e a espera de 4 blocos depois de um `fora` por tamanho;
+  - `classeDoSom(bloco)` para todo `Bloco` (passa, parede de construção, natural), com o teste que cai em bloco sem classe;
+  - `medirAbrigo(leitor, ouvinte)`: a coluna de dentro (teto de construção e 3 de 4 raios), a coluna lembrada, o espalhamento, as aberturas contadas uma vez, os estados (`fora`, `aberto`, `fechado`, `semMedida`) e a região com as paredes de borda;
+  - `aberto` com até 3 aberturas ou até 20%;
+  - o teto de 400 colunas ou 20 000 leituras (estourar dá `fora`) e a espera de 4 blocos;
+  - a camada do chão: mede em pé, sentado, deitado e na água; no ar, não; zera ao teleportar, trocar de mundo ou entrar no carrinho;
   - o arquivo novo num gatilho da área `som` de `e2e/areas.json`, e o núcleo sem importá-lo.
-- **T02 (M):** a calibração e os testes do abrigo (`tests/jogo/abrigo.test.ts`), com os mundos de verdade gerados pela semente:
+- **T02 (G, era M):** a calibração e os testes do abrigo (`tests/jogo/abrigo.test.ts`), com os mundos de verdade gerados pela semente:
   - o inventário dos lugares prontos dos seis temas, com o tipo de porta;
-  - os gabaritos (`dentroDoBaile` nas três sementes, começando pela Vovó da semente 42; `dentroDaCasa`; cada forma de casa dos povoados; uma casinha da rua da Vila Neon e um prédio da Cidade Grande);
-  - as constantes calibradas, com o motivo de cada mudança;
-  - as casas da criança (porta fechada e aberta, sem teto, vidro, janela vazada, pergolado, árvore, caverna);
-  - o custo (as leituras por medida e as medidas ao andar).
-  - Se um lugar pronto tiver teto ou parede só de peça, somar a região do plano e escrever isso no código.
+  - os gabaritos, nos pontos andáveis sem o vão, as paredes e os móveis: `dentroDoBaile` nas três sementes (começando pela Vovó da semente 42), `dentroDaCasa`, cada forma de casa dos povoados, uma casinha da rua da Vila Neon e um prédio da Cidade Grande;
+  - as casas da criança em todas as células (1 × 1, 2 × 2, 3 × 3, 5 × 5 e o corredor), a toca de construção, o vidro, a janela vazada, o pergolado, a marquise e a árvore;
+  - a cavinha natural e o túnel (D3);
+  - o custo: as leituras, o estouro, a espera, as medidas ao andar, a edição longe e a porta;
+  - as constantes calibradas, com o motivo de cada mudança; se não fechar, a soma com a região do plano.
 
 ## Fase 2: o motor e as fontes
 - **T03 (M):** o motor (`src/audio/motor.ts`).
   - o caminho de fora em cada grupo;
   - `definirAbrigo` com a rampa no parâmetro (0,17 s);
-  - a voz com `lugar` (`'fora'`, ponto ou função), com o par de ganhos que se cruzam;
-  - os números em `ABRIGO`;
+  - a voz com `lugar` (`'fora'`, ponto, ponto sem altura pela coluna, ou função), com o par de ganhos que se cruzam;
+  - `atualizar(agoraS)`, que revê as vozes com função quando o abrigo muda ou a cada 0,25 s;
+  - os números em `ABRIGO`, com o ramo da chuva;
   - o estado e os alvos guardados mesmo sem som ativo;
-  - os testes com o contexto falso ganhando passa-baixa e `setTargetAtTime` (`tests/audio/falso.ts`), e as faixas da chuva pela `respostaBiquad`.
-- **T04 (M):** o abafador próprio da natureza no `iniciarAmbiente`, com os alvos e a rampa do `definirAbrigo`, depois do `calarNatureza` e antes do envio ao eco; a trilha conforme D2. Com teste.
-- **T05 (G):** a auditoria das fontes (seção 3 da spec).
-  - a tabela em `src/audio/lugarDosSons.ts`, com teste;
-  - cada módulo manda o `lugar` (`somVila`, `somBaile`, `somRua`, `somParque`, `somVeiculos`, `somObra`, `somCasa`, `somMoveis`, `somAgua`, as vozes dos bichos e dos moradores, os amigos e o trovão);
-  - a TV e o disco da Casa anos 80 normais com a criança dentro (o abafado de quem está fora continua).
-- **T06 (P):** a ligação na cena (`cena.ts`): medir quando o boneco muda de bloco ou quando `edicoes.versaoGeral` muda, `definirAbrigo` e o gancho `__brumaluz.abrigo()`.
+  - os outros motores e réguas: `tests/audio/falso.ts` (com passa-baixa e `setTargetAtTime`), `reguaVozes.ts`, `reguaTrilha.ts` e `esboco/amigos.ts`;
+  - os testes, com as faixas pelo método da seção 4.
+- **T04 (M):** o abafador próprio da natureza no `iniciarAmbiente`, depois do `calarNatureza` e antes do envio ao eco, com o ramo próprio da chuva; a trilha não abafa (D2). Com teste.
+- **T05 (G, cresceu):** a auditoria das fontes (seção 3 da spec).
+  - `src/audio/lugarDosSons.ts`: a tabela e as funções pequenas de cada família da `cena.ts` (`lugarDoBicho`, `lugarDoAmigo`, `lugarDoTrovao` e as outras), com teste;
+  - o `lugar` aberto em `tocarSom`, `somEfeito`, `tocarSomDoBloco`, `OpcoesToque`, `OpcoesExtra` e no `extra` do `somBaile`;
+  - os pontos da `cena.ts`: o trovão, os bichos, os moradores, os amigos (bloco, porta, refeição, passos e gestos), a rua gravada e as zonas da Noite das Fantasias com `'fora'`;
+  - cada módulo manda o `lugar` (`somVila`, `somBaile`, `somRua`, `somParque`, `somVeiculos`, `somObra`, `somCasa` e `casaNaCena`, `somMoveis`), com teste;
+  - a TV e o disco da Casa anos 80 normais com a criança dentro (o abafado de quem está fora continua);
+  - o `sonsTocados` guardando o lado.
+- **T06 (M, era P):** a ligação na cena (`cena.ts`).
+  - o leitor sem alocar (o vetor do chunk e as edições do chunk guardados durante a medida);
+  - só chunk guardado (`provedor.tem()`), e medir de novo quando o chunk chega (`receber`);
+  - medir quando o boneco muda de bloco ou muda a versão de um chunk da área (`versoes`);
+  - `definirAbrigo` e `atualizar` a cada quadro;
+  - o gancho `__brumaluz.abrigo()`;
+  - o alarme de tempo do pior caso, com as `Edicoes` e o provedor de verdade.
 
 ## Fase 3: prova e entrega
-- **T07 (P):** o e2e curto `e2e/som-abafado-040.spec.ts` (só em pé, sem medir tempo nem som), na área `som`; as fotos de cada estado em `capturas-040/`.
-- **T08 (P):** um aperitivo de som para o dono, se o áudio ligar no navegador da nuvem: uns 10 s gravados da saída do jogo (`saidaFinal`), com chuva, de fora para dentro e com a porta fechando, em `capturas-040/`.
-- **T09 (P, operador e orquestrador):**
+- **T07 (M, era P):** o e2e curto `e2e/som-abafado-040.spec.ts` (Vila Neon, em pé, uma página, `expect.poll`, porta pelo `editarLote`), com a casinha, a Casa anos 80, o bicho e o trovão `@fora`; na área `som`; as fotos de cada estado em `capturas-040/`, só como prova da montagem.
+- **T08 (M, nova):** a régua da chuva no navegador (`OfflineAudioContext`, a natureza de verdade com chuva nos três estados), nas faixas da spec com 1 dB de folga; na área `som`, rodando na nuvem.
+- **T09 (P):** um aperitivo de som para o dono, se o áudio ligar no navegador da nuvem: uns 10 s gravados da saída do jogo (`saidaFinal`), com chuva, de fora para dentro e com a porta fechando, em `capturas-040/`.
+- **T10 (P, operador e orquestrador):**
   - a conferência por áreas (`node scripts/conferir.ts`);
   - sem portão visual de leiaute: nada muda na tela, e as fotos do T07 servem de prova;
   - a publicação (só o site; o servidor não muda);
@@ -44,15 +58,15 @@ Sem núcleo, rede nem servidor: só o cliente (o som). Sem revisão de `engenhei
 | Parte | Estado |
 |---|---|
 | Levantamento do código | feito em 5 dez (`desenvolvedor-jogo`), com uma sonda da regra do "dentro" sobre o plano da Noite das Fantasias (na spec): Castelinho certo, Loja quase toda, Vovó errada numa semente |
-| Spec | **DRAFT**. Faltam as decisões do dono (D1 a D4) e a revisão por um `desenvolvedor-jogo` novo |
+| Decisões | D1 pelo dono (casas prontas sem porta no nível "porta aberta"); D2, D3, D4 e o piso da chuva pelo orquestrador. **Nada espera o dono** |
+| Revisão da spec | por um `desenvolvedor-jogo` novo em 5 dez: 20 apontamentos, nenhum bloqueava, todos aceitos (lista na seção "Revisão" da spec). **APPROVED** |
 | Código | não começou |
 
 **Áreas de `e2e/areas.json` que a spec toca:**
-- `som`: o motor, o `sons.ts`, as vozes, a suíte nova e o gatilho do `src/jogo/abrigo.ts` e do `src/audio/lugarDosSons.ts`;
-- `mundo-vila-neon` (`somVila`, `somCasa`, `somParque`, `somRua`);
+- `som`: o motor, o `sons.ts`, o `ligador.ts`, as vozes, as réguas, a suíte nova, a régua nova e o gatilho do `src/jogo/abrigo.ts` e do `src/audio/lugarDosSons.ts`;
+- `mundo-vila-neon` (`somVila`, `somCasa`, `somParque`, `somRua` e `src/render/vila/casaNaCena.ts`);
 - `mundo-noite-das-fantasias` (`somBaile`);
 - `mundo-cidade-grande` (`somVeiculos`, `somObra`);
 - `andar-construir` (`somMoveis`);
-- `temas-e-mundos` (`somAgua`);
 - e a fumaça, pelo `cena.ts` (comuns).
-- Não toca: `nucleo-rede` nem a paridade.
+- Não toca: `nucleo-rede`, `temas-e-mundos` (o `somAgua` fica sem lugar, sem mexer) e, se só ler, a paridade.
