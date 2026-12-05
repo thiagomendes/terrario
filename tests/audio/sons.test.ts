@@ -22,13 +22,16 @@ import { ContextoFalso, FonteFalsa, NoFalso } from './falso';
 class ContextoSom extends ContextoFalso {
   sampleRate = 8000;
   fontes: FonteFalsa[] = [];
+  filtros: (NoFalso & { type: string; frequency: { value: number } })[] = [];
   createOscillator() {
     const o = Object.assign(new FonteFalsa(), { type: '', frequency: { value: 0 } });
     this.fontes.push(o);
     return o;
   }
   createBiquadFilter() {
-    return Object.assign(new NoFalso(), { type: '', frequency: { value: 0 }, Q: { value: 0 } });
+    const f = Object.assign(new NoFalso(), { type: '', frequency: { value: 0 }, Q: { value: 0 } });
+    this.filtros.push(f);
+    return f;
   }
   createBuffer(_c: number, n: number) {
     const d = new Float32Array(n);
@@ -162,8 +165,14 @@ describe('iniciarAmbiente', () => {
     const amb = iniciarAmbiente(motor, { setInterval: () => 1, clearInterval: () => {} });
     const mestre = ctx.gains[antes];
     const busNatureza = ctx.gains[antes + 1];
-    // a natureza passa por um nó só dela antes do mestre (o eco dela também)
-    const nat = busNatureza.conectados[0] as NoFalso;
+    // a natureza passa pelo abafador de dentro de casa (spec 040: passa-baixa e ganho, abertos
+    // fora de casa) e por um nó só dela antes do mestre (o eco dela também)
+    const filtro = busNatureza.conectados[0] as NoFalso & { frequency: { value: number } };
+    expect(filtro.frequency.value).toBe(20000);
+    const abaf = filtro.conectados[0] as NoFalso;
+    expect(abaf.gain.value).toBe(1);
+    expect(abaf.conectados).toHaveLength(1);
+    const nat = abaf.conectados[0] as NoFalso;
     expect(nat).not.toBe(mestre);
     expect(nat.conectados).toContain(mestre);
     expect(nat.gain.value).toBe(1);
@@ -179,6 +188,69 @@ describe('iniciarAmbiente', () => {
     amb.definirCalar(1);
     expect(ctx.gains.some((g) => Math.abs(g.gain.value - ganhoCalar(1)) < 1e-9)).toBe(true);
     expect(nat.gain.value).toBe(1);
+    amb.parar();
+  });
+
+  it('dentro de casa a natureza e a chuva abafam pelos números delas, e a trilha não (spec 040)', async () => {
+    const { ctx, motor } = await motorAtivo();
+    const antes = ctx.gains.length;
+    const filtrosAntes = ctx.filtros.length;
+    const amb = iniciarAmbiente(motor, { setInterval: () => 1, clearInterval: () => {} });
+    const busNatureza = ctx.gains[antes + 1];
+    const passaBaixas = ctx.filtros.slice(filtrosAntes).filter((f) => f.type === 'lowpass');
+    // o da natureza (logo depois do bus) e o da chuva
+    const fNat = busNatureza.conectados[0] as (typeof passaBaixas)[number];
+    expect(passaBaixas).toContain(fNat);
+    const gNat = fNat.conectados[0] as NoFalso;
+    const fChuva = passaBaixas.find((f) => f !== fNat)!;
+    expect(fChuva).toBeDefined();
+    const gChuva = fChuva.conectados[0] as NoFalso;
+    // a chuva vai pelo bus próprio até o mesmo calar da natureza (e o eco dela)
+    const busChuva = gChuva.conectados[0] as NoFalso;
+    const calarNat = gNat.conectados[0];
+    expect(busChuva.conectados).toContain(calarNat);
+    const db = (g: NoFalso) => 20 * Math.log10(g.gain.value);
+    // fora: transparente
+    expect(fNat.frequency.value).toBe(20000);
+    expect(fChuva.frequency.value).toBe(20000);
+    expect(gNat.gain.value).toBeCloseTo(1, 9);
+    expect(gChuva.gain.value).toBeCloseTo(1, 9);
+    const outros = ctx.gains.slice(antes).filter((g) => g !== gNat && g !== gChuva);
+    const valores = outros.map((g) => g.gain.value);
+    motor.definirAbrigo('aberto');
+    expect(fNat.frequency.value).toBe(1800);
+    expect(db(gNat)).toBeCloseTo(-6, 6);
+    expect(fChuva.frequency.value).toBe(4000);
+    expect(db(gChuva)).toBeCloseTo(-4, 6);
+    motor.definirAbrigo('fechado');
+    expect(fNat.frequency.value).toBe(1000);
+    expect(db(gNat)).toBeCloseTo(-9, 6);
+    expect(fChuva.frequency.value).toBe(2500);
+    expect(db(gChuva)).toBeCloseTo(-6, 6);
+    // a trilha (e todo o resto do ambiente) não mudou (D2)
+    expect(outros.map((g) => g.gain.value)).toEqual(valores);
+    // o volume da natureza vale também para a chuva
+    amb.definirVolumes(0.6, 0.5);
+    expect(busChuva.gain.value).toBeCloseTo(0.8 * 0.5, 9);
+    motor.definirAbrigo('fora');
+    expect(fNat.frequency.value).toBe(20000);
+    expect(gChuva.gain.value).toBeCloseTo(1, 9);
+    // depois de parar, o abrigo não mexe mais nos nós dele
+    amb.parar();
+    motor.definirAbrigo('fechado');
+    expect(fNat.frequency.value).toBe(20000);
+  });
+
+  it('o ambiente que começa já dentro de casa nasce abafado (spec 040)', async () => {
+    const { ctx, motor } = await motorAtivo();
+    motor.definirAbrigo('fechado');
+    const antes = ctx.gains.length;
+    const filtrosAntes = ctx.filtros.length;
+    const amb = iniciarAmbiente(motor, { setInterval: () => 1, clearInterval: () => {} });
+    const busNatureza = ctx.gains[antes + 1];
+    const fNat = busNatureza.conectados[0] as (typeof ctx.filtros)[number];
+    expect(ctx.filtros.slice(filtrosAntes)).toContain(fNat);
+    expect(fNat.frequency.value).toBe(1000);
     amb.parar();
   });
 

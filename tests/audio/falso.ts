@@ -50,3 +50,58 @@ export class ContextoFalso implements ContextoAudio {
     return c;
   }
 }
+
+/**
+ * Spec 040: um parâmetro que registra as rampas e cada vez que o valor é posto de uma vez
+ * (`value =`), para conferir que a passagem é só por rampa.
+ */
+export class ParametroFalso {
+  private v: number;
+  diretos = 0;
+  rampas: { alvo: number; t: number; tau: number }[] = [];
+  constructor(v: number) {
+    this.v = v;
+  }
+  get value() {
+    return this.v;
+  }
+  set value(x: number) {
+    this.diretos++;
+    this.v = x;
+  }
+  setTargetAtTime(alvo: number, t: number, tau: number) {
+    this.rampas.push({ alvo, t, tau });
+    // (o falso já guarda o alvo como o valor, para os testes lerem onde a rampa vai dar)
+    this.v = alvo;
+  }
+  cancelScheduledValues() {}
+  setValueAtTime() {}
+}
+
+export class GanhoComRampa extends NoFalso {
+  override gain = new ParametroFalso(1) as unknown as { value: number };
+  get rampa() {
+    return this.gain as unknown as ParametroFalso;
+  }
+}
+
+export class FiltroFalso extends NoFalso {
+  type = 'lowpass';
+  frequency = new ParametroFalso(350);
+  Q = { value: 1 };
+}
+
+/** O contexto falso com passa-baixa e rampas (spec 040). */
+export class ContextoFalsoComFiltro extends ContextoFalso {
+  filtros: FiltroFalso[] = [];
+  override createGain() {
+    const g = new GanhoComRampa();
+    this.gains.push(g);
+    return g;
+  }
+  createBiquadFilter() {
+    const f = new FiltroFalso();
+    this.filtros.push(f);
+    return f;
+  }
+}

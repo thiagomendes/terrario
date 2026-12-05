@@ -47,12 +47,99 @@ export interface OpcoesMotor {
  */
 export const VIDA_MAXIMA_VOZ_MS = 5000;
 
+/** Spec 040: um ponto no mundo (sem altura, vale pela coluna). */
+export interface PontoSom {
+  x: number;
+  y?: number;
+  z: number;
+}
+
+/**
+ * Spec 040: de onde vem o som. `'fora'`: sempre pelo caminho de fora (a natureza, o trovão); um
+ * ponto, ou uma função que devolve o ponto (o que anda ou dura): abafa se o ponto está fora da
+ * região de dentro de quem ouve. Sem lugar: como sempre (a própria criança e a interface).
+ */
+export type LugarSom = 'fora' | PontoSom | (() => PontoSom | null);
+
 export interface OpcoesTocar {
   grupo?: GrupoAudio;
   prioridade?: 'normal' | 'alta';
+  lugar?: LugarSom;
 }
 
 export type Desenho = (ctx: ContextoAudio, destino: NoAudio) => FonteAudio;
+
+/** Spec 040: o abrigo de quem ouve. */
+export type EstadoAbrigoSom = 'fora' | 'aberto' | 'fechado';
+
+/**
+ * Spec 040: quanto o som de fora abafa em cada estado (o corte do passa-baixa em Hz e o ganho em
+ * dB), no caminho de fora e no ramo próprio da chuva (que já passa por um passa-alta de 900 Hz: o
+ * corte do resto a apagaria). A conta e as faixas estão em `tests/audio/abrigo.test.ts`.
+ */
+export const ABRIGO: Readonly<
+  Record<EstadoAbrigoSom, { corte: number; db: number; chuvaCorte: number; chuvaDb: number }>
+> = {
+  fora: { corte: 20000, db: 0, chuvaCorte: 20000, chuvaDb: 0 },
+  aberto: { corte: 1800, db: -6, chuvaCorte: 4000, chuvaDb: -4 },
+  fechado: { corte: 1000, db: -9, chuvaCorte: 2500, chuvaDb: -6 },
+};
+
+/** A rampa (constante de tempo, s): 95% do caminho em ~0,5 s. */
+export const TAU_ABRIGO = 0.17;
+/** De quanto em quanto tempo (s) as vozes com lugar que anda são revistas. */
+export const REVER_LUGAR_S = 0.25;
+
+/** Um parâmetro do Web Audio com as rampas (os falsos dos testes podem não ter). */
+export interface ParametroRampa extends ParametroAudio {
+  setTargetAtTime?(v: number, t: number, tau: number): unknown;
+  cancelScheduledValues?(t: number): unknown;
+  setValueAtTime?(v: number, t: number): unknown;
+}
+
+/** Vai até `v` pela rampa do abrigo (ou de uma vez: sem rampa no parâmetro, ou com `agora`). */
+export function rampaAbrigo(p: ParametroRampa, v: number, t: number, agora = false): void {
+  p.cancelScheduledValues?.(t);
+  if (agora || !p.setTargetAtTime) {
+    p.value = v;
+    p.setValueAtTime?.(v, t);
+    return;
+  }
+  p.setTargetAtTime(v, t, TAU_ABRIGO);
+}
+
+export const dbParaLinear = (db: number) => Math.pow(10, db / 20);
+
+/** Um passa-baixa e um ganho (o abafador), ou null sem filtro no contexto. */
+export interface Abafador {
+  entrada: NoAudio;
+  ganho: NoAudio & { gain: ParametroRampa };
+  filtro: (NoAudio & { type: string; frequency: ParametroRampa; Q?: ParametroAudio }) | null;
+}
+
+/** Monta um abafador (entrada → passa-baixa → ganho → `destino`), transparente de início. */
+export function montarAbafador(c: ContextoAudio, destino: unknown): Abafador {
+  const ganho = c.createGain() as NoAudio & { gain: ParametroRampa };
+  ganho.gain.value = 1;
+  ganho.connect(destino);
+  const cf = c as unknown as {
+    createBiquadFilter?: () => NoAudio & { type: string; frequency: ParametroRampa; Q?: ParametroAudio };
+  };
+  if (!cf.createBiquadFilter) return { entrada: ganho, ganho, filtro: null };
+  const filtro = cf.createBiquadFilter();
+  filtro.type = 'lowpass';
+  filtro.frequency.value = ABRIGO.fora.corte;
+  if (filtro.Q) filtro.Q.value = Math.SQRT1_2;
+  filtro.connect(ganho);
+  return { entrada: filtro, ganho, filtro };
+}
+
+/** Leva o abafador ao estado (o caminho de fora, ou o ramo da chuva), pela rampa. */
+export function abafarPara(a: Abafador, estado: EstadoAbrigoSom, t: number, chuva = false, agora = false): void {
+  const alvo = ABRIGO[estado];
+  rampaAbrigo(a.ganho.gain, dbParaLinear(chuva ? alvo.chuvaDb : alvo.db), t, agora);
+  if (a.filtro) rampaAbrigo(a.filtro.frequency, chuva ? alvo.chuvaCorte : alvo.corte, t, agora);
+}
 
 export interface MotorAudio {
   readonly estado: EstadoAudio;
@@ -70,6 +157,20 @@ export interface MotorAudio {
   definirVolume(alvo: GrupoAudio | 'geral', v: number): void;
   /** Som abafado (debaixo d'água). */
   definirAbafado(abafado: boolean): void;
+  /**
+   * Spec 040: o abrigo de quem ouve e quem está do lado de dentro. Muda o caminho de fora de
+   * todos os grupos pela rampa e revê as vozes com lugar. Vale também sem som ativo (fica guardado).
+   */
+  definirAbrigo(estado: EstadoAbrigoSom, dentro?: (x: number, y: number | undefined, z: number) => boolean): void;
+  readonly abrigo: EstadoAbrigoSom;
+  /** Os alvos de agora (o gancho do teste). */
+  alvoAbrigo(): { corteHz: number; ganhoDb: number; chuvaCorteHz: number; chuvaGanhoDb: number };
+  /** Avisa quando o abrigo muda (a natureza tem o abafador próprio). Devolve quem desliga. */
+  ouvirAbrigo(f: (estado: EstadoAbrigoSom) => void): () => void;
+  /** Cada quadro: revê as vozes com lugar que anda (a cada `REVER_LUGAR_S` do tempo dado). */
+  atualizar(agoraS: number): void;
+  /** De que lado o som soaria agora: pelo caminho de fora, de dentro, ou normal (sem lugar). */
+  ladoDe(lugar: LugarSom | undefined): 'fora' | 'dentro' | 'normal';
 }
 
 export const GANHOS_PADRAO: Record<GrupoAudio, number> = {
@@ -85,7 +186,16 @@ interface Voz {
   alta: boolean;
   /** Quando começou (ms do relógio do motor). */
   inicio: number;
+  /** Spec 040: a voz com lugar sai por dois ganhos (perto e fora) que se cruzam. */
+  lugar?: Exclude<LugarSom, 'fora'>;
+  perto?: NoAudio & { gain: ParametroRampa };
+  fora?: NoAudio & { gain: ParametroRampa };
+  entrada?: NoAudio;
+  /** 1: pelo caminho de fora; 0: normal. */
+  lado?: number;
 }
+
+const GRUPOS: GrupoAudio[] = ['efeitos', 'passos', 'ambiente', 'vozes'];
 
 export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = {}): MotorAudio {
   const maxVozes = opcoes.maxVozes ?? MAX_VOZES;
@@ -98,11 +208,17 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
   let ativando: Promise<void> | null = null;
   let mestre: (NoAudio & { gain: ParametroAudio }) | null = null;
   let grupos: Record<GrupoAudio, NoAudio & { gain: ParametroAudio }> | null = null;
+  /** Spec 040: o caminho de fora de cada grupo. */
+  let foras: Record<GrupoAudio, Abafador> | null = null;
   let volumeGeral = 1;
   let filtroAbafado: { frequency: ParametroAudio } | null = null;
   let saidaFinal: NoAudio | null = null;
   const volumes: Record<GrupoAudio, number> = { efeitos: 1, passos: 1, ambiente: 1, vozes: 1 };
   const vozes: Voz[] = [];
+  let abrigo: EstadoAbrigoSom = 'fora';
+  let dentro: ((x: number, y: number | undefined, z: number) => boolean) | null = null;
+  const ouvintes = new Set<(e: EstadoAbrigoSom) => void>();
+  let revistoEm = -Infinity;
 
   function montarBus(c: ContextoAudio) {
     const m = c.createGain();
@@ -136,6 +252,32 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
       ambiente: criar('ambiente'),
       vozes: criar('vozes'),
     };
+    const fs = {} as Record<GrupoAudio, Abafador>;
+    for (const g of GRUPOS) {
+      fs[g] = montarAbafador(c, grupos[g]);
+      abafarPara(fs[g], abrigo, c.currentTime, false, true);
+    }
+    foras = fs;
+  }
+
+  function pontoDe(l: Exclude<LugarSom, 'fora'>): PontoSom | null {
+    return typeof l === 'function' ? l() : l;
+  }
+
+  /** 1 se o ponto soa pelo caminho de fora agora; 0 se normal. */
+  function ladoDoPonto(p: PontoSom | null): number {
+    if (!p || abrigo === 'fora') return 0;
+    return dentro?.(p.x, p.y, p.z) ? 0 : 1;
+  }
+
+  function cruzar(v: Voz, agoraJa: boolean): void {
+    if (!v.lugar || !v.perto || !v.fora || !ctx) return;
+    const lado = ladoDoPonto(pontoDe(v.lugar));
+    if (lado === v.lado && !agoraJa) return;
+    v.lado = lado;
+    const t = ctx.currentTime;
+    rampaAbrigo(v.perto.gain, 1 - lado, t, agoraJa);
+    rampaAbrigo(v.fora.gain, lado, t, agoraJa);
   }
 
   function encerrar(voz: Voz) {
@@ -146,6 +288,12 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
     } catch {
       // nó já desconectado
     }
+    for (const n of [voz.entrada, voz.perto, voz.fora])
+      try {
+        n?.disconnect();
+      } catch {
+        // já desligado
+      }
   }
 
   /** Safari só libera o som depois de tocar algo dentro do gesto: um buffer mudo basta. */
@@ -197,6 +345,9 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
     get saidaFinal() {
       return saidaFinal;
     },
+    get abrigo() {
+      return abrigo;
+    },
     retomar() {
       if (!ctx) return;
       if (ctx.state && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
@@ -235,8 +386,28 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
           // já parada
         }
       }
-      const fonte = desenho(ctx, grupos[op.grupo ?? 'efeitos']);
-      const voz: Voz = { fonte, alta, inicio: t };
+      const g = op.grupo ?? 'efeitos';
+      const l = op.lugar;
+      let destino: NoAudio = grupos[g];
+      let extra: Partial<Voz> = {};
+      if (l === 'fora') {
+        if (foras) destino = foras[g].entrada;
+      } else if (l && foras) {
+        // spec 040: dois ganhos (perto e fora) que se cruzam conforme o ponto está dentro ou fora
+        const entrada = ctx.createGain();
+        const perto = ctx.createGain() as NoAudio & { gain: ParametroRampa };
+        const fora = ctx.createGain() as NoAudio & { gain: ParametroRampa };
+        entrada.gain.value = 1;
+        entrada.connect(perto);
+        entrada.connect(fora);
+        perto.connect(grupos[g]);
+        fora.connect(foras[g].entrada);
+        destino = entrada;
+        extra = { lugar: l, perto, fora, entrada, lado: -1 };
+      }
+      const fonte = desenho(ctx, destino);
+      const voz: Voz = { fonte, alta, inicio: t, ...extra };
+      if (voz.lugar) cruzar(voz, true);
       fonte.onended = () => encerrar(voz);
       vozes.push(voz);
       return true;
@@ -248,6 +419,34 @@ export function criarMotorAudio(fabrica: FabricaContexto, opcoes: OpcoesMotor = 
     },
     definirAbafado(abafado) {
       if (filtroAbafado) filtroAbafado.frequency.value = abafado ? 600 : 20000;
+    },
+    definirAbrigo(e, d) {
+      dentro = d ?? null;
+      const mudou = e !== abrigo;
+      abrigo = e;
+      if (ctx && foras && mudou) for (const g of GRUPOS) abafarPara(foras[g], e, ctx.currentTime);
+      // a região pode ter mudado mesmo com o estado igual: revê as vozes com lugar
+      for (const v of vozes) cruzar(v, false);
+      if (mudou) for (const f of ouvintes) f(e);
+    },
+    alvoAbrigo() {
+      const a = ABRIGO[abrigo];
+      return { corteHz: a.corte, ganhoDb: a.db, chuvaCorteHz: a.chuvaCorte, chuvaGanhoDb: a.chuvaDb };
+    },
+    ouvirAbrigo(f) {
+      ouvintes.add(f);
+      return () => ouvintes.delete(f);
+    },
+    atualizar(agoraS) {
+      if (agoraS - revistoEm < REVER_LUGAR_S) return;
+      revistoEm = agoraS;
+      for (const v of vozes) if (typeof v.lugar === 'function') cruzar(v, false);
+    },
+    ladoDe(l) {
+      if (!l) return 'normal';
+      if (l === 'fora') return abrigo === 'fora' ? 'normal' : 'fora';
+      if (abrigo === 'fora') return 'normal';
+      return ladoDoPonto(pontoDe(l)) ? 'fora' : 'dentro';
     },
     definirVolume(alvo, v) {
       const x = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 1));

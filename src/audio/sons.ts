@@ -5,7 +5,18 @@ import {
   type EventoMaterial,
 } from './amostras';
 import { criarGerador, criarVariador, jitter, type Gerador } from './variacao';
-import type { ContextoAudio, Desenho, FonteAudio, GrupoAudio, MotorAudio, NoAudio } from './motor';
+import {
+  abafarPara,
+  montarAbafador,
+  type Abafador,
+  type ContextoAudio,
+  type Desenho,
+  type EstadoAbrigoSom,
+  type FonteAudio,
+  type GrupoAudio,
+  type MotorAudio,
+  type NoAudio,
+} from './motor';
 import type { GrupoMaterial } from './materiais';
 import { povoadoDoTema, tema } from '../temas/ativo';
 import type { NaturezaTema, PioCriatura, VozCriatura } from '../temas/tipos';
@@ -1700,6 +1711,16 @@ export function iniciarAmbiente(
   let proximaGota = 0;
   let passoPulso = 0;
   let gChuva: GanhoSom | null = null;
+  /**
+   * Spec 040: o abafador próprio da natureza (dentro de casa) e o ramo da chuva, com números
+   * próprios (ela já passa por um passa-alta de 900 Hz: o corte do resto a apagaria). Os dois ficam
+   * antes do calar do show e do eco: a chuva e o eco dela abafam juntos. A trilha não abafa (D2).
+   */
+  let abafNatureza: Abafador | null = null;
+  let abafChuva: Abafador | null = null;
+  /** O volume da natureza no ramo da chuva (o mesmo do `busNatureza`). */
+  let busChuva: GanhoSom | null = null;
+  let largarAbrigo: (() => void) | null = null;
   let volNatureza = 1;
   let ctxA: ContextoSintese | null = null;
   let busNatureza: GanhoSom | null = null;
@@ -2034,8 +2055,10 @@ export function iniciarAmbiente(
         // spec 026: a natureza passa pelo calar do show da Vila Neon (e o eco dela também)
         calarNatureza = ctx.createGain() as GanhoSom;
         calarNatureza.gain.value = ganhoCalarNatureza(fCalarNatureza);
-        busNatureza.connect(calarNatureza);
         calarNatureza.connect(mestre);
+        // spec 040: o abafador de dentro de casa, antes do calar e do eco
+        abafNatureza = montarAbafador(ctx, calarNatureza);
+        busNatureza.connect(abafNatureza.entrada);
         busMusica = ctx.createGain() as GanhoSom;
         busMusica.gain.value = 0.6 * volMusica;
         // a trilha passa pelo abaixar (ganho) e pelo vale dos graves-médios antes do mestre
@@ -2108,7 +2131,19 @@ export function iniciarAmbiente(
         gChuva.gain.value = chuva * 0.55;
         fChuva.connect(passaAlta);
         passaAlta.connect(gChuva);
-        gChuva.connect(busNatureza);
+        // spec 040: a chuva tem o ramo próprio do abafador, com o volume da natureza
+        busChuva = ctx.createGain() as GanhoSom;
+        busChuva.gain.value = 0.8 * volNatureza;
+        busChuva.connect(calarNatureza);
+        abafChuva = montarAbafador(ctx, busChuva);
+        gChuva.connect(abafChuva.entrada);
+        const abrigo = (e: EstadoAbrigoSom, ja = false) => {
+          const t = ctx.currentTime;
+          if (abafNatureza) abafarPara(abafNatureza, e, t, false, ja);
+          if (abafChuva) abafarPara(abafChuva, e, t, true, ja);
+        };
+        abrigo(motor.abrigo ?? 'fora', true);
+        largarAbrigo = motor.ouvirAbrigo?.((e) => abrigo(e)) ?? null;
         const t = ctx.currentTime;
         fChuva.start(t);
         vivas.add(fChuva);
@@ -2225,10 +2260,13 @@ export function iniciarAmbiente(
       if (busGravada) busGravada.gain.value = 0.6 * musica * GANHO_TRILHA_GRAVADA;
       if (busMusica) busMusica.gain.value = 0.6 * musica;
       if (busNatureza) busNatureza.gain.value = 0.8 * natureza;
+      if (busChuva) busChuva.gain.value = 0.8 * natureza;
     },
     parar() {
       if (timer !== null && relogio) relogio.clearInterval(timer);
       timer = null;
+      largarAbrigo?.();
+      largarAbrigo = null;
       for (const f of vivas) {
         try {
           f.stop();

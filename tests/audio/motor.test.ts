@@ -70,9 +70,11 @@ describe('motor de áudio', () => {
     await motor.ativar();
     expect(ctx.compressores).toHaveLength(1);
     expect(ctx.compressores[0].conectados).toContain(ctx.destination);
-    // mestre + efeitos, passos, ambiente e vozes (spec 019)
-    expect(ctx.gains).toHaveLength(5);
-    const ganhos = ctx.gains.slice(1).map((g) => g.gain.value);
+    // mestre + efeitos, passos, ambiente e vozes (spec 019), e o caminho de fora de cada grupo
+    // (spec 040; sem filtro no contexto falso, só o ganho, transparente fora de casa)
+    expect(ctx.gains).toHaveLength(9);
+    expect(ctx.gains.slice(5).every((g) => g.gain.value === 1)).toBe(true);
+    const ganhos = ctx.gains.slice(1, 5).map((g) => g.gain.value);
     expect(ganhos[2]).toBeLessThanOrEqual(1);
     expect(ganhos[2]).toBeGreaterThan(0);
     expect(ganhos[0]).toBeGreaterThan(ganhos[1]);
