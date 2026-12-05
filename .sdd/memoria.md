@@ -20,6 +20,7 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
 - **Uma spec por vez** (12 nov). Esboços curtos podem rodar junto quando o dono pede.
 - **Entregas mais rápidas** (22 nov): cada entrega leva uma funcionalidade completa, sem pedaços sem valor. A conferência é por área (ver `CLAUDE.md`). Em cada entrega, registrar o tempo da conferência e os defeitos que escaparam, para comparar com o regime antigo.
 - **Agente parado à toa** (17 e 21 nov): o dono quer a fila andando. Conferir na hora se o agente que diz "esperando" está mesmo esperando algo. A vigia não escreve no chat.
+- **Orquestrador livre para conversar** (5 dez): o orquestrador não roda nada demorado (conferência, e2e, repetições, esperas). Tudo isso vai para um agente em segundo plano (operador ou testador), e o orquestrador responde o dono na hora.
 - **Agentes editam código só com Edit e Write** (16 nov): script de shell que reescreve arquivo é barrado pelo modo automático.
 
 ## Como o orquestrador vinha trabalhando (passagem para a nuvem, 4 dez 2026)
