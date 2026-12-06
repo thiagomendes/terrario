@@ -1,0 +1,164 @@
+import { test, type Page } from '@playwright/test';
+import { mkdirSync, appendFileSync } from 'node:fs';
+import { abrirMundo, assentar, type Tamanho } from './guia-palco';
+
+/**
+ * Spec 042 (conferência mais rápida), a medida: quanto o jogo anda por segundo de relógio no
+ * navegador de teste. Só com MEDIR_QUADRO=1. Abre os mundos das suítes que caíam por lentidão,
+ * fica parado e depois anda, e mede a cada volta do `requestAnimationFrame`:
+ * - os quadros por segundo e o intervalo médio do quadro;
+ * - o tempo da lógica (`logicaQuadroMs`) e do `scene.render()` (`desenhoQuadroMs`) na linha
+ *   principal; o resto do intervalo é a placa (no contêiner, o SwiftShader rasterizando);
+ * - a câmera lenta: o tempo de jogo sobre o tempo de relógio com cada teto de passo do laço
+ *   (1/30 s, 0,05 s e 0,1 s), e quanto o boneco andou em blocos por segundo de relógio.
+ * Os casos (resolução, desenho espaçado) vêm do build: VITE_E2E_ESCALA e VITE_E2E_DESENHO_MS.
+ * Cada medida vira uma linha JSON em MEDIR_SAIDA (padrão test-results/medida-quadro-042.jsonl).
+ * Não confere nada: é só a régua.
+ */
+declare const process: { env: Record<string, string | undefined> };
+test.skip(!process.env.MEDIR_QUADRO, 'só com MEDIR_QUADRO');
+test.setTimeout(900_000);
+const SAIDA = process.env.MEDIR_SAIDA ?? 'test-results/medida-quadro-042.jsonl';
+const CASO = process.env.MEDIR_CASO ?? 'hoje';
+const SEGUNDOS = Number(process.env.MEDIR_SEGUNDOS ?? 12);
+
+interface Amostra {
+  /** Tarefas longas (> 50 ms) na linha principal e a fração do relógio que elas ocuparam. */
+  longas: number;
+  linhaOcupada: number;
+  quadros: number;
+  relogioS: number;
+  jogo30: number;
+  jogo05: number;
+  jogo10: number;
+  fps: number;
+  quadroMs: number;
+  logicaMs: number;
+  desenhoMs: number;
+  escala: number;
+  alivio: number;
+  canvas: [number, number];
+  andouBlocosPorS: number;
+}
+
+async function amostrar(page: Page, segundos: number, andar: boolean): Promise<Amostra> {
+  return page.evaluate(
+    async ({ segundos, andar }) => {
+      const e = window.__brumaluz!;
+      const p0 = e.jogadorPes!();
+      if (andar) {
+        // anda em volta (vira um pouco a cada quadro) para não parar numa parede
+        e.controleDireto!.mover(1, 0);
+      }
+      let soma = 0;
+      let s30 = 0;
+      let s05 = 0;
+      let s10 = 0;
+      let n = 0;
+      let ultimo = -1;
+      let caminho = 0;
+      let pAnt = p0;
+      let yaw = 0;
+      // quanto a linha principal ficou ocupada (tarefas longas, acima de 50 ms)
+      let ocupadoMs = 0;
+      let longas = 0;
+      const obs = new PerformanceObserver((l) => {
+        for (const x of l.getEntries()) {
+          ocupadoMs += x.duration;
+          longas++;
+        }
+      });
+      try {
+        obs.observe({ type: 'longtask', buffered: false });
+      } catch {
+        // sem longtask
+      }
+      const fim = performance.now() + segundos * 1000;
+      await new Promise<void>((ok) => {
+        const volta = (t: number) => {
+          if (ultimo >= 0) {
+            const dt = (t - ultimo) / 1000;
+            soma += dt;
+            s30 += Math.min(dt, 1 / 30);
+            s05 += Math.min(dt, 0.05);
+            s10 += Math.min(dt, 0.1);
+            n++;
+          }
+          ultimo = t;
+          if (andar) {
+            const p = e.jogadorPes!();
+            caminho += Math.hypot(p[0] - pAnt[0], p[2] - pAnt[2]);
+            pAnt = p;
+            yaw += 0.02;
+            e.apontar!(yaw, 0.32);
+          }
+          if (t >= fim) ok();
+          else requestAnimationFrame(volta);
+        };
+        requestAnimationFrame(volta);
+      });
+      if (andar) e.controleDireto!.mover(0, 0);
+      obs.disconnect();
+      const c = document.querySelector('canvas')!;
+      return {
+        longas,
+        linhaOcupada: soma ? ocupadoMs / 1000 / soma : 0,
+        quadros: n,
+        relogioS: soma,
+        jogo30: soma ? s30 / soma : 0,
+        jogo05: soma ? s05 / soma : 0,
+        jogo10: soma ? s10 / soma : 0,
+        fps: soma ? n / soma : 0,
+        quadroMs: n ? (soma * 1000) / n : 0,
+        logicaMs: e.logicaQuadroMs ?? -1,
+        desenhoMs: e.desenhoQuadroMs ?? -1,
+        escala: e.escalaResolucao,
+        alivio: e.alivioEfeitos ?? 0,
+        canvas: [c.width, c.height] as [number, number],
+        andouBlocosPorS: soma ? caminho / soma : 0,
+      };
+    },
+    { segundos, andar },
+  );
+}
+
+function gravar(linha: Record<string, unknown>): void {
+  mkdirSync(SAIDA.replace(/\/[^/]*$/, ''), { recursive: true });
+  appendFileSync(SAIDA, `${JSON.stringify({ caso: CASO, ...linha })}\n`);
+  console.log(`medida: ${JSON.stringify({ caso: CASO, ...linha })}`);
+}
+
+async function medirCena(page: Page, cena: string, paginas = 1): Promise<void> {
+  // aquece a média móvel da lógica e do desenho (parte de 0)
+  await amostrar(page, 4, false);
+  gravar({ cena, paginas, momento: 'parado', ...(await amostrar(page, SEGUNDOS, false)) });
+  gravar({ cena, paginas, momento: 'andando', ...(await amostrar(page, SEGUNDOS, true)) });
+}
+
+const CENAS: { cena: string; tema: string; tamanho: Tamanho }[] = [
+  { cena: 'vila-neon empe', tema: 'vila-neon', tamanho: 'empe' },
+  { cena: 'noite-das-fantasias empe', tema: 'noite-das-fantasias', tamanho: 'empe' },
+  { cena: 'doce-reino pc', tema: 'doce-reino', tamanho: 'pc' },
+];
+
+for (const c of CENAS) {
+  test(`quadro: ${c.cena}`, async ({ browser }) => {
+    const t0 = Date.now();
+    const page = await abrirMundo(browser, { id: `medida-${c.tema}`, tema: c.tema, tamanho: c.tamanho });
+    await assentar(page);
+    gravar({ cena: c.cena, momento: 'abrir', abrirS: (Date.now() - t0) / 1000 });
+    await medirCena(page, c.cena);
+    await page.context().close();
+  });
+}
+
+test('quadro: duas páginas na Vila Neon (empe)', async ({ browser }) => {
+  const a = await abrirMundo(browser, { id: 'medida-dupla-a', tema: 'vila-neon', tamanho: 'empe' });
+  const b = await abrirMundo(browser, { id: 'medida-dupla-b', tema: 'vila-neon', tamanho: 'empe' });
+  await Promise.all([assentar(a), assentar(b)]);
+  const [ma, mb] = await Promise.all([amostrar(a, SEGUNDOS, true), amostrar(b, SEGUNDOS, true)]);
+  gravar({ cena: 'vila-neon empe', paginas: 2, momento: 'andando (a)', ...ma });
+  gravar({ cena: 'vila-neon empe', paginas: 2, momento: 'andando (b)', ...mb });
+  await a.context().close();
+  await b.context().close();
+});

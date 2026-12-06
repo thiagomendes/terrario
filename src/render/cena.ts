@@ -940,7 +940,9 @@ export interface EstadoDepuracao {
   peloDeTeste?: (estilo: EstiloPelo | null) => void;
   /** Tempo médio da lógica de cada quadro na linha principal, fora o desenho (ms). */
   logicaQuadroMs?: number;
-  atmosfera?: { noite: number; crepusculo: number };
+  /** Spec 042 (medida): tempo médio do `scene.render()` na linha principal (ms). */
+  desenhoQuadroMs?: number;
+  atmosfera?:{ noite: number; crepusculo: number };
   itensSoltos?: number;
   /** Spec 014 (testes): fantasmas da obra desenhados, blocos postos neles, obras feitas e colheres. */
   fantasmasObra?: number;
@@ -7225,9 +7227,18 @@ export function criarCena(
   // tempo da lógica do quadro na linha principal (fora o desenho), média móvel em ms
   let logicaMs = 0;
   Object.defineProperty(estado, 'logicaQuadroMs', { get: () => logicaMs, enumerable: true });
+  let desenhoMs = 0;
+  Object.defineProperty(estado, 'desenhoQuadroMs', { get: () => desenhoMs, enumerable: true });
   /** Spec 028: no título, coberto pela arte da marca, o mundo é desenhado só a cada 0,4 s. */
   const DESENHO_NO_TITULO_MS = 400;
   let ultimoDesenhoNoTitulo = -Infinity;
+  /**
+   * Spec 042 (medida da conferência na nuvem): com VITE_E2E_DESENHO_MS no build de teste, o
+   * mundo é desenhado no máximo a cada N ms e a lógica segue a cada volta do laço. Sem a
+   * variável (o jogo publicado), vale 0 e não muda nada.
+   */
+  const DESENHO_E2E_MS = Number(import.meta.env.VITE_E2E_DESENHO_MS ?? 0) || 0;
+  let ultimoDesenhoE2e = -Infinity;
   engine.runRenderLoop(() => {
     const inicioQuadro = performance.now();
     quadroAtual++;
@@ -7442,7 +7453,13 @@ export function criarCena(
       if (inicioQuadro - ultimoDesenhoNoTitulo < DESENHO_NO_TITULO_MS) return;
       ultimoDesenhoNoTitulo = inicioQuadro;
     }
+    if (DESENHO_E2E_MS > 0) {
+      if (inicioQuadro - ultimoDesenhoE2e < DESENHO_E2E_MS) return;
+      ultimoDesenhoE2e = inicioQuadro;
+    }
+    const inicioDesenho = performance.now();
     scene.render();
+    desenhoMs += (performance.now() - inicioDesenho - desenhoMs) * 0.05;
   });
   let escalaMinima = 1;
   // celular: até a densidade da tela (correção da 017), na qualidade alta ou ultra; a nitidez
@@ -7486,7 +7503,12 @@ export function criarCena(
     }
   }
   // ?escala=0.5: nível fixo, sem o ajuste automático (medidas e comparação de nitidez)
-  const escalaFixa = Number(new URLSearchParams(location.search).get('escala'));
+  // spec 042 (medida): VITE_E2E_ESCALA no build de teste faz o mesmo para todas as páginas;
+  // sem a variável (o jogo publicado), só o ?escala vale
+  const escalaFixa =
+    Number(new URLSearchParams(location.search).get('escala')) ||
+    Number(import.meta.env.VITE_E2E_ESCALA ?? 0) ||
+    0;
   if (escalaFixa > 0) politica = null;
   if (escalaFixa > 0) aplicarEscala(escalaFixa);
   else if (politica) aplicarDegrau(politica.degrau);

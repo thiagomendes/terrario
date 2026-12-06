@@ -625,6 +625,7 @@
         "desempenho-achar-amigo.spec.ts",
         "desempenho-brinquedo.spec.ts",
         "desempenho-premium.spec.ts",
+        "medida-quadro-042.spec.ts",
         "medida-webgpu.spec.ts",
         "partida-027.spec.ts"
       ]
