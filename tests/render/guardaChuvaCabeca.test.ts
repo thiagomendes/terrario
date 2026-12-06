@@ -87,6 +87,8 @@ const PERTO = 0.12;
  * volumoso) o cabo tomba menos, e só valem a folga e o pano por cima do meio da cabeça.
  */
 const CENTRO_MAX = 0.36;
+/** A gaveta (altura, fundo) como um número só: o fundo cabe folgado em ±500 mil gavetas. */
+const gaveta = (altura: number, fundo: number) => altura * 1_000_000 + fundo;
 const CABECA_ESTREITA = 0.4;
 
 describe('036 (portão): o guarda-chuva na mão, por cima da cabeça, sem encostar nela', () => {
@@ -121,12 +123,14 @@ describe('036 (portão): o guarda-chuva na mão, por cima da cabeça, sem encost
             const paraCabeca = cabeca.getWorldMatrix().clone().invert();
             // a cabeça (com o cabelo) em gavetas de altura e de fundo, no espaço dela: a largura
             // de cada uma
-            const fatias = new Map<string, [number, number]>();
+            // (spec 042: a chave da gaveta é um número, a altura e o fundo dela; antes era um texto
+            // montado para cada ponto do guarda-chuva, nas 432 vistas)
+            const fatias = new Map<number, [number, number]>();
             let topo = -Infinity;
             let largura = 0;
             for (const m of daCabeca)
               for (const p of pontos(m, paraCabeca, 4)) {
-                const i = `${Math.floor(p.y / FATIA)},${Math.floor(p.z / FUNDO)}`;
+                const i = gaveta(Math.floor(p.y / FATIA), Math.floor(p.z / FUNDO));
                 const f = fatias.get(i) ?? [Infinity, -Infinity];
                 fatias.set(i, [Math.min(f[0], p.x), Math.max(f[1], p.x)]);
                 topo = Math.max(topo, p.y);
@@ -141,7 +145,7 @@ describe('036 (portão): o guarda-chuva na mão, por cima da cabeça, sem encost
                 const gavetas: [number, number][] = [];
                 for (const y of [p.y - FOLGA, p.y, p.y + FOLGA])
                   for (let z = Math.floor((p.z - PERTO) / FUNDO); z <= Math.floor((p.z + PERTO) / FUNDO); z++) {
-                    const f = fatias.get(`${Math.floor(y / FATIA)},${z}`);
+                    const f = fatias.get(gaveta(Math.floor(y / FATIA), z));
                     if (f) gavetas.push(f);
                   }
                 for (const f of gavetas) {

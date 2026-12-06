@@ -92,15 +92,8 @@ function distanciaLocal(p: Peca, q: V3): number {
   if (p.forma === 'malha') {
     // spec 027: o pano fino (a gola, a cúpula, o sino): a distância até o triângulo mais perto,
     // menos meia espessura de pano (nunca "dentro": é uma casca)
-    const P = p.malha?.pos ?? [];
-    const I = p.malha?.ind ?? [];
     let d = Infinity;
-    for (let i = 0; i < I.length; i += 3) {
-      const a: V3 = [P[I[i] * 3], P[I[i] * 3 + 1], P[I[i] * 3 + 2]];
-      const b: V3 = [P[I[i + 1] * 3], P[I[i + 1] * 3 + 1], P[I[i + 1] * 3 + 2]];
-      const c: V3 = [P[I[i + 2] * 3], P[I[i + 2] * 3 + 1], P[I[i + 2] * 3 + 2]];
-      d = Math.min(d, distanciaTriangulo(q, a, b, c));
-    }
+    for (const [a, b, c] of triangulosDa(p)) d = Math.min(d, distanciaTriangulo(q, a, b, c));
     return d - 0.008;
   }
   if (p.forma === 'caixa') {
@@ -160,6 +153,28 @@ function distanciaLocal(p: Peca, q: V3): number {
     }
   }
   return comp(comp(x, z) - R, y) - r;
+}
+
+/**
+ * Spec 042 (T06): os triângulos do pano, montados uma vez por malha (antes, três vetores novos
+ * por triângulo a cada ponto medido). Vale enquanto as posições e os índices forem os mesmos.
+ */
+const triangulos = new WeakMap<object, { pos: unknown; ind: unknown; t: Array<[V3, V3, V3]> }>();
+function triangulosDa(p: Peca): Array<[V3, V3, V3]> {
+  const P = p.malha?.pos ?? [];
+  const I = p.malha?.ind ?? [];
+  const chave = p.malha ?? p;
+  const g = triangulos.get(chave);
+  if (g && g.pos === P && g.ind === I) return g.t;
+  const t: Array<[V3, V3, V3]> = [];
+  for (let i = 0; i < I.length; i += 3)
+    t.push([
+      [P[I[i] * 3], P[I[i] * 3 + 1], P[I[i] * 3 + 2]],
+      [P[I[i + 1] * 3], P[I[i + 1] * 3 + 1], P[I[i + 1] * 3 + 2]],
+      [P[I[i + 2] * 3], P[I[i + 2] * 3 + 1], P[I[i + 2] * 3 + 2]],
+    ]);
+  triangulos.set(chave, { pos: P, ind: I, t });
+  return t;
 }
 
 /** Distância de um ponto até um triângulo (o ponto mais perto dele, pelas regiões de Voronoi). */
@@ -229,11 +244,40 @@ function distanciaPoligono(pts: Array<[number, number]>, x: number, y: number): 
 
 /** O ponto está dentro do contorno? */
 export function dentroDoPerfil(pts: Array<[number, number]>, x: number, y: number): boolean {
+  // spec 042 (T06): fora da caixa do contorno, está fora (a conta inteira daria o mesmo)
+  let c = caixas.get(pts);
+  if (!c) {
+    c = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [px, py] of pts) c = [Math.min(c[0], px), Math.min(c[1], py), Math.max(c[2], px), Math.max(c[3], py)];
+    caixas.set(pts, c);
+  }
+  if (x < c[0] || x > c[2] || y < c[1] || y > c[3]) return false;
   return distanciaPoligono(pts, x, y) < 0;
+}
+/** A caixa de cada contorno (x0, y0, x1, y1), guardada pelo próprio contorno. */
+const caixas = new WeakMap<Array<[number, number]>, [number, number, number, number]>();
+
+/**
+ * Spec 042 (T06): os pontos locais de cada peça, guardados (a mesma peça é medida em cada uma
+ * das ~50 poses, e a grade da placa testa o contorno ponto a ponto). Vale enquanto a forma, o
+ * tamanho, o raio, o contorno e a malha forem os mesmos objetos (quem muda a peça troca o
+ * `tamanho` inteiro, e aí a conta é refeita). Os pontos guardados nunca são mexidos: a medida
+ * leva cada um para fora num ponto novo.
+ */
+const guardados = new WeakMap<Peca, { n: number; chave: unknown[]; pts: V3[] }[]>();
+function pontosLocais(p: Peca, n = 10): V3[] {
+  const chave = [p.forma, p.tamanho, p.raio, p.perfil, p.malha];
+  const lista = guardados.get(p) ?? [];
+  const achado = lista.find((g) => g.n === n && g.chave.every((v, i) => v === chave[i]));
+  if (achado) return achado.pts;
+  const pts = calcularPontosLocais(p, n);
+  lista.push({ n, chave, pts });
+  guardados.set(p, lista);
+  return pts;
 }
 
 /** Pontos na superfície da peça (no próprio espaço dela). */
-function pontosLocais(p: Peca, n = 10): V3[] {
+function calcularPontosLocais(p: Peca, n = 10): V3[] {
   const pts: V3[] = [];
   if (p.forma === 'malha') {
     // spec 027: os vértices do pano (um de cada dois, para não pesar)
@@ -357,6 +401,44 @@ export interface PecaMedida {
   paraDentro(q: V3): V3;
 }
 
+/**
+ * Spec 042 (T06): os senos e cossenos de um giro, calculados uma vez por peça (antes, a cada
+ * ponto, nos milhões de chamadas da `distancia`). As contas são as mesmas de `girar`, na mesma
+ * ordem: o resultado é igual, número a número.
+ */
+interface Giro {
+  cx: number;
+  sx: number;
+  cy: number;
+  sy: number;
+  cz: number;
+  sz: number;
+  /** O inverso: os ângulos com o sinal trocado (como `girar(..., true)`). */
+  icx: number;
+  isx: number;
+  icy: number;
+  isy: number;
+  icz: number;
+  isz: number;
+}
+function giroDe(r: V3 | undefined): Giro | null {
+  if (!r) return null;
+  const [rx, ry, rz] = r;
+  return {
+    cx: Math.cos(rx),
+    sx: Math.sin(rx),
+    cy: Math.cos(ry),
+    sy: Math.sin(ry),
+    cz: Math.cos(rz),
+    sz: Math.sin(rz),
+    icx: Math.cos(-rx),
+    isx: Math.sin(-rx),
+    icy: Math.cos(-ry),
+    isy: Math.sin(-ry),
+    icz: Math.cos(-rz),
+    isz: Math.sin(-rz),
+  };
+}
 export function medirPeca(
   plano: PlanoBoneco,
   p: Peca,
@@ -364,25 +446,63 @@ export function medirPeca(
   n = 10,
   escalas: EscalasJuntas = {},
 ): PecaMedida {
-  const passos = cadeia(plano, p, giros, escalas);
-  // como no Babylon: o filho é escalado, girado e deslocado no espaço do pai
+  const passos = cadeia(plano, p, giros, escalas).map((s) => ({ ...s, giro: giroDe(s.rot) }));
+  // como no Babylon: o filho é escalado, girado e deslocado no espaço do pai (as contas de
+  // `girar`, na mesma ordem, sem um vetor novo a cada passo)
   const paraFora = (q: V3): V3 => {
-    let g = q;
+    let x = q[0];
+    let y = q[1];
+    let z = q[2];
     for (const s of passos) {
-      if (s.esc) g = [g[0] * s.esc[0], g[1] * s.esc[1], g[2] * s.esc[2]];
-      g = girar(g, s.rot, false);
-      g = [g[0] + s.pos[0], g[1] + s.pos[1], g[2] + s.pos[2]];
+      if (s.esc) {
+        x = x * s.esc[0];
+        y = y * s.esc[1];
+        z = z * s.esc[2];
+      }
+      const g = s.giro;
+      if (g) {
+        // z, depois x, depois y
+        const x1 = x * g.cz - y * g.sz;
+        const y1 = x * g.sz + y * g.cz;
+        const y2 = y1 * g.cx - z * g.sx;
+        const z2 = y1 * g.sx + z * g.cx;
+        x = x1 * g.cy + z2 * g.sy;
+        y = y2;
+        z = -x1 * g.sy + z2 * g.cy;
+      }
+      x = x + s.pos[0];
+      y = y + s.pos[1];
+      z = z + s.pos[2];
     }
-    return g;
+    return [x, y, z];
   };
   const paraDentro = (q: V3): V3 => {
-    let g = q;
+    let x = q[0];
+    let y = q[1];
+    let z = q[2];
     for (let i = passos.length - 1; i >= 0; i--) {
       const s = passos[i];
-      g = girar([g[0] - s.pos[0], g[1] - s.pos[1], g[2] - s.pos[2]], s.rot, true);
-      if (s.esc) g = [g[0] / s.esc[0], g[1] / s.esc[1], g[2] / s.esc[2]];
+      x = x - s.pos[0];
+      y = y - s.pos[1];
+      z = z - s.pos[2];
+      const g = s.giro;
+      if (g) {
+        // y, depois x, depois z, com os ângulos trocados
+        const x1 = x * g.icy + z * g.isy;
+        const z1 = -x * g.isy + z * g.icy;
+        const y2 = y * g.icx - z1 * g.isx;
+        const z2 = y * g.isx + z1 * g.icx;
+        x = x1 * g.icz - y2 * g.isz;
+        y = x1 * g.isz + y2 * g.icz;
+        z = z2;
+      }
+      if (s.esc) {
+        x = x / s.esc[0];
+        y = y / s.esc[1];
+        z = z / s.esc[2];
+      }
     }
-    return g;
+    return [x, y, z];
   };
   const centro = paraFora([0, 0, 0]);
   const pontos = pontosLocais(p, n).map(paraFora);
