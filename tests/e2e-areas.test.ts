@@ -5,12 +5,14 @@ import { describe, expect, it } from 'vitest';
 import {
   areaDaSuite,
   arquivosDe,
+  caidaDoResultado,
   casa,
   cobertos,
   ehSuite,
   fechoDoNucleo,
   grepDosItens,
   lerMapa,
+  mesmoPonto,
   pedeModoNormal,
   planejar,
   quarentenaDoPlano,
@@ -262,5 +264,61 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
       { suite: 'temas.spec.ts', titulo: 'outro título' },
     ]);
     expect(fora.map((f) => f.suite)).toEqual(['lojinha.spec.ts', 'achar-amigo-nuvem.spec.ts']);
+  });
+
+  it('spec 042: a repetição compara onde o ramo e a base caíram, pelo texto das linhas da pilha', () => {
+    // os erros como o relatório JSON do Playwright traz (a pilha dentro da mensagem, com cor)
+    const ramoArq: Record<string, string[]> = {
+      'e2e/vila-patins.spec.ts': ['', 'expect(r.encostos).toEqual([]);', 'await conferirRodas(page);', 'await abrirRoda();'],
+      'e2e/roleta-palco.ts': ['', 'await page.waitForSelector(ROLETA_ABERTA);'],
+    };
+    // na base, as mesmas linhas com números diferentes (uma linha a mais no começo)
+    const baseArq: Record<string, string[]> = Object.fromEntries(Object.entries(ramoArq).map(([f, ls]) => [f, ['', ...ls]]));
+    const de = (arqs: Record<string, string[]>) => (f: string, n: number) => arqs[f]?.[n - 1] ?? '';
+    const assercao = (l: number, raiz: Record<string, string[]>) =>
+      caidaDoResultado(
+        [
+          {
+            message:
+              '\x1b[2mexpect(\x1b[22mreceived).toEqual(expected) // deep equality\n\n' +
+              `    at conferirRodas (/work/e2e/vila-patins.spec.ts:${l}:22)\n    at /work/e2e/vila-patins.spec.ts:${l + 1}:39`,
+          },
+        ],
+        de(raiz),
+      );
+    const ramo = assercao(2, ramoArq);
+    expect(ramo.erro).toBe('expect(received).toEqual(expected) // deep equality');
+    expect(ramo.ponto).toBe('e2e/vila-patins.spec.ts: expect(r.encostos).toEqual([]); < e2e/vila-patins.spec.ts: await conferirRodas(page);');
+    // a mesma asserção na base, com outras linhas: é antiga
+    expect(mesmoPonto(ramo, assercao(3, baseArq))).toBe(true);
+    // a base deu tempo esgotado noutro lugar (o "Test timeout" vem sem pilha; manda o erro de depois)
+    const lenta = caidaDoResultado(
+      [
+        { message: '\x1b[31mTest timeout of 600000ms exceeded.\x1b[39m' },
+        {
+          message:
+            'TimeoutError: page.waitForSelector: Timeout 10000ms exceeded.\nCall log:\n  - waiting\n\n' +
+            '    at /work/e2e/roleta-palco.ts:3:14\n    at /work/e2e/vila-patins.spec.ts:5:3',
+        },
+      ],
+      de(baseArq),
+    );
+    expect(lenta.erro).toBe('TimeoutError: page.waitForSelector: Timeout 10000ms exceeded.');
+    expect(lenta.ponto).toBe('e2e/roleta-palco.ts: await page.waitForSelector(ROLETA_ABERTA); < e2e/vila-patins.spec.ts: await abrirRoda();');
+    expect(mesmoPonto(ramo, lenta)).toBe(false);
+    // sem pilha nenhuma: pela primeira linha do erro, sem os números
+    const semPilha = (ms: number) => caidaDoResultado([{ message: `Test timeout of ${ms}ms exceeded.` }], de({}));
+    expect(semPilha(600000).ponto).toBeUndefined();
+    expect(mesmoPonto(semPilha(600000), semPilha(420000))).toBe(true);
+    expect(mesmoPonto(semPilha(600000), lenta)).toBe(false);
+    // a repetição sem relatório do ramo: não dá para dizer que é antigo
+    expect(mesmoPonto(undefined, lenta)).toBe(false);
+  });
+
+  it('spec 042: o e2e-gpu.sh para na hora (código 3) quando o node_modules não aparece no contêiner', () => {
+    const sh = readFileSync(join(RAIZ, 'scripts/e2e-gpu.sh'), 'utf8');
+    expect(sh).toMatch(/test -x node_modules\/\.bin\/playwright \|\| \{[^}]*exit 3; \}; npx playwright test/);
+    const conferir = readFileSync(join(RAIZ, 'scripts/conferir.ts'), 'utf8');
+    expect(conferir).toContain('const SEM_MODULOS = 3;');
   });
 });

@@ -273,3 +273,60 @@ export function grepDosItens(itens: ItemDeTeste[]): string {
     .map((i) => `(^|[ /])${escapar(i.suite)}${i.titulo ? ` .*${escapar(i.titulo)}` : ''}`)
     .join('|');
 }
+
+/** O título do teste como grep (literal; a aspa simples vira "qualquer letra", por causa do sh). */
+export const grepDoTitulo = (t: string) => escapar(t).replace(/'/g, '.');
+
+/** Tira as cores do terminal de um texto do Playwright. */
+export const semCor = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '');
+
+/** Onde um teste caiu: a primeira linha do erro e o ponto (ver `pontoDaPilha`). */
+export interface Caida {
+  erro?: string;
+  ponto?: string;
+}
+
+/**
+ * Spec 042: onde o teste caiu, pela pilha do erro: as linhas dos arquivos de e2e/ (de dentro
+ * para fora), cada uma pelo arquivo e pelo texto da linha (no ramo ou na base, por `linhaDe`).
+ * Pelo texto, e não pelo número, para o ramo e a base baterem mesmo com linhas a mais no meio.
+ */
+export function pontoDaPilha(pilha: string, linhaDe: (arquivo: string, linha: number) => string): string {
+  const pontos: string[] = [];
+  for (const m of semCor(pilha).matchAll(/[(\s](?:\/work\/)?(e2e\/[^():\s]+):(\d+):\d+\)?$/gm))
+    pontos.push(`${m[1]}: ${linhaDe(m[1], Number(m[2])).trim()}`);
+  return pontos.join(' < ');
+}
+
+/** Um erro do relatório JSON do Playwright. */
+export interface Erro {
+  message?: string;
+  stack?: string;
+}
+
+/**
+ * Spec 042: onde caiu um resultado do Playwright, pelos erros dele. O primeiro erro com pilha
+ * nos e2e manda (o "Test timeout" vem sem pilha, e o erro de verdade vem logo depois).
+ */
+export function caidaDoResultado(erros: Erro[], linhaDe: (arquivo: string, linha: number) => string): Caida {
+  const primeiraLinha = (e?: Erro) => semCor(e?.message ?? '').split('\n').find((l) => l.trim())?.trim();
+  for (const e of erros) {
+    // (na lista `errors` do relatório, a pilha vem dentro da mensagem)
+    const ponto = pontoDaPilha(e.stack ?? e.message ?? '', linhaDe);
+    if (ponto) return { erro: primeiraLinha(e), ponto };
+  }
+  return { erro: primeiraLinha(erros[0]) };
+}
+
+/**
+ * Spec 042: a base caiu no mesmo ponto que o ramo? Com a pilha dos dois, pelo ponto; sem ela,
+ * pela primeira linha do erro, sem os números (os tempos mudam de uma rodada para outra).
+ * Cair noutro ponto (ex.: a main, sem o modo de teste, cai de lentidão antes de chegar à
+ * asserção em que o ramo caiu) não prova que a queda do ramo é antiga.
+ */
+export function mesmoPonto(ramo: Caida | undefined, base: Caida): boolean {
+  if (!ramo) return false;
+  if (ramo.ponto && base.ponto) return ramo.ponto === base.ponto;
+  const sem = (e?: string) => (e ?? '').replace(/\d+(?:[.,]\d+)?/g, '#');
+  return !!ramo.erro && sem(ramo.erro) === sem(base.erro);
+}

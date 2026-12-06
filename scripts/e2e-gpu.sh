@@ -14,9 +14,13 @@ else
   PLACA=""
   echo "e2e-gpu.sh: sem a placa de vídeo (/dev/dxg); desenhando por software (SwiftShader)" >&2
 fi
+# (spec 042) o node_modules do worktree tem que aparecer no contêiner: um atalho relativo
+# (../terrario/node_modules) aponta para fora da pasta montada e some lá dentro. Sem ele, sai
+# na hora com o código 3, antes de o npx tentar baixar o Playwright.
+SEM_MODULOS="e2e-gpu.sh: o node_modules não aparece no contêiner (/work/node_modules); num worktree, use um atalho absoluto: ln -s $MODULOS node_modules"
 exec docker run --rm --shm-size 1g -w /work \
   -v "$AQUI":/work \
   -v "$MODULOS":/mine-browser/node_modules -v "$MODULOS":"$MODULOS" \
   $PLACA -e FORCE_COLOR=0 \
   ${E2E_ENV:-} \
-  terrario-workspace:latest sh -lc "npx playwright test $*"
+  terrario-workspace:latest sh -lc "test -x node_modules/.bin/playwright || { echo '$SEM_MODULOS' >&2; exit 3; }; npx playwright test $*"

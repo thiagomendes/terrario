@@ -16,9 +16,11 @@
  *
  * Roda, nesta ordem: o Vitest inteiro e o build (sempre); a fumaça (sempre); as áreas que o
  * ramo tocou (o mapa é o e2e/areas.json); a paridade, se mexeu no núcleo, na rede, no
- * servidor ou no que o núcleo importa; a repetição do que caiu (spec 042: cada queda sozinha,
- * com 1 trabalhador, e a que cai de novo na base, num worktree à parte; segura a entrega só o
- * que cai só no ramo); e, à parte, a quarentena, que não bloqueia. O e2e vai
+ * servidor ou no que o núcleo importa; a repetição do que caiu (spec 042: as quedas de novo,
+ * numa rodada só com 1 trabalhador, e as que caem de novo na base, num worktree à parte, também
+ * numa rodada só; segura a entrega o que cai só no ramo e o que cai na base em outro ponto da
+ * pilha); e, à parte, a quarentena, que não bloqueia. Antes de tudo, confere que o contêiner
+ * enxerga o node_modules (um atalho relativo para fora do worktree some lá dentro). O e2e vai
  * na placa de vídeo pelo scripts/e2e-gpu.sh, no máximo 2 trabalhadores por rodada. No fim, o
  * tempo de cada parte e o resultado, para o registro de qualidade da spec.
  *
@@ -29,7 +31,18 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cobertos, grepDosItens, lerMapa, planejar, quarentenaDoPlano, temPlaca } from './areas.ts';
+import {
+  caidaDoResultado,
+  cobertos,
+  grepDosItens,
+  lerMapa,
+  mesmoPonto,
+  planejar,
+  quarentenaDoPlano,
+  temPlaca,
+  type Caida,
+  type Erro,
+} from './areas.ts';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(RAIZ);
@@ -104,7 +117,7 @@ if (plano.soFumaca.length) console.log(`  só a fumaça: ${plano.soFumaca.slice(
 console.log(`  fumaça: ${fumaca.length} itens; quarentena: ${quarentena.length} itens`);
 console.log(
   REPETIR
-    ? `  repetição do que caiu: sim (sozinho, 1 trabalhador; o que cai de novo, na base ${BASE} num worktree à parte)`
+    ? `  repetição do que caiu: sim (numa rodada só, 1 trabalhador; o que cai de novo, na base ${BASE} num worktree à parte, comparando onde caiu)`
     : '  repetição do que caiu: não (--sem-repeticao)',
 );
 if (PLACA) console.log('  placa de vídeo: sim (os testes só do aparelho rodam como os outros)');
@@ -172,6 +185,10 @@ interface Queda {
   linha: number;
   titulo: string;
 }
+/** Spec 042: um teste que rodou; se caiu, onde (ver `pontoDaPilha` em scripts/areas.ts). */
+interface Resultado extends Queda, Caida {
+  ok: boolean;
+}
 interface Contagem {
   passou: number;
   falhou: number;
@@ -179,6 +196,7 @@ interface Contagem {
   pulou: number;
   falhas: string[];
   quedas: Queda[];
+  resultados: Resultado[];
 }
 const somar = (a: Contagem, b: Contagem): Contagem => ({
   passou: a.passou + b.passou,
@@ -187,15 +205,23 @@ const somar = (a: Contagem, b: Contagem): Contagem => ({
   pulou: a.pulou + b.pulou,
   falhas: [...a.falhas, ...b.falhas],
   quedas: [...a.quedas, ...b.quedas],
+  resultados: [...a.resultados, ...b.resultados],
 });
-const ZERO: Contagem = { passou: 0, falhou: 0, instavel: 0, pulou: 0, falhas: [], quedas: [] };
+const ZERO: Contagem = { passou: 0, falhou: 0, instavel: 0, pulou: 0, falhas: [], quedas: [], resultados: [] };
 
 /**
- * Spec 042: o que caiu fora da quarentena, para a repetição no fim (cada um sozinho, com 1
- * trabalhador; o que cai de novo, na base, num worktree à parte). Guarda o `env` da rodada.
+ * Spec 042: o que caiu fora da quarentena, para a repetição no fim (todos numa rodada só, com
+ * 1 trabalhador; o que cai de novo, na base, num worktree à parte, também numa rodada só).
+ * Guarda o `env` da rodada e onde o teste caiu na repetição e na base.
  */
-const paraRepetir: { parte: string; q: Queda; env: string[]; veredito?: Veredito }[] = [];
-type Veredito = 'passou sozinha' | 'cai também na base' | 'cai só no ramo';
+const paraRepetir: { parte: string; q: Queda; env: string[]; veredito?: Veredito; ramo?: Resultado; base?: Resultado }[] = [];
+/**
+ * "Cai na base em outro ponto": a base também cai, mas noutro lugar da pilha (ou noutro erro).
+ * Não prova que é antigo (a main, sem o modo de teste, cai de lentidão antes de chegar à
+ * asserção do ramo): segura a entrega como o que cai só no ramo, e o registro mostra os dois.
+ */
+type Veredito = 'passou sozinha' | 'cai também na base' | 'cai na base em outro ponto' | 'cai só no ramo';
+const SEGURA: Veredito[] = ['cai na base em outro ponto', 'cai só no ramo'];
 /** As partes com uma rodada que caiu sem relatório (nada para repetir: não se explica sozinha). */
 const semRelatorio = new Set<string>();
 const guardarQuedas = (c: Contagem, env: string[] = []) => {
@@ -209,24 +235,38 @@ const guardarQuedas = (c: Contagem, env: string[] = []) => {
 const explicada = (parte: string) =>
   !semRelatorio.has(parte) &&
   paraRepetir.some((r) => r.parte === parte) &&
-  paraRepetir.filter((r) => r.parte === parte).every((r) => r.veredito && r.veredito !== 'cai só no ramo');
+  paraRepetir.filter((r) => r.parte === parte).every((r) => r.veredito && !SEGURA.includes(r.veredito));
 
-/** Lê o relatório JSON do Playwright (as suítes aninhadas, cada teste com o seu resultado). */
-function contar(arquivo: string): Contagem | null {
+/**
+ * Lê o relatório JSON do Playwright (as suítes aninhadas, cada teste com o seu resultado). O
+ * ponto de cada queda lê o texto das linhas na `raiz` da rodada (o ramo ou a base).
+ */
+function contar(arquivo: string, raiz = RAIZ): Contagem | null {
   if (!existsSync(arquivo)) return null;
-  const c: Contagem = { ...ZERO, falhas: [], quedas: [] };
-  type Suite = { title: string; file?: string; specs?: { title: string; line: number; file: string; tests: { status: string }[] }[]; suites?: Suite[] };
+  const c: Contagem = { ...ZERO, falhas: [], quedas: [], resultados: [] };
+  const textos = new Map<string, string[]>();
+  const linhaDe = (f: string, n: number) => {
+    if (!textos.has(f)) textos.set(f, existsSync(join(raiz, f)) ? readFileSync(join(raiz, f), 'utf8').split('\n') : []);
+    return textos.get(f)![n - 1] ?? `linha ${n}`;
+  };
+  type Teste = { status: string; results?: { error?: Erro; errors?: Erro[] }[] };
+  type Suite = { title: string; file?: string; specs?: { title: string; line: number; file: string; tests: Teste[] }[]; suites?: Suite[] };
   const andar = (s: Suite) => {
     for (const sp of s.specs ?? [])
       for (const t of sp.tests) {
+        const q: Queda = { suite: sp.file.replace(/^.*[\\/]/, ''), linha: sp.line, titulo: sp.title };
         if (t.status === 'expected') c.passou++;
         else if (t.status === 'skipped') c.pulou++;
         else if (t.status === 'flaky') c.instavel++;
         else {
           c.falhou++;
           c.falhas.push(`${sp.file}:${sp.line} ${sp.title}`);
-          c.quedas.push({ suite: sp.file.replace(/^.*[\\/]/, ''), linha: sp.line, titulo: sp.title });
+          c.quedas.push(q);
         }
+        if (t.status === 'skipped') continue;
+        const ok = t.status === 'expected' || t.status === 'flaky';
+        const ultimo = t.results?.at(-1);
+        c.resultados.push({ ...q, ok, ...(ok ? {} : caidaDoResultado(ultimo?.errors ?? (ultimo?.error ? [ultimo.error] : []), linhaDe)) });
       }
     for (const f of s.suites ?? []) andar(f);
   };
@@ -261,7 +301,8 @@ async function e2e(
   ];
   const raiz = op.raiz ?? RAIZ;
   const codigo = await rodar(join(raiz, 'scripts/e2e-gpu.sh'), a, { E2E_ENV: env }, join(PASTA, `${rotulo}.log`), raiz);
-  const c = contar(join(PASTA, json));
+  if (codigo === SEM_MODULOS) pararSemModulos(raiz);
+  const c = contar(join(PASTA, json), raiz);
   if (!c) return { ...ZERO, falhou: 1, falhas: [`${rotulo}: a rodada não terminou (código ${codigo}); log em ${PASTA}/${rotulo}.log`] };
   return c;
 }
@@ -281,40 +322,76 @@ async function lotesE2e(nome: string, suites: string[], op: { inverso?: string; 
   return { ok: c.falhou === 0, resumo: texto(c) + (c.falhas.length ? `\n      ${c.falhas.join('\n      ')}` : '') };
 }
 
-/** O título do teste como grep (literal; a aspa simples vira "qualquer letra", por causa do sh). */
-const grepDoTitulo = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, '.');
+/** Os itens como grep para o sh (a aspa simples vira "qualquer letra"). */
+const grepDasQuedas = (qs: Queda[]) => grepDosItens(qs.map((q) => ({ suite: q.suite, titulo: q.titulo }))).replace(/'/g, '.');
+
+/** Agrupa pela chave (as quedas da repetição, pelo `env` da rodada em que caíram). */
+const agrupar = <T>(xs: T[], chave: (x: T) => string) => {
+  const m = new Map<string, T[]>();
+  for (const x of xs) m.set(chave(x), [...(m.get(chave(x)) ?? []), x]);
+  return [...m.values()];
+};
+const mesmoTeste = (a: Queda, b: Queda, comLinha: boolean) =>
+  a.suite === b.suite && a.titulo === b.titulo && (!comLinha || a.linha === b.linha);
 
 /**
- * Spec 042: a repetição do que caiu, sem agente. Cada queda roda de novo sozinha, com 1
- * trabalhador; a que cai de novo roda na base (`--base`, a main), num worktree à parte, com o
- * mesmo título. O veredito: passou sozinha (carga), cai também na base, ou cai só no ramo
- * (inclusive o teste que a base não tem). Uma rodada sem relatório fica sem veredito.
+ * Spec 042: a repetição do que caiu, sem agente. As quedas rodam de novo numa rodada só do
+ * Playwright, com 1 trabalhador (um teste de cada vez, sem nada ao lado; um contêiner, um build
+ * e um servidor para todas, e não um para cada); as que caem de novo rodam na base (`--base`,
+ * a main), num worktree à parte, também numa rodada só. Uma rodada por `env` diferente (a da
+ * paridade, por exemplo). O veredito: passou sozinha (carga); cai também na base (no mesmo
+ * ponto da pilha); cai na base em outro ponto (não prova que é antigo); ou cai só no ramo
+ * (inclusive o teste que a base não tem). Uma rodada sem relatório deixa os dela sem veredito
+ * (na repetição, eles nem vão para a base).
  */
 async function repetir(): Promise<{ ok: boolean; resumo: string }> {
-  for (const [i, r] of paraRepetir.entries()) {
-    console.log(`-- sozinha, ${i + 1} de ${paraRepetir.length}: ${r.q.suite}:${r.q.linha} ${r.q.titulo}`);
-    const c = await e2e(`repetir-${i + 1}`, [`${r.q.suite}:${r.q.linha}`], {
-      grep: grepDoTitulo(r.q.titulo),
-      env: r.env,
+  const gruposRamo = agrupar(paraRepetir, (r) => r.env.join(' '));
+  for (const [i, rs] of gruposRamo.entries()) {
+    console.log(`-- de novo, um de cada vez (rodada ${i + 1} de ${gruposRamo.length}): ${rs.length} teste(s)`);
+    for (const r of rs) console.log(`     ${r.q.suite}:${r.q.linha} ${r.q.titulo}`);
+    const c = await e2e(`repetir-${i + 1}`, [...new Set(rs.map((r) => `${r.q.suite}:${r.q.linha}`))], {
+      grep: grepDasQuedas(rs.map((r) => r.q)),
+      env: rs[0].env,
       trabalhadores: '1',
     });
-    if (c.falhou === 0 && c.passou > 0) r.veredito = 'passou sozinha';
+    for (const r of rs) {
+      const meus = c.resultados.filter((x) => mesmoTeste(x, r.q, true));
+      if (meus.length && meus.every((x) => x.ok)) r.veredito = 'passou sozinha';
+      else r.ramo = meus.find((x) => !x.ok);
+    }
   }
-  const deNovo = paraRepetir.filter((r) => !r.veredito);
+  // na base, só o que caiu de novo com relatório (o que ficou sem relatório na repetição, por
+  // um build ou um servidor que não subiu, fica sem veredito e segura a entrega)
+  const deNovo = paraRepetir.filter((r) => !r.veredito && r.ramo);
   if (deNovo.length) {
     const wt = join(PASTA, 'base');
     git('worktree', 'add', '--detach', wt, BASE);
     try {
       symlinkSync(realpathSync(join(RAIZ, 'node_modules')), join(wt, 'node_modules'));
-      for (const [i, r] of deNovo.entries()) {
-        console.log(`-- na base (${BASE}), ${i + 1} de ${deNovo.length}: ${r.q.suite} ${r.q.titulo}`);
-        if (!existsSync(join(wt, 'e2e', r.q.suite))) {
-          r.veredito = 'cai só no ramo';
-          continue;
+      // a suíte que a base não tem: cai só no ramo, sem rodar
+      for (const r of deNovo) if (!existsSync(join(wt, 'e2e', r.q.suite))) r.veredito = 'cai só no ramo';
+      const gruposBase = agrupar(
+        deNovo.filter((r) => !r.veredito),
+        (r) => r.env.join(' '),
+      );
+      for (const [i, rs] of gruposBase.entries()) {
+        console.log(`-- na base (${BASE}), rodada ${i + 1} de ${gruposBase.length}: ${rs.length} teste(s)`);
+        // na base as linhas podem ser outras: a suíte inteira, com o título no grep
+        const c = await e2e(`base-${i + 1}`, [...new Set(rs.map((r) => r.q.suite))], {
+          grep: grepDasQuedas(rs.map((r) => r.q)),
+          env: rs[0].env,
+          trabalhadores: '1',
+          raiz: wt,
+        });
+        const terminou = c.resultados.length > 0 || c.falhou === 0;
+        for (const r of rs) {
+          const meus = c.resultados.filter((x) => mesmoTeste(x, r.q, false));
+          const caiu = meus.find((x) => !x.ok);
+          if (caiu) {
+            r.base = caiu;
+            r.veredito = mesmoPonto(r.ramo, caiu) ? 'cai também na base' : 'cai na base em outro ponto';
+          } else if (terminou) r.veredito = 'cai só no ramo'; // passou na base, ou a base não tem o teste
         }
-        const c = await e2e(`base-${i + 1}`, [r.q.suite], { grep: grepDoTitulo(r.q.titulo), env: r.env, trabalhadores: '1', raiz: wt });
-        if (c.quedas.length) r.veredito = 'cai também na base';
-        else if (c.falhou === 0) r.veredito = 'cai só no ramo'; // passou na base, ou a base não tem o teste
       }
     } finally {
       git('worktree', 'remove', '--force', wt);
@@ -323,12 +400,39 @@ async function repetir(): Promise<{ ok: boolean; resumo: string }> {
   const n = (v: Veredito) => paraRepetir.filter((r) => r.veredito === v).length;
   const sem = paraRepetir.filter((r) => !r.veredito).length;
   return {
-    ok: n('cai só no ramo') === 0 && sem === 0,
-    resumo: `${paraRepetir.length} repetidos: ${n('passou sozinha')} passaram sozinhos, ${n('cai também na base')} caem também na base, ${n('cai só no ramo')} caem só no ramo${sem ? `, ${sem} sem veredito` : ''}`,
+    ok: SEGURA.every((v) => n(v) === 0) && sem === 0,
+    resumo: `${paraRepetir.length} repetidos: ${n('passou sozinha')} passaram sozinhos, ${n('cai também na base')} caem também na base (no mesmo ponto), ${n('cai na base em outro ponto')} caem na base em outro ponto, ${n('cai só no ramo')} caem só no ramo${sem ? `, ${sem} sem veredito` : ''}`,
   };
 }
 
+/** O código com que o e2e-gpu.sh sai quando o node_modules não aparece no contêiner. */
+const SEM_MODULOS = 3;
+function pararSemModulos(raiz: string): never {
+  console.error(
+    `\nconferir.ts: parou: o node_modules de ${raiz} não aparece no contêiner (um atalho relativo para fora da pasta, como ../terrario/node_modules, some lá dentro).` +
+      `\n  Troque por um atalho absoluto: ln -sfn ${(() => {
+        try {
+          return realpathSync(join(raiz, 'node_modules'));
+        } catch {
+          return '<o node_modules de verdade>';
+        }
+      })()} ${join(raiz, 'node_modules')}` +
+      `\n  (nada foi conferido; logs em ${PASTA})`,
+  );
+  process.exit(SEM_MODULOS);
+}
+
 const T0 = Date.now();
+// spec 042: antes de tudo, o contêiner enxerga o node_modules? (sem isso, cada rodada do e2e
+// cairia sem relatório, e o operador só descobria horas depois)
+{
+  const c = await rodar(join(RAIZ, 'scripts/e2e-gpu.sh'), ['--version'], { E2E_ENV: ENV_BASE }, join(PASTA, 'sonda.log'));
+  if (c === SEM_MODULOS) pararSemModulos(RAIZ);
+  if (c !== 0) {
+    console.error(`\nconferir.ts: parou: o contêiner do e2e não abriu (código ${c}); veja ${PASTA}/sonda.log`);
+    process.exit(c);
+  }
+}
 if (!tem('--sem-vitest'))
   await passo('Vitest', true, async () => {
     const c = await rodar('npx', ['vitest', 'run'], {}, join(PASTA, 'vitest.log'));
@@ -409,7 +513,16 @@ try {
 const min = (s: number) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
 // (a parte que caiu e ficou toda explicada na repetição não segura a entrega)
 const bloqueou = partes.filter((p) => p.bloqueia && !p.ok && !explicada(p.nome));
-const porVeredito = (v: Veredito) => paraRepetir.filter((r) => r.veredito === v).map((r) => `${r.q.suite}:${r.q.linha} ${r.q.titulo}`);
+/** Onde caiu, para o registro: o erro e o ponto (o de dentro primeiro), cortados. */
+const ondeCaiu = (c?: Caida) => (c ? `${(c.erro ?? '?').slice(0, 110)}${c.ponto ? ` | em ${c.ponto.slice(0, 160)}` : ''}` : 'sem relatório');
+const porVeredito = (v: Veredito) =>
+  paraRepetir
+    .filter((r) => r.veredito === v)
+    .map(
+      (r) =>
+        `${r.q.suite}:${r.q.linha} ${r.q.titulo}` +
+        (v === 'cai na base em outro ponto' ? `\n        ramo: ${ondeCaiu(r.ramo)}\n        base: ${ondeCaiu(r.base)}` : ''),
+    );
 const linhas = [
   '',
   `== registro da conferência (${plano.tudo ? 'tudo' : 'por área'}) ==`,
@@ -421,8 +534,9 @@ const linhas = [
       `  ${p.ok ? 'ok   ' : p.bloqueia && !explicada(p.nome) ? 'FALHA' : 'aviso'}  ${p.nome.padEnd(34)} ${min(p.s).padStart(12)}   ${p.resumo}`,
   ),
   ...(paraRepetir.length
-    ? (['passou sozinha', 'cai também na base', 'cai só no ramo'] as Veredito[]).map(
-        (v) => `  ${v === 'cai também na base' ? `cai também na base (${BASE})` : v}: ${porVeredito(v).length}${porVeredito(v).map((t) => `\n      ${t}`).join('')}`,
+    ? (['passou sozinha', 'cai também na base', 'cai na base em outro ponto', 'cai só no ramo'] as Veredito[]).map(
+        (v) =>
+          `  ${v === 'cai também na base' ? `cai também na base, no mesmo ponto (${BASE})` : v === 'cai na base em outro ponto' ? `cai na base (${BASE}) em outro ponto, segura a entrega` : v}: ${porVeredito(v).length}${porVeredito(v).map((t) => `\n      ${t}`).join('')}`,
       )
     : []),
   ...(paraRepetir.some((r) => !r.veredito) ? [`  sem repetir: ${paraRepetir.filter((r) => !r.veredito).length}`] : []),
