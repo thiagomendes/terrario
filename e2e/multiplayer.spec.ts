@@ -1,13 +1,17 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { convidarEEntrar } from './brincar-palco';
+import { desenhoDuasPaginas } from './modo-teste';
 
 /**
  * Spec 010, critério 1: dois navegadores no mesmo mundo. Ana leva o mundo dela para a
  * nuvem pelo painel "Jogar com amigos"; Bia entra pelo "Brincar junto" (spec 041); o que uma faz
  * a outra vê, as duas veem as mesmas criaturas e cada uma vê a outra no mundo.
  */
+// spec 042: as duas janelas desenham a cada 3 s no modo de teste (ver e2e/modo-teste.ts)
+const DUAS_PAGINAS = desenhoDuasPaginas(3000);
+
 async function jogador(browser: Browser, id: string, apelido: string): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
+  const ctx = await browser.newContext({ ...DUAS_PAGINAS, viewport: { width: 960, height: 540 } });
   await ctx.addInitScript(
     ([i, a]) => {
       localStorage.setItem(

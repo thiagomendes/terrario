@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { criarMundo, TAMANHOS } from './guia-palco';
 import { convidarEEntrar } from './brincar-palco';
+import { desenhoDuasPaginas } from './modo-teste';
 
 /**
  * Spec 027 (T11): o abraço do Bento.
@@ -15,6 +16,8 @@ import { convidarEEntrar } from './brincar-palco';
  */
 declare const process: { env: Record<string, string | undefined> };
 type V3 = [number, number, number];
+// spec 042: as duas janelas desenham a cada 3 s no modo de teste (ver e2e/modo-teste.ts)
+const DUAS_PAGINAS = desenhoDuasPaginas(3000);
 const PASTA = process.env.ABRACO_PASTA ?? 'capturas-027/parte1/abraco';
 
 /** Abre a câmera fixa (as fotos enquadram mudando a posição, nunca a abertura). */
@@ -174,7 +177,7 @@ test.describe('spec 027 (T11): o abraço do Bento', () => {
   test('dois na nuvem: a Bia vê o abraço da Ana, e o soltar', async ({ browser }) => {
     test.setTimeout(600_000);
     const jogador = async (b: Browser, id: string, apelido: string): Promise<Page> => {
-      const ctx = await b.newContext({ viewport: { width: 960, height: 540 } });
+      const ctx = await b.newContext({ ...DUAS_PAGINAS, viewport: { width: 960, height: 540 } });
       await ctx.addInitScript(
         ([i, a]) => {
           localStorage.setItem(

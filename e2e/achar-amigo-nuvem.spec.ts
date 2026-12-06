@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { MORROS, PASTA, esperarChunks, foto } from './achar-amigo-palco';
 import { telasDoFluxo } from './telas';
 import { convidarEEntrar } from './brincar-palco';
+import { desenhoDuasPaginas } from './modo-teste';
 
 /**
  * Spec 021 "Achar o amigo" com dois jogadores de verdade na nuvem (servidor de salas do
@@ -13,6 +14,9 @@ import { convidarEEntrar } from './brincar-palco';
  */
 test.describe.configure({ mode: 'serial' });
 
+// spec 042: as duas janelas desenham a cada 3 s no modo de teste (ver e2e/modo-teste.ts)
+const DUAS_PAGINAS = desenhoDuasPaginas(3000);
+
 async function jogador(
   browser: Browser,
   id: string,
@@ -21,6 +25,7 @@ async function jogador(
   aparencia?: Record<string, unknown>,
 ): Promise<Page> {
   const ctx = await browser.newContext({
+    ...DUAS_PAGINAS,
     viewport: op.viewport,
     ...(op.toque ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
   });

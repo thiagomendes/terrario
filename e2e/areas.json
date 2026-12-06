@@ -10,6 +10,7 @@
     "fumaca: roda sempre; cada item é a suíte e, se tiver, o pedaço do título (o grep).",
     "quarentena: não bloqueia a entrega; roda à parte no fim e diz quantos passaram.",
     "modoNormal (spec 042): as suítes que rodam com o jogo como a criança vê (projeto 'jogo' do playwright.config.ts): fotos, vídeos, leiaute, pixels e desempenho. As outras (projeto 'teste') rodam no modo de teste sem placa (src/render/modoTeste.ts). O tests/e2e-areas.test.ts cobra a regra pelo nome e pelo conteúdo da suíte.",
+    "duasPaginas (spec 042): as suítes de duas janelas (duas crianças) que abrem cada janela com o desenho mais espaçado no modo de teste (desenhoDuasPaginas(ms) de e2e/modo-teste.ts), porque as duas desenham por software ao mesmo tempo e disputam a CPU. O ms fica declarado na suíte e aqui, e o tests/e2e-areas.test.ts confere que batem.",
     "soNoAparelho: os testes que só valem com placa de vídeo (dono, 4 e 5 dez 2026). Sem placa (sem /dev/dxg, a nuvem desenha por software a ~1 quadro por segundo), saem de toda a conferência; o dono confere jogando o que diz 'conferirNoJogo'. Na placa, rodam como os outros. Cada um passava na placa (fumaça 26 de 26 nas conferências da 039 e da 039b; na conferência completa da 041, 1 dez, as falhas foram 4 de carga, que passaram sozinhas, e 2 do caminho novo, consertadas)."
   ],
   "areas": {
@@ -754,7 +755,31 @@
     { "suite": "vila-provas-separado.spec.ts", "porque": "fotos de prova" },
     { "suite": "visual.spec.ts", "porque": "fotos do mundo (o terreno, o bloco posto, a vegetação)" }
   ],
+  "duasPaginas": [
+    { "suite": "veiculos.spec.ts", "desenhoMs": 3000, "porque": "as duas telas comparam onde está cada veículo: com o desenho a cada 1 s uma janela atrasava a outra em 1,6 blocos (o teste pede menos de 1); a cada 3 s, 0,19" },
+    { "suite": "abraco-027.spec.ts", "desenhoMs": 3000, "porque": "o aviso de soltar o abraço tem de chegar à outra janela antes de o abraço de 2 s acabar; com o ajuste, 1 de 1 com 2 trabalhadores (na 040, sem o modo de teste, 3 de 7 na main)" },
+    { "suite": "multiplayer.spec.ts", "desenhoMs": 3000, "porque": "a amiga tem de ver o corpo da outra virar para onde ela anda em 6 s; com o ajuste, 0 de 1, mas caiu mais adiante (o bloco posto pela Bia não chegou à Ana em 15 s), e não mais estourando os 600 s" },
+    { "suite": "achar-amigo-nuvem.spec.ts", "desenhoMs": 3000, "porque": "a segunda janela (a Bia) tem de ficar pronta depois do Brincar junto, com a primeira desenhando ao mesmo tempo; com o ajuste, 1 de 1 com 2 trabalhadores (antes, 0 de 3 na nuvem)" }
+  ],
   "quarentena": [
+    {
+      "suite": "veiculos.spec.ts",
+      "titulo": "duas crianças na nuvem veem os mesmos veículos no mesmo lugar",
+      "motivo": "disputa de CPU entre as janelas (duas por trabalhador, desenhando por software): com 2 trabalhadores, 1 de 3 (a polícia a 1,1 e 2,2 blocos de uma tela para a outra; o teste pede menos de 1); sozinho, com o desenho a cada 3 s (duasPaginas), passou com 0,19 e 0,33 (spec 042, 6 dez)",
+      "nota": "conferir no aparelho: duas crianças no mesmo mundo da Cidade Grande veem cada carro no mesmo lugar"
+    },
+    {
+      "suite": "torre-027b-de-verdade.spec.ts",
+      "titulo": "o dedo na escada sobe a torre e desce o escorregador (pc)",
+      "motivo": "com outra suíte pesada no outro trabalhador, o passeio passa a 1,05 a 2,1 da janela do alto (pede menos de 1) e, uma vez, terminou a 2,3 da saída (pede menos de 1,5); com 2 trabalhadores, só a torre nos dois, 4 de 4; com outra suíte no outro trabalhador, 0 de 4 (spec 042, 6 dez). Pode ser o caminho do passeio dependendo do quadro, com poucos quadros por segundo",
+      "nota": "conferir no aparelho: no computador, clicar na escada do castelinho; a criança sobe, passa pela janela lá no alto, desce o escorregador e para no gramado"
+    },
+    {
+      "suite": "torre-027b-de-verdade.spec.ts",
+      "titulo": "andando com o controle para dentro do vão da escada",
+      "motivo": "o mesmo da torre (pc): com outra suíte no outro trabalhador, 1 de 4 (não chegou ao alto, 82 contra 84, e passou a 1,3 da janela); só a torre nos dois trabalhadores, passa (spec 042, 6 dez)",
+      "nota": "conferir no aparelho: andando com as teclas para dentro do vão da escada, a criança sobe a torre e desce o escorregador"
+    },
     {
       "suite": "noite-fantasias.spec.ts",
       "titulo": "T20: n1 a n5 de ponta a ponta, com o dedo e moedinhas de verdade (deitado)",

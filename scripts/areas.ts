@@ -45,6 +45,11 @@ export interface Mapa {
    * desempenho), fora do modo de teste sem placa (projeto `jogo` do playwright.config.ts).
    */
   modoNormal: { suite: string; porque: string }[];
+  /**
+   * Spec 042: as suítes de duas janelas que desenham mais espaçado no modo de teste
+   * (`desenhoDuasPaginas(ms)` de e2e/modo-teste.ts), com o mesmo ms declarado na suíte.
+   */
+  duasPaginas: { suite: string; desenhoMs: number; porque: string }[];
 }
 
 /**

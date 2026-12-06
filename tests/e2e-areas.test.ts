@@ -14,6 +14,8 @@ import {
   pedeModoNormal,
   planejar,
 } from '../scripts/areas';
+import { desenhoDuasPaginas, MODO_PADRAO_SEM_PLACA } from '../e2e/modo-teste';
+import { CHAVE_MODO_TESTE, lerModoTeste } from '../src/render/modoTeste';
 
 /**
  * O mapa das áreas da conferência (e2e/areas.json, dono 22 nov 2026) não pode ficar para trás:
@@ -101,6 +103,31 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     expect(pedeModoNormal('alma.spec.ts', "import { caixasDoHud } from './leiaute';")).toBe(true);
     expect(pedeModoNormal('x.spec.ts', 'g.getImageData(0, 0, 1, 1)')).toBe(true);
     expect(pedeModoNormal('vila-colisao.spec.ts', 'andarAte(page)')).toBe(false);
+  });
+
+  it('spec 042: as suítes de duas janelas com o desenho espaçado estão no mapa, com o mesmo ms da suíte', () => {
+    const normais = new Set(mapa.modoNormal.map((m) => m.suite));
+    const listadas = new Map(mapa.duasPaginas.map((d) => [d.suite, d]));
+    expect(listadas.size, 'suíte repetida em duasPaginas').toBe(mapa.duasPaginas.length);
+    for (const d of mapa.duasPaginas) {
+      expect(suites, `${d.suite}: não existe`).toContain(d.suite);
+      expect(d.porque, `${d.suite}: diz o porquê`).toBeTruthy();
+      expect(normais.has(d.suite), `${d.suite}: o modo normal não tem modo de teste`).toBe(false);
+      const texto = readFileSync(join(RAIZ, 'e2e', d.suite), 'utf8');
+      expect(texto, `${d.suite}: abre duas janelas (duas crianças)`).toMatch(/convidarEEntrar/);
+      // declarado na suíte, com o mesmo ms do mapa
+      const declarados = [...texto.matchAll(/desenhoDuasPaginas\((\d+)\)/g)].map((m) => Number(m[1]));
+      expect(declarados, `${d.suite}: desenhoDuasPaginas(${d.desenhoMs}) na suíte`).toEqual([d.desenhoMs]);
+    }
+    // e toda suíte que declara está no mapa
+    const declaram = suites.filter((s) => /desenhoDuasPaginas\(/.test(readFileSync(join(RAIZ, 'e2e', s), 'utf8')));
+    expect(declaram.filter((s) => !listadas.has(s)), 'suítes com desenhoDuasPaginas fora de duasPaginas').toEqual([]);
+    // o ajuste muda só o desenho do modo da rodada (sem placa e sem a variável: o padrão)
+    if (!process.env.E2E_MODO_TESTE && !process.env.E2E_GPU) {
+      const valor = desenhoDuasPaginas(3000).storageState!.origins[0].localStorage[0];
+      expect(valor.name).toBe(CHAVE_MODO_TESTE);
+      expect(lerModoTeste(valor.value)).toEqual({ ...lerModoTeste(MODO_PADRAO_SEM_PLACA), desenhoMs: 3000 });
+    }
   });
 
   it('cada item da fumaça, da quarentena e do só no aparelho pega pelo menos um teste (a lista do Playwright)', () => {

@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { estadoComModoTeste, MODO_TESTE } from './e2e/modo-teste';
 
 /**
  * Spec 042 (conferência mais rápida): o modo de teste. Sem placa de vídeo (a nuvem desenha por
@@ -11,26 +12,16 @@ import { join } from 'node:path';
  * lista `modoNormal` de e2e/areas.json) ficam sem ela.
  * - E2E_MODO_TESTE: o modo em JSON (ex.: {"escala":2.5,"leve":true}); `0` desliga (as rodadas de
  *   fotos para o dono, que tiram fotos também nos testes de fluxo, rodam com E2E_MODO_TESTE=0).
- *   Sem a variável: o padrão abaixo sem placa; com a placa (E2E_GPU), desligado.
+ *   Sem a variável: o padrão de e2e/modo-teste.ts sem placa; com a placa (E2E_GPU), desligado.
  */
 // (medida da 042 na nuvem: de 2 para 60 voltas por segundo, o jogo em tempo real, com as fotos
-// mostrando o mundo; ver e2e/medida-quadro-042.spec.ts)
-const MODO_PADRAO_SEM_PLACA = '{"escala":2.5,"leve":true,"desenhoMs":1000}';
-const MODO_TESTE = (() => {
-  const v = process.env.E2E_MODO_TESTE ?? (process.env.E2E_GPU ? '0' : MODO_PADRAO_SEM_PLACA);
-  return v && v !== '0' ? v : '';
-})();
+// mostrando o mundo; ver e2e/medida-quadro-042.spec.ts). O padrão e a leitura da variável ficam
+// em e2e/modo-teste.ts, junto do ajuste das suítes de duas páginas.
 const SUITES_NORMAIS: RegExp[] = (
   JSON.parse(readFileSync(join(process.cwd(), 'e2e/areas.json'), 'utf8')) as {
     modoNormal?: { suite: string }[];
   }
 ).modoNormal?.map((x) => new RegExp(`(^|[\\\\/])${x.suite.replace(/[.]/g, '\\.')}$`)) ?? [];
-function estadoComModoTeste(valor: string) {
-  return {
-    cookies: [],
-    origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'terrario:teste', value: valor }] }],
-  };
-}
 
 /**
  * Spec 029 (página de medida): E2E_WEBGPU=1 tenta o WebGPU do Chromium pelo Vulkan da máquina

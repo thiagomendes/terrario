@@ -2,6 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PASTA_CAPTURAS } from '../playwright.config';
 import { convidarEEntrar } from './brincar-palco';
+import { desenhoDuasPaginas } from './modo-teste';
 
 /**
  * Spec 014, T14 e T15: os carrinhos e ônibus da Cidade Grande no jogo de verdade.
@@ -433,12 +434,16 @@ test('um minuto de veículos andando, sempre na pista, com os motores tocando', 
 
 // ------------------------------------------------------------------ duas telas
 
+// spec 042: as duas janelas desenham a cada 3 s no modo de teste (ver e2e/modo-teste.ts)
+const DUAS_PAGINAS = desenhoDuasPaginas(3000);
+
 async function jogador(browser: Browser, id: string, apelido: string, celular = false) {
-  const ctx = await browser.newContext(
-    celular
+  const ctx = await browser.newContext({
+    ...DUAS_PAGINAS,
+    ...(celular
       ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }
-      : { viewport: { width: 1280, height: 720 } },
-  );
+      : { viewport: { width: 1280, height: 720 } }),
+  });
   await ctx.addInitScript(
     ([i, a]) => {
       try {
