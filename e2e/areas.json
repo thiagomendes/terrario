@@ -846,9 +846,9 @@
     },
     {
       "suite": "lojinha.spec.ts",
-      "titulo": "lojinha premium (empe)",
-      "motivo": "roleta por lentidão: a roleta não assenta em 10 s a ~1 quadro por segundo ao rolar até a lojinha (caiu 2 de 2 na nuvem, 5 dez; a mensagem lida é a da primeira). O pc e o deitado não entram aqui: travam 10 min dentro do toque da roleta, a investigar",
-      "conferirNoJogo": "Abrir a lojinha pela roda no celular em pé: as figuras aparecem logo e as compras funcionam."
+      "titulo": "lojinha premium (",
+      "motivo": "roleta por lentidão: em pé, a roleta não assenta em 10 s a ~1 quadro por segundo ao rolar até a lojinha (caiu 2 de 2 na nuvem, 5 dez). No pc e deitado (só no --tudo), o teste estoura os 10 min dentro do toque da roleta (o scrollIntoViewIfNeeded e o evaluate do toqueRapido não voltam), igual no ramo e na main, no mesmo ponto (spec 042, 6 dez)",
+      "conferirNoJogo": "Abrir a lojinha pela roda no celular em pé, deitado e no computador: as figuras aparecem logo e as compras funcionam."
     },
     {
       "suite": "mira-toque.spec.ts",
@@ -890,6 +890,54 @@
       "titulo": "dois na nuvem: a Bia vê o abraço da Ana, e o soltar",
       "motivo": "prazo entre duas páginas: o aviso de que a Ana soltou tem de chegar à Bia antes de o abraço de 2 s acabar; na nuvem a página da Bia desenha a 1,3 a 3 quadros por segundo, com até 2,6 s entre quadros (5 dez: na main passou 3 de 7, no ramo da 040 1 de 9; nesse teste o som não liga, então o caminho novo da 040 não roda)",
       "conferirNoJogo": "Com dois aparelhos no mesmo mundo, uma criança abraça a outra e depois sai andando: no outro aparelho o abraço aparece e se desfaz na hora."
+    },
+    {
+      "suite": "dentro-027b.spec.ts",
+      "titulo": "lá dentro o telhado some e a câmera fica dentro da sala",
+      "motivo": "prazo de tempo: o espelho tem de virar a câmera em até 0,5 s (o teste pede o giro abaixo de 0,15); a ~1 quadro por segundo não dá. Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez, na repetição com 2 trabalhadores)",
+      "conferirNoJogo": "Entrar na casa da Vovó, na loja e no castelinho: o telhado some, a câmera fica dentro da sala, de noite a sala nunca fica escura, e ao encostar na parede a câmera vira na hora."
+    },
+    {
+      "suite": "dentro-027b.spec.ts",
+      "titulo": "a torre nunca se desfaz",
+      "motivo": "conta quadros: a subida da torre tem de ser vista em mais de 3 quadros; a ~1 quadro por segundo a subida inteira cabe em poucos quadros. Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez)",
+      "conferirNoJogo": "Subir a escada da torre do castelinho: a torre não some de pedaço em pedaço, a criança aparece inteira o tempo todo e, entrando, nada fica transparente."
+    },
+    {
+      "suite": "moto-038.spec.ts",
+      "titulo": "Vila Neon (celular em pé): achar, comprar, montar",
+      "motivo": "roleta por lentidão: ao rolar até o 'mapa' para achar a moto, a roleta fecha ou não assenta a ~1 quadro por segundo (no ramo o item 'mapa' não aparece em 20 s; na main a roleta não assenta em 10 s; os dois no rolarAte do acharMoto, spec 042, 6 dez)",
+      "conferirNoJogo": "Na Vila Neon, celular em pé: achar a moto pelo mapa da roda, comprar, montar, andar, descer e fechar e reabrir o jogo: a camiseta e o tênis continuam."
+    },
+    {
+      "suite": "moto-038.spec.ts",
+      "titulo": "num mundo da nuvem: a amiga vê a moto",
+      "motivo": "lentidão com dois navegadores: no convite (convidarEEntrar), o cartão do dono não aparece em 15 s depois do toque, desenhando por software. Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez)",
+      "conferirNoJogo": "Com dois aparelhos no mesmo mundo, pelo convite: uma criança monta a moto e a outra a vê; depois de fechar e reabrir, a camiseta e o tênis continuam."
+    },
+    {
+      "suite": "construcoes-protegidas.spec.ts",
+      "titulo": "três amigos na nuvem: casa da vila",
+      "motivo": "prazo de tempo com três navegadores: no ramo, o cadeado da mira aparece só por 1,5 s depois de bater no bloco protegido (CADEADO_DEPOIS_DO_CLIQUE_MS) e, a ~1 quadro por segundo com três janelas, a mira não chega a mostrá-lo; na main cai antes, no convite (o cartão do dono não aparece em 15 s). Pontos diferentes, a mesma lentidão de três janelas (spec 042, 6 dez)",
+      "conferirNoJogo": "Três crianças no mesmo mundo: bater na casa da Vila e na parede da amiga mostra o cadeado e não quebra; a passagem, o baú, a fornalha, a porta e o bicho continuam usáveis."
+    },
+    {
+      "suite": "construcoes-protegidas.spec.ts",
+      "titulo": "voltar para casa: pela pausa e pela roda",
+      "motivo": "prazo de tempo: depois do toque em voltar para casa na pausa, o aviso 'Voltando para casa!' não aparece em 5 s a ~1 quadro por segundo. Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez)",
+      "conferirNoJogo": "Longe de casa, voltar pela pausa e pela roda: aparece o aviso de esperar um pouquinho e a criança chega em casa."
+    },
+    {
+      "suite": "inventario.spec.ts",
+      "titulo": "nuvem, celular: arrastar com o dedo o que fabricou",
+      "motivo": "gesto com prazo: os dois toques na barra, que liberam o espaço, não são reconhecidos a ~1 quadro por segundo (o espaço 8 continua com a madeira). Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez)",
+      "conferirNoJogo": "No celular, num mundo da nuvem: fabricar tábuas, arrastar com o dedo para a barra; dois toques num espaço da barra o liberam."
+    },
+    {
+      "suite": "inventario.spec.ts",
+      "titulo": "aparelho, dedo: baú e fornalha",
+      "motivo": "gesto com prazo: arrastar com o dedo da barra para o baú não leva o bloco a ~1 quadro por segundo (o baú fica vazio). Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez); com o mouse passa no ramo",
+      "conferirNoJogo": "No celular, abrir o baú e a fornalha e arrastar com o dedo os blocos da barra para lá e de volta."
     }
   ]
 }
