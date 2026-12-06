@@ -157,9 +157,10 @@ let cssPosto = false;
 /** Abriu ou fechou (`detail.aberta`): a câmera do celular deitado baixa a vista. */
 export const EVENTO_ROLETA = 'brumaluz:roleta';
 
-/** O que fica embaixo da roleta e dá licença enquanto ela está aberta. */
+/** O que fica embaixo da roleta e dá licença enquanto ela está aberta. O botão de amigos
+ *  (a portinha) entra porque, no celular deitado, a plaquinha "Fechar" e "Voltar" encosta nele. */
 export const TAPA_ROLETA =
-  '.barra, .nome-item, .status, .toque .joystick, .toque .botoes';
+  '.barra, .nome-item, .status, .toque .joystick, .toque .botoes, .botao-amigos';
 
 /** Passos do arraste (px) por item: o espaço do meio ao vizinho. */
 const passoPx = (tamanho: number) => deslocamentoNaRoleta(1, tamanho);
