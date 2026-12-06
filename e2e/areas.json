@@ -766,20 +766,17 @@
     {
       "suite": "veiculos.spec.ts",
       "titulo": "duas crianças na nuvem veem os mesmos veículos no mesmo lugar",
-      "motivo": "disputa de CPU entre as janelas (duas por trabalhador, desenhando por software): com 2 trabalhadores, 1 de 3 (a polícia a 1,1 e 2,2 blocos de uma tela para a outra; o teste pede menos de 1); sozinho, com o desenho a cada 3 s (duasPaginas), passou com 0,19 e 0,33 (spec 042, 6 dez)",
-      "nota": "conferir no aparelho: duas crianças no mesmo mundo da Cidade Grande veem cada carro no mesmo lugar"
+      "motivo": "disputa de CPU entre as janelas, desenhando por software (spec 042, 6 dez): com a vila-colisao no outro trabalhador, 2 de 3 (0,37 e 0,59 blocos; a que caiu, a polícia a 1,12; o teste pede menos de 1); com duas cópias dela ao mesmo tempo (4 janelas), 1 de 3; sozinha, com o desenho a cada 3 s (duasPaginas), 0,19 a 0,33. O que conferir jogando: duas crianças no mesmo mundo da Cidade Grande veem cada carro no mesmo lugar"
     },
     {
       "suite": "torre-027b-de-verdade.spec.ts",
       "titulo": "o dedo na escada sobe a torre e desce o escorregador (pc)",
-      "motivo": "com outra suíte pesada no outro trabalhador, o passeio passa a 1,05 a 2,1 da janela do alto (pede menos de 1) e, uma vez, terminou a 2,3 da saída (pede menos de 1,5); com 2 trabalhadores, só a torre nos dois, 4 de 4; com outra suíte no outro trabalhador, 0 de 4 (spec 042, 6 dez). Pode ser o caminho do passeio dependendo do quadro, com poucos quadros por segundo",
-      "nota": "conferir no aparelho: no computador, clicar na escada do castelinho; a criança sobe, passa pela janela lá no alto, desce o escorregador e para no gramado"
+      "motivo": "com outra suíte no outro trabalhador, o teste lê o passeio a 1,05 e 2,1 da janela do alto (pede menos de 1): 0 de 2 nas rodadas limpas (e 0 de 2 com outro agente usando a máquina: a 1,5 da janela, e uma vez a 83,4 de altura contra 84); só a torre nos dois trabalhadores, 4 de 4 (spec 042, 6 dez). A causa não foi achada: a amostragem do teste (a cada 120 ms, com a CPU disputada) ou o caminho do passeio com poucos quadros. O que conferir jogando: no computador, clicar na escada do castelinho; a criança sobe, passa pela janela lá no alto, desce o escorregador e para no gramado"
     },
     {
       "suite": "torre-027b-de-verdade.spec.ts",
       "titulo": "andando com o controle para dentro do vão da escada",
-      "motivo": "o mesmo da torre (pc): com outra suíte no outro trabalhador, 1 de 4 (não chegou ao alto, 82 contra 84, e passou a 1,3 da janela); só a torre nos dois trabalhadores, passa (spec 042, 6 dez)",
-      "nota": "conferir no aparelho: andando com as teclas para dentro do vão da escada, a criança sobe a torre e desce o escorregador"
+      "motivo": "o mesmo da torre (pc): com outra suíte no outro trabalhador, 1 de 2 nas rodadas limpas (a que caiu, a 2,3 da saída do escorregador; com outro agente usando a máquina, 0 de 2: 82 contra 84 no alto, e a 1,3 da janela); só a torre nos dois trabalhadores, passa (spec 042, 6 dez). O que conferir jogando: andando com as teclas para dentro do vão da escada, a criança sobe a torre e desce o escorregador"
     },
     {
       "suite": "noite-fantasias.spec.ts",
