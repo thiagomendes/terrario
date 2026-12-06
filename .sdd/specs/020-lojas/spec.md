@@ -15,6 +15,9 @@ checks:
   blocking: true
 full_test_command: npx vitest run && scripts/e2e-gpu.sh
 ---
+
+> **Dividida pelo dono em 6 dez 2026:** esta spec fica com a **casca nativa** (o app no iPhone, no Android e no computador, instalado nos aparelhos da família), e vem depois da 027 parte 3. A ida às lojas virou a **047, Publicar nas lojas**, a última da fila, depois da conta da família (024).
+
 ## Contexto
 Pergunta do dono (11 nov 2026): levar o Terrário para a App Store e o Google Play. Abrir pelo navegador não é intuitivo para crianças. Ele não quer perder o trabalho feito na web e quer manter o computador e a web integrados no jogo online. No futuro, talvez venda coisas dentro do jogo. Por enquanto fica no backlog, como rascunho, e o esboço vem quando chegar a vez dela.
 

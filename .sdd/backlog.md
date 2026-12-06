@@ -4,6 +4,19 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 
 ## Fila combinada (23 nov 2026; a 037 entrou em 24 nov)
 
+**Ordem de execução (dono, 6 dez 2026; vale sobre a numeração abaixo, que é histórica):**
+1. **042** Conferência mais rápida (em andamento)
+2. **043** Ícones em vetor
+3. **027** Noite das Fantasias, parte 3 (os passeios)
+4. **020** Casca nativa (o app nos aparelhos da família, sem loja)
+5. **045** Riqueza do Doce Reino
+6. **046** Riqueza do Rancho Alegre
+7. **044** Riqueza da Exploração Lunar
+8. **024** Conta da família
+9. **047** Publicar nas lojas (a última)
+- **025**, comprar moedinhas com dinheiro de verdade pelas lojas: depende da 047; posição a combinar.
+- Consertos soltos entram entre as specs.
+
 **Agora (dono, 5 dez): Conferência mais rápida, antes de qualquer spec.** Na nuvem, sem placa, o jogo desenha a 1 ou 2 quadros por segundo e anda em câmera lenta (o passo de tempo tem teto de 1/30 s), e o relógio do teste corre normal: na 040 foram 54 quedas em 101 suítes, 198 min de conferência e mais 5 h de repetições. Plano, em ordem: (1) medir 3 suítes que caíram com `?escala` mínima, lendo `fps` e `logicaQuadroMs`; (2) a repetição das falhas dentro do `conferir.ts` (sozinha e, se cair de novo, na `main`); (3) o mapa de áreas mais fino (som só roda som e os testes que leem `sonsTocados`); (4) as réguas de som antigas (`trilha-regua`, `vozes-regua`) fora do mundo 3D, como a `chuva-regua-040`; (5) os 6 arquivos lentos do Vitest (`encaixe*`, `balanco*`, `guardaChuvaCabeca`: 23 dos 35 min); (6) a lista de achados visuais repetidos no perfil dos especialistas. Não fazer: mais prazo, mais testes para fora, mais trabalhadores, nem a referência semanal da `main` (escondia defeito com tanta queda). Esta é a **042**. Depois dela, os ícones em vetor (043).
 1. ~~**Lojinha maior**~~ **publicada em 24 nov** (ver "Feitas"). (decisão do dono em 22 nov; spec nova, 036): o filho já comprou os 6 itens da lojinha premium.
    - **12 itens novos**, com preço fixo, sem nada que some ou é sorteado;
@@ -40,7 +53,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
    - o dono do mundo vê a carinha de quem chegou com um ✓ verde e um ✗ grandes, com campainha, sem texto.
    
    Muda a decisão da 010 ("sem lista pública"). Cuidados padrão: sem nome nem texto na lista, sem conversa livre, limite de batidas e quem levou ✗ não bate de novo naquele mundo por um tempo. Rever nas lojas (020): lista pública num app infantil pesa nas regras de família da Google e da Apple. Esboço com o artista em 29 nov.
-5c. **020, Casca nativa e lojas** (dono, 6 dez: "precisa acontecer antes da loja de aplicativos"; spec em rascunho em `.sdd/specs/020-lojas/`): o jogo dentro de um app de verdade, sem reescrever (Capacitor no celular, Tauri ou Electron no computador), com as regras de jogo infantil das lojas. Antes de ir às lojas: tirar o truque das 500 moedinhas, desligar o contador de quadros de fábrica e fechar o repositório público. A faixa azul do iPhone pelo ícone da tela de início deixa de existir com o app. Ordem a combinar com o dono.
+5c. **020, Casca nativa** (a ida às lojas virou a 047, a última da fila; dono, 6 dez) (dono, 6 dez: "precisa acontecer antes da loja de aplicativos"; spec em rascunho em `.sdd/specs/020-lojas/`): o jogo dentro de um app de verdade, sem reescrever (Capacitor no celular, Tauri ou Electron no computador), com as regras de jogo infantil das lojas. Antes de ir às lojas: tirar o truque das 500 moedinhas, desligar o contador de quadros de fábrica e fechar o repositório público. A faixa azul do iPhone pelo ícone da tela de início deixa de existir com o app. Ordem a combinar com o dono.
 5a1. **043, Ícones em vetor no jogo inteiro** (o dono aprovou os da tela de título em 1 dez: "gostei dos botões novos, dos vetores arredondados"). Trocar os pixicones restantes (15 telas, uns 47 desenhos: pausa, inventário, mapa, diário, foto, personagem, criação, mundos e outros) pela família nova de `src/ui/iconesTitulo.ts`, para nada lembrar Minecraft. **Ordem (dono, 1 dez): depois da 040 (som abafado).**
 > **Parada combinada (dono, 1 dez):** ao concluir a 041, segurar; a 040 só começa quando o dono avisar.
 5a. **040, O som de dentro de casa** (**publicada em 5 dez 2026**; falta a rodada em família) (pedido do dono em 28 nov, "quando fizer sentido, sem parar o que está fazendo"; entra logo depois da parte 2 da 027, antes da parte 3). Dentro de casa, o som de fora (a chuva, a música e o burburinho da festa, os bichos, o vento) fica abafado e mais baixo, e com a porta fechada abafa mais. Vale em todos os mundos: nas casas prontas (a Casa anos 80, a Casa da Vovó, a Loja, o Castelinho e as outras) e nas casas que a criança constrói (teto em cima e paredes em volta). O som de dentro (a lareira, a TV, o som da 039) continua normal. A experiência medida: a passagem leva uns 0,5 s, sem corte seco; e de dentro ainda dá para ouvir que chove, baixinho. A parte 2 da 027 já traz o `dentroDoBaile`, que esta spec generaliza.
