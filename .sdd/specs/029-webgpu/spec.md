@@ -1,10 +1,13 @@
 ---
 id: 029-webgpu
 title: 'WebGPU: desenhar mais rápido nos aparelhos que suportam, com o modo de hoje de reserva'
-status: PARKED
+status: DECLINED
 base_branch: main
 created_at: 2026-11-13T19:00:00Z
 ---
+
+> **Declinada pelo dono em 6 dez 2026:** a medida no iPhone (13 nov) não mostrou ganho que valesse; não vamos fazer.
+
 ## Contexto
 O dono, em 13 nov 2026, perguntou quanto se aproveita e o que se ganha trocando para o WebGPU. A decisão dele: um teste de medida logo depois da câmera (022). Se o teste for positivo, isto vira spec e é feito em seguida, **antes** da alma do jogo e das lojas: "um passo importante". Não precisa da casca nativa (020), porque o WebGPU funciona no navegador de hoje.
 

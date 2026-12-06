@@ -87,7 +87,7 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
   - o dono prefere estabilidade a economia no servidor.
 - **Brincar junto** (041, 1 dez): entrar no mundo de um amigo é só pela lista com o brasão e a batida na porta. Saíram o código, o link e o QR, e não voltam sem o dono pedir. A lista não identifica o dono do mundo nem quem está jogando.
 - **Easter egg das moedinhas:** 7 toques no "toy" do logo dão 1000 moedinhas, uma vez por dia por aparelho. É temporário: sai antes das lojas.
-- **Kubitoy** (28 nov): nome curto, fácil para crianças de vários países. O slogan é "Vida em modo brinquedo", e o símbolo é a turma de fantasia. Falta o registro no INPI antes das lojas.
+- **Kubitoy** (28 nov): nome curto, fácil para crianças de vários países. O slogan é "Vida em modo brinquedo", e o símbolo é a turma de fantasia. O registro no INPI fica para depois (dono, 6 dez: "não vou registrar neste momento").
 - **Casca nativa** (020, futuro): Capacitor no celular, e Tauri ou Electron no computador, sem reescrever o jogo. Seguir as regras de jogo infantil das lojas.
 
 ## Fatos técnicos que não estão no código
@@ -97,10 +97,8 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
 - **Domínios:** kubitoy.com no Static Web App. O www e o kubitoy.com.br redirecionam pela Cloudflare, porque o plano Free aceita só 2 domínios. O terrario.tmdevlab.com só redireciona e será apagado quando o dono quiser.
 - **Mudar a origem aceita pelo servidor:** a variável `TERRARIO_ORIGENS` do Container App. Conferir com um pedido de WebSocket em `/jogo` com o cabeçalho Origin (101 é aceito, 401 é recusado).
 - **Commit tardio no núcleo, no plano ou nos testes** (29 nov), depois da conferência: rodar o Vitest inteiro de novo. A paridade da festa guarda o hash do plano.
-- **Paradas pelo dono:** a 022 (câmera apertada, 13 nov) e a 029 (WebGPU, 13 nov). A página `?medir=webgpu` ficou escondida no site.
+- **Paradas pelo dono:** a 022 (câmera apertada, 13 nov). A 029 (WebGPU) foi **declinada** em 6 dez, sem ganho que valesse; a página escondida `?medir=webgpu` sai numa limpeza.
 
 ## No radar do dono (sem ordem decidida)
 - Contas da família (024): o adulto é o dono e as crianças são perfis sem e-mail. Levar em conta a LGPD art. 14, a regra de Kids/Families das lojas e o Sign in with Apple obrigatório se houver login do Google.
-- Mundo de criaturas de Halloween: fofo, sem assustar.
 - Riqueza nos mundos antigos (Lua, Doce Reino, Rancho), um por vez, com lugares por dentro, objetos vivos, moradores com nome, comprar e comer, missões com história e móveis temáticos.
-- Primeira pessoa no carro (pedido do filho).

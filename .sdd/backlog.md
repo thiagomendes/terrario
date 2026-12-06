@@ -40,6 +40,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
    - o dono do mundo vê a carinha de quem chegou com um ✓ verde e um ✗ grandes, com campainha, sem texto.
    
    Muda a decisão da 010 ("sem lista pública"). Cuidados padrão: sem nome nem texto na lista, sem conversa livre, limite de batidas e quem levou ✗ não bate de novo naquele mundo por um tempo. Rever nas lojas (020): lista pública num app infantil pesa nas regras de família da Google e da Apple. Esboço com o artista em 29 nov.
+5c. **020, Casca nativa e lojas** (dono, 6 dez: "precisa acontecer antes da loja de aplicativos"; spec em rascunho em `.sdd/specs/020-lojas/`): o jogo dentro de um app de verdade, sem reescrever (Capacitor no celular, Tauri ou Electron no computador), com as regras de jogo infantil das lojas. Antes de ir às lojas: tirar o truque das 500 moedinhas, desligar o contador de quadros de fábrica e fechar o repositório público. A faixa azul do iPhone pelo ícone da tela de início deixa de existir com o app. Ordem a combinar com o dono.
 5a1. **Ícones em vetor no jogo inteiro** (o dono aprovou os da tela de título em 1 dez: "gostei dos botões novos, dos vetores arredondados"). Trocar os pixicones restantes (15 telas, uns 47 desenhos: pausa, inventário, mapa, diário, foto, personagem, criação, mundos e outros) pela família nova de `src/ui/iconesTitulo.ts`, para nada lembrar Minecraft. **Ordem (dono, 1 dez): depois da 040 (som abafado).**
 > **Parada combinada (dono, 1 dez):** ao concluir a 041, segurar; a 040 só começa quando o dono avisar.
 5a. **040, O som de dentro de casa** (**publicada em 5 dez 2026**; falta a rodada em família) (pedido do dono em 28 nov, "quando fizer sentido, sem parar o que está fazendo"; entra logo depois da parte 2 da 027, antes da parte 3). Dentro de casa, o som de fora (a chuva, a música e o burburinho da festa, os bichos, o vento) fica abafado e mais baixo, e com a porta fechada abafa mais. Vale em todos os mundos: nas casas prontas (a Casa anos 80, a Casa da Vovó, a Loja, o Castelinho e as outras) e nas casas que a criança constrói (teto em cima e paredes em volta). O som de dentro (a lareira, a TV, o som da 039) continua normal. A experiência medida: a passagem leva uns 0,5 s, sem corte seco; e de dentro ainda dá para ouvir que chove, baixinho. A parte 2 da 027 já traz o `dentroDoBaile`, que esta spec generaliza.
@@ -67,7 +68,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - Os workflows só usam `secrets.*` e rodam em push na `main` e `workflow_dispatch`, nunca em `pull_request`.
 
 ## Esperando o dono
-- **028, Kubitoy: publicada em 29 nov 2026.** O jogo está em `kubitoy.com` (o `.com.br` e os `www` redirecionam; o endereço antigo leva ao novo). Faltam a rodada em família, o dono reinstalar o ícone, o INPI na classe 9 (R$ 440) antes das lojas e, quando o dono quiser, apagar o `terrario.tmdevlab.com` (T12). Depois dela: 024 (conta da família), 020 (lojas), 025 (loja do jogo).
+- **028, Kubitoy: publicada em 29 nov 2026.** O jogo está em `kubitoy.com` (o `.com.br` e os `www` redirecionam; o endereço antigo leva ao novo). Faltam a rodada em família, o dono reinstalar o ícone, e, quando o dono quiser, apagar o `terrario.tmdevlab.com` (T12). Depois dela: 024 (conta da família), 020 (lojas), 025 (loja do jogo).
 - **Rodadas em família pendentes:**
   - 010 (15 minutos em dois aparelhos);
   - 013 (Rancho);
@@ -80,10 +81,8 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
   - 035 (levar o mundo para a nuvem, o amigo entrar, cair e voltar, e sair para outro mundo);
   - 027 parte 1 (a festa inteira, com o celular deitado também, por causa da perda do contexto WebGL vista só na ponte da placa do WSL). Para olhar com as crianças: o pelo do Monstrinho de noite (parece musgo?), a gola do vampirinho (parece orelha?) e o lençol do fantasminha, mais cinza de noite;
   - a 023 também pede: fps com 4 amigos de premium, o provador girando e se a criança de 3 a 4 anos entende a troca dragão e capa e o pote de moedas.
-- **Faixa azul embaixo no iPhone pelo ícone da tela de início** (12 nov 2026; captura do dono em 19 nov): vai com a casca nativa (020), decisão do dono em 19 nov. Correção genérica, para qualquer aparelho. O painel de medida da janela está pronto no commit 65c6e2d (desfeito na 034) para quando precisar.
 
 ## Paradas
-- **029, WebGPU:** medida feita no iPhone em 13 nov; a página `?medir=webgpu` continua escondida para medir de novo.
 - **022, Câmera em lugar apertado:** "deixa isso aí parado" (13 nov). O recorte de adereços continua fora.
 - **033, terceiro nível da roleta:** depois (ex.: "Festa" dentro de Gestos).
 
@@ -107,7 +106,6 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
   - a tocha do Doce Reino parece um palito laranja da cor do chão;
   - a placa da obra, vista de trás em cima do tapume, parece um caixote solto flutuando.
 - **Achados pelo filho do dono (26 nov, à noite; "deixa no radar, encaixa no momento certo"):**
-  - **Primeira pessoa no carro e nos brinquedos de andar:** ao montar, o jogo volta para a terceira pessoa (regra da 037: montado é lugar com câmera própria). Ele quer andar de carro vendo de dentro. É pedido novo, e não defeito: olhar dos olhos com o volante ou o guidão na frente, e as mãos no lugar.
   - **Comer na primeira pessoa:** a comida só balança um pouquinho na mão. Ela precisa ir até a boca (para baixo do quadro, como quem leva à boca), com farelinhos saindo e o som de comer no ritmo. É defeito pequeno da 037, para o artista.
   - **A motoquinha sem rodinhas de apoio** (pedido do filho, 26 nov, à noite: "gostou, mas queria sem rodinha"). As rodinhas saem; parada, a moto fica em pé num descansinho lateral de ouro escuro. Vai junto do conserto do comer e da nuvem (`fix/comer-e-nuvem`). Também tira uma chamada de desenho por moto.
   - **A nuvem fofa some no modo de voo:** montado na nuvem, ao ligar o voo, o brinquedo some. É defeito: conferir se o voo desmonta (o `montado`) ou só esconde o brinquedo, e decidir se a nuvem pode voar junto (ela já flutua).
