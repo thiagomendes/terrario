@@ -1764,9 +1764,6 @@ export function criarCena(
 
   /** Spec 042: o modo de teste do navegador de teste (sem a chave, o jogo da criança). */
   const modoTeste = modoTesteDaPagina();
-  const modoTesteLigado = modoTeste.escala > 0 || modoTeste.leve || modoTeste.desenhoMs > 0;
-  /** O chão em volta já tem malha (o mundo abriu; no modo de teste o `ready` espera os ícones). */
-  let mundoAbriu = false;
   const sombras = new CascadedShadowGenerator(2048, sol);
   sombras.numCascades = NUM_CASCATAS;
   sombras.lambda = 0.75;
@@ -5728,12 +5725,8 @@ export function criarCena(
     estado.malhasAtivas = ativas;
     atualizarSombras();
     estado.chunksCarregados = malhas.size;
-    if (!mundoAbriu && pedidos.size === 0 && fila.tamanho === 0 && malhas.size > 0) {
-      mundoAbriu = true;
-      // spec 042: no modo de teste, o mundo abre (ready) quando os ícones de brinquedo já saíram:
-      // sem placa, cada um segura a linha principal por até 0,6 s e o teste que começa logo
-      // depois do ready andava em câmera lenta. Para a criança, o mundo abre agora, como sempre
-      if (!modoTesteLigado) estado.ready = true;
+    if (!estado.ready && pedidos.size === 0 && fila.tamanho === 0 && malhas.size > 0) {
+      estado.ready = true;
       // spec 027 (parte 2): o núcleo fica sabendo da aparência guardada no aparelho já na entrada
       // (no servidor local ninguém mandava até a criança mudar algo: recarregada de Bruxinha, a
       // varinha e o cabide não sabiam da fantasia)
@@ -5747,7 +5740,6 @@ export function criarCena(
       if (!pararIcones)
         pararIcones = gerarIconesBrinquedo(atlas, definirIconesBrinquedo, () => {
           estado.iconesProntos = true;
-          estado.ready = true;
         });
     }
   }
