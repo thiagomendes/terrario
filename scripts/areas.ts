@@ -51,7 +51,7 @@ export interface Mapa {
  * lê os pixels da tela ou de uma figura).
  */
 export function pedeModoNormal(suite: string, texto: string): boolean {
-  if (/^(capturas-|desempenho-|medidas?-|esboco-)|fotos|video|-telas\.|nitidez|provas/.test(suite)) return true;
+  if (/^(capturas-|desempenho-|esboco-)|medida|fotos|video|-telas\.|nitidez|provas/.test(suite)) return true;
   return /from '\.\/leiaute'|getImageData|readPixels/.test(texto);
 }
 

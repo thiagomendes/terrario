@@ -91,6 +91,11 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
       (s) => pedeModoNormal(s, readFileSync(join(RAIZ, 'e2e', s), 'utf8')) && !normais.has(s),
     );
     expect(faltam, 'suítes de foto, vídeo, leiaute, pixels ou desempenho fora do modoNormal').toEqual([]);
+    // toda a área de desempenho mede o jogo como a criança vê
+    expect(
+      mapa.areas['desempenho'].suites.filter((s) => !normais.has(s)),
+      'suítes da área desempenho fora do modoNormal',
+    ).toEqual([]);
     // a regra de verdade: nome e conteúdo
     expect(pedeModoNormal('vila-neon-fotos.spec.ts', '')).toBe(true);
     expect(pedeModoNormal('alma.spec.ts', "import { caixasDoHud } from './leiaute';")).toBe(true);

@@ -7461,33 +7461,37 @@ export function criarCena(
     // enxerga camada nenhuma e nada toca a tela (sem limpar, sem pós): nenhuma malha vai para a
     // placa e a tela segue mostrando o último desenho
     const vazio = DESENHO_E2E_MS > 0 && inicioQuadro - ultimoDesenhoE2e < DESENHO_E2E_MS;
-    if (DESENHO_E2E_MS > 0 && !vazio) ultimoDesenhoE2e = inicioQuadro;
+    const inicioDesenho = performance.now();
+    if (vazio) quadroVazio();
+    else {
+      if (DESENHO_E2E_MS > 0) ultimoDesenhoE2e = inicioQuadro;
+      scene.render();
+      desenhoMs += (performance.now() - inicioDesenho - desenhoMs) * 0.05;
+    }
+  });
+  /** Spec 042: o quadro inteiro sem malha nenhuma e sem tocar a tela (só no modo de teste). */
+  function quadroVazio(): void {
     const cam = scene.activeCamera;
+    if (!cam) return scene.render();
     const antes = {
-      camadas: cam?.layerMask ?? 0,
+      camadas: cam.layerMask,
       limpa: scene.autoClear,
       limpaFundo: scene.autoClearDepthAndStencil,
       pos: scene.postProcessesEnabled,
     };
-    if (vazio && cam) {
-      cam.layerMask = 0;
-      scene.autoClear = false;
-      scene.autoClearDepthAndStencil = false;
-      scene.postProcessesEnabled = false;
-    }
-    const inicioDesenho = performance.now();
+    cam.layerMask = 0;
+    scene.autoClear = false;
+    scene.autoClearDepthAndStencil = false;
+    scene.postProcessesEnabled = false;
     try {
       scene.render();
     } finally {
-      if (vazio && cam) {
-        cam.layerMask = antes.camadas;
-        scene.autoClear = antes.limpa;
-        scene.autoClearDepthAndStencil = antes.limpaFundo;
-        scene.postProcessesEnabled = antes.pos;
-      }
+      cam.layerMask = antes.camadas;
+      scene.autoClear = antes.limpa;
+      scene.autoClearDepthAndStencil = antes.limpaFundo;
+      scene.postProcessesEnabled = antes.pos;
     }
-    if (!vazio) desenhoMs += (performance.now() - inicioDesenho - desenhoMs) * 0.05;
-  });
+  }
   let escalaMinima = 1;
   // celular: até a densidade da tela (correção da 017), na qualidade alta ou ultra; a nitidez
   // extra cai sozinha quando faltam quadros. Baixa e média seguem com menos pixels.
