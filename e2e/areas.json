@@ -764,6 +764,12 @@
   ],
   "quarentena": [
     {
+      "suite": "meus-tesouros.spec.ts",
+      "titulo": "meus tesouros (",
+      "motivo": "sem placa, no projeto jogo (o desenho de verdade), um toque no editor de personagem às vezes não volta em 10 s logo depois de abrir o editor (as abas Corpo e Fantasias, o bauzinho da lojinha): igual na main (spec 042, 6 dez, sozinha e um de cada vez: ramo 1 de 3, main 2 de 3; na conferência de --tudo, as três telas). Medido nas rodadas que passaram: a página tem tarefas longas de 0,4 a 2 s o tempo todo e os ícones de brinquedo ficam prontos só aos 135 a 141 s, depois do editor aberto; a parada de mais de 10 s não apareceu nas 4 rodadas medidas, e a causa não foi achada. A outra queda (a troca de 3,2 s sumia antes de o teste olhar) foi consertada: o teste guarda o que a troca mostrou",
+      "nota": "conferir no aparelho: o editor de personagem (C), as abas e a prateleira de tesouros respondem ao toque na hora"
+    },
+    {
       "suite": "veiculos.spec.ts",
       "titulo": "duas crianças na nuvem veem os mesmos veículos no mesmo lugar",
       "motivo": "disputa de CPU entre as janelas, desenhando por software (spec 042, 6 dez): com a vila-colisao no outro trabalhador, 2 de 3 (0,37 e 0,59 blocos; a que caiu, a polícia a 1,12; o teste pede menos de 1); com duas cópias dela ao mesmo tempo (4 janelas), 1 de 3; sozinha, com o desenho a cada 3 s (duasPaginas), 0,19 a 0,33. O que conferir jogando: duas crianças no mesmo mundo da Cidade Grande veem cada carro no mesmo lugar"

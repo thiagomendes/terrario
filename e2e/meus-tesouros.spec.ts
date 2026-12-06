@@ -29,6 +29,28 @@ const perfil = (page: Page) =>
 const premiumNoJogo = (page: Page) =>
   page.evaluate(() => window.__brumaluz!.personagem!.aparencia().premium ?? {});
 
+/**
+ * A troca (o que sai, a seta e o que entra) fica 3,2 s na tela e some sozinha. Sem placa de
+ * vídeo, vestir o boneco do jogo segura a página por segundos logo depois do toque, e a troca
+ * podia sumir antes de o teste olhar (spec 042: caiu assim com "hidden" e o que sai certo).
+ * O vigia guarda o que ela mostrou na hora em que apareceu de verdade na tela (sem `hidden`,
+ * com tamanho), e o teste confere isso, e não uma corrida contra o relógio dela.
+ */
+const vigiarTroca = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __trocasVistas: string[] };
+    w.__trocasVistas = [];
+    const el = document.querySelector<HTMLElement>('[data-tesouro-troca]')!;
+    new MutationObserver(() => {
+      const r = el.getBoundingClientRect();
+      const st = getComputedStyle(el);
+      if (!el.hidden && st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0)
+        w.__trocasVistas.push(el.getAttribute('data-tesouro-troca') ?? '');
+    }).observe(el, { attributes: true, attributeFilter: ['hidden', 'data-tesouro-troca'] });
+  });
+const trocasVistas = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __trocasVistas: string[] }).__trocasVistas);
+
 /** Os botões e caixas da tela de jogo (para conferir que nada novo apareceu). */
 const telaDeJogo = (page: Page) =>
   page.evaluate(() =>
@@ -245,9 +267,10 @@ for (const t of TAMANHOS) {
       await foto('prateleira');
       await foto('prateleira-perto', '[data-tesouros]');
 
-      // vestir o dragão: a capa sai, às claras (o que sai → o que entra)
+      // vestir o dragão: a capa sai, às claras (o que sai → o que entra), uma vez
+      await vigiarTroca(page);
       await tocar('button[data-tesouro="dragao"]');
-      await expect(page.locator('[data-tesouro-troca="capa-estrelas"]')).toBeVisible();
+      await expect.poll(() => trocasVistas(page)).toEqual(['capa-estrelas']);
       await expect(carta('dragao')).toHaveAttribute('aria-pressed', 'true');
       await expect(carta('capa-estrelas')).toHaveAttribute('aria-pressed', 'false');
       expect((await perfil(page)).vestidos).toEqual({
