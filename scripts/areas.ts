@@ -38,6 +38,21 @@ export interface Mapa {
    * confere jogando. Na placa, rodam como os outros.
    */
   soNoAparelho: ItemDeTeste[];
+  /**
+   * Spec 042: as suítes que rodam com o jogo como a criança vê (fotos, vídeos, leiaute, pixels e
+   * desempenho), fora do modo de teste sem placa (projeto `jogo` do playwright.config.ts).
+   */
+  modoNormal: { suite: string; porque: string }[];
+}
+
+/**
+ * Spec 042: a suíte tem de ficar no modo normal? Pelo nome (fotos, capturas, vídeos, esboços,
+ * desempenho, medidas, nitidez, provas, as três telas) ou pelo conteúdo (o leiaute do HUD, ou
+ * lê os pixels da tela ou de uma figura).
+ */
+export function pedeModoNormal(suite: string, texto: string): boolean {
+  if (/^(capturas-|desempenho-|medidas?-|esboco-)|fotos|video|-telas\.|nitidez|provas/.test(suite)) return true;
+  return /from '\.\/leiaute'|getImageData|readPixels/.test(texto);
 }
 
 /** Há placa de vídeo (a ponte do WSL, /dev/dxg)? Sem ela, os testes de `soNoAparelho` saem. */

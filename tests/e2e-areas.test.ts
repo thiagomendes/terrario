@@ -11,6 +11,7 @@ import {
   fechoDoNucleo,
   grepDosItens,
   lerMapa,
+  pedeModoNormal,
   planejar,
 } from '../scripts/areas';
 
@@ -80,6 +81,23 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     }
   });
 
+  it('spec 042: fotos, vídeos, leiaute, pixels e desempenho ficam no modo normal, cada uma com o porquê', () => {
+    const normais = new Set(mapa.modoNormal.map((m) => m.suite));
+    for (const m of mapa.modoNormal) {
+      expect(suites, `${m.suite}: suíte do modo normal que não existe`).toContain(m.suite);
+      expect(m.porque, `${m.suite}: diz por que fica no modo normal`).toBeTruthy();
+    }
+    const faltam = suites.filter(
+      (s) => pedeModoNormal(s, readFileSync(join(RAIZ, 'e2e', s), 'utf8')) && !normais.has(s),
+    );
+    expect(faltam, 'suítes de foto, vídeo, leiaute, pixels ou desempenho fora do modoNormal').toEqual([]);
+    // a regra de verdade: nome e conteúdo
+    expect(pedeModoNormal('vila-neon-fotos.spec.ts', '')).toBe(true);
+    expect(pedeModoNormal('alma.spec.ts', "import { caixasDoHud } from './leiaute';")).toBe(true);
+    expect(pedeModoNormal('x.spec.ts', 'g.getImageData(0, 0, 1, 1)')).toBe(true);
+    expect(pedeModoNormal('vila-colisao.spec.ts', 'andarAte(page)')).toBe(false);
+  });
+
   it('cada item da fumaça, da quarentena e do só no aparelho pega pelo menos um teste (a lista do Playwright)', () => {
     // com todas as telas: a quarentena pode ter um teste que só roda no --tudo (o deitado)
     const r = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json'], {
@@ -89,15 +107,31 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
       env: { ...process.env, E2E_TELAS: 'todas' },
     });
     expect(r.status, r.stderr).toBe(0);
-    type Suite = { title: string; specs?: { title: string }[]; suites?: Suite[] };
+    type Suite = {
+      title: string;
+      specs?: { title: string; file: string; tests: { projectName: string }[] }[];
+      suites?: Suite[];
+    };
     const titulos: string[] = [];
+    /** Spec 042: em que projeto cada suíte roda (`jogo`, o modo normal, ou `teste`). */
+    const projetos = new Map<string, Set<string>>();
     const andar = (s: Suite, pre: string[]) => {
       const caminho = s.title ? [...pre, s.title] : pre;
-      for (const sp of s.specs ?? []) titulos.push(` ${[...caminho, sp.title].join(' ')}`);
+      for (const sp of s.specs ?? []) {
+        // (a lista repete o teste em cada projeto em que ele roda: o título conta uma vez)
+        const t = ` ${[...caminho, sp.title].join(' ')}`;
+        if (!titulos.includes(t)) titulos.push(t);
+        const nome = sp.file.replace(/^.*[\\/]/, '');
+        for (const x of sp.tests) projetos.set(nome, (projetos.get(nome) ?? new Set()).add(x.projectName));
+      }
       for (const f of s.suites ?? []) andar(f, caminho);
     };
     for (const s of (JSON.parse(r.stdout) as { suites: Suite[] }).suites) andar(s, []);
     expect(titulos.length).toBeGreaterThan(400);
+    // spec 042: cada suíte roda num projeto só, o do modo normal só nas suítes do modoNormal
+    const normais = new Set(mapa.modoNormal.map((m) => m.suite));
+    for (const [suite, ps] of projetos)
+      expect([...ps], suite).toEqual([normais.has(suite) ? 'jogo' : 'teste']);
     for (const it of [...mapa.fumaca, ...mapa.quarentena, ...mapa.soNoAparelho]) {
       const re = new RegExp(grepDosItens([it]));
       expect(titulos.filter((t) => re.test(t)).length, `${it.suite} ${it.titulo ?? ''}`).toBeGreaterThan(0);

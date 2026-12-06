@@ -157,6 +157,7 @@ import { temVarinha } from '../personagem/fantasias';
 import { VARINHA, pontosDasMissoes } from '../jogo/baile';
 import { N_BAILE, POVOADO_BAILE, tufinhoNoBraco } from '../jogo/baile';
 import { lugarNaTorreDe, type LugarTorre } from '../jogo/torreBaile';
+import { modoTesteDaPagina } from './modoTeste';
 import { DURA_FESTA, MELODIA_ORGAO, M_BANDA, USOS_BANDA, type TipoFesta } from '../jogo/baile';
 import { criarLampioes, esconderMalhas, ROSTO_DO_LAMPIAO } from './lampioes';
 import { criarRenderMoveis } from './moveis';
@@ -1756,6 +1757,8 @@ export function criarCena(
   sol.position = new Vector3(60, 90, 60);
   sol.autoUpdateExtends = true;
 
+  /** Spec 042: o modo de teste do navegador de teste (sem a chave, o jogo da criança). */
+  const modoTeste = modoTesteDaPagina();
   const sombras = new CascadedShadowGenerator(2048, sol);
   sombras.numCascades = NUM_CASCATAS;
   sombras.lambda = 0.75;
@@ -7233,11 +7236,11 @@ export function criarCena(
   const DESENHO_NO_TITULO_MS = 400;
   let ultimoDesenhoNoTitulo = -Infinity;
   /**
-   * Spec 042 (medida da conferência na nuvem): com VITE_E2E_DESENHO_MS no build de teste, o
-   * mundo é desenhado no máximo a cada N ms e a lógica segue a cada volta do laço. Sem a
-   * variável (o jogo publicado), vale 0 e não muda nada.
+   * Spec 042 (medida da conferência na nuvem): no modo de teste com `desenhoMs`, o mundo é
+   * desenhado no máximo a cada N ms e a lógica segue a cada volta do laço. Sem o modo de teste
+   * (o jogo da criança), vale 0 e não muda nada.
    */
-  const DESENHO_E2E_MS = Number(import.meta.env.VITE_E2E_DESENHO_MS ?? 0) || 0;
+  const DESENHO_E2E_MS = modoTeste.desenhoMs;
   let ultimoDesenhoE2e = -Infinity;
   engine.runRenderLoop(() => {
     const inicioQuadro = performance.now();
@@ -7503,12 +7506,10 @@ export function criarCena(
     }
   }
   // ?escala=0.5: nível fixo, sem o ajuste automático (medidas e comparação de nitidez)
-  // spec 042 (medida): VITE_E2E_ESCALA no build de teste faz o mesmo para todas as páginas;
-  // sem a variável (o jogo publicado), só o ?escala vale
+  // spec 042: o modo de teste (`escala`) faz o mesmo em todas as páginas do navegador de teste;
+  // sem ele (o jogo da criança), só o ?escala vale
   const escalaFixa =
-    Number(new URLSearchParams(location.search).get('escala')) ||
-    Number(import.meta.env.VITE_E2E_ESCALA ?? 0) ||
-    0;
+    Number(new URLSearchParams(location.search).get('escala')) || modoTeste.escala || 0;
   if (escalaFixa > 0) politica = null;
   if (escalaFixa > 0) aplicarEscala(escalaFixa);
   else if (politica) aplicarDegrau(politica.degrau);
@@ -7545,8 +7546,11 @@ export function criarCena(
   });
   /** Os efeitos do perfil de qualidade, menos o que o celular tirou por falta de quadros. */
   function aplicarEfeitos(): void {
-    const q = perfilAtual;
-    if (!q) return;
+    const p = perfilAtual;
+    if (!p) return;
+    // spec 042: o modo de teste leve desenha sem sombra, brilho, bloom e FXAA (o navegador de
+    // teste sem placa); sem o modo de teste, o perfil da qualidade como sempre
+    const q = modoTeste.leve ? { ...p, sombras: false, bloom: false, glow: false, fxaa: false } : p;
     if (sol.shadowEnabled !== q.sombras) sombraMudou = true;
     sol.shadowEnabled = q.sombras;
     // tamanho do mapa de sombras do perfil (celular usa no máximo 1024; 512 no alívio 3)

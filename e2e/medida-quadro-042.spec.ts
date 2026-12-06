@@ -11,18 +11,29 @@ import { abrirMundo, assentar, type Tamanho } from './guia-palco';
  *   principal; o resto do intervalo é a placa (no contêiner, o SwiftShader rasterizando);
  * - a câmera lenta: o tempo de jogo sobre o tempo de relógio com cada teto de passo do laço
  *   (1/30 s, 0,05 s e 0,1 s), e quanto o boneco andou em blocos por segundo de relógio.
- * Os casos (resolução, desenho espaçado) vêm do build: VITE_E2E_ESCALA e VITE_E2E_DESENHO_MS.
- * Cada medida vira uma linha JSON em MEDIR_SAIDA (padrão test-results/medida-quadro-042.jsonl).
- * Não confere nada: é só a régua.
+ * O caso vem de MEDIR_MODO: o modo de teste em JSON (src/render/modoTeste.ts: escala, leve,
+ * desenhoMs) posto no armazenamento da página; sem ele, o jogo como a criança vê (a suíte fica
+ * no projeto `jogo`). Cada medida vira uma linha JSON em MEDIR_SAIDA (padrão
+ * test-results/medida-quadro-042.jsonl). Não confere nada: é só a régua.
  */
 declare const process: { env: Record<string, string | undefined> };
 test.skip(!process.env.MEDIR_QUADRO, 'só com MEDIR_QUADRO');
+const MODO = process.env.MEDIR_MODO ?? '';
+if (MODO)
+  test.use({
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'terrario:teste', value: MODO }] }],
+    },
+  });
 test.setTimeout(900_000);
 const SAIDA = process.env.MEDIR_SAIDA ?? 'test-results/medida-quadro-042.jsonl';
 const CASO = process.env.MEDIR_CASO ?? 'hoje';
 const SEGUNDOS = Number(process.env.MEDIR_SEGUNDOS ?? 12);
 
 interface Amostra {
+  sombra: boolean;
+  glow: boolean;
   /** Tarefas longas (> 50 ms) na linha principal e a fração do relógio que elas ocuparam. */
   longas: number;
   linhaOcupada: number;
@@ -100,7 +111,18 @@ async function amostrar(page: Page, segundos: number, andar: boolean): Promise<A
       if (andar) e.controleDireto!.mover(0, 0);
       obs.disconnect();
       const c = document.querySelector('canvas')!;
+      // o que está ligado no desenho (para conferir que o modo leve pegou)
+      const cena = (
+        e as unknown as {
+          cenaBabylon?: () => {
+            lights: { shadowEnabled: boolean }[];
+            effectLayers: { isEnabled: boolean }[];
+          };
+        }
+      ).cenaBabylon?.();
       return {
+        sombra: !!cena?.lights.some((l) => l.shadowEnabled),
+        glow: !!cena?.effectLayers.some((x) => x.isEnabled),
         longas,
         linhaOcupada: soma ? ocupadoMs / 1000 / soma : 0,
         quadros: n,
