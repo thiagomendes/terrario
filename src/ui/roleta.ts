@@ -147,6 +147,11 @@ body[data-overlay] .roleta, body.modo-foto .roleta, body.tela-titulo .roleta { d
 /* roleta aberta: os avisos e o que fica embaixo dela dão licença (voltam quando ela fecha) */
 .toast-area.sob-roda, .legendas.sob-roda { opacity: 0; transition: opacity 0.15s; }
 .sob-roleta { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.15s; }
+/* no celular deitado, a coluna da esquerda (minimapa, mochila e portinha de amigos, spec 037)
+   fica onde a plaquinha "Fechar" e "Voltar" para: só ali ela dá licença */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sob-roleta-deitado { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.15s; }
+}
 /* tela baixa (celular deitado): a bandeja mais baixa, o nome encostado no botão (cobre menos o boneco) */
 @media (max-height: 520px) { .roleta .bandeja { height: calc(var(--tam) + 44px); } .roleta .nome-meio { bottom: 5px; } }
 @media (prefers-reduced-motion: reduce) { .roleta .bandeja, .roleta .voltar { transition: none; } }
@@ -157,11 +162,13 @@ let cssPosto = false;
 /** Abriu ou fechou (`detail.aberta`): a câmera do celular deitado baixa a vista. */
 export const EVENTO_ROLETA = 'brumaluz:roleta';
 
-/** O que fica embaixo da roleta e dá licença enquanto ela está aberta. A coluna da esquerda do
- *  celular deitado (o minimapa, a mochila e a portinha de amigos) entra porque a plaquinha
- *  "Fechar" e "Voltar" encosta nela (na portinha a 844×390; no minimapa e na mochila a 568×320). */
+/** O que fica embaixo da roleta e dá licença enquanto ela está aberta. */
 export const TAPA_ROLETA =
-  '.barra, .nome-item, .status, .toque .joystick, .toque .botoes, .botao-amigos, [data-minimapa], [data-botao-mochila]';
+  '.barra, .nome-item, .status, .toque .joystick, .toque .botoes';
+
+/** Só no celular deitado (a coluna da esquerda da spec 037): a plaquinha "Fechar" e "Voltar"
+ *  encosta na portinha de amigos a 844×390, e no minimapa e na mochila a 568×320. */
+export const TAPA_ROLETA_DEITADO = '.botao-amigos, [data-minimapa], [data-botao-mochila]';
 
 /** Passos do arraste (px) por item: o espaço do meio ao vizinho. */
 const passoPx = (tamanho: number) => deslocamentoNaRoleta(1, tamanho);
@@ -545,6 +552,7 @@ export function criarRoleta(op: OpcoesRoda, raiz: HTMLElement = document.body): 
     for (const a of document.querySelectorAll('.toast-area, .legendas'))
       a.classList.toggle('sob-roda', sob);
     for (const a of document.querySelectorAll(TAPA_ROLETA)) a.classList.toggle('sob-roleta', sob);
+    for (const a of document.querySelectorAll(TAPA_ROLETA_DEITADO)) a.classList.toggle('sob-roleta-deitado', sob);
   }
 
   function posicionarVoltar(l: ListaRoda, animarDoMeio: boolean): void {
