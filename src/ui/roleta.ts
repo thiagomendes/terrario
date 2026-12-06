@@ -157,10 +157,11 @@ let cssPosto = false;
 /** Abriu ou fechou (`detail.aberta`): a câmera do celular deitado baixa a vista. */
 export const EVENTO_ROLETA = 'brumaluz:roleta';
 
-/** O que fica embaixo da roleta e dá licença enquanto ela está aberta. O botão de amigos
- *  (a portinha) entra porque, no celular deitado, a plaquinha "Fechar" e "Voltar" encosta nele. */
+/** O que fica embaixo da roleta e dá licença enquanto ela está aberta. A coluna da esquerda do
+ *  celular deitado (o minimapa, a mochila e a portinha de amigos) entra porque a plaquinha
+ *  "Fechar" e "Voltar" encosta nela (na portinha a 844×390; no minimapa e na mochila a 568×320). */
 export const TAPA_ROLETA =
-  '.barra, .nome-item, .status, .toque .joystick, .toque .botoes, .botao-amigos';
+  '.barra, .nome-item, .status, .toque .joystick, .toque .botoes, .botao-amigos, [data-minimapa], [data-botao-mochila]';
 
 /** Passos do arraste (px) por item: o espaço do meio ao vizinho. */
 const passoPx = (tamanho: number) => deslocamentoNaRoleta(1, tamanho);
