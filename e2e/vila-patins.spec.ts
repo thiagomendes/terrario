@@ -233,10 +233,37 @@ function conferir(cs: CaixaTela[], largura: number, altura: number) {
   return { encostos, fora };
 }
 
+/**
+ * Spec 042: a coluna da esquerda (minimapa, mochila e portinha de amigos): cada um que está
+ * na tela, com a opacidade e se pega toque (`seletor: opacidade toque|sem-toque`).
+ */
+const COLUNA_ESQUERDA = ['[data-minimapa]', '[data-botao-mochila]', '.botao-amigos'];
+const colunaEsquerda = (page: Page) =>
+  page.evaluate(
+    (sels) =>
+      sels.flatMap((s) => {
+        const el = document.querySelector(s);
+        if (!el || getComputedStyle(el).display === 'none') return [];
+        const st = getComputedStyle(el);
+        return [`${s}: ${Number(st.opacity).toFixed(2)} ${st.pointerEvents === 'none' ? 'sem-toque' : 'toque'}`];
+      }),
+    COLUNA_ESQUERDA,
+  );
+
 async function conferirRodas(page: Page, nome: string, largura: number, altura: number) {
   await page.setViewportSize({ width: largura, height: altura });
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
   await page.waitForTimeout(700);
+  // spec 042: só no celular deitado (até 500 px de altura) a coluna da esquerda dá licença à
+  // roda aberta (some e não pega toque: a plaquinha "Fechar" e "Voltar" para ali); nas outras
+  // telas fica como estava com a roda fechada; e, fechando a roda, volta como estava
+  const deitadoBaixo = largura > altura && altura <= 500;
+  const colunaFechada = await colunaEsquerda(page);
+  if (deitadoBaixo) expect(colunaFechada.length, `${nome}: a coluna da esquerda na tela`).toBeGreaterThan(0);
+  const colunaAberta = async () =>
+    expect(await colunaEsquerda(page), `${nome}: a coluna da esquerda com a roda aberta`).toEqual(
+      deitadoBaixo ? colunaFechada.map((x) => `${x.split(': ')[0]}: 0.00 sem-toque`) : colunaFechada,
+    );
   const botao = page.locator('.menu-hud.botao-roda');
   // o menu (com "Tirar patins": a criança está de patins)
   await botao.dispatchEvent('click');
@@ -251,6 +278,7 @@ async function conferirRodas(page: Page, nome: string, largura: number, altura: 
   expect(itensMenu).toBeGreaterThanOrEqual(11);
   expect(r.encostos).toEqual([]);
   expect(r.fora).toEqual([]);
+  await colunaAberta();
   // os gestos (com os presentes de nível e o roqueiro)
   await escolherPeloTeclado(page, 'gestos');
   await esperarItem(page, 'roqueiro');
@@ -266,9 +294,14 @@ async function conferirRodas(page: Page, nome: string, largura: number, altura: 
   await expect(page.locator(`${ROLETA_ABERTA} .voltar.ativo`)).toContainText('Voltar');
   expect(r.encostos).toEqual([]);
   expect(r.fora).toEqual([]);
+  await colunaAberta();
   // (o pedido de gestos com a roda de gestos aberta fecha a roda)
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('brumaluz:gestos')));
   await page.waitForFunction(() => !window.__brumaluz!.gestos!.roda());
+  // a roda fechada: a coluna da esquerda volta como estava, em qualquer tela
+  await expect
+    .poll(() => colunaEsquerda(page), { message: `${nome}: a coluna da esquerda depois de fechar a roda` })
+    .toEqual(colunaFechada);
   await page.waitForTimeout(300);
 }
 
