@@ -1,7 +1,7 @@
 ---
 id: 045-riqueza-doce-reino
 title: 'Riqueza nos mundos antigos: Doce Reino'
-status: RESERVED
+status: DRAFT
 ---
 # 045 · Riqueza nos mundos antigos: Doce Reino
 

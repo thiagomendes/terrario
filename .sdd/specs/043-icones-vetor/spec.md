@@ -1,7 +1,7 @@
 ---
 id: 043-icones-vetor
 title: 'Ícones em vetor no jogo inteiro'
-status: RESERVED
+status: DRAFT
 ---
 # 043 · Ícones em vetor no jogo inteiro
 

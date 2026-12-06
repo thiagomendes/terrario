@@ -17,6 +17,13 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 10. **047** Publicar nas lojas (a última)
 - Consertos soltos entram entre as specs.
 
+**Saíram do backlog (dono, 6 dez 2026):**
+- **029, WebGPU:** declinada, porque a medida no iPhone (13 nov) não mostrou ganho que valesse. A página escondida `?medir=webgpu` sai numa limpeza.
+- **Mundo de criaturas de Halloween fofas:** já é a Noite das Fantasias (027); era a ideia original que ficou no radar.
+- **Primeira pessoa no carro e nos brinquedos de andar** (pedido do filho, 26 nov): não vamos fazer.
+- **Faixa azul embaixo no iPhone pelo ícone da tela de início:** deixa de existir com a casca nativa (020).
+- **Registro da marca no INPI:** não agora.
+
 **Agora (dono, 5 dez): Conferência mais rápida, antes de qualquer spec.** Na nuvem, sem placa, o jogo desenha a 1 ou 2 quadros por segundo e anda em câmera lenta (o passo de tempo tem teto de 1/30 s), e o relógio do teste corre normal: na 040 foram 54 quedas em 101 suítes, 198 min de conferência e mais 5 h de repetições. Plano, em ordem: (1) medir 3 suítes que caíram com `?escala` mínima, lendo `fps` e `logicaQuadroMs`; (2) a repetição das falhas dentro do `conferir.ts` (sozinha e, se cair de novo, na `main`); (3) o mapa de áreas mais fino (som só roda som e os testes que leem `sonsTocados`); (4) as réguas de som antigas (`trilha-regua`, `vozes-regua`) fora do mundo 3D, como a `chuva-regua-040`; (5) os 6 arquivos lentos do Vitest (`encaixe*`, `balanco*`, `guardaChuvaCabeca`: 23 dos 35 min); (6) a lista de achados visuais repetidos no perfil dos especialistas. Não fazer: mais prazo, mais testes para fora, mais trabalhadores, nem a referência semanal da `main` (escondia defeito com tanta queda). Esta é a **042**. Depois dela, os ícones em vetor (043).
 1. ~~**Lojinha maior**~~ **publicada em 24 nov** (ver "Feitas"). (decisão do dono em 22 nov; spec nova, 036): o filho já comprou os 6 itens da lojinha premium.
    - **12 itens novos**, com preço fixo, sem nada que some ou é sorteado;

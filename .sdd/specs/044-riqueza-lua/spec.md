@@ -1,7 +1,7 @@
 ---
 id: 044-riqueza-lua
 title: 'Riqueza nos mundos antigos: Exploração Lunar'
-status: RESERVED
+status: DRAFT
 ---
 # 044 · Riqueza nos mundos antigos: Exploração Lunar
 

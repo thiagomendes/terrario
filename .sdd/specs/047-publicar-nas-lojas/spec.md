@@ -1,7 +1,7 @@
 ---
 id: 047-publicar-nas-lojas
 title: 'Publicar nas lojas: App Store e Google Play'
-status: RESERVED
+status: DRAFT
 ---
 # 047 · Publicar nas lojas
 

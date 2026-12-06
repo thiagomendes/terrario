@@ -1,7 +1,7 @@
 ---
 id: 046-riqueza-rancho
 title: 'Riqueza nos mundos antigos: Rancho Alegre'
-status: RESERVED
+status: DRAFT
 ---
 # 046 · Riqueza nos mundos antigos: Rancho Alegre
 
