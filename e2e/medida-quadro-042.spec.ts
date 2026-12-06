@@ -34,6 +34,9 @@ const SEGUNDOS = Number(process.env.MEDIR_SEGUNDOS ?? 12);
 interface Amostra {
   sombra: boolean;
   glow: boolean;
+  triangulos: number;
+  malhas: number;
+  chamadas: number;
   /** Tarefas longas (> 50 ms) na linha principal e a fração do relógio que elas ocuparam. */
   longas: number;
   linhaOcupada: number;
@@ -115,14 +118,22 @@ async function amostrar(page: Page, segundos: number, andar: boolean): Promise<A
       const cena = (
         e as unknown as {
           cenaBabylon?: () => {
-            lights: { shadowEnabled: boolean }[];
+            lights: { shadowEnabled: boolean; getShadowGenerator(): unknown }[];
             effectLayers: { isEnabled: boolean }[];
+            getActiveIndices(): number;
+            getActiveMeshes(): { length: number };
+            getEngine(): { _drawCalls?: { current: number } };
           };
         }
       ).cenaBabylon?.();
       return {
-        sombra: !!cena?.lights.some((l) => l.shadowEnabled),
+        // (toda luz vem com shadowEnabled; conta só a que tem gerador de sombra)
+        sombra: !!cena?.lights.some((l) => l.shadowEnabled && !!l.getShadowGenerator()),
         glow: !!cena?.effectLayers.some((x) => x.isEnabled),
+        // o tamanho do desenho, independente dos pixels (do último quadro desenhado)
+        triangulos: Math.round((cena?.getActiveIndices() ?? 0) / 3),
+        malhas: cena?.getActiveMeshes().length ?? 0,
+        chamadas: cena?.getEngine()._drawCalls?.current ?? -1,
         longas,
         linhaOcupada: soma ? ocupadoMs / 1000 / soma : 0,
         quadros: n,
@@ -150,17 +161,57 @@ function gravar(linha: Record<string, unknown>): void {
   console.log(`medida: ${JSON.stringify({ caso: CASO, ...linha })}`);
 }
 
+/**
+ * As fotos da página saem com o mundo (e não só o céu)? Tira `n` fotos seguidas e devolve o
+ * desvio do brilho de cada uma (0 a 255): uma foto lisa, só a cor do fundo, dá perto de 0.
+ */
+async function desviosDasFotos(page: Page, n = 6): Promise<number[]> {
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const png = (await page.screenshot({ type: 'png' })).toString('base64');
+    out.push(
+      await page.evaluate(async (b64) => {
+        const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+        const bmp = await createImageBitmap(new Blob([bin], { type: 'image/png' }));
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext('2d')!;
+        g.drawImage(bmp, 0, 0);
+        const d = g.getImageData(0, 0, bmp.width, bmp.height).data;
+        let s = 0;
+        let s2 = 0;
+        const total = d.length / 4;
+        for (let k = 0; k < d.length; k += 4) {
+          const y = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2];
+          s += y;
+          s2 += y * y;
+        }
+        const m = s / total;
+        return Math.round(Math.sqrt(Math.max(0, s2 / total - m * m)) * 10) / 10;
+      }, png),
+    );
+    await page.waitForTimeout(170);
+  }
+  return out;
+}
+
 async function medirCena(page: Page, cena: string, paginas = 1): Promise<void> {
   // aquece a média móvel da lógica e do desenho (parte de 0)
   await amostrar(page, 4, false);
   gravar({ cena, paginas, momento: 'parado', ...(await amostrar(page, SEGUNDOS, false)) });
   gravar({ cena, paginas, momento: 'andando', ...(await amostrar(page, SEGUNDOS, true)) });
+  // andando, para o quadro mudar entre as fotos
+  await page.evaluate(() => window.__brumaluz!.controleDireto!.mover(1, 0));
+  gravar({ cena, paginas, momento: 'fotos', desvios: await desviosDasFotos(page) });
+  await page.evaluate(() => window.__brumaluz!.controleDireto!.mover(0, 0));
 }
 
 const CENAS: { cena: string; tema: string; tamanho: Tamanho }[] = [
   { cena: 'vila-neon empe', tema: 'vila-neon', tamanho: 'empe' },
   { cena: 'noite-das-fantasias empe', tema: 'noite-das-fantasias', tamanho: 'empe' },
   { cena: 'doce-reino pc', tema: 'doce-reino', tamanho: 'pc' },
+  // cruzadas: o tema e a tela trocados, para separar o custo do tema do da tela
+  { cena: 'vila-neon pc', tema: 'vila-neon', tamanho: 'pc' },
+  { cena: 'doce-reino empe', tema: 'doce-reino', tamanho: 'empe' },
 ];
 
 for (const c of CENAS) {

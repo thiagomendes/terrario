@@ -13,7 +13,9 @@ import { join } from 'node:path';
  *   fotos para o dono, que tiram fotos também nos testes de fluxo, rodam com E2E_MODO_TESTE=0).
  *   Sem a variável: o padrão abaixo sem placa; com a placa (E2E_GPU), desligado.
  */
-const MODO_PADRAO_SEM_PLACA = '';
+// (medida da 042 na nuvem: de 2 para 60 voltas por segundo, o jogo em tempo real, com as fotos
+// mostrando o mundo; ver e2e/medida-quadro-042.spec.ts)
+const MODO_PADRAO_SEM_PLACA = '{"escala":2.5,"leve":true,"desenhoMs":1000}';
 const MODO_TESTE = (() => {
   const v = process.env.E2E_MODO_TESTE ?? (process.env.E2E_GPU ? '0' : MODO_PADRAO_SEM_PLACA);
   return v && v !== '0' ? v : '';

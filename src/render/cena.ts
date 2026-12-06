@@ -7456,13 +7456,37 @@ export function criarCena(
       if (inicioQuadro - ultimoDesenhoNoTitulo < DESENHO_NO_TITULO_MS) return;
       ultimoDesenhoNoTitulo = inicioQuadro;
     }
-    if (DESENHO_E2E_MS > 0) {
-      if (inicioQuadro - ultimoDesenhoE2e < DESENHO_E2E_MS) return;
-      ultimoDesenhoE2e = inicioQuadro;
+    // spec 042: entre dois desenhos do modo de teste, o quadro roda inteiro (os observadores do
+    // onBeforeRender, as matrizes da câmera e das malhas, as animações), só que a câmera não
+    // enxerga camada nenhuma e nada toca a tela (sem limpar, sem pós): nenhuma malha vai para a
+    // placa e a tela segue mostrando o último desenho
+    const vazio = DESENHO_E2E_MS > 0 && inicioQuadro - ultimoDesenhoE2e < DESENHO_E2E_MS;
+    if (DESENHO_E2E_MS > 0 && !vazio) ultimoDesenhoE2e = inicioQuadro;
+    const cam = scene.activeCamera;
+    const antes = {
+      camadas: cam?.layerMask ?? 0,
+      limpa: scene.autoClear,
+      limpaFundo: scene.autoClearDepthAndStencil,
+      pos: scene.postProcessesEnabled,
+    };
+    if (vazio && cam) {
+      cam.layerMask = 0;
+      scene.autoClear = false;
+      scene.autoClearDepthAndStencil = false;
+      scene.postProcessesEnabled = false;
     }
     const inicioDesenho = performance.now();
-    scene.render();
-    desenhoMs += (performance.now() - inicioDesenho - desenhoMs) * 0.05;
+    try {
+      scene.render();
+    } finally {
+      if (vazio && cam) {
+        cam.layerMask = antes.camadas;
+        scene.autoClear = antes.limpa;
+        scene.autoClearDepthAndStencil = antes.limpaFundo;
+        scene.postProcessesEnabled = antes.pos;
+      }
+    }
+    if (!vazio) desenhoMs += (performance.now() - inicioDesenho - desenhoMs) * 0.05;
   });
   let escalaMinima = 1;
   // celular: até a densidade da tela (correção da 017), na qualidade alta ou ultra; a nitidez

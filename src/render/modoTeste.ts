@@ -4,9 +4,13 @@
  * (`playwright.config.ts`, nos testes de estado e de fluxo). Sem a chave, o jogo da criança
  * fica igual: nenhum campo vale.
  * - `escala`: nível fixo de resolução (como o `?escala`), sem o ajuste automático;
- * - `leve`: sem sombra, brilho (glow), bloom e FXAA; o desenho continua a cada quadro, então o
- *   que anda no `onBeforeRender` e as matrizes da câmera seguem como no jogo;
- * - `desenhoMs`: desenha no máximo a cada N ms (só para medir; os testes não usam).
+ * - `leve`: sem sombra, brilho (glow), bloom e FXAA (os mapas deles desenham a geometria toda
+ *   de novo a cada quadro);
+ * - `desenhoMs`: as malhas vão para a placa no máximo a cada N ms. Entre dois desenhos o quadro
+ *   roda inteiro (`scene.render()`: o `onBeforeRender`, as matrizes da câmera e das malhas, as
+ *   animações) com a câmera sem camada nenhuma e sem tocar a tela, que segue mostrando o último
+ *   desenho. Sem placa, o desenho custa 100 a 600 ms: a cada quadro, o jogo andava em câmera
+ *   lenta (o passo tem teto); assim ele anda em tempo real.
  */
 export interface ModoTeste {
   escala: number;
