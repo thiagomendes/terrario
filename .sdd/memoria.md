@@ -104,3 +104,4 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
 ## No radar do dono (sem ordem decidida)
 - Contas da família (024): o adulto é o dono e as crianças são perfis sem e-mail. Levar em conta a LGPD art. 14, a regra de Kids/Families das lojas e o Sign in with Apple obrigatório se houver login do Google.
 - Riqueza nos mundos antigos (Lua, Doce Reino, Rancho), um por vez, com lugares por dentro, objetos vivos, moradores com nome, comprar e comer, missões com história e móveis temáticos.
+- **043 declinada (dono, 6 dez 2026):** os ícones de dentro do jogo ficam em pixel, como estão; só a tela de título tem os ícones em vetor (o que incomodava). Não propor de novo trocar os ícones do jogo.

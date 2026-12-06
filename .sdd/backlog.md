@@ -6,15 +6,14 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 
 **Ordem de execução (dono, 6 dez 2026; vale sobre a numeração abaixo, que é histórica):**
 1. **042** Conferência mais rápida (em andamento)
-2. **043** Ícones em vetor
-3. **027** Noite das Fantasias, parte 3 (os passeios)
-4. **020** Casca nativa (o app nos aparelhos da família, sem loja)
-5. **045** Riqueza do Doce Reino
-6. **046** Riqueza do Rancho Alegre
-7. **044** Riqueza da Exploração Lunar
-8. **024** Conta da família
-9. **025** Comprar com dinheiro de verdade (pelos pais, na conta da família; testada no modo de teste das lojas, antes de publicar)
-10. **047** Publicar nas lojas (a última)
+2. **027** Noite das Fantasias, parte 3 (os passeios)
+3. **020** Casca nativa (o app nos aparelhos da família, sem loja)
+4. **045** Riqueza do Doce Reino
+5. **046** Riqueza do Rancho Alegre
+6. **044** Riqueza da Exploração Lunar
+7. **024** Conta da família
+8. **025** Comprar com dinheiro de verdade (pelos pais, na conta da família; testada no modo de teste das lojas, antes de publicar)
+9. **047** Publicar nas lojas (a última)
 - Consertos soltos entram entre as specs.
 
 **Saíram do backlog (dono, 6 dez 2026):**
@@ -23,8 +22,9 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - **Primeira pessoa no carro e nos brinquedos de andar** (pedido do filho, 26 nov): não vamos fazer.
 - **Faixa azul embaixo no iPhone pelo ícone da tela de início:** deixa de existir com a casca nativa (020).
 - **Registro da marca no INPI:** não agora.
+- **043, Ícones em vetor no jogo inteiro:** declinada depois do esboço (dono, 6 dez: "não vamos mudar os do jogo, somente os do menu inicial que já ajustamos, que era o que incomodava"). Os ícones de dentro do jogo ficam como estão. Saem junto os ícones parecidos da tela de título: o que incomodava já foi ajustado na 028 e na 041.
 
-**Agora (dono, 5 dez): Conferência mais rápida, antes de qualquer spec.** Na nuvem, sem placa, o jogo desenha a 1 ou 2 quadros por segundo e anda em câmera lenta (o passo de tempo tem teto de 1/30 s), e o relógio do teste corre normal: na 040 foram 54 quedas em 101 suítes, 198 min de conferência e mais 5 h de repetições. Plano, em ordem: (1) medir 3 suítes que caíram com `?escala` mínima, lendo `fps` e `logicaQuadroMs`; (2) a repetição das falhas dentro do `conferir.ts` (sozinha e, se cair de novo, na `main`); (3) o mapa de áreas mais fino (som só roda som e os testes que leem `sonsTocados`); (4) as réguas de som antigas (`trilha-regua`, `vozes-regua`) fora do mundo 3D, como a `chuva-regua-040`; (5) os 6 arquivos lentos do Vitest (`encaixe*`, `balanco*`, `guardaChuvaCabeca`: 23 dos 35 min); (6) a lista de achados visuais repetidos no perfil dos especialistas. Não fazer: mais prazo, mais testes para fora, mais trabalhadores, nem a referência semanal da `main` (escondia defeito com tanta queda). Esta é a **042**. Depois dela, os ícones em vetor (043).
+**Agora (dono, 5 dez): Conferência mais rápida, antes de qualquer spec.** Na nuvem, sem placa, o jogo desenha a 1 ou 2 quadros por segundo e anda em câmera lenta (o passo de tempo tem teto de 1/30 s), e o relógio do teste corre normal: na 040 foram 54 quedas em 101 suítes, 198 min de conferência e mais 5 h de repetições. Plano, em ordem: (1) medir 3 suítes que caíram com `?escala` mínima, lendo `fps` e `logicaQuadroMs`; (2) a repetição das falhas dentro do `conferir.ts` (sozinha e, se cair de novo, na `main`); (3) o mapa de áreas mais fino (som só roda som e os testes que leem `sonsTocados`); (4) as réguas de som antigas (`trilha-regua`, `vozes-regua`) fora do mundo 3D, como a `chuva-regua-040`; (5) os 6 arquivos lentos do Vitest (`encaixe*`, `balanco*`, `guardaChuvaCabeca`: 23 dos 35 min); (6) a lista de achados visuais repetidos no perfil dos especialistas. Não fazer: mais prazo, mais testes para fora, mais trabalhadores, nem a referência semanal da `main` (escondia defeito com tanta queda). Esta é a **042**.
 1. ~~**Lojinha maior**~~ **publicada em 24 nov** (ver "Feitas"). (decisão do dono em 22 nov; spec nova, 036): o filho já comprou os 6 itens da lojinha premium.
    - **12 itens novos**, com preço fixo, sem nada que some ou é sorteado;
    - a ideia do filho é um brinquedo de andar (patinete, carrinho), diferente da vassoura-patinete da festa;
@@ -48,7 +48,6 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
    - ~~a parte 2, por dentro~~: **publicada em 29 nov** (os três lugares por dentro e as missões n6 a n8, `VERSAO_REDE` 21, com o balão da Vila); falta a rodada em família;
    - **Conserto da torre do Castelinho (achado do dono jogando, 29 nov):** não dá para subir a escada em caracol (o boneco atravessa os degraus) e não dá para descer pelo escorregador. Investigar no aparelho dele (o toque na torre, a subida num toque, a colisão da escada, a saída pela janela). Entra na sequência, sem parar a 028.
 - **Pausa e créditos que cortam sem mostrar que rolam** (2ª revisão das fotos da 028, 29 nov; já era assim na main): no celular deitado, a pausa termina no meio da fileira Inventário/Mapa/Diário, e no computador o "Tela inicial" fica de fora, sem sinal de rolagem. Nos créditos, uma caixa rola dentro do painel, que também rola, e corta linhas ao meio ("Vozes" pela metade). Dar um sinal de que há mais, ou caber sem rolagem dupla.
-- **Ícones parecidos na tela de título** (3ª revisão das fotos da 028): o de "Mundos" e o de "Entrar com código" são bolinhas de padrão quase igual, e o "Personagem" pequeno, no computador, lembra um naipe de paus. Para a criança que não lê, cada botão precisa de uma figura própria. Junto, da 5ª revisão da 028 (29 nov): os ícones pequenos perto do texto; no computador, a caixa cinza translúcida dos créditos e das teclas destoa do painel creme; no deitado, a letra de "Configurações" e "Entrar com código" fica menor que a de "Mundos" e "Personagem"; no deitado, o painel a uns 8 px das bordas.
    - a parte 3, os passeios: a vassoura-patinete, os brinquedos e as missões n9 e n10.
 - **Soltar o balão de presente da Vila Neon** (achado do filho do dono, 28 nov; o dono decidiu "solta e pega outro"): hoje o balão de presente da Dona Flor (f6) fica na mão para sempre. Na roda de gestos aparece "Soltar balão" só enquanto a criança está com ele. Ao soltar, o balão sobe devagar com um brilhinho e some no céu. Depois, tocar na Dona Flor dá outro, de graça, quantas vezes a criança quiser. Mexe no núcleo (`nucleo/vilaMissoes.ts`, o salvo de quem leva o balão) e no protocolo: vai junto da `VERSAO_REDE` 21 da 027, parte 2, como conserto à parte, para não subir o protocolo duas vezes.
 5a00. **~~Defeito no ar: o "Personagem" da tela de título não mostra nada~~ (consertado e publicado em 29 nov: o fundo da marca atrás de tudo, com o e2e titulo-telas de guarda)** (achado do filho do dono em 29 nov, depois da 028): só aparece o "Jogar", sem os ícones, sem as roupas e sem o boneco. A suspeita é a tela de título nova, com a arte da marca no fundo. Prioridade acima da 041.
@@ -61,7 +60,6 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
    
    Muda a decisão da 010 ("sem lista pública"). Cuidados padrão: sem nome nem texto na lista, sem conversa livre, limite de batidas e quem levou ✗ não bate de novo naquele mundo por um tempo. Rever nas lojas (020): lista pública num app infantil pesa nas regras de família da Google e da Apple. Esboço com o artista em 29 nov.
 5c. **020, Casca nativa** (a ida às lojas virou a 047, a última da fila; dono, 6 dez) (dono, 6 dez: "precisa acontecer antes da loja de aplicativos"; spec em rascunho em `.sdd/specs/020-lojas/`): o jogo dentro de um app de verdade, sem reescrever (Capacitor no celular, Tauri ou Electron no computador), com as regras de jogo infantil das lojas. Antes de ir às lojas: tirar o truque das 500 moedinhas, desligar o contador de quadros de fábrica e fechar o repositório público. A faixa azul do iPhone pelo ícone da tela de início deixa de existir com o app. Ordem a combinar com o dono.
-5a1. **043, Ícones em vetor no jogo inteiro** (o dono aprovou os da tela de título em 1 dez: "gostei dos botões novos, dos vetores arredondados"). Trocar os pixicones restantes (15 telas, uns 47 desenhos: pausa, inventário, mapa, diário, foto, personagem, criação, mundos e outros) pela família nova de `src/ui/iconesTitulo.ts`, para nada lembrar Minecraft. **Ordem (dono, 1 dez): depois da 040 (som abafado).**
 > **Parada combinada (dono, 1 dez):** ao concluir a 041, segurar; a 040 só começa quando o dono avisar.
 5a. **040, O som de dentro de casa** (**publicada em 5 dez 2026**; falta a rodada em família) (pedido do dono em 28 nov, "quando fizer sentido, sem parar o que está fazendo"; entra logo depois da parte 2 da 027, antes da parte 3). Dentro de casa, o som de fora (a chuva, a música e o burburinho da festa, os bichos, o vento) fica abafado e mais baixo, e com a porta fechada abafa mais. Vale em todos os mundos: nas casas prontas (a Casa anos 80, a Casa da Vovó, a Loja, o Castelinho e as outras) e nas casas que a criança constrói (teto em cima e paredes em volta). O som de dentro (a lareira, a TV, o som da 039) continua normal. A experiência medida: a passagem leva uns 0,5 s, sem corte seco; e de dentro ainda dá para ouvir que chove, baixinho. A parte 2 da 027 já traz o `dentroDoBaile`, que esta spec generaliza.
 6. **Riqueza nos mundos antigos**: **044 (Exploração Lunar), 045 (Doce Reino) e 046 (Rancho Alegre)**, um por spec, depois da 027, na ordem que o dono escolher. Cada um ganha:
