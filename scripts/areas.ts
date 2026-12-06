@@ -249,6 +249,18 @@ export function planejar(
   };
 }
 
+/**
+ * Os itens da quarentena que este plano roda (à parte) e tira das outras rodadas: os das áreas
+ * escolhidas e, spec 042, os das suítes avulsas (o teste mudado e o "também" das áreas), que
+ * senão rodariam junto e segurariam a entrega.
+ */
+export function quarentenaDoPlano(mapa: Mapa, plano: Plano): ItemDeTeste[] {
+  const daSuite = areaDaSuite(mapa);
+  return mapa.quarentena.filter(
+    (q) => plano.tudo || plano.areas.includes(daSuite.get(q.suite) ?? '') || plano.suitesAvulsas.includes(q.suite),
+  );
+}
+
 /** Escapa o texto para uma expressão regular (o grep do Playwright). */
 export const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

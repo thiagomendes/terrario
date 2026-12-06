@@ -13,6 +13,7 @@ import {
   lerMapa,
   pedeModoNormal,
   planejar,
+  quarentenaDoPlano,
 } from '../scripts/areas';
 import { desenhoDuasPaginas, MODO_PADRAO_SEM_PLACA } from '../e2e/modo-teste';
 import { CHAVE_MODO_TESTE, lerModoTeste } from '../src/render/modoTeste';
@@ -226,6 +227,11 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     expect(p.paridade).toBe(false);
     expect([...p.suitesAvulsas, ...mapa.areas['som'].suites]).toEqual(expect.arrayContaining(lerSons));
     expect(p.suitesAvulsas).toEqual(['moto-038.spec.ts', 'noite-fantasias-som.spec.ts', 'som-veiculos.spec.ts']);
+    // a quarentena das suítes avulsas também roda à parte (não segura a entrega)
+    const q = quarentenaDoPlano(mapa, p);
+    for (const s of p.suitesAvulsas)
+      for (const item of mapa.quarentena.filter((x) => x.suite === s)) expect(q, s).toContainEqual(item);
+    expect(q.some((x) => x.suite === 'som-veiculos.spec.ts')).toBe(true);
   });
 
   it('spec 042: as fotos regravadas (capturas-*) não contam como mudança', () => {

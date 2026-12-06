@@ -639,6 +639,7 @@
   "comuns": ["src/main.ts", "src/render/cena.ts", "src/temas/tipos.ts", "src/render/modoTeste.ts"],
   "tudo": [
     "src/render/modoTeste.ts",
+    "e2e/modo-teste.ts",
     "package.json",
     "package-lock.json",
     "playwright.config.ts",

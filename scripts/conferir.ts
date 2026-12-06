@@ -29,7 +29,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { areaDaSuite, cobertos, grepDosItens, lerMapa, planejar, temPlaca, type ItemDeTeste } from './areas.ts';
+import { cobertos, grepDosItens, lerMapa, planejar, quarentenaDoPlano, temPlaca } from './areas.ts';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(RAIZ);
@@ -76,11 +76,9 @@ const mudados = simulados
 
 const mapa = lerMapa(RAIZ);
 const plano = planejar(RAIZ, mapa, mudados, { forcadas, tudo: TUDO });
-const daSuite = areaDaSuite(mapa);
 
 // o que roda em cada parte
-const naArea = (it: ItemDeTeste) => plano.areas.includes(daSuite.get(it.suite) ?? '');
-const quarentena = mapa.quarentena.filter((q) => plano.tudo || naArea(q));
+const quarentena = quarentenaDoPlano(mapa, plano);
 const suitesDasAreas = [...plano.areas.flatMap((a) => mapa.areas[a].suites), ...plano.suitesAvulsas].sort();
 const suitesTudo = Object.values(mapa.areas)
   .flatMap((a) => a.suites)
@@ -371,7 +369,15 @@ if (buildOk) {
       guardarQuedas(c, ['PARIDADE=conferir']);
       return { ok: c.falhou === 0 && c.passou > 0, resumo: texto(c) + (c.falhas.length ? `\n      ${c.falhas.join('\n      ')}` : '') };
     });
-  if (paraRepetir.length && REPETIR) await passo('repetição do que caiu', false, repetir);
+  if (paraRepetir.length && REPETIR)
+    await passo('repetição do que caiu', false, async () => {
+      // (um erro na repetição não derruba o registro: o que ficou sem veredito segura a entrega)
+      try {
+        return await repetir();
+      } catch (e) {
+        return { ok: false, resumo: `a repetição parou: ${String(e).split('\n')[0]}` };
+      }
+    });
   if (quarentena.length && !tem('--sem-quarentena') && !tem('--so-fumaca'))
     await passo('quarentena (não bloqueia)', false, async () => {
       const c = await e2e('quarentena', [...new Set(quarentena.map((q) => q.suite))], {
@@ -384,11 +390,20 @@ if (buildOk) {
 }
 
 // ------------------------------------------------------------------------------- as fotos
-const regravadas = [...fotosMexidas()].filter(([f]) => !fotosAntes.has(f));
-const voltar = regravadas.filter(([, s]) => s !== '??').map(([f]) => f);
-const apagar = regravadas.filter(([, s]) => s === '??').map(([f]) => f);
-if (voltar.length) git('checkout', '--', ...voltar);
-for (const f of apagar) rmSync(join(RAIZ, f), { force: true });
+let regravadas: [string, string][] = [];
+let voltar: string[] = [];
+let apagar: string[] = [];
+let fotosErro = '';
+try {
+  regravadas = [...fotosMexidas()].filter(([f]) => !fotosAntes.has(f));
+  voltar = regravadas.filter(([, s]) => s !== '??').map(([f]) => f);
+  apagar = regravadas.filter(([, s]) => s === '??').map(([f]) => f);
+  if (voltar.length) git('checkout', '--', ...voltar);
+  for (const f of apagar) rmSync(join(RAIZ, f), { force: true });
+} catch (e) {
+  // (o registro sai assim mesmo)
+  fotosErro = String(e).split('\n')[0];
+}
 
 // ------------------------------------------------------------------------------- o registro
 const min = (s: number) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
@@ -413,6 +428,7 @@ const linhas = [
   ...(paraRepetir.some((r) => !r.veredito) ? [`  sem repetir: ${paraRepetir.filter((r) => !r.veredito).length}`] : []),
   `  total ${min((Date.now() - T0) / 1000)}; ${bloqueou.length ? `FALHOU: ${bloqueou.map((p) => p.nome).join(', ')}` : 'nada voltou para trás'}`,
   ...(regravadas.length ? [`  fotos de prova regravadas pelos testes, desfeitas: ${voltar.length} de volta ao commit, ${apagar.length} novas apagadas`] : []),
+  ...(fotosErro ? [`  as fotos regravadas não foram desfeitas: ${fotosErro}`] : []),
   `  logs em ${PASTA}`,
 ];
 console.log(linhas.join('\n'));
