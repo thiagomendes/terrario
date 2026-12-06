@@ -34,3 +34,4 @@ Esta spec depende de três outras:
 
 ## Decisões do dono
 - 13 nov 2026: vem depois da 020. É a última da sequência combinada.
+- 6 dez 2026: vem **depois da conta da família (024)**, porque quem compra são os pais, e **antes da publicação nas lojas (047)**, que é a última. As compras são feitas e testadas no modo de teste das lojas (TestFlight e teste interno do Google Play) e chegam ao público junto com a 047.

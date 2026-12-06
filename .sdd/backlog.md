@@ -13,8 +13,8 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 6. **046** Riqueza do Rancho Alegre
 7. **044** Riqueza da Exploração Lunar
 8. **024** Conta da família
-9. **047** Publicar nas lojas (a última)
-- **025**, comprar moedinhas com dinheiro de verdade pelas lojas: depende da 047; posição a combinar.
+9. **025** Comprar com dinheiro de verdade (pelos pais, na conta da família; testada no modo de teste das lojas, antes de publicar)
+10. **047** Publicar nas lojas (a última)
 - Consertos soltos entram entre as specs.
 
 **Agora (dono, 5 dez): Conferência mais rápida, antes de qualquer spec.** Na nuvem, sem placa, o jogo desenha a 1 ou 2 quadros por segundo e anda em câmera lenta (o passo de tempo tem teto de 1/30 s), e o relógio do teste corre normal: na 040 foram 54 quedas em 101 suítes, 198 min de conferência e mais 5 h de repetições. Plano, em ordem: (1) medir 3 suítes que caíram com `?escala` mínima, lendo `fps` e `logicaQuadroMs`; (2) a repetição das falhas dentro do `conferir.ts` (sozinha e, se cair de novo, na `main`); (3) o mapa de áreas mais fino (som só roda som e os testes que leem `sonsTocados`); (4) as réguas de som antigas (`trilha-regua`, `vozes-regua`) fora do mundo 3D, como a `chuva-regua-040`; (5) os 6 arquivos lentos do Vitest (`encaixe*`, `balanco*`, `guardaChuvaCabeca`: 23 dos 35 min); (6) a lista de achados visuais repetidos no perfil dos especialistas. Não fazer: mais prazo, mais testes para fora, mais trabalhadores, nem a referência semanal da `main` (escondia defeito com tanta queda). Esta é a **042**. Depois dela, os ícones em vetor (043).
