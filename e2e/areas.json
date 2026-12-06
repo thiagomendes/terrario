@@ -6,6 +6,7 @@
     "Todo arquivo de src/ precisa estar em algum gatilho ou em 'comuns'.",
     "comuns: os arquivos que quase toda spec toca (a cena, a entrada da página); sozinhos, rodam só a fumaça.",
     "tudo: mudou um destes, roda o regime antigo inteiro.",
+    "tambem (spec 042): suítes de outras áreas que a área roda junto, sem puxar a área delas. O som: os arquivos de som (src/audio/som*.ts, inclusive os de cada mundo) disparam a área som e as suítes de fora que leem sonsTocados (moto-038, noite-fantasias-som) ou medem o som (som-veiculos), e não o mundo inteiro.",
     "fumaca: roda sempre; cada item é a suíte e, se tiver, o pedaço do título (o grep).",
     "quarentena: não bloqueia a entrega; roda à parte no fim e diz quantos passaram.",
     "modoNormal (spec 042): as suítes que rodam com o jogo como a criança vê (projeto 'jogo' do playwright.config.ts): fotos, vídeos, leiaute, pixels e desempenho. As outras (projeto 'teste') rodam no modo de teste sem placa (src/render/modoTeste.ts). O tests/e2e-areas.test.ts cobra a regra pelo nome e pelo conteúdo da suíte.",
@@ -108,8 +109,7 @@
         "src/ui/status.ts",
         "src/ui/abasCategoria.ts",
         "src/render/moveis/",
-        "src/render/poseMovel.ts",
-        "src/audio/somMoveis.ts"
+        "src/render/poseMovel.ts"
       ],
       "suites": [
         "ajustes-filho.spec.ts",
@@ -162,8 +162,7 @@
         "src/jogo/criaturas.ts",
         "src/jogo/populacao.ts",
         "src/jogo/clima.ts",
-        "src/jogo/contato.ts",
-        "src/audio/somAgua.ts"
+        "src/jogo/contato.ts"
       ],
       "suites": [
         "capturas-034.spec.ts",
@@ -205,11 +204,7 @@
         "src/ui/alma/vila.ts",
         "src/ui/alma/arteVila.ts",
         "src/ui/alma/revista.ts",
-        "src/ui/alma/dicaToque.ts",
-        "src/audio/somVila.ts",
-        "src/audio/somCasa.ts",
-        "src/audio/somParque.ts",
-        "src/audio/somRua.ts"
+        "src/ui/alma/dicaToque.ts"
       ],
       "suites": [
         "arte-vila-fotos.spec.ts",
@@ -263,8 +258,6 @@
         "src/cliente/veiculos.ts",
         "src/cliente/obrasDaVolta.ts",
         "src/ui/progressoObra.ts",
-        "src/audio/somVeiculos.ts",
-        "src/audio/somObra.ts",
         "src/esboco/cidade.ts",
         "src/esboco/veiculos.ts",
         "src/esboco/veiculosEstetica.ts"
@@ -327,7 +320,6 @@
         "src/cliente/baile.ts",
         "src/ui/alma/baile.ts",
         "src/ui/alma/arteFesta.ts",
-        "src/audio/somBaile.ts",
         "src/personagem/bonecoFesta.ts",
         "src/personagem/bonecoPeludo.ts",
         "src/personagem/abraco.ts",
@@ -365,8 +357,7 @@
         "src/render/guiaMissao.ts",
         "src/ui/alma/guia.ts",
         "src/ui/alma/maoObra.ts",
-        "src/ui/diario.ts",
-        "src/audio/somGuia.ts"
+        "src/ui/diario.ts"
       ],
       "suites": [
         "convite-feitas.spec.ts",
@@ -589,11 +580,21 @@
         "src/audio/reguaVozes.ts",
         "src/audio/resposta.ts",
         "src/audio/sinaisTrilha.ts",
+        "src/audio/somAgua.ts",
+        "src/audio/somBaile.ts",
+        "src/audio/somCasa.ts",
         "src/audio/somDoTema.ts",
+        "src/audio/somGuia.ts",
         "src/audio/somInterface.ts",
+        "src/audio/somItens.ts",
+        "src/audio/somMoveis.ts",
+        "src/audio/somObra.ts",
+        "src/audio/somParque.ts",
+        "src/audio/somRua.ts",
+        "src/audio/somVeiculos.ts",
+        "src/audio/somVila.ts",
         "src/audio/sons.ts",
         "src/audio/paginaRegua.ts",
-        "src/audio/somItens.ts",
         "src/audio/trilha.ts",
         "src/audio/trilhaMundo.ts",
         "src/audio/variacao.ts",
@@ -610,7 +611,8 @@
         "trilha.spec.ts",
         "vozes-regua.spec.ts",
         "vozes.spec.ts"
-      ]
+      ],
+      "tambem": ["moto-038.spec.ts", "noite-fantasias-som.spec.ts", "som-veiculos.spec.ts"]
     },
     "desempenho": {
       "nome": "Desempenho (medidas; quase todas só com variável de ambiente)",

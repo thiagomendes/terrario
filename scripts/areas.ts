@@ -12,6 +12,8 @@ export interface Area {
   nome: string;
   gatilhos: string[];
   suites: string[];
+  /** Spec 042: suítes de outras áreas que esta área roda junto, sem puxar a área delas. */
+  tambem?: string[];
 }
 
 export interface ItemDeTeste {
@@ -149,7 +151,12 @@ export interface Plano {
   porqueParidade: string[];
   /** Arquivos mudados que não disparam nada além da fumaça. */
   soFumaca: string[];
+  /** Spec 042: as fotos regravadas (capturas-*), que não contam como mudança. */
+  ignorados: string[];
 }
+
+/** Spec 042: as fotos de prova regravadas por um teste não são mudança do ramo. */
+export const ehFotoRegravada = (f: string) => /^capturas-[^/]*\//.test(f);
 
 /**
  * O que rodar para estes arquivos mudados. `forcadas` entram sempre (--areas); `tudo` liga o
@@ -184,7 +191,12 @@ export function planejar(
     if (!l.includes(por)) l.push(por);
     avulsas.set(suite, l);
   };
+  const ignorados: string[] = [];
   for (const f of mudados) {
+    if (ehFotoRegravada(f)) {
+      ignorados.push(f);
+      continue;
+    }
     let algum = false;
     if (!porqueTudo && mapa.tudo.some((g) => casa(g, f))) porqueTudo = f;
     if (mapa.paridade.gatilhos.some((g) => casa(g, f)) || fecho.has(f)) porqueParidade.push(f);
@@ -215,6 +227,8 @@ export function planejar(
   }
   const tudo = !!porqueTudo;
   const areas = tudo ? Object.keys(mapa.areas) : Object.keys(mapa.areas).filter((a) => porque[a]);
+  // as suítes de fora que a área escolhida roda junto (o som: as que leem sonsTocados)
+  for (const a of areas) for (const s of mapa.areas[a].tambem ?? []) avulsa(s, `área ${a}`);
   return {
     tudo,
     porqueTudo,
@@ -226,6 +240,7 @@ export function planejar(
     paridade: tudo || porqueParidade.length > 0,
     porqueParidade: [...new Set(porqueParidade)],
     soFumaca: [...new Set(soFumaca)],
+    ignorados,
   };
 }
 

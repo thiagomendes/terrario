@@ -177,6 +177,38 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     expect(s.suitesAvulsas).toEqual(['vozes.spec.ts']);
   });
 
+  it('spec 042: o arquivo de som dispara a área som e as suítes que leem sonsTocados, não o mundo', () => {
+    const daSuite = areaDaSuite(mapa);
+    // todo src/audio/som*.ts fica na área som, e só nela
+    const deSom = arquivosDe(RAIZ, 'src/audio').filter((f) => /^src\/audio\/som[A-Z][^/]*\.ts$/.test(f));
+    expect(deSom.length).toBeGreaterThan(10);
+    for (const f of deSom)
+      expect(
+        Object.entries(mapa.areas).filter(([, a]) => a.gatilhos.some((g) => casa(g, f))).map(([id]) => id),
+        f,
+      ).toEqual(['som']);
+    // o "também" aponta para suítes de outras áreas
+    for (const [id, a] of Object.entries(mapa.areas))
+      for (const s of a.tambem ?? []) {
+        expect(daSuite.has(s), `${id}: ${s} não está em área nenhuma`).toBe(true);
+        expect(daSuite.get(s), `${id}: ${s} já é da área`).not.toBe(id);
+      }
+    const lerSons = suites.filter((s) => /sonsTocados/.test(readFileSync(join(RAIZ, 'e2e', s), 'utf8')));
+    const p = planejar(RAIZ, mapa, ['src/audio/somVila.ts']);
+    expect(p.areas).toEqual(['som']);
+    expect(p.paridade).toBe(false);
+    expect([...p.suitesAvulsas, ...mapa.areas['som'].suites]).toEqual(expect.arrayContaining(lerSons));
+    expect(p.suitesAvulsas).toEqual(['moto-038.spec.ts', 'noite-fantasias-som.spec.ts', 'som-veiculos.spec.ts']);
+  });
+
+  it('spec 042: as fotos regravadas (capturas-*) não contam como mudança', () => {
+    const p = planejar(RAIZ, mapa, ['capturas-027/parte1/varinha/flor.jpg', 'capturas-041/a.png']);
+    expect(p.ignorados).toEqual(['capturas-027/parte1/varinha/flor.jpg', 'capturas-041/a.png']);
+    expect(p.soFumaca).toEqual([]);
+    expect(p.areas).toEqual([]);
+    expect(p.tudo).toBe(false);
+  });
+
   it('o grep do Playwright: o nome da suíte inteiro e o título como texto', () => {
     const re = new RegExp(grepDosItens([{ suite: 'lojinha.spec.ts', titulo: 'lojinha premium (empe)' }]));
     expect(re.test(' lojinha.spec.ts empe lojinha premium (empe)')).toBe(true);
