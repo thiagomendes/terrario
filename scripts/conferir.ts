@@ -9,7 +9,10 @@
  * Outras opções: --base <ref> (padrão origin/main), --lote <n> (arquivos por rodada do e2e,
  * padrão 12), --workers 1 (um trabalhador por rodada, com a placa dividida; padrão 2),
  * --sem-quarentena, --sem-vitest, --so-fumaca, --sem-repeticao, --mudados a,b (no lugar do diff,
- * para simular uma mudança), --sem-placa / --com-placa (no lugar de olhar o /dev/dxg).
+ * para simular uma mudança), --plano-de <ini>..<fim> (só para medir: as áreas pelo diff deste
+ * intervalo, como o de outra spec, sem o --tudo que as mudanças do ramo ligariam; com
+ * --areas-de <ref>, as áreas do mapa daquele ref, como a conferência de então), --sem-placa /
+ * --com-placa (no lugar de olhar o /dev/dxg).
  *
  * Sem placa de vídeo (a nuvem), os testes de `soNoAparelho` do mapa ficam fora de tudo (fumaça,
  * áreas, quarentena e --tudo): o dono confere jogando (dono, 4 e 5 dez 2026).
@@ -76,9 +79,19 @@ const git = (...a: string[]) => {
 };
 // --mudados a,b: no lugar do diff, estes arquivos (para simular uma mudança e medir)
 const simulados = valor('--mudados');
+// --plano-de <ini>..<fim> (spec 042, só para medir): as áreas pelo diff deste intervalo (ex.: os
+// commits de outra spec), no lugar do diff do ramo. O que o ramo mudou (o package.json, a
+// configuração) não liga o --tudo; roda o código do ramo, e a repetição compara com a --base.
+const planoDe = valor('--plano-de');
+if (planoDe !== undefined && !/^[^.\s]+\.\.[^.\s]+$/.test(planoDe)) {
+  console.error(`--plano-de quer <ini>..<fim> (ex.: 74938e30^..a0576e25), veio: ${planoDe}`);
+  process.exit(2);
+}
 const mudados = simulados
   ? simulados.split(',').filter(Boolean)
-  : [
+  : planoDe
+    ? git('diff', '--name-only', ...planoDe.split('..')).sort()
+    : [
       ...new Set([
         ...git('diff', '--name-only', `${BASE}...HEAD`),
         // e o que ainda não foi para commit (mudado ou novo)
@@ -88,6 +101,20 @@ const mudados = simulados
     ].sort();
 
 const mapa = lerMapa(RAIZ);
+// --areas-de <ref> (spec 042, só para medir, com o --plano-de): as áreas (gatilhos e suítes) do
+// mapa deste ref, como a conferência de então escolheria; a fumaça, a quarentena e o só no
+// aparelho continuam os do ramo. As suítes que não existem mais saem.
+const areasDe = valor('--areas-de');
+if (areasDe) {
+  const antigo = JSON.parse(spawnSync('git', ['show', `${areasDe}:e2e/areas.json`], { encoding: 'utf8' }).stdout || 'null');
+  if (!antigo?.areas) {
+    console.error(`--areas-de: sem e2e/areas.json em ${areasDe}`);
+    process.exit(2);
+  }
+  for (const a of Object.values(antigo.areas as typeof mapa.areas))
+    a.suites = a.suites.filter((s) => existsSync(join(RAIZ, 'e2e', s)));
+  mapa.areas = antigo.areas;
+}
 const plano = planejar(RAIZ, mapa, mudados, { forcadas, tudo: TUDO });
 
 // o que roda em cada parte
@@ -105,12 +132,17 @@ const fumaca = mapa.fumaca.filter((f) => !fumacaFora.includes(f));
 const juntar = (...gs: (string | undefined)[]) => gs.filter(Boolean).join('|') || undefined;
 
 console.log(`\n== conferência (${plano.tudo ? 'regime antigo, tudo' : 'por área'}) ==`);
-console.log(`base: ${BASE}; ${mudados.length} arquivo(s) mudado(s)`);
+console.log(
+  planoDe
+    ? `plano de ${planoDe} (só para medir; a repetição compara com ${BASE}); ${mudados.length} arquivo(s) mudado(s)`
+    : `base: ${BASE}; ${mudados.length} arquivo(s) mudado(s)`,
+);
 if (plano.tudo) console.log(`tudo por causa de: ${plano.porqueTudo}`);
 for (const a of plano.areas)
   console.log(`  área ${a} (${mapa.areas[a].suites.length} suítes): ${(plano.porque[a] ?? ['--tudo']).slice(0, 4).join(', ')}${(plano.porque[a]?.length ?? 0) > 4 ? ', ...' : ''}`);
 if (plano.suitesAvulsas.length)
   console.log(`  e mais ${plano.suitesAvulsas.length} suítes (o teste mudado, ou o "também" da área): ${plano.suitesAvulsas.slice(0, 6).join(', ')}${plano.suitesAvulsas.length > 6 ? ', ...' : ''}`);
+console.log(`  suítes das áreas e avulsas: ${new Set(plano.tudo ? suitesTudo : suitesDasAreas).size}`);
 console.log(`  paridade: ${plano.paridade ? `sim (${plano.porqueParidade.slice(0, 4).join(', ') || '--tudo'})` : 'não'}`);
 if (plano.ignorados.length) console.log(`  fotos regravadas (não contam): ${plano.ignorados.length}`);
 if (plano.soFumaca.length) console.log(`  só a fumaça: ${plano.soFumaca.slice(0, 8).join(', ')}${plano.soFumaca.length > 8 ? ', ...' : ''}`);
