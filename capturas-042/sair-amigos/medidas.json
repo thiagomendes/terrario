@@ -1,0 +1,50 @@
+{
+  "menu": {
+    "tela": {
+      "largura": 844,
+      "altura": 390
+    },
+    "sair": {
+      "x0": 152,
+      "y0": 176,
+      "x1": 277,
+      "y1": 234,
+      "largura": 125,
+      "altura": 58
+    },
+    "texto": "Fechar",
+    "amigos": {
+      "x0": 118,
+      "y0": 160,
+      "x1": 162,
+      "y1": 204,
+      "largura": 44,
+      "altura": 44
+    },
+    "encosta": true
+  },
+  "gestos": {
+    "tela": {
+      "largura": 844,
+      "altura": 390
+    },
+    "sair": {
+      "x0": 152,
+      "y0": 176,
+      "x1": 320,
+      "y1": 234,
+      "largura": 168,
+      "altura": 58
+    },
+    "texto": "Voltar",
+    "amigos": {
+      "x0": 118,
+      "y0": 160,
+      "x1": 162,
+      "y1": 204,
+      "largura": 44,
+      "altura": 44
+    },
+    "encosta": true
+  }
+}
