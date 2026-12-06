@@ -86,24 +86,33 @@ describe('o mapa das áreas (e2e/areas.json)', () => {
     }
   });
 
-  it('spec 042: fotos, vídeos, leiaute, pixels e desempenho ficam no modo normal, cada uma com o porquê', () => {
+  it('spec 042: só pixels, desempenho e resolução ficam no modo normal, cada uma com o porquê', () => {
     const normais = new Set(mapa.modoNormal.map((m) => m.suite));
     for (const m of mapa.modoNormal) {
       expect(suites, `${m.suite}: suíte do modo normal que não existe`).toContain(m.suite);
       expect(m.porque, `${m.suite}: diz por que fica no modo normal`).toBeTruthy();
+      // fica só quem o modo de teste atrapalha: lê pixels, mede desempenho ou confere a resolução
+      const texto = readFileSync(join(RAIZ, 'e2e', m.suite), 'utf8');
+      expect(
+        pedeModoNormal(m.suite, texto) || /desempenho|mede|medida|resolução|quadros|pixels/.test(m.porque),
+        `${m.suite}: no modo normal sem ler pixels, medir desempenho ou conferir a resolução`,
+      ).toBe(true);
     }
     const faltam = suites.filter(
       (s) => pedeModoNormal(s, readFileSync(join(RAIZ, 'e2e', s), 'utf8')) && !normais.has(s),
     );
-    expect(faltam, 'suítes de foto, vídeo, leiaute, pixels ou desempenho fora do modoNormal').toEqual([]);
+    expect(faltam, 'suítes que leem pixels, medem desempenho ou conferem a resolução fora do modoNormal').toEqual([]);
     // toda a área de desempenho mede o jogo como a criança vê
     expect(
       mapa.areas['desempenho'].suites.filter((s) => !normais.has(s)),
       'suítes da área desempenho fora do modoNormal',
     ).toEqual([]);
     // a regra de verdade: nome e conteúdo
-    expect(pedeModoNormal('vila-neon-fotos.spec.ts', '')).toBe(true);
-    expect(pedeModoNormal('alma.spec.ts', "import { caixasDoHud } from './leiaute';")).toBe(true);
+    expect(pedeModoNormal('vila-neon-fotos.spec.ts', '')).toBe(false);
+    expect(pedeModoNormal('alma.spec.ts', "import { caixasDoHud } from './leiaute';")).toBe(false);
+    expect(pedeModoNormal('capturas-temas.spec.ts', 'await page.screenshot()')).toBe(false);
+    expect(pedeModoNormal('desempenho-038.spec.ts', '')).toBe(true);
+    expect(pedeModoNormal('selo-nitidez.spec.ts', '')).toBe(true);
     expect(pedeModoNormal('x.spec.ts', 'g.getImageData(0, 0, 1, 1)')).toBe(true);
     expect(pedeModoNormal('vila-colisao.spec.ts', 'andarAte(page)')).toBe(false);
   });
