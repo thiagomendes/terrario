@@ -592,6 +592,7 @@
         "src/audio/somDoTema.ts",
         "src/audio/somInterface.ts",
         "src/audio/sons.ts",
+        "src/audio/paginaRegua.ts",
         "src/audio/somItens.ts",
         "src/audio/trilha.ts",
         "src/audio/trilhaMundo.ts",

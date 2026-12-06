@@ -37,11 +37,10 @@ test('régua de volume: vozes e golpes gravados no volume dos de hoje', async ({
   page.on('pageerror', (e) => erros.push(e.message));
   const todos: unknown[] = [];
   for (const id of TEMAS) {
-    await page.goto(`/?tema=${id}`);
-    await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, {
-      timeout: 120_000,
-    });
-    const r = await page.evaluate((c) => window.__brumaluz!.reguaVozes!(c), CRUA);
+    // spec 042 (T05): a página das réguas, sem o mundo 3D (a mesma conta, só o tema ativo)
+    await page.goto(`/?medir=regua&tema=${id}`);
+    await page.waitForFunction((t) => window.__regua?.tema === t, id, { timeout: 60_000 });
+    const r = await page.evaluate((c) => window.__regua!.vozes(c), CRUA);
     todos.push(r);
     for (const l of r.linhas) {
       console.log(

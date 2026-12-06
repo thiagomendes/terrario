@@ -280,8 +280,6 @@ import { criarTrilhaMundo, type InfoTrilha } from '../audio/trilhaMundo';
 import { temaDoSom } from '../audio/somDoTema';
 import { SinaisTrilha, RAIO_AMIGOS } from '../audio/sinaisTrilha';
 import type { EstadoTrilha } from '../audio/trilha';
-import type { ResultadoRegua } from '../audio/reguaTrilha';
-import type { ResultadoReguaVozes } from '../audio/reguaVozes';
 import type { ResultadoReguaChuva } from '../audio/reguaChuva';
 import { perfilDaQualidade, type Config, type GerenciadorConfig } from '../jogo/config';
 import { definirIconesBrinquedo, iconeDoItem } from '../ui/icones';
@@ -1074,8 +1072,6 @@ export interface EstadoDepuracao {
   sonsTocados?: () => string[];
   /** Spec 019 (só nos testes de tela): o pacote de vozes do tema. */
   vozesGravadas?: () => { pronto: boolean; falhou: boolean; decodificadas: number };
-  /** Spec 019 (só nos testes de tela): régua de volume das vozes e golpes gravados. */
-  reguaVozes?: (cru?: boolean) => Promise<ResultadoReguaVozes>;
   /** Spec 040 (só nos testes de tela): a régua da chuva nos três estados do abrigo. */
   reguaChuva?: () => Promise<ResultadoReguaChuva>;
   /** Testes que constroem: põe o kit de blocos na barra (o mundo novo começa vazio). */
@@ -1193,12 +1189,6 @@ export interface EstadoDepuracao {
     info(): InfoTrilha;
     forcar(p: Partial<EstadoTrilha> | null): void;
     abrirTudo(): Promise<void>;
-    /** Régua de volume: a trilha de hoje e a gravada, renderizadas offline no padrão. */
-    regua(
-      contexto: 'dia' | 'tarde' | 'noite' | 'caverna' | 'perigo',
-      segundos?: number,
-      semNivel?: boolean,
-    ): Promise<ResultadoRegua>;
   };
   /** A câmera de terceira pessoa (spec 015): o jogo só tem esta. */
   camera?: {
@@ -7072,13 +7062,7 @@ export function criarCena(
       falhou: vozes.falhou,
       decodificadas: vozes.decodificadas,
     });
-    // carregada à parte: a régua não entra no pacote do jogo
-    estado.reguaVozes = async (cru) =>
-      (await import('../audio/reguaVozes')).medirReguaVozes(
-        temaDoSom(temaAtual.id),
-        import.meta.env.BASE_URL ?? '/',
-        cru,
-      );
+    // (spec 042: a régua das vozes foi para a página das réguas, src/audio/paginaRegua.ts)
     // spec 040 (T08): a régua da chuva dentro de casa, também à parte
     estado.reguaChuva = async () => (await import('../audio/reguaChuva')).medirReguaChuva();
   }
@@ -7183,14 +7167,7 @@ export function criarCena(
       info: () => trilha.info(),
       forcar: (p) => trilha.forcar(p),
       abrirTudo: () => trilha.abrirTudo(),
-      // carregada à parte: a régua não entra no pacote do jogo
-      regua: async (contexto, segundos, semNivel) =>
-        (await import('../audio/reguaTrilha')).medirRegua(
-          temaDoSom(temaAtual.id),
-          contexto,
-          segundos,
-          semNivel,
-        ),
+      // (spec 042: a régua da trilha foi para a página das réguas, src/audio/paginaRegua.ts)
     };
   let ultimoX = controle.jogador.x;
   let ultimoZ = controle.jogador.z;

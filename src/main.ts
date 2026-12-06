@@ -100,6 +100,9 @@ async function iniciar(app: HTMLElement): Promise<void> {
   // spec 029: a página escondida de medida do WebGPU (só com ?medir=webgpu), pedaço à parte
   if (new URLSearchParams(location.search).get('medir') === 'webgpu')
     return (await import('./medida/webgpu')).medirWebGPU(app);
+  // spec 042: a página escondida das réguas de som, sem o mundo 3D (só com ?medir=regua)
+  if (new URLSearchParams(location.search).get('medir') === 'regua')
+    return (await import('./audio/paginaRegua')).abrirPaginaRegua(app);
   const repo = criarRepositorioMundos(armazemIndexedDB());
   // spec 016 (decisão do dono, 11 nov 2026): os mundos de antes não abrem mais; apagados uma
   // vez só (o personagem e as preferências ficam). Falhando, o jogo segue com o que tiver.

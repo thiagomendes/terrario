@@ -45,14 +45,13 @@ test('régua de volume: a gravada não fica mais alta que a de hoje', async ({ p
   page.on('pageerror', (e) => erros.push(e.message));
   const linhas: unknown[] = [];
   for (const id of TEMAS) {
-    await page.goto(`/?tema=${id}`);
-    await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, {
-      timeout: 120_000,
-    });
+    // spec 042 (T05): a página das réguas, sem o mundo 3D (a mesma conta, só o tema ativo)
+    await page.goto(`/?medir=regua&tema=${id}`);
+    await page.waitForFunction((t) => window.__regua?.tema === t, id, { timeout: 60_000 });
     for (const ctx of CONTEXTOS) {
       // o Rancho não tem perigo (a noite é mansa)
       if (ctx === 'perigo' && id === 'rancho-alegre') continue;
-      const r = await page.evaluate(([c, crua]) => window.__brumaluz!.trilha!.regua(c, 40, crua), [
+      const r = await page.evaluate(([c, crua]) => window.__regua!.trilha(c, 40, crua), [
         ctx,
         CRUA,
       ] as const);
