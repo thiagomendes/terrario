@@ -532,6 +532,11 @@ const FOLGA_VOLTA_MORADOR = 16;
 
 export interface EstadoDepuracao {
   ready: boolean;
+  /**
+   * Spec 042: os ícones de brinquedo já saíram todos (ou a geração acabou). Até lá, no navegador
+   * de teste sem placa, cada ícone segura a linha principal por 100 a 600 ms.
+   */
+  iconesProntos?: boolean;
   /** Spec 037 (T03): a primeira pessoa (o olhinho da roda liga e desliga; os testes medem). */
   primeiraPessoa?: ApiPrimeiraPessoa;
   /** Spec 035: quantas vezes a rede de segurança ressincronizou nesta página. */
@@ -5732,7 +5737,10 @@ export function criarCena(
       vozes.carregar();
       somVeiculos?.carregar();
       // ícones de brinquedo desenhados dos modelos 3D, poucos por quadro
-      if (!pararIcones) pararIcones = gerarIconesBrinquedo(atlas, definirIconesBrinquedo);
+      if (!pararIcones)
+        pararIcones = gerarIconesBrinquedo(atlas, definirIconesBrinquedo, () => {
+          estado.iconesProntos = true;
+        });
     }
   }
 

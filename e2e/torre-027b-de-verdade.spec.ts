@@ -35,6 +35,9 @@ async function abrir(page: Page, id: string): Promise<Torre> {
   await criarMundo(page, id, 'noite-das-fantasias', {}, 1337);
   await page.goto(`/?mundo=${id}`);
   await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+  // spec 042: os ícones de brinquedo saem antes do passeio (sem placa, cada um segurava a linha
+  // principal por até 0,6 s e o passeio do computador andava a 3 quadros por segundo)
+  await page.waitForFunction(() => window.__brumaluz?.iconesProntos === true, undefined, { timeout: 120_000 });
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
     const e = window.__brumaluz!;

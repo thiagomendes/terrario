@@ -66,11 +66,13 @@ function corDaFace(atlas: Atlas, bloco: number, face: 'topo' | 'lado'): number[]
 
 /**
  * Gera os ícones de todos os itens; `pronto` recebe cada lote (id → data URL) assim que sai.
- * Devolve uma função que cancela.
+ * Devolve uma função que cancela. `acabou` é chamada uma vez quando a geração termina (pronta,
+ * cancelada ou sem placa para desenhar).
  */
 export function gerarIconesBrinquedo(
   atlas: Atlas,
   pronto: (lote: Map<string, string>) => void,
+  acabou?: () => void,
 ): () => void {
   const canvas = document.createElement('canvas');
   canvas.width = TAM;
@@ -84,6 +86,7 @@ export function gerarIconesBrinquedo(
       stencil: false,
     });
   } catch {
+    acabou?.();
     return () => {};
   }
   const scene = new Scene(engine);
@@ -305,6 +308,7 @@ export function gerarIconesBrinquedo(
     mats.descartar();
     scene.dispose();
     liberarEngine(engine);
+    acabou?.();
   };
   // sair da página no meio da geração: solta o contexto junto
   const soltarAoSair = antesDeSair(() => encerrar());
