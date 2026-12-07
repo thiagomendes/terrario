@@ -722,7 +722,8 @@
     { "suite": "veiculos.spec.ts", "desenhoMs": 3000, "porque": "as duas telas comparam onde está cada veículo: com o desenho a cada 1 s uma janela atrasava a outra em 1,6 blocos (o teste pede menos de 1); a cada 3 s, 0,19" },
     { "suite": "abraco-027.spec.ts", "desenhoMs": 3000, "porque": "o aviso de soltar o abraço tem de chegar à outra janela antes de o abraço de 2 s acabar; com o ajuste, 1 de 1 com 2 trabalhadores (na 040, sem o modo de teste, 3 de 7 na main)" },
     { "suite": "multiplayer.spec.ts", "desenhoMs": 3000, "porque": "a amiga tem de ver o corpo da outra virar para onde ela anda em 6 s; com o ajuste, 0 de 1, mas caiu mais adiante (o bloco posto pela Bia não chegou à Ana em 15 s), e não mais estourando os 600 s" },
-    { "suite": "achar-amigo-nuvem.spec.ts", "desenhoMs": 3000, "porque": "a segunda janela (a Bia) tem de ficar pronta depois do Brincar junto, com a primeira desenhando ao mesmo tempo; com o ajuste, 1 de 1 com 2 trabalhadores (antes, 0 de 3 na nuvem)" }
+    { "suite": "achar-amigo-nuvem.spec.ts", "desenhoMs": 3000, "porque": "a segunda janela (a Bia) tem de ficar pronta depois do Brincar junto, com a primeira desenhando ao mesmo tempo; com o ajuste, 1 de 1 com 2 trabalhadores (antes, 0 de 3 na nuvem)" },
+    { "suite": "varinha-027.spec.ts", "desenhoMs": 3000, "porque": "a flor tem de nascer nas duas janelas em 5 s e sumir nas duas: sozinha, com o desenho a cada 1 s, 3 de 3; com 2 trabalhadores, caiu na conferência e na repetição dela (7 dez)" }
   ],
   "quarentena": [
     {

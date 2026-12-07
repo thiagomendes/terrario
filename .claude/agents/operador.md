@@ -37,3 +37,6 @@ Você é o operador do Kubitoy (o antigo Terrário), um jogo voxel de brinquedo 
 - o que falhou, com o resultado sozinho no ramo e na `main`;
 - o que foi arrumado (fotos restauradas, chown);
 - os commits, se houver.
+
+## Fotos sem o modo de teste (spec 042)
+- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, na nuvem, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.

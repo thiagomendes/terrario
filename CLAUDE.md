@@ -141,6 +141,7 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 - **Testes:**
   - unitários: `npx vitest run`;
   - e2e: `npx playwright test <arquivo>`;
+  - fotos que alguém vai olhar (portão visual, esboço, aperitivo): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`, porque sem placa os testes rodam no modo de teste da 042 (sem sombra nem brilho, em resolução baixa);
   - capturas em `test-results/screens`; fotos e medidas que precisam sobreviver vão em `capturas-NNN/` (o Playwright apaga `test-results`).
 - **Na nuvem (Claude Code na web, desde 4 dez 2026):**
   - o ambiente "Kubitoy" em claude.ai/code: o roteiro de preparo é o `scripts/nuvem-ambiente.sh` (a cópia colada lá é a que vale), e a rede é "Limitada", com os endereços do jogo liberados;

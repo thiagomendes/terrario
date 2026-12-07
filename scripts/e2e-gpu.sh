@@ -14,6 +14,8 @@ else
   PLACA=""
   echo "e2e-gpu.sh: sem a placa de vídeo (/dev/dxg); desenhando por software (SwiftShader)" >&2
 fi
+# (spec 042) E2E_MODO_TESTE, se estiver definida aqui fora (ex.: E2E_MODO_TESTE=0 nas rodadas de
+# fotos para o dono), passa para dentro do contêiner com o mesmo valor.
 # (spec 042) o node_modules do worktree tem que aparecer no contêiner: um atalho relativo
 # (../terrario/node_modules) aponta para fora da pasta montada e some lá dentro. Sem ele, sai
 # na hora com o código 3, antes de o npx tentar baixar o Playwright.
@@ -23,4 +25,5 @@ exec docker run --rm --shm-size 1g -w /work \
   -v "$MODULOS":/mine-browser/node_modules -v "$MODULOS":"$MODULOS" \
   $PLACA -e FORCE_COLOR=0 \
   ${E2E_ENV:-} \
+  ${E2E_MODO_TESTE+-e E2E_MODO_TESTE} \
   terrario-workspace:latest sh -lc "test -x node_modules/.bin/playwright || { echo '$SEM_MODULOS' >&2; exit 3; }; npx playwright test $*"

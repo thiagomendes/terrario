@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { criarMundo } from './guia-palco';
 import { convidarEEntrar } from './brincar-palco';
+import { desenhoDuasPaginas } from './modo-teste';
 
 /**
  * Spec 027 (T16): a varinha de condão, com duas amigas na nuvem. A Ana, de bruxinha, toca no
@@ -12,11 +13,13 @@ import { convidarEEntrar } from './brincar-palco';
  */
 declare const process: { env: Record<string, string | undefined> };
 const PASTA = process.env.VARINHA_PASTA ?? 'capturas-027/parte1/varinha';
+/** Spec 042: as duas janelas desenham por software ao mesmo tempo (ver e2e/areas.json, duasPaginas). */
+const DUAS_PAGINAS = desenhoDuasPaginas(3000);
 
 test('dois na nuvem: a Bia vê a florzinha da varinha da Ana, e ela some sozinha', async ({ browser }) => {
   test.setTimeout(600_000);
   const jogador = async (b: Browser, id: string, apelido: string): Promise<Page> => {
-    const ctx = await b.newContext({ viewport: { width: 1280, height: 720 } });
+    const ctx = await b.newContext({ ...DUAS_PAGINAS, viewport: { width: 1280, height: 720 } });
     await ctx.addInitScript(
       ([i, a]) => {
         localStorage.setItem(

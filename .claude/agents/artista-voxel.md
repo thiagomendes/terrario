@@ -57,3 +57,6 @@ Antes de entregar, procure nas suas fotos o que os revisores mais apontaram:
   - o que ficou fraco;
   - as decisões que você tomou;
   - os commits.
+
+## Fotos sem o modo de teste (spec 042)
+- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, na nuvem, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.
