@@ -437,6 +437,8 @@ import {
   type MotivoSemMontar,
   type SituacaoMontar,
 } from '../personagem/montar';
+import { definirMundoDaVassoura } from './boneco';
+import { modoDaVassoura, naPedrinhaLilas, type ModoVassoura } from '../jogo/vassoura';
 import { SOM_DO_BRINQUEDO, quadroSomItens, type RelogiosSomItens } from '../audio/somItens';
 import type { CamadaPose, Pose } from '../personagem/poses';
 import { criarPersonagem } from './personagem';
@@ -711,6 +713,15 @@ export interface EstadoDepuracao {
   /** Spec 026 (parte 3): pega ou guarda o skate (o suporte da pista e o "Guardar skate" da roda). */
   vilaSkate?: (pegar: boolean) => void;
   skateTrocas?: number;
+  /**
+   * Spec 027 (T32): pega ou guarda a vassoura-patinete (o porta-vassouras da varanda da Vovó e o
+   * "Guardar vassoura" da roda). Só na Noite das Fantasias.
+   */
+  baileVassoura?: (pegar: boolean) => void;
+  /** Spec 027 (T32, testes): quantas vezes a vassoura foi pega ou guardada. */
+  vassouraTrocas?: number;
+  /** Spec 027 (T32, testes): onde a vassoura está no desenho agora (nos pés, na mão ou null). */
+  vassouraNoDesenho?: () => ModoVassoura | null;
   /**
    * Spec 026 (parte 3): a Casa anos 80 (os toques da sala e do quarto, o sofá, se a criança está
    * lá dentro, a sala do núcleo) e o trilho da rampa de skate.
@@ -1716,6 +1727,11 @@ export function criarCena(
   delete aparencia.skate;
   // spec 036: nem montada no brinquedo de andar (entra a pé)
   delete aparencia.montado;
+  // spec 027 (T32): nem de vassoura (ela vem só do porta-vassouras, e só na Noite das Fantasias)
+  delete aparencia.vassoura;
+  // (neste mundo, o que a mão esquerda segura fica à parte no boneco: a vassoura o guarda sem
+  // refazer o boneco, nem o dos amigos)
+  definirMundoDaVassoura(temaAtual.id === 'noite-das-fantasias');
   const personagem = criarPersonagem(scene, aparencia);
   {
     // spec 036 (testes): quantas vezes o boneco da criança foi refeito inteiro (montar não refaz)
@@ -2852,6 +2868,78 @@ export function criarCena(
     estado.skateTrocas = (estado.skateTrocas ?? 0) + 1;
     window.dispatchEvent(new CustomEvent('brumaluz:skate', { detail: { pegou: pegar } }));
   };
+  /** Spec 027 (T32): na vassoura, o deslize vale na pedrinha lilás (a praça e os caminhos). */
+  const pistaDaVassoura = (x: number, z: number, y: number) =>
+    naPedrinhaLilas((bx, by, bz) => blocoEm(bx, by, bz), x, z, y);
+  /**
+   * Spec 027 (T32): pegar e guardar a vassoura-patinete (o porta-vassouras da varanda da Vovó e o
+   * "Guardar vassoura" da roda). Como o skate da Vila: só quando a criança escolhe, de graça, e o
+   * boneco não é refeito (nem o dos amigos): a vassoura acende debaixo dos pés. Montada, desce
+   * antes, com o puf. Pegando, o brilhinho dourado e lilás e o "plim"; guardando, o de guardar.
+   */
+  estado.baileVassoura = (pegar) => {
+    if (!planoBaile || pegar === !!aparencia.vassoura) return;
+    if (pegar) descerDoBrinquedo();
+    const nova = normalizarAparencia({ ...aparencia, vassoura: pegar ? true : undefined });
+    if (!pegar) delete nova.vassoura;
+    // (só a vassoura muda: o resto da aparência é o mesmo, e o boneco fica)
+    aparencia = nova;
+    if (personagem.definirVassoura) personagem.definirVassoura(pegar ? modoDaVassouraAgora() : null);
+    else personagem.aplicarAparencia(aparencia);
+    controle.definirDeslize(pegar ? pistaDaVassoura : null);
+    enviarAparenciaDeAgora();
+    const j = controle.jogador;
+    tocarSomInterface(pegar ? 'plim' : 'mochila');
+    const cores: [number, number, number][] = pegar
+      ? [
+          [1, 0.83, 0.35],
+          [0.79, 0.66, 1],
+          [1, 0.91, 0.63],
+        ]
+      : [
+          [0.96, 0.92, 0.8],
+          [0.85, 0.78, 0.95],
+        ];
+    const n = pegar ? 16 : 8;
+    pool.emitir(
+      Array.from({ length: n }, (_, i) => {
+        const ang = (i / n) * Math.PI * 2 + rngFx() * 0.4;
+        const v = pegar ? 1.3 + rngFx() * 0.9 : 0.7 + rngFx() * 0.5;
+        return {
+          x: j.x + Math.cos(ang) * 0.3,
+          y: j.y + 0.15,
+          z: j.z + Math.sin(ang) * 0.3,
+          vx: Math.cos(ang) * v,
+          vy: pegar ? 1.6 + rngFx() * 1.2 : 0.8 + rngFx() * 0.5,
+          vz: Math.sin(ang) * v,
+          cor: cores[i % cores.length],
+          tipo: CONFETE,
+        };
+      }),
+    );
+    estado.vassouraTrocas = (estado.vassouraTrocas ?? 0) + 1;
+    window.dispatchEvent(new CustomEvent('brumaluz:vassoura', { detail: { pegou: pegar } }));
+  };
+  estado.vassouraNoDesenho = () => personagem.vassoura?.() ?? null;
+  // os amigos de vassoura: dentro das casas e na água, ela vai para a mão deles também
+  if (planoBaile)
+    outrosJogadores.definirOndeVassoura((x, y, z) => ({
+      dentroDeCasa: !!dentroDoBaile(planoBaile, x, y, z),
+      nadando: blocoEm(Math.floor(x), Math.floor(y + 0.3), Math.floor(z)) === Bloco.AGUA,
+    }));
+  /**
+   * Spec 027 (T32): onde a vassoura vai no desenho agora: nos pés andando; na mão dentro das
+   * casas e do castelinho, voando, nadando e sentada (o móvel, a torre, os passeios).
+   */
+  function modoDaVassouraAgora(): ModoVassoura {
+    const j = controle.jogador;
+    return modoDaVassoura({
+      dentroDeCasa: !!planoBaile && !!dentroDoBaile(planoBaile, j.x, j.y, j.z),
+      voando: !!j.voando,
+      nadando: !!j.naAgua,
+      sentada: !!meuAssento || !!naTorreAgora() || brinquedosDeTema.agora().length > 0,
+    });
+  }
   // spec 027 (T18): a festa desta criança e os toques das missões (a lanterna acende e a porta
   // abre na hora, pela previsão; o núcleo confere e manda o resto)
   estado.baileEstado = () => (planoBaile ? cliente.baile.estado : null);
@@ -5193,7 +5281,8 @@ export function criarCena(
       modoFoto: !!estado.modoFoto?.ativo(),
       casa: !!casaCena && (casaCena.dentro() || !!casaCena.lugar() || !!casaCena.noTrilho()),
       sentadaNoParque: !!passeio?.sentado(),
-      montada: !!aparencia.montado || !!aparencia.skate,
+      // (spec 027, T32: a vassoura conta como montada: a câmera passa para a de fora)
+      montada: !!aparencia.montado || !!aparencia.skate || !!aparencia.vassoura,
       dormindo,
       desmaiada: modo === 'sobrevivencia' && sobrevivenciaMorto(),
     }),
@@ -5590,6 +5679,8 @@ export function criarCena(
       // suporte do rinque); fora da Vila Neon os patins nunca vão (decisão 7 do dono)
       const dePatins = !!planoVila && !!aparencia.patins;
       const deSkate = !!planoVila && !!aparencia.skate;
+      // spec 027 (T32): a vassoura também continua, e só vem do porta-vassouras
+      const deVassoura = !!planoBaile && !!aparencia.vassoura;
       const montadaAntes = !!aparencia.montado;
       const antes = montadaAntes ? JSON.stringify(aparencia) : '';
       aparencia = normalizarAparencia({ ...aparencia, ...parcial });
@@ -5598,6 +5689,10 @@ export function criarCena(
       // (parte 3: o skate também continua, e nunca vem de outro lugar)
       if (deSkate && !dePatins) aparencia.skate = true;
       else delete aparencia.skate;
+      if (deVassoura) {
+        aparencia.vassoura = true;
+        delete aparencia.montado;
+      } else delete aparencia.vassoura;
       // spec 036: montada no brinquedo de andar continua (vestir em "Meus tesouros" não desmonta)
       aparencia = manterMontado(montadaAntes, aparencia);
       // T04: montada, o tesouro da mão fica guardado e volta quando ela descer
@@ -7235,6 +7330,9 @@ export function criarCena(
     const fotoAtiva = !!estado.modoFoto?.ativo();
     // spec 036 (T04): montada e não pode mais (carrossel, casa, água, voo): desce sozinha
     conferirMontada();
+    // spec 027 (T32): a vassoura vai para a mão (casa, voo, água, sentada) e volta aos pés (só o
+    // desenho: o boneco não é refeito)
+    if (aparencia.vassoura) personagem.definirVassoura?.(modoDaVassouraAgora());
     quadroSonsItens(dtQuadro);
     // desmaiado (ou esperando o teletransporte do renascer): o corpo não anda
     fisicaRodou = !(modo === 'sobrevivencia' && (sobrevivenciaMorto() || esperandoRenascer()));

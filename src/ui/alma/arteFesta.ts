@@ -288,4 +288,20 @@ export const ARTE_FESTA: Record<string, string> = {
     <rect x="6" y="6" width="52" height="52" rx="12" fill="${ROXO_ESCURO}" ${s()}/>
     ${dentro(aboboraCarinha, 10, 10, 44)}
     <circle cx="48" cy="15" r="4" fill="#fff6c8"/>`),
+  /**
+   * Parte 3 (T32): "Guardar vassoura" na roda: a vassoura-patinete de lado (a palha deitada, o
+   * cabo em pé com os pegadores roxos e o lacinho laranja) e a setinha laranja que desce.
+   */
+  guardarVassoura: svg(`
+    ${sombra(30, 50, 22)}
+    <path d="M8 36 L10 46 H46 Q48 41 46 36 Z" fill="#e6bd52" ${s(2.6)}/>
+    <path d="M13 41 H43" stroke="#cf9f38" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M6 37 L2 33 M6 45 L1 46" stroke="#cf9f38" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="17" y="34" width="4" height="14" rx="1.5" fill="${ROXO}" ${s(1.6)}/>
+    <rect x="37" y="34" width="4" height="14" rx="1.5" fill="${ROXO}" ${s(1.6)}/>
+    <path d="M47 41 L52 10" stroke="#9a6a3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M44 9 H60" stroke="${ROXO_ESCURO}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M47 24 l-5 -3 v6 Z M51 25 l5 -3 v6 Z" fill="${LARANJA}" ${s(1.4)}/>
+    <path d="M26 6 V22" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M19 16 L26 24 L33 16" fill="none" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`),
 };

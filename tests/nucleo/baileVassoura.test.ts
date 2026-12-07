@@ -84,6 +84,29 @@ describe('spec 027 (parte 3, T32): a vassoura no núcleo', () => {
       expect(aparenciaDe(n, 'caio')).toMatchObject({ nome: 'Caio' });
     });
 
+    it(`pegar e devolver na hora (dois toques seguidos, ou descer e pegar): vale o último (${onde})`, () => {
+      const n = abrir(true, confiar);
+      passos(n, 2);
+      mandar(n, 'ana', { nome: 'Ana', vassoura: true });
+      // devolveu e pegou de novo antes da janela de 0,5 s: o núcleo e os amigos ficam com a vassoura
+      for (const a of [{ nome: 'Ana' }, { nome: 'Ana', vassoura: true }]) n.comando('ana', sanear({ t: 'aparencia', aparencia: a }) as Comando);
+      passos(n, Math.ceil(INTERVALO_APARENCIA / PASSO) + 2);
+      expect(aparenciaDe(n, 'ana').vassoura).toBe(true);
+      expect(vistosPelaBia.ana?.vassoura).toBe(true);
+      // devolveu: fica sem
+      n.comando('ana', sanear({ t: 'aparencia', aparencia: { nome: 'Ana' } }) as Comando);
+      passos(n, Math.ceil(INTERVALO_APARENCIA / PASSO) + 2);
+      expect('vassoura' in aparenciaDe(n, 'ana')).toBe(false);
+      // pegou, devolveu e pegou e devolveu de novo, tudo na hora: fica sem
+      n.comando('ana', sanear({ t: 'aparencia', aparencia: { nome: 'Ana', vassoura: true } }) as Comando);
+      n.comando('ana', sanear({ t: 'aparencia', aparencia: { nome: 'Ana' } }) as Comando);
+      n.comando('ana', sanear({ t: 'aparencia', aparencia: { nome: 'Ana', vassoura: true } }) as Comando);
+      n.comando('ana', sanear({ t: 'aparencia', aparencia: { nome: 'Ana' } }) as Comando);
+      passos(n, Math.ceil(INTERVALO_APARENCIA / PASSO) + 2);
+      expect('vassoura' in aparenciaDe(n, 'ana')).toBe(false);
+      expect('vassoura' in vistosPelaBia.ana).toBe(false);
+    });
+
     it(`de Bruxinha na vassoura, a varinha não faz florzinha; guardada, faz (${onde})`, () => {
       const n = abrir(true, confiar);
       passos(n, 2);

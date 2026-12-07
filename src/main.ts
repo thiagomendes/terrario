@@ -323,6 +323,17 @@ async function iniciar(app: HTMLElement): Promise<void> {
       semTela: true,
       aoEscolher: () => window.__brumaluz?.vilaSkate?.(false),
     });
+  // spec 027 (parte 3, T32): "Guardar vassoura" na roda, só na Noite das Fantasias e só enquanto
+  // a criança está na vassoura (como o skate: pegar é só no porta-vassouras da Vovó)
+  if (temaMundo.id === 'noite-das-fantasias' && !EXTRAS_RODA.some((x) => x.id === 'guardar-vassoura'))
+    EXTRAS_RODA.push({
+      id: 'guardar-vassoura',
+      nome: 'Guardar vassoura',
+      icone: arteAlma('guardarVassoura'),
+      visivel: () => !!window.__brumaluz?.personagem?.aparencia().vassoura,
+      semTela: true,
+      aoEscolher: () => window.__brumaluz?.baileVassoura?.(false),
+    });
   // 28 nov 2026 (dono: "solta e pega outro"): "Soltar balão" na roda, só enquanto a criança leva
   // o balão de presente da Dona Flor (a f6); ele sobe embora, e a Dona Flor dá outro
   if (temaMundo.id === 'vila-neon' && !EXTRAS_RODA.some((x) => x.id === 'soltar-balao'))

@@ -1,0 +1,212 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+
+/**
+ * Spec 027, parte 3 (T32): a vassoura-patinete no jogo de verdade.
+ *
+ * - **A conferência** (sempre, no celular em pé): um toque no porta-vassouras da varanda da Vovó
+ *   pega a vassoura (ela acende debaixo dos pés, sem refazer o boneco), dentro da casa ela vai
+ *   para a mão e volta aos pés na porta, outro toque no porta-vassouras devolve, e o "Guardar
+ *   vassoura" da roda também guarda.
+ * - **As fotos** (só com `FOTOS_VASSOURA`, na placa, com `E2E_MODO_TESTE=0`): a Bruxinha na
+ *   vassoura de 3/4 de frente, parada e andando (o rastro de estrelinhas), de dia e de noite, e
+ *   a vassoura na mão dentro da casa, em `capturas-027/parte3/t32/<tela>`:
+ *
+ *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_VASSOURA=empe,deitado,pc" scripts/e2e-gpu.sh e2e/vassoura-027.spec.ts --workers 1 --trace off
+ */
+declare const process: { env: Record<string, string | undefined> };
+const FOTOS = (process.env.FOTOS_VASSOURA ?? '').split(',').filter(Boolean) as Tamanho[];
+const PASTA = process.env.VASSOURA_PASTA ?? 'capturas-027/parte3/t32';
+const DIA = 0.42;
+const NOITE = 0.96;
+type V3 = [number, number, number];
+
+async function abrir(browser: Browser, tamanho: Tamanho, id: string): Promise<Page> {
+  const page = await (await browser.newContext(TAMANHOS[tamanho])).newPage();
+  page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('terrario:config', JSON.stringify({ distancia: 4, mostrarFps: false, mostrarAtalhos: false, qualidade: 'alta' }));
+    } catch {
+      // sem armazenamento
+    }
+  });
+  await criarMundo(page, id, 'noite-das-fantasias', {}, 1337);
+  await page.goto(`/?mundo=${id}${tamanho === 'pc' ? '&escala=1' : ''}`);
+  await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+  await page.evaluate((h) => {
+    document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
+    const e = window.__brumaluz!;
+    e.pausarDia = true;
+    e.hora = h;
+    e.definirClima?.('limpo');
+    (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar();
+    // a câmera das fotos: presa à criança (de 3/4 de frente, ela andando também), ou solta
+    const w = window as unknown as { __camVassoura: { d: number[]; a: number[]; fov: number } | null };
+    w.__camVassoura = null;
+    const scene = e.cenaBabylon!();
+    scene.onBeforeCameraRenderObservable.add((cam) => {
+      const f = w.__camVassoura;
+      if (!f) return;
+      const p = e.jogadorPes!();
+      const c = cam as unknown as {
+        fov: number;
+        position: { set(x: number, y: number, z: number): void; clone(): { set(x: number, y: number, z: number): unknown } };
+        setTarget(v: unknown): void;
+        getViewMatrix(f: boolean): unknown;
+      };
+      c.fov = f.fov;
+      c.position.set(p[0] + f.d[0], p[1] + f.d[1], p[2] + f.d[2]);
+      const alvo = c.position.clone();
+      alvo.set(p[0] + f.a[0], p[1] + f.a[1], p[2] + f.a[2]);
+      c.setTarget(alvo);
+      c.getViewMatrix(true);
+      scene.updateTransformMatrix(true);
+    });
+  }, DIA);
+  await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
+  return page;
+}
+
+const estado = (page: Page) =>
+  page.evaluate(() => {
+    const e = window.__brumaluz!;
+    return {
+      vassoura: !!e.personagem!.aparencia().vassoura,
+      desenho: e.vassouraNoDesenho?.() ?? null,
+      trocas: e.vassouraTrocas ?? 0,
+      refeito: e.bonecoRefeito ?? 0,
+    };
+  });
+
+/** A criança em (x, z) olhando para `yaw` (a câmera do jogo vai atrás dela). */
+async function criancaEm(page: Page, x: number, y: number, z: number, yaw: number, pitch = 0.35) {
+  await page.evaluate(
+    ({ x, y, z, yaw, pitch }) => {
+      const e = window.__brumaluz!;
+      e.teleportar!(x, z, y);
+      e.apontar!(yaw, pitch);
+    },
+    { x, y, z, yaw, pitch },
+  );
+}
+
+/** O porta-vassouras e o lugar da criança na frente dele (do lado da varanda, de frente para ele). */
+async function portaVassouras(page: Page) {
+  return page.evaluate(() => {
+    const b = window.__brumaluz!.baile!() as unknown as { pontos: { portaVassouras: V3 }; dentro: { salas: { vovo: { fundo: [number, number] } } } };
+    const [x, y, z] = b.pontos.portaVassouras;
+    const [fx, fz] = b.dentro.salas.vovo.fundo;
+    return { x, y, z, fx, fz };
+  });
+}
+
+/** Toca no porta-vassouras na tela (o dedo no meio das vassourinhas). */
+async function tocarPortaVassouras(page: Page) {
+  const p = await portaVassouras(page);
+  await page.evaluate((p) => window.__brumaluz!.mirarPonto!(p.x, p.y + 1, p.z), p);
+  await page.waitForTimeout(600);
+  const t = await page.evaluate((p) => window.__brumaluz!.telaDoPonto!(p.x, p.y + 1.1, p.z), p);
+  expect(t).not.toBeNull();
+  await page.touchscreen.tap(t!.x, t!.y);
+}
+
+test('a vassoura: pega e devolve no porta-vassouras, vai para a mão dentro da casa e a roda guarda', async ({ browser }) => {
+  test.setTimeout(600_000);
+  const page = await abrir(browser, 'empe', 'vassoura-027');
+  const p = await portaVassouras(page);
+  // na varanda, 2 blocos na frente do porta-vassouras, de frente para ele
+  const [px, pz] = [p.x - p.fx * 2, p.z - p.fz * 2];
+  const olhar = Math.atan2(p.fx, p.fz);
+  await criancaEm(page, px, p.y, pz, olhar);
+  await page.waitForTimeout(4000);
+  const antes = await estado(page);
+  expect(antes.vassoura).toBe(false);
+  expect(antes.desenho).toBeNull();
+  // um toque pega: a vassoura acende debaixo dos pés, sem refazer o boneco
+  await tocarPortaVassouras(page);
+  await page.waitForFunction((n) => (window.__brumaluz!.vassouraTrocas ?? 0) > n, antes.trocas, { timeout: 10_000 });
+  let agora = await estado(page);
+  expect(agora).toMatchObject({ vassoura: true, desenho: 'pes', refeito: antes.refeito });
+  // de vassoura, a primeira pessoa sai (conta como montada: a câmera é a de fora)
+  await page.waitForFunction(() => window.__brumaluz!.primeiraPessoa?.propria() === 'montada', undefined, { timeout: 5_000 });
+  // dentro da casa da Vovó, a vassoura vai para a mão; na porta, volta aos pés
+  const sala = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { salas: { vovo: { x0: number; x1: number; z0: number; z1: number; y: number } } } }).dentro.salas.vovo);
+  await criancaEm(page, (sala.x0 + sala.x1 + 1) / 2, sala.y, (sala.z0 + sala.z1 + 1) / 2, olhar);
+  await page.waitForFunction(() => window.__brumaluz!.vassouraNoDesenho?.() === 'mao', undefined, { timeout: 10_000 });
+  await criancaEm(page, px, p.y, pz, olhar);
+  await page.waitForFunction(() => window.__brumaluz!.vassouraNoDesenho?.() === 'pes', undefined, { timeout: 10_000 });
+  expect((await estado(page)).refeito).toBe(antes.refeito);
+  // outro toque devolve
+  await page.waitForTimeout(800);
+  await tocarPortaVassouras(page);
+  await page.waitForFunction(() => !window.__brumaluz!.personagem!.aparencia().vassoura, undefined, { timeout: 10_000 });
+  agora = await estado(page);
+  expect(agora).toMatchObject({ vassoura: false, desenho: null, refeito: antes.refeito });
+  // pega de novo e guarda pela roda (o mesmo que o "Guardar vassoura" faz)
+  await page.evaluate(() => window.__brumaluz!.baileVassoura!(true));
+  expect((await estado(page)).desenho).toBe('pes');
+  await page.evaluate(() => window.__brumaluz!.baileVassoura!(false));
+  agora = await estado(page);
+  expect(agora).toMatchObject({ vassoura: false, desenho: null, refeito: antes.refeito });
+  await page.context().close();
+});
+
+for (const tela of FOTOS)
+  test(`fotos da vassoura (${tela})`, async ({ browser }) => {
+    test.setTimeout(900_000);
+    const page = await abrir(browser, tela, `vassoura-027-${tela}`);
+    const pasta = `${PASTA}/${tela === 'pc' ? 'computador' : tela}`;
+    mkdirSync(pasta, { recursive: true });
+    const foto = async (nome: string, espera = 1200) => {
+      await page.waitForTimeout(espera);
+      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      console.log(`FOTO ${pasta}/${nome}`);
+    };
+    const camera = (d: V3 | null, a: V3 = [0, 0.6, 0], fov = 0.9) =>
+      page.evaluate(
+        ({ d, a, fov }) => {
+          (window as unknown as { __camVassoura: unknown }).__camVassoura = d ? { d, a, fov } : null;
+        },
+        { d, a, fov },
+      );
+    // a Bruxinha, na praça (a pedrinha lilás), de vassoura
+    await page.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));
+    const n = await page.evaluate(() => {
+      const b = window.__brumaluz!.baile!() as unknown as { nascimento: { x: number; z: number }; h: number };
+      return { x: b.nascimento.x, z: b.nascimento.z - 4, y: b.h + 1 };
+    });
+    const yaw = 0.6;
+    await criancaEm(page, n.x, n.y, n.z, yaw);
+    await page.waitForTimeout(5000);
+    await page.evaluate(() => window.__brumaluz!.baileVassoura!(true));
+    // a câmera de 3/4 pela frente dela (a frente é a direção do olhar), um tico de cima
+    const [sx, cz] = [Math.sin(yaw), Math.cos(yaw)];
+    // (em pé, a tela estreita: mais longe, para caber a criança inteira com a vassoura)
+    const longe = tela === 'empe' ? 5.6 : 4.2;
+    const frente: V3 = [sx * longe + cz * longe * 0.62, 1.7, cz * longe - sx * longe * 0.62];
+    for (const [h, nome] of [
+      [DIA, 'dia'],
+      [NOITE, 'noite'],
+    ] as const) {
+      await page.evaluate((h) => {
+        window.__brumaluz!.hora = h;
+      }, h);
+      await criancaEm(page, n.x, n.y, n.z, yaw);
+      await camera(frente, [0, 0.75, 0]);
+      await foto(`parada-${nome}`, 2000);
+      // andando na pedrinha (o impulso e o rastro de estrelinhas)
+      await page.keyboard.down('KeyW');
+      await foto(`andando-${nome}`, 1300);
+      await page.keyboard.up('KeyW');
+      await camera(null);
+    }
+    // a vassoura na mão, dentro da casa da Vovó (de noite: o lampião aceso lá dentro)
+    const sala = await page.evaluate(() => (window.__brumaluz!.baile!() as unknown as { dentro: { salas: { vovo: { x0: number; x1: number; z0: number; z1: number; y: number; fundo: [number, number] } } } }).dentro.salas.vovo);
+    const olharFundo = Math.atan2(sala.fundo[0], sala.fundo[1]);
+    await criancaEm(page, (sala.x0 + sala.x1 + 1) / 2, sala.y, (sala.z0 + sala.z1 + 1) / 2, olharFundo + Math.PI / 2);
+    await page.waitForFunction(() => window.__brumaluz!.vassouraNoDesenho?.() === 'mao', undefined, { timeout: 10_000 });
+    await foto('na-mao-dentro-noite', 2600);
+    await page.context().close();
+  });

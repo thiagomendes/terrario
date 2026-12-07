@@ -32,6 +32,7 @@ import {
   USOS_POCAO,
 } from '../../jogo/baile';
 import { caminhoDaTorre, lugarNaTorre, pertoDoPeDaTorre, SUBIDA_TORRE } from '../../jogo/torreBaile';
+import { ALCANCE_PORTA_VASSOURAS } from '../../jogo/vassoura';
 
 const RAIO_TOQUE = 60;
 /**
@@ -343,6 +344,12 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // inclina a cabecinha e ronrona (desenho e som só desta tela)
       if (!naHorta && gato) conferir(gato.x, gato.y + 0.3, gato.z, 5, () => e.baileToque?.({ a: 'tufinho' }));
       conferir(...pm.parreira, MISSOES_BAILE.parreira - 0.5, () => e.baileMissao?.({ a: 'uva' }));
+      // parte 3 (T32): o porta-vassouras da varanda da Vovó: um toque pega a vassoura-patinete,
+      // outro devolve (só do aparelho, como o skate da Vila; o núcleo recebe a aparência)
+      const [vx, vy, vz] = plano.pontos.portaVassouras;
+      const vassoura = () => e.baileVassoura?.(!e.personagem?.aparencia().vassoura);
+      conferir(vx, vy + 1.1, vz, ALCANCE_PORTA_VASSOURAS, vassoura);
+      conferir(vx, vy + 0.45, vz, ALCANCE_PORTA_VASSOURAS, vassoura);
       // parte 2 (T27): o cabide de cada arara da loja veste a fantasia inteira (o núcleo confere e
       // responde; tocar de novo volta a de antes); o espelho mágico vira a câmera (só desenho)
       const dentro = plano.dentro;

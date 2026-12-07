@@ -8,8 +8,18 @@ import type { JogadorVisto, PerfilJogador } from '../../src/nucleo/protocolo';
  */
 const aplicar = vi.fn();
 const montar = vi.fn();
+const vassoura = vi.fn();
 vi.mock('../../src/render/personagem', () => ({
-  criarPersonagem: () => ({ aplicarAparencia: aplicar, definirMontado: montar, descartar: () => {}, raiz: {} }),
+  criarPersonagem: () => ({
+    aplicarAparencia: aplicar,
+    definirMontado: montar,
+    definirVassoura: vassoura,
+    aplicarPose: () => {},
+    posicionar: () => {},
+    definirLuz: () => {},
+    descartar: () => {},
+    raiz: { rotation: { x: 0 } },
+  }),
 }));
 
 /** Página de mentirinha: as plaquinhas são só objetos com texto. */
@@ -100,5 +110,51 @@ describe('outros jogadores: perfis', () => {
     o.definirPerfis({ ana: { apelido: 'Ana', aparencia: { ...aPe, premium: { andar: 'nuvem-fofa' } } } });
     expect(aplicar).toHaveBeenCalledTimes(1);
     expect(ana().refeitos).toBe(1);
+  });
+
+  it('spec 027 (T32): pegar e guardar a vassoura não refazem o boneco do amigo (nem pegar montada)', async () => {
+    const { criarOutrosJogadores } = await import('../../src/render/outrosJogadores');
+    // (a cena de mentirinha: sem câmera, o apelido não aparece)
+    const motor = { getRenderingCanvas: () => null, getRenderWidth: () => 1, getRenderHeight: () => 1 };
+    const o = criarOutrosJogadores({ activeCamera: null, getEngine: () => motor, getTransformMatrix: () => null } as unknown as Scene);
+    const pufs: boolean[] = [];
+    o.definirAoMontar((_x, _y, _z, montou) => pufs.push(montou));
+    const aPe = { modelo: 'andarilho', pele: 2, premium: { andar: 'patinete-luz' }, fantasia: { id: 'bruxinha-festa', cor: 0 } };
+    o.definirPerfis({ ana: { apelido: 'Ana', aparencia: { ...aPe, montado: true } } });
+    o.receber([visto('ana')]);
+    aplicar.mockClear();
+    montar.mockClear();
+    vassoura.mockClear();
+    const ana = () => o.lista.find((j) => j.id === 'ana')!;
+    // montada, pegou a vassoura: desce e pega na mesma mudança (o puf de descer, a vassoura acende)
+    o.definirPerfis({ ana: { apelido: 'Ana', aparencia: { ...aPe, vassoura: true } } });
+    expect(aplicar).not.toHaveBeenCalled();
+    expect(montar.mock.calls).toEqual([[false]]);
+    expect(pufs).toEqual([false]);
+    expect(vassoura.mock.calls).toEqual([['pes']]);
+    expect(o.amigo('ana')?.aparencia).toMatchObject({ vassoura: true });
+    expect(o.amigo('ana')?.aparencia.montado).toBeUndefined();
+    // dentro de casa (o quadro pergunta onde ela está), a vassoura vai para a mão; fora, volta
+    let dentro = true;
+    o.definirOndeVassoura(() => ({ dentroDeCasa: dentro, nadando: false }));
+    const quadro = () => o.atualizar(1 / 60, 1);
+    quadro();
+    expect(vassoura.mock.calls.at(-1)).toEqual(['mao']);
+    quadro();
+    expect(vassoura).toHaveBeenCalledTimes(2);
+    dentro = false;
+    quadro();
+    expect(vassoura.mock.calls.at(-1)).toEqual(['pes']);
+    // guardou: apaga
+    o.definirPerfis({ ana: { apelido: 'Ana', aparencia: aPe } });
+    expect(vassoura.mock.calls.at(-1)).toEqual([null]);
+    expect(aplicar).not.toHaveBeenCalled();
+    expect(ana().refeitos).toBe(0);
+    // quem entra no meio, de vassoura, já a vê nos pés (o boneco nasce com ela)
+    o.definirPerfis({ ana: { apelido: 'Ana', aparencia: aPe }, bia: { apelido: 'Bia', aparencia: { ...aPe, vassoura: true } } });
+    o.receber([visto('ana'), visto('bia')]);
+    const bia = o.lista.find((j) => j.id === 'bia')!;
+    expect(bia.vassoura).toBe(true);
+    expect(bia.modoVassoura).toBe('pes');
   });
 });

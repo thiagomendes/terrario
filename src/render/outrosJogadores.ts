@@ -12,6 +12,7 @@ import { criarAnimador } from '../player/animacao';
 import { normalizarAparencia, type Aparencia } from '../personagem/aparencia';
 import { chaveSemMontado } from '../personagem/montar';
 import { blocoDoItem } from '../jogo/itens';
+import { modoDaVassoura, type ModoVassoura } from '../jogo/vassoura';
 import type { JogadorVisto, PerfilJogador } from '../nucleo/protocolo';
 // spec 015 (gestos): o gesto é uma camada do animador; o balão fica em cima da cabeça
 import {
@@ -93,6 +94,12 @@ interface Outro {
   chaveAparencia: string;
   /** Spec 036 (T04): montado no brinquedo de andar agora. */
   montado: boolean;
+  /**
+   * Spec 027 (T32): na vassoura-patinete (fica fora da chave, como o `montado`: pegar e guardar
+   * não refazem o boneco) e onde ela está no desenho agora (nos pés ou na mão; null sem ela).
+   */
+  vassoura: boolean;
+  modoVassoura: ModoVassoura | null;
   /** Spec 036 (testes): quantas vezes o boneco dele foi refeito depois de criado. */
   refeitos: number;
   /** Últimos contadores de golpe, colocação e comida vistos (null antes do primeiro). */
@@ -144,6 +151,8 @@ export function criarOutrosJogadores(scene: Scene) {
   let assento: ((id: string) => AssentoDoAmigo | null) | null = null;
   let yawFixo: ((id: string) => number | null) | null = null;
   let poseMovel: ((p: Personagem, v: JogadorVisto, id: string) => void) | null = null;
+  /** Spec 027 (T32): onde o amigo está, para a vassoura ir para a mão (dentro das casas, na água). */
+  let ondeVassoura: ((x: number, y: number, z: number) => { dentroDeCasa: boolean; nadando: boolean }) | null = null;
 
   function criar(v: JogadorVisto): Outro {
     const perfil = perfis[v.id];
@@ -170,7 +179,8 @@ export function criarOutrosJogadores(scene: Scene) {
       apelido,
       ...(() => {
         const s = chaveSemMontado(aparencia);
-        return { chaveAparencia: s.chave, montado: s.montado };
+        // (a vassoura já vem nos pés do boneco criado com ela)
+        return { chaveAparencia: s.chave, montado: s.montado, vassoura: !!s.vassoura, modoVassoura: s.vassoura ? ('pes' as const) : null };
       })(),
       refeitos: 0,
       opacidadePlaca: -1,
@@ -213,7 +223,9 @@ export function criarOutrosJogadores(scene: Scene) {
         const novo = perfis[o.id];
         if (!novo) continue;
         const aparencia = normalizarAparencia(novo.aparencia);
-        const { chave, montado } = chaveSemMontado(aparencia);
+        const s = chaveSemMontado(aparencia);
+        const { chave, montado } = s;
+        const vassoura = !!s.vassoura;
         if (chave !== o.chaveAparencia) {
           o.chaveAparencia = chave;
           o.montado = montado;
@@ -221,11 +233,23 @@ export function criarOutrosJogadores(scene: Scene) {
           o.personagem.aplicarAparencia(aparencia);
           vestirEtiqueta(o.placa, aparencia.etiqueta);
           o.balaoEstrela = aparencia.balao === 'estrela';
-        } else if (montado !== o.montado) {
-          // spec 036 (T04): só montou ou desceu: o boneco fica, o brinquedo acende ou apaga
-          o.montado = montado;
-          o.personagem.definirMontado?.(montado);
-          aoMontar?.(o.x, o.y, o.z, montado);
+          // (refeito com a vassoura, ela fica onde estava; o quadro muda de lugar se for o caso)
+          o.vassoura = vassoura;
+          o.modoVassoura = o.personagem.vassoura?.() ?? null;
+        } else {
+          if (montado !== o.montado) {
+            // spec 036 (T04): só montou ou desceu: o boneco fica, o brinquedo acende ou apaga
+            o.montado = montado;
+            o.personagem.definirMontado?.(montado);
+            aoMontar?.(o.x, o.y, o.z, montado);
+          }
+          // spec 027 (T32): pegou ou guardou a vassoura (pode vir junto com o descer): o boneco
+          // fica, a vassoura acende ou apaga
+          if (vassoura !== o.vassoura) {
+            o.vassoura = vassoura;
+            o.modoVassoura = vassoura ? 'pes' : null;
+            o.personagem.definirVassoura?.(o.modoVassoura);
+          }
         }
         if (novo.apelido !== o.apelido) {
           o.placa.textContent = novo.apelido;
@@ -266,6 +290,13 @@ export function criarOutrosJogadores(scene: Scene) {
     definirPoseMovel(f: ((p: Personagem, v: JogadorVisto, id: string) => void) | null) {
       poseMovel = f;
     },
+    /**
+     * Spec 027 (T32): o lugar do amigo para a vassoura (dentro das casas e nadando, ela vai para
+     * a mão; voando e sentado também, pelo que chega dele).
+     */
+    definirOndeVassoura(f: ((x: number, y: number, z: number) => { dentroDeCasa: boolean; nadando: boolean }) | null) {
+      ondeVassoura = f;
+    },
     /** Spec 027 (T11): o animador e os pés de um amigo à vista (o abraço do Bento), ou null. */
     amigo(id: string): {
       animador: ReturnType<typeof criarAnimador>;
@@ -278,7 +309,11 @@ export function criarOutrosJogadores(scene: Scene) {
       return o
         ? {
             animador: o.animador,
-            aparencia: { ...(JSON.parse(o.chaveAparencia) as Aparencia), ...(o.montado ? { montado: true as const } : {}) },
+            aparencia: {
+              ...(JSON.parse(o.chaveAparencia) as Aparencia),
+              ...(o.montado ? { montado: true as const } : {}),
+              ...(o.vassoura ? { vassoura: true as const } : {}),
+            },
             x: o.x,
             y: o.y,
             z: o.z,
@@ -382,6 +417,21 @@ export function criarOutrosJogadores(scene: Scene) {
           olharYaw: fixo ?? o.yaw,
         });
         if (cadeira) pose = aplicarJuntas(pose, cadeira.juntas, 1);
+        // spec 027 (T32): a vassoura nos pés andando; na mão dentro das casas, voando, nadando e
+        // sentado (só o desenho: não refaz o boneco)
+        if (o.vassoura) {
+          const onde = ondeVassoura?.(o.x, o.y, o.z);
+          const modo = modoDaVassoura({
+            dentroDeCasa: !!onde?.dentroDeCasa,
+            nadando: !!onde?.nadando,
+            voando: !cadeira && a.voando,
+            sentada: !!cadeira || !!a.sentado,
+          });
+          if (modo !== o.modoVassoura) {
+            o.modoVassoura = modo;
+            o.personagem.definirVassoura?.(modo);
+          }
+        }
         o.personagem.aplicarPose(pose, { dt, olhar: a.pitch, vista: o.animador.vista() });
         o.personagem.posicionar(o.x, o.y, o.z, o.animador.yaw());
         // parte 3: na curva da rampa o boneco deita junto com a prancha
@@ -471,6 +521,9 @@ export function criarOutrosJogadores(scene: Scene) {
         montado: o.montado,
         montadoNoDesenho: o.personagem.montado?.() ?? o.montado,
         refeitos: o.refeitos,
+        /** Spec 027 (T32, testes): na vassoura, e onde ela está no desenho (pés, mão ou null). */
+        vassoura: o.vassoura,
+        modoVassoura: o.modoVassoura,
         /** Para onde o corpo está virado e para onde o amigo olha (rad). */
         yawCorpo: o.animador.yaw(),
         yawOlhar: o.yaw,

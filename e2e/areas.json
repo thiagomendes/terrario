@@ -319,6 +319,7 @@
         "src/jogo/baile.ts",
         "src/jogo/torreBaile.ts",
         "src/jogo/vassoura.ts",
+        "src/personagem/vassouraBoneco.ts",
         "src/cliente/baile.ts",
         "src/ui/alma/baile.ts",
         "src/ui/alma/arteFesta.ts",
@@ -348,7 +349,8 @@
         "noite-fantasias-som.spec.ts",
         "noite-fantasias.spec.ts",
         "outros-mundos-027.spec.ts",
-        "varinha-027.spec.ts"
+        "varinha-027.spec.ts",
+        "vassoura-027.spec.ts"
       ]
     },
     "missoes-guia": {

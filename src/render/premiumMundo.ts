@@ -403,7 +403,19 @@ interface Usuario {
   vitrine?: boolean;
   /** Spec 037: a mão da frente, de dentro (as bolhas da varinha saem do aro dela). */
   maoDeDentro?: () => TransformNode | null;
+  /**
+   * Spec 027 (T32): a vassoura-patinete (null: sem ela). Nos pés, o rastro de estrelinhas; nos
+   * pés ou na mão, o tesouro da mão esquerda fica guardado (sem as bolhas, as gotinhas, a linha).
+   */
+  vassoura: 'pes' | 'mao' | null;
+  /** Spec 027 (T32): o relógio do rastro da vassoura. */
+  rastroVassoura: number;
 }
+
+/** Spec 027 (T32): as cores do rastro da vassoura (do esboço aprovado: ouro, lilás e ouro claro). */
+const RASTRO_VASSOURA = ['#ffd45a', '#c9a8ff', '#ffe9a0'];
+/** Spec 027 (T32): uma estrelinha a cada tanto (s), andando na vassoura. */
+const INTERVALO_RASTRO_VASSOURA = 1 / 18;
 
 export interface RegistroPremium {
   /**
@@ -412,6 +424,8 @@ export interface RegistroPremium {
    */
   maoDeDentro(f: (() => TransformNode | null) | null): void;
   vestir(p: PremiumVestido | undefined): void;
+  /** Spec 027 (T32): a vassoura-patinete nos pés, na mão ou guardada (null). */
+  vassoura(modo: 'pes' | 'mao' | null): void;
   definirLuz(f: number): void;
   definirVisivel(v: boolean): void;
   /** Um puf de brilho no boneco (vestiu, comprou). */
@@ -642,6 +656,32 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
       }
     }
 
+    // ---------------------------------------------------- spec 027 (T32): o rastro da vassoura
+    // andando na vassoura, estrelinhas douradas e lilases nascem na ponta da palha, sobem devagar
+    // e somem (ficam onde nasceram: a vassoura vai embora e o rastro fica para trás)
+    if (u.vassoura === 'pes' && u.visivel && perto && u.vel > 0.6) {
+      u.rastroVassoura -= dt;
+      while (u.rastroVassoura <= 0) {
+        u.rastroVassoura += INTERVALO_RASTRO_VASSOURA;
+        const lado = (Math.random() - 0.5) * 0.28;
+        const atras = 0.66;
+        pool().soltar(
+          aux.set(
+            r.x - Math.sin(yaw) * atras + Math.cos(yaw) * lado,
+            r.y + 0.12 + Math.random() * 0.2,
+            r.z - Math.cos(yaw) * atras - Math.sin(yaw) * lado,
+          ),
+          {
+            cor: umaDe(RASTRO_VASSOURA),
+            v: new Vector3((Math.random() - 0.5) * 0.2, 0.18 + Math.random() * 0.25, (Math.random() - 0.5) * 0.2),
+            gravidade: 0,
+            dura: 1.15,
+            tam: 0.11 + Math.random() * 0.07,
+          },
+        );
+      }
+    } else u.rastroVassoura = 0;
+
     // ---------------------------------------------------- dragãozinho no ar
     if (u.premium.fantasia === 'dragao' && u.visivel && perto && noAr && Math.random() < dt * 5)
       pool().soltar(aux.set(r.x, r.y + 0.9, r.z), {
@@ -651,7 +691,8 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
       });
 
     // ---------------------------------------------------- spec 036: fumacinha, bolhas, gotinhas, linha
-    const p = u.premium;
+    // (spec 027, T32: na vassoura, o tesouro da mão esquerda está guardado: nada sai dele)
+    const p = u.vassoura && u.premium.mao ? { ...u.premium, mao: undefined } : u.premium;
     if (
       u.visivel &&
       perto &&
@@ -1069,6 +1110,8 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
         visivel: true,
         luz: 1,
         comemorando: 0,
+        vassoura: null,
+        rastroVassoura: 0,
       };
       usuarios.add(u);
       arrumarBicho(u);
@@ -1081,6 +1124,9 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
           u.nos = {};
           u.luzes = null;
           arrumarBicho(u);
+        },
+        vassoura(modo) {
+          u.vassoura = modo;
         },
         definirLuz(f) {
           u.luz = f;
