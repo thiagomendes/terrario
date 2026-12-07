@@ -275,6 +275,26 @@ export interface PontosBaile {
   vizinhos: { x: number; y: number; z: number; yaw: number }[];
 }
 
+/**
+ * Parte 3: o Trem das Risadas (a conta é de `src/jogo/tremBaile.ts`). O laço de duas retas e duas
+ * curvas no gramado da festa e a estação na beira de cima dele.
+ */
+export interface PlanoTrem {
+  /** O meio do laço (mundo), o chão do trilho (os pés), a metade da reta e o raio das curvas. */
+  trilho: { cx: number; cz: number; y: number; meio: number; raio: number };
+  /** Onde a frente da locomotiva para na estação (blocos de trilho do começo da reta de cima). */
+  s0: number;
+  /** A plataforma da estação (mundo, as beiradas): de cima dela se senta no trem. */
+  estacao: RetanguloVila & { y: number };
+  /** Onde se desce (na plataforma). */
+  saida: [number, number, number];
+}
+
+/** Parte 3: os passeios (fora da leitura do hash: tudo cai no gramado, menos os três arcos). */
+export interface PasseiosBaile {
+  trem: PlanoTrem;
+}
+
 export interface PlanoBaile {
   semente: number;
   /** Canto noroeste do mapa (u = 0, v = 0). */
@@ -302,6 +322,8 @@ export interface PlanoBaile {
   lago: RetanguloVila;
   /** Spec 027, parte 2: o lado de dentro dos três lugares. */
   dentro: DentroBaile;
+  /** Spec 027, parte 3: os passeios (o trem; depois o carrossel, o balanço e os arcos). */
+  passeios: PasseiosBaile;
 }
 
 // ------------------------------------------------------------------------ guardado
@@ -1700,6 +1722,18 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     pecas,
     lago: ret(LAGO.u0, LAGO.v0, LAGO.u1, LAGO.v1),
     dentro: dentroPlano,
+    // parte 3 (T33): o trem, com o laço do esboço aprovado no gramado da festa; a reta de cima
+    // passa ao lado da plataforma de pedrinha lilás da estação (o desenho, a cerca e o túnel são
+    // da T34, que pode acertar o lugar aqui)
+    passeios: {
+      trem: {
+        trilho: { cx: X(67), cz: Z(GRAMADO.v0 + 14.5), y: Y, meio: 10, raio: 7 },
+        // (os vagões param do lado da plataforma, a locomotiva um pouco depois dela)
+        s0: 17.5,
+        estacao: { ...ret(64, GRAMADO.v0 + 2, 73, GRAMADO.v0 + 6), y: Y },
+        saida: p3(68.5, 0, GRAMADO.v0 + 4.5),
+      },
+    },
   };
   return { plano, piso, largura, porChunk };
 }

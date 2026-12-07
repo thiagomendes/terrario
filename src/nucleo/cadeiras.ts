@@ -1,0 +1,166 @@
+/**
+ * As cadeiras dos brinquedos no núcleo (spec 027, parte 3: "sentar no brinquedo generalizado").
+ * Puro (sem tela): o núcleo é dono de quem senta em qual cadeira, em qualquer mundo. Serve ao
+ * parque da Vila Neon (`src/nucleo/parque.ts`) e aos passeios da Noite das Fantasias
+ * (`src/nucleo/passeiosBaile.ts`); a conta de onde está cada cadeira é do brinquedo
+ * (`src/jogo/cadeiras.ts`).
+ *
+ * - **Sentar:** a criança alcança o brinquedo (a mesma conta da tela), está no chão dele, e pega
+ *   a cadeira livre que o brinquedo escolhe. Cada cadeira tem um dono só em cada vez (no trem, a
+ *   mesma cadeira serve a uma criança por volta).
+ * - **Descer:** o núcleo diz onde ela pisa (`saida`), solta a posição seguinte (`soltar`: ela vai
+ *   longe de uma vez) e conta a todos.
+ * - **Largar:** quem sai do mundo ou desmaia solta a cadeira. Quem vai para longe por outro
+ *   caminho (pulou para um amigo, voltou para casa), passada a folga de sentar, também: na Vila
+ *   ela só solta (`longe: 'largar'`); nos passeios ela desce, para ninguém ficar preso dentro de
+ *   uma cerca (`longe: 'descer'`).
+ */
+import { alcanca, type BrinquedoDeCadeiras, type Lugar, type P3 } from '../jogo/cadeiras';
+
+/** Longe da cadeira por mais que isto (blocos), depois da folga, a criança soltou a cadeira. */
+export const LONGE_DA_CADEIRA = 6;
+export const FOLGA_AO_SENTAR = 2;
+/** Mais longe que isto (blocos, na altura) do chão do brinquedo, não senta. */
+export const ALTURA_SENTAR = 4;
+
+/** Quem está sentado: o brinquedo (o número), a cadeira, desde quando e a vez (s do núcleo). */
+export interface Assento {
+  b: number;
+  i: number;
+  desde: number;
+  /** O passeio em que a cadeira está (no trem, a hora da partida; nos outros, 0). */
+  vez: number;
+  /** Na roda-gigante: o ângulo da cadeirinha em que o passeio acaba. */
+  fim?: number;
+}
+
+export interface JogadorCadeira {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  morto: boolean;
+}
+
+export interface CtxCadeiras {
+  /** O brinquedo `b` agora (com o estado de agora: o empurrão da roda, os carrinhos). */
+  brinquedo(b: number): BrinquedoDeCadeiras | undefined;
+  /** O chão do brinquedo `b` (os pés de quem pede para sentar). */
+  chao(b: number): number;
+  agora(): number;
+  jogador(id: string): JogadorCadeira | undefined;
+  /** Quem vai para longe da cadeira (passada a folga) só solta, ou desce no lugar de descer. */
+  longe: 'largar' | 'descer';
+  /** A vez de quem senta agora no brinquedo `b` (sem isto, 0). */
+  vez?(b: number, t: number): number;
+  /** O fim do passeio de quem senta agora (a roda-gigante: o ângulo). */
+  fim?(b: number, i: number, t: number): number | undefined;
+  /**
+   * Quem está sentado já está na cadeira? (No trem, quem espera a volta dele fica na estação: a
+   * conferência de longe é de quem cuida da fila.) Sem isto, todos.
+   */
+  naCadeira?(s: Assento, t: number): boolean;
+  /** Sentou (já na lista): o "puf" para todos, o que é do brinquedo. */
+  sentou(id: string, s: Assento): void;
+  /** Saiu da lista (desceu ou largou). */
+  largou?(id: string, s: Assento): void;
+  /** Desceu: onde pisa (já fora da lista, com a posição seguinte solta) e se foi o fim do passeio. */
+  desceu(id: string, s: Assento, onde: P3, fim: boolean): void;
+  /** A próxima posição que ele mandar vale mesmo longe da de antes. */
+  soltar(id: string): void;
+  sujar(): void;
+}
+
+export function criarCadeiras(ctx: CtxCadeiras) {
+  const sentados = new Map<string, Assento>();
+
+  const ocupada = (b: number, vez: number) => (i: number) => {
+    for (const s of sentados.values()) if (s.b === b && s.i === i && s.vez === vez) return true;
+    return false;
+  };
+
+  /** Onde está a cadeira de quem está sentado agora. */
+  function lugar(s: Assento, t: number): Lugar | null {
+    return ctx.brinquedo(s.b)?.lugar(s.i, t, s.vez) ?? null;
+  }
+
+  /** Senta a criança no brinquedo `b`, se ela alcança e há cadeira livre. Devolve o assento. */
+  function sentar(j: JogadorCadeira, b: number): Assento | null {
+    const br = ctx.brinquedo(b);
+    if (!br || sentados.has(j.id)) return null;
+    if (!alcanca(br, j.x, j.z) || Math.abs(j.y - ctx.chao(b)) > ALTURA_SENTAR) return null;
+    const t = ctx.agora();
+    const vez = ctx.vez?.(b, t) ?? 0;
+    const i = br.escolher(j.x, j.z, t, ocupada(b, vez), vez);
+    if (i < 0) return null;
+    const s: Assento = { b, i, desde: t, vez };
+    const fim = ctx.fim?.(b, i, t);
+    if (fim !== undefined) s.fim = fim;
+    sentados.set(j.id, s);
+    ctx.sentou(j.id, s);
+    ctx.sujar();
+    return s;
+  }
+
+  function largar(id: string): void {
+    const s = sentados.get(id);
+    sentados.delete(id);
+    if (s) ctx.largou?.(id, s);
+    ctx.sujar();
+  }
+
+  function descer(id: string, fim = false): void {
+    const s = sentados.get(id);
+    if (!s) return;
+    const br = ctx.brinquedo(s.b);
+    const onde: P3 = br ? br.saida(s.i, ctx.agora(), ctx.chao(s.b), s.vez) : [0, ctx.chao(s.b), 0];
+    largar(id);
+    ctx.soltar(id);
+    ctx.desceu(id, s, onde, fim);
+  }
+
+  return {
+    sentar,
+    largar,
+    descer,
+    lugar,
+    ocupada,
+    /** O assento da criança (ou undefined: em pé). */
+    de: (id: string): Assento | undefined => sentados.get(id),
+    lista: () => sentados.entries(),
+    get tamanho() {
+      return sentados.size;
+    },
+    /**
+     * A conferência de sempre (umas 4 vezes por segundo basta): quem sumiu ou desmaiou solta;
+     * quem foi para longe da cadeira, passada a folga, solta ou desce. Depois, `cuidar` com quem
+     * continua sentado (o fim do passeio de cada brinquedo).
+     */
+    passo(cuidar?: (id: string, s: Assento, t: number) => void): void {
+      if (!sentados.size) return;
+      const t = ctx.agora();
+      for (const [id, s] of [...sentados]) {
+        const j = ctx.jogador(id);
+        // saiu do mundo ou desmaiou: a cadeira fica livre (ele não está mais lá para descer)
+        if (!j || j.morto) {
+          largar(id);
+          continue;
+        }
+        // foi para longe por outro caminho (pulou para um amigo, voltou para casa)
+        const l = ctx.naCadeira && !ctx.naCadeira(s, t) ? null : lugar(s, t);
+        if (
+          l &&
+          t - s.desde > FOLGA_AO_SENTAR &&
+          Math.hypot(j.x - l.x, j.y - l.y, j.z - l.z) > LONGE_DA_CADEIRA
+        ) {
+          if (ctx.longe === 'descer') descer(id);
+          else largar(id);
+          continue;
+        }
+        cuidar?.(id, s, t);
+      }
+    },
+  };
+}
+
+export type Cadeiras = ReturnType<typeof criarCadeiras>;

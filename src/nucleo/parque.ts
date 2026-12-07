@@ -31,20 +31,17 @@ import {
   CADEIRAS,
   SEM_IMPULSO,
   VOLTA_CARROSSEL,
-  alcancaOBrinquedo,
   anguloDaCadeirinha,
+  brinquedoDaVila,
   distanciaDoBrinquedo,
   empurrarRoda,
-  escolherCadeira,
   fimDoPasseio,
-  lugarDaCadeira,
-  saidaDaCadeira,
-  type Brinquedo,
   type ImpulsoRoda,
   type ParqueVila,
   type ParqueVista,
   type Sentado,
 } from '../jogo/parque';
+import { criarCadeiras, type Assento } from './cadeiras';
 import {
   N_CARRINHOS,
   N_MORADORES_BATE,
@@ -116,9 +113,8 @@ export type ComandoParque =
   /** O controle do carrinho: o rumo no mundo (-100 a 100) e o número dele (só cresce). */
   | { a: 'guiar'; x: number; z: number; n: number };
 
-/** Longe da cadeira por mais que isto (blocos), depois da folga, a criança soltou a cadeira. */
-export const LONGE_DA_CADEIRA = 6;
-export const FOLGA_AO_SENTAR = 2;
+/** (As cadeiras são de `src/nucleo/cadeiras.ts`, a mesma conta dos passeios da Noite das Fantasias.) */
+export { LONGE_DA_CADEIRA, FOLGA_AO_SENTAR } from './cadeiras';
 /** Até onde (blocos) o toque na roda-gigante dá o empurrãozinho. */
 export const ALCANCE_EMPURRAR = 14;
 /** Até onde (blocos, do meio da pista) há gente perto: a pista anda e o quadro leva os carrinhos. */
@@ -154,7 +150,6 @@ interface Volante {
 export function criarParqueNucleo(ctx: CtxParque) {
   const { parque } = ctx;
   const B = parque.bate;
-  const sentados = new Map<string, Sentado>();
   /** Quem já contou a chave do passeio de agora (uma vez por passeio). */
   const contou = new Set<string>();
   let impulso: ImpulsoRoda = SEM_IMPULSO;
@@ -171,76 +166,77 @@ export function criarParqueNucleo(ctx: CtxParque) {
   let passos = 0;
   const ultimaBatida = new Map<number, number>();
 
-  const ocupada = (b: Brinquedo) => (i: number) => {
-    for (const s of sentados.values()) if (s.b === b && s.i === i) return true;
-    return false;
-  };
-  const numero = (b: Brinquedo) => BRINQUEDOS.indexOf(b);
+  /** O número do bate-bate (o brinquedo 2) e o de cada brinquedo na rede. */
+  const BATE = BRINQUEDOS.indexOf('bate');
+  const RODA = BRINQUEDOS.indexOf('roda');
+  const CARROSSEL = BRINQUEDOS.indexOf('carrossel');
+  // as cadeiras (a mesma conta dos passeios da Noite das Fantasias): cada brinquedo com o
+  // empurrão da roda e os carrinhos de agora
+  const cadeiras = criarCadeiras({
+    brinquedo: (b) => {
+      const nome = BRINQUEDOS[b];
+      return nome ? brinquedoDaVila(parque, nome, impulso, carros) : undefined;
+    },
+    chao: () => ctx.chao,
+    agora: ctx.agora,
+    jogador: ctx.jogador,
+    // (no parque da Vila, quem vai para longe só solta: ela já está do lado de fora)
+    longe: 'largar',
+    fim: (b, i, t) => (b === RODA ? fimDoPasseio(i, t, impulso) : undefined),
+    sentou(id, s) {
+      contou.delete(id);
+      if (s.b === BATE) {
+        volantes.set(id, {
+          fila: [],
+          guia: { x: 0, z: 0 },
+          ack: 0,
+          maior: 0,
+          seco: 0,
+          seg: 0,
+          qtd: 0,
+          batidas: 0,
+          guiou: 0,
+        });
+        perto.add(id);
+      }
+      ctx.espalhar({ e: 'parqueSentou', quem: id, b: s.b, i: s.i });
+    },
+    largou(id) {
+      contou.delete(id);
+      volantes.delete(id);
+    },
+    desceu(id, s, [x, y, z], fim) {
+      ctx.espalhar({
+        e: 'parqueDesceu',
+        quem: id,
+        b: s.b,
+        i: s.i,
+        x: Math.round(x * 100) / 100,
+        y,
+        z: Math.round(z * 100) / 100,
+        ...(fim ? { fim: true as const } : {}),
+      });
+    },
+    soltar: ctx.soltar,
+    sujar: ctx.sujar,
+  });
+  /** O assento no jeito da Vila (o nome do brinquedo; o fim só na roda-gigante). */
+  const daVila = (s: Assento): Sentado => ({
+    b: BRINQUEDOS[s.b],
+    i: s.i,
+    desde: s.desde,
+    ...(s.fim !== undefined ? { fim: s.fim } : {}),
+  });
   /** A criança que guia o carrinho `i` ('' sem ninguém). */
   const criancaDo = (i: number): string => {
-    for (const [id, s] of sentados) if (s.b === 'bate' && s.i === i) return id;
+    for (const [id, s] of cadeiras.lista()) if (s.b === BATE && s.i === i) return id;
     return '';
   };
-  const lugar = (s: Sentado, t: number) => lugarDaCadeira(parque, s.b, s.i, t, impulso, carros);
-
-  function sentar(j: JogadorParque, nb: number): void {
-    const b = BRINQUEDOS[nb];
-    if (!b || sentados.has(j.id)) return;
-    if (!alcancaOBrinquedo(parque, b, j.x, j.z) || Math.abs(j.y - ctx.chao) > 4) return;
-    const t = ctx.agora();
-    const i = escolherCadeira(parque, b, j.x, j.z, t, ocupada(b), impulso, carros);
-    if (i < 0) return;
-    const s: Sentado = { b, i, desde: t };
-    if (b === 'roda') s.fim = fimDoPasseio(i, t, impulso);
-    sentados.set(j.id, s);
-    contou.delete(j.id);
-    if (b === 'bate') {
-      volantes.set(j.id, {
-        fila: [],
-        guia: { x: 0, z: 0 },
-        ack: 0,
-        maior: 0,
-        seco: 0,
-        seg: 0,
-        qtd: 0,
-        batidas: 0,
-        guiou: 0,
-      });
-      perto.add(j.id);
-    }
-    ctx.espalhar({ e: 'parqueSentou', quem: j.id, b: nb, i });
-    ctx.sujar();
-  }
-
-  function largar(id: string): void {
-    sentados.delete(id);
-    contou.delete(id);
-    volantes.delete(id);
-    ctx.sujar();
-  }
-
-  function descer(id: string, fim = false): void {
-    const s = sentados.get(id);
-    if (!s) return;
-    const [x, y, z] = saidaDaCadeira(parque, s.b, s.i, ctx.agora(), ctx.chao, carros);
-    largar(id);
-    ctx.soltar(id);
-    ctx.espalhar({
-      e: 'parqueDesceu',
-      quem: id,
-      b: numero(s.b),
-      i: s.i,
-      x: Math.round(x * 100) / 100,
-      y,
-      z: Math.round(z * 100) / 100,
-      ...(fim ? { fim: true as const } : {}),
-    });
-  }
 
   /** O controle do carrinho que chegou da criança (com limite por segundo e fila curta). */
   function guiar(id: string, c: { x: number; z: number; n: number }): void {
     const v = volantes.get(id);
-    if (!v || sentados.get(id)?.b !== 'bate') return;
+    if (!v || cadeiras.de(id)?.b !== BATE) return;
     const seg = Math.floor(ctx.agora());
     if (seg !== v.seg) {
       v.seg = seg;
@@ -331,9 +327,9 @@ export function criarParqueNucleo(ctx: CtxParque) {
   }
 
   function empurrar(j: JogadorParque): void {
-    const s = sentados.get(j.id);
+    const s = cadeiras.de(j.id);
     const pertoDaRoda =
-      s?.b === 'roda' || distanciaDoBrinquedo(parque, 'roda', j.x, j.z) <= ALCANCE_EMPURRAR;
+      s?.b === RODA || distanciaDoBrinquedo(parque, 'roda', j.x, j.z) <= ALCANCE_EMPURRAR;
     if (!pertoDaRoda) return;
     const novo = empurrarRoda(impulso, ctx.agora());
     if (novo === impulso) return;
@@ -346,8 +342,8 @@ export function criarParqueNucleo(ctx: CtxParque) {
     comando(id: string, c: ComandoParque): void {
       const j = ctx.jogador(id);
       if (!j || j.morto) return;
-      if (c.a === 'sentar') sentar(j, c.b);
-      else if (c.a === 'sair') descer(id);
+      if (c.a === 'sentar') cadeiras.sentar(j, c.b);
+      else if (c.a === 'sair') cadeiras.descer(id);
       else if (c.a === 'guiar') guiar(id, c);
       else if (c.a === 'roda') empurrar(j);
     },
@@ -357,40 +353,24 @@ export function criarParqueNucleo(ctx: CtxParque) {
     passoDoBate,
     /** A cada passo do núcleo (umas 4 vezes por segundo basta). */
     passo(): void {
-      if (!sentados.size) return;
-      const t = ctx.agora();
-      for (const [id, s] of [...sentados]) {
-        const j = ctx.jogador(id);
-        // saiu do mundo ou morreu: a cadeira fica livre (ele não está mais lá para descer)
-        if (!j || j.morto) {
-          largar(id);
-          continue;
-        }
-        // foi para longe por outro caminho (pulou para um amigo, voltou para casa): soltou
-        const l = lugar(s, t);
-        if (
-          t - s.desde > FOLGA_AO_SENTAR &&
-          Math.hypot(j.x - l.x, j.y - l.y, j.z - l.z) > LONGE_DA_CADEIRA
-        ) {
-          largar(id);
-          continue;
-        }
-        if (s.b === 'roda' && s.fim !== undefined) {
+      // (quem sumiu, desmaiou ou foi para longe solta a cadeira; o resto é de cada brinquedo)
+      cadeiras.passo((id, s, t) => {
+        if (s.b === RODA && s.fim !== undefined) {
           // a volta inteira: a cadeirinha chegou embaixo de novo e a criança desce sozinha
           if (anguloDaCadeirinha(s.i, t, impulso) >= s.fim) {
             ctx.evento(id, 'andou:roda');
-            descer(id, true);
+            cadeiras.descer(id, true);
           }
-        } else if (s.b === 'carrossel' && !contou.has(id) && t - s.desde >= VOLTA_CARROSSEL) {
+        } else if (s.b === CARROSSEL && !contou.has(id) && t - s.desde >= VOLTA_CARROSSEL) {
           contou.add(id);
           ctx.evento(id, 'andou:carrossel');
         }
-      }
+      });
     },
     vista(): ParqueVista {
       const s: ParqueVista['s'] = {};
-      for (const [id, q] of sentados)
-        s[id] = [numero(q.b), q.i, Math.round(q.desde * 1000) / 1000, q.fim ?? 0];
+      for (const [id, q] of cadeiras.lista())
+        s[id] = [q.b, q.i, Math.round(q.desde * 1000) / 1000, q.fim ?? 0];
       return { r: [impulso.d, impulso.ti], s };
     },
     /**
@@ -406,7 +386,7 @@ export function criarParqueNucleo(ctx: CtxParque) {
     /** Os carrinhos de agora (os moradores que guiam ficam neles; testes). */
     carros: (): readonly Carrinho[] => carros,
     /** Testes: quem está sentado e o empurrão da roda. */
-    sentados: () => new Map(sentados),
+    sentados: () => new Map([...cadeiras.lista()].map(([id, s]) => [id, daVila(s)])),
     impulso: () => impulso,
     cadeiras: CADEIRAS,
   };
