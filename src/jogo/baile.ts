@@ -302,4 +302,10 @@ export interface BaileVista {
    * para os amigos verem). Ausente: o trem nunca saiu e ninguém está sentado.
    */
   pa?: PasseiosVista;
+  /** Parte 3 (T36): n9, os três arcos de lanternas acesos ou não (do mundo). Ausente: apagados. */
+  ar?: boolean[];
+  /** Parte 3 (T36): n9, os arcos que já contaram para esta criança nesta rodada. */
+  am?: number[];
+  /** Parte 3 (T36): n10, a volta do trem (a hora da partida) em que o tchau dela já contou. */
+  tv?: number;
 }

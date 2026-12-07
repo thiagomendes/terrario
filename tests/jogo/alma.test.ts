@@ -7,6 +7,7 @@ import {
   HABILIDADES,
   ganhoDaChave,
   metaDa,
+  missaoPorId,
   missoesDeBis,
   MISSOES,
   MOEDAS_BIS,
@@ -667,7 +668,7 @@ describe('alma: o ritmo (experiência medida)', () => {
     }
   });
 
-  it('spec 027: a Noite das Fantasias dá 22 + 15 = 37 moedinhas nas partes 1 e 2 (n1 a n8), sem fantasia', () => {
+  it('spec 027: a Noite das Fantasias dá 22 + 15 + 8 = 45 moedinhas nas partes 1 a 3 (n1 a n10), sem fantasia', () => {
     const n = missoesDoMundo('noite-das-fantasias');
     expect(n.map((m) => [m.id, m.moedas])).toEqual([
       ['n1', 5],
@@ -679,16 +680,24 @@ describe('alma: o ritmo (experiência medida)', () => {
       ['n6', 5],
       ['n7', 5],
       ['n8', 5],
+      // (parte 3, T36: a volta de vassoura e o tchau aos fantasminhas)
+      ['n9', 4],
+      ['n10', 4],
     ]);
-    expect(moedasDoMundo('noite-das-fantasias')).toBe(22 + 15);
+    expect(moedasDoMundo('noite-das-fantasias')).toBe(22 + 15 + 8);
     for (const m of n) {
       expect(m.fantasia, m.id).toBeUndefined();
       if (m.desenho.tipo === 'arte') expect(m.desenho.resultado).not.toBe(m.desenho.principal);
     }
-    // de lugares (não voltam no bis): n1, n3, n4, n5, n6 e n8; de ação: a n2 e a n7
-    expect(missoesDeBis('noite-das-fantasias').map((m) => m.id)).toEqual(['n2', 'n7']);
-    // cada porta, esconderijo e passo é uma bolinha (a n7: vestir, o espelho e o palco)
-    expect(n.map((m) => metaDa(m))).toEqual([5, 5, 3, 3, 2, 4, 3, 4]);
+    // de lugares (não voltam no bis): n1, n3, n4, n5, n6 e n8; de ação: a n2, a n7, a n9 e a n10
+    expect(missoesDeBis('noite-das-fantasias').map((m) => m.id)).toEqual(['n2', 'n7', 'n9', 'n10']);
+    // cada porta, esconderijo e passo é uma bolinha (a n7: vestir, o espelho e o palco; a n9: os
+    // três arcos; a n10: os três embarques)
+    expect(n.map((m) => metaDa(m))).toEqual([5, 5, 3, 3, 2, 4, 3, 4, 3, 3]);
+    expect(missaoPorId('n9')!.conta).toEqual({ tipo: 'evento', chave: 'vassoura:arco', meta: 3 });
+    expect(missaoPorId('n10')!.conta).toEqual({ tipo: 'evento', chave: 'tchau:fantasminha', meta: 3 });
+    // (o ganho de cada arco e de cada embarque é o da lanterna da n2: nada de moedinha por ação)
+    for (const k of ['vassoura:arco', 'tchau:fantasminha']) expect(ganhoDaChave(k)).toEqual(ganhoDaChave('acendeu:lanterna'));
     // as habilidades que a festa alimenta mostram o mundo no baú
     for (const m of n)
       expect(HABILIDADES.find((h) => h.id === m.habilidade)!.mundos).toContain(

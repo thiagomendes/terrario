@@ -27,6 +27,7 @@ import {
   embarqueNaVolta,
   vezDoEmbarque,
 } from '../jogo/tremBaile';
+import { FOLGA_TUNEL, lugarNaJanela } from '../jogo/arcosBaile';
 import { TREM, brinquedoDoBaile, chaoDoPasseio, type PasseiosVista } from '../jogo/passeiosBaile';
 import { criarCadeiras, type Assento, type JogadorCadeira } from './cadeiras';
 
@@ -196,6 +197,21 @@ export function criarPasseiosBaile(ctx: CtxPasseios) {
     noLugar: (id: string, x: number, y: number, z: number): boolean => cadeiras.noLugar(id, x, y, z),
     /** Sentado (ou na fila) em algum passeio? */
     sentado: (id: string): boolean => !!cadeiras.de(id),
+    /**
+     * T36 (a n10): a volta do trem (a hora da partida) em que ela vai sentada, se o lugar dela está
+     * na janela do túnel agora pelo relógio do núcleo (com a folga do pedido que viaja:
+     * `FOLGA_TUNEL`), com o trem andando; senão (em pé, na fila, em outro passeio, fora da
+     * janela), null. A posição que o aparelho manda não conta.
+     */
+    noTunel(id: string): number | null {
+      const s = cadeiras.de(id);
+      if (!s || s.b !== TREM) return null;
+      const t = ctx.agora();
+      if (naFila(s, t)) return null;
+      for (const tt of [t, t - FOLGA_TUNEL.atraso, t - FOLGA_TUNEL.atraso / 2, t + FOLGA_TUNEL.adianto])
+        if (lugarNaJanela(plano, s.i, s.vez, tt)) return s.vez;
+      return null;
+    },
     /** No passeio, ou acabou de descer: a queda não machuca. */
     levado(id: string): boolean {
       if (cadeiras.de(id)) return true;

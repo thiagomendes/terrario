@@ -51,6 +51,8 @@ import { VERSAO_DENTRO_BAILE, versaoDoDentro } from './baileDentro';
 import { presoNoLaco } from '../jogo/tremBaile';
 import { foraDosBrinquedos } from '../jogo/brinquedosBaile';
 import { criarPasseiosBaile, type ComandoPasseio, type EventoPasseio } from './passeiosBaile';
+import { criarVoltasDoBaile, type EventoVoltas } from './baileVoltas';
+import { foraDosArcos } from '../jogo/arcosBaile';
 
 /**
  * De cada item, no máximo tantos esperando o dono (um mundo salvo mexido não enche o chão); cabem
@@ -181,7 +183,9 @@ export type EventoBaile =
   /** T29: as n6 a n8 (as frutas, o caldeirão, os instrumentos e a festa do palco). */
   | EventoFesta
   /** Parte 3 (T33): sentou e desceu dos passeios (o trem). */
-  | EventoPasseio;
+  | EventoPasseio
+  /** Parte 3 (T36): a n9 (o arco aceso ou piscando) e a n10 (o fantasminha acenando de volta). */
+  | EventoVoltas;
 
 /**
  * O comando `baile`: comprar o lanche `i` de `balcoesDoBaile` (T14); a varinha no ponto x, y, z
@@ -199,7 +203,9 @@ export type ComandoBaile =
   | ComandoFesta
   | ComandoMissoesBaile
   /** Parte 3 (T33): sentar no passeio `b` (0 o trem) e sair dele. */
-  | ComandoPasseio;
+  | ComandoPasseio
+  /** Parte 3 (T36): o tchau aos fantasminhas do túnel (a n10), sentada no trem. */
+  | { a: 'tchau' };
 
 /** O abraço de agora (um por vez). */
 interface AbracoAgora {
@@ -449,6 +455,23 @@ export function criarBaile(ctx: CtxBaile) {
   /** T34: quando cada criança foi tirada do laço por último (`tirarDoLaco`). */
   const tiradoDoLaco = new Map<string, number>();
 
+  // ------------------------------------------------------------------ as missões n9 e n10 (T36)
+  // os arcos de lanternas (a vassoura vem da aparência, como os patins da f4) e o tchau no túnel
+  // (o lugar no trem é do núcleo: a janela é conferida pelo relógio)
+  const voltas = criarVoltasDoBaile({
+    plano: ctx.plano,
+    salvo: ctx.salvo,
+    agora: ctx.agora,
+    jogadores: () => ctx.jogadoresMissoes?.() ?? [],
+    jogador: (id) => ctx.jogadorMissoes?.(id),
+    vassoura: (id) => (ctx.aparencia?.(id) as { vassoura?: unknown } | null | undefined)?.vassoura === true,
+    sentado: (id) => passeios.sentado(id) || naTorre.has(id),
+    noTunel: (id) => passeios.noTunel(id),
+    evento: (id, chave) => ctx.evento?.(id, chave),
+    espalhar: ctx.espalhar,
+    sujar: ctx.sujar,
+  });
+
   // ------------------------------------------------------------------ a devolução (T26)
   /**
    * O que a conversão dos mundos de antes tirou do caminho da parte 2 (os blocos e o que estava
@@ -536,6 +559,7 @@ export function criarBaile(ctx: CtxBaile) {
       festa.passo(n);
       cuidarDaTorre();
       passeios.passo();
+      voltas.passo();
     },
     /**
      * O comando `baile` (já saneado): comprar numa barraca da festa; a varinha; as missões; o
@@ -552,6 +576,8 @@ export function criarBaile(ctx: CtxBaile) {
       }
       // (parte 3: sentar no trem e sair dele)
       else if (c.a === 'sentar' || c.a === 'sair') passeios.comando(id, c);
+      // (T36: o tchau aos fantasminhas, sentada no trem, na janela do túnel)
+      else if (c.a === 'tchau') voltas.tchau(id);
       else if (c.a === 'orgao') {
         // (de perto do órgão; o limite de toques por segundo já passou)
         if (Number.isInteger(c.i) && c.i >= 0 && c.i < NOTAS_ORGAO && pertoNoChao(ctx.plano.dentro.orgao, j.x, j.y, j.z, ALCANCE_ORGAO))
@@ -567,7 +593,17 @@ export function criarBaile(ctx: CtxBaile) {
       }
     },
     /** T18: a missão foi escolhida (ou escolhida de novo): o que é dela volta ao lugar. */
-    preparar: (id: string, missao: string | null) => missoes.preparar(id, missao),
+    preparar: (id: string, missao: string | null) => {
+      missoes.preparar(id, missao);
+      voltas.preparar(id, missao);
+    },
+    /**
+     * T36: um gesto da roda que o núcleo aceitou (o limite de gestos já passou): o "acenar" vale o
+     * tchau aos fantasminhas do túnel (a n10), sentada no trem.
+     */
+    gesto(id: string, g: string): void {
+      if (g === 'acenar') voltas.tchau(id);
+    },
     /** T18: o que a tela desta criança sabe da festa (o quadro); T28: quem está na torre. */
     vistaDe: (id: string): BaileVista => {
       const v = missoes.vistaDe(id);
@@ -579,6 +615,8 @@ export function criarBaile(ctx: CtxBaile) {
       const pa = passeios.vista();
       return {
         ...v,
+        // (T36: os arcos acesos e os desta criança, e a volta em que o tchau dela já contou)
+        ...voltas.vistaDe(id),
         ...(naTorre.size ? { tr: Object.fromEntries(naTorre) } : {}),
         ...(fs ? { fs } : {}),
         ...(dp !== undefined ? { dp } : {}),
@@ -591,8 +629,11 @@ export function criarBaile(ctx: CtxBaile) {
      */
     salvar: () => {
       const m = missoes.salvar();
+      // (T36: os arcos acesos da n9 e os de cada criança)
+      const n9 = voltas.salvar();
       return {
         ...(Object.keys(m).length ? { m } : {}),
+        ...(Object.keys(n9).length ? { n9 } : {}),
         ...(versaoDentro > 0 ? { v: versaoDentro } : {}),
         ...(antesDoCabide.size ? { ac: Object.fromEntries(antesDoCabide) } : {}),
         ...(devolver.size
@@ -654,6 +695,7 @@ export function criarBaile(ctx: CtxBaile) {
     saiu(id: string): void {
       naTorre.delete(id);
       passeios.saiu(id);
+      voltas.saiu(id);
       tiradoDoLaco.delete(id);
     },
     // ---------------------------------------------------------------- a parte 3 (T33)
@@ -674,7 +716,8 @@ export function criarBaile(ctx: CtxBaile) {
     presoNoPasseio(x: number, y: number, z: number): [number, number, number] | null {
       const { trem: t, carrossel, balanco } = ctx.plano.passeios;
       if (presoNoLaco(t, x, y, z)) return [...t.saida];
-      return foraDosBrinquedos(carrossel, balanco, x, y, z);
+      // (T36: e dentro de um poste ou da trave de um arco da n9, para a frente ou para trás dele)
+      return foraDosBrinquedos(carrossel, balanco, x, y, z) ?? foraDosArcos(ctx.plano.passeios.arcos, x, y, z);
     },
     /**
      * T34: quem pisa no laço sem estar no trem (pulou de cima de um bloco, pousou voando) volta à
@@ -693,6 +736,8 @@ export function criarBaile(ctx: CtxBaile) {
     },
     /** Sentou no móvel: solta o passeio (um lugar por vez). */
     largarPasseio: (id: string): void => passeios.largar(id),
+    /** Testes: as n9 e n10 (os arcos acesos e os de cada criança). */
+    voltas,
     /** Testes: o trem e os lugares. */
     passeios,
     /** Testes: quem está na torre. */

@@ -142,6 +142,13 @@ import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
  * postes do arco são sólidos para o núcleo e para a tela; o volume do laço é `PASSAGEM`); os
  * mundos passam pela conversão 3 (`extras.baile.v`: o laço; o mundo com 2 passa só por ela); e
  * quem pisa no laço fora do trem volta à estação pelo `teleporte` de sempre.
+ * T36: as missões n9 e n10. O comando `baile` ganhou o `tchau` (sem campos; o núcleo confere pelo
+ * relógio se o lugar dela no trem está na janela do túnel, e o "acenar" da roda vale o mesmo), os
+ * eventos o `baileArco` (o arco `i` acendeu ou piscou; `conta` quando contou) e o `baileTchau` (o
+ * fantasminha acenou de volta; `conta` quando contou o embarque), e a vista da festa o `ar` (os
+ * arcos acesos), o `am` (os que contaram para ela nesta rodada) e o `tv` (a volta do trem em que o
+ * tchau dela contou), todos opcionais. Os três arcos estão no plano (`passeios.arcos`, fora do
+ * hash), sólidos para o núcleo e para a tela, com o volume `PASSAGEM` e na conversão 3.
  */
 export const VERSAO_REDE = 23;
 /** Jogadores por mundo. */

@@ -3284,6 +3284,8 @@ export function criarNucleo(op: OpcoesNucleo) {
     j.passoGesto = n;
     const { x, y, z } = j.tel;
     espalharGesto(x, z, { e: 'gesto', gesto: g, jogador: j.id }, j);
+    // spec 027 (T36): no trem, na janela do túnel, o "acenar" é o tchau aos fantasminhas (a n10)
+    baile?.gesto(j.id, g);
     if (moradorResponde(g)) {
       const perto: [number, number][] = [];
       for (const c of populacao.lista) {

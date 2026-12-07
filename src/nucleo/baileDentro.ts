@@ -29,6 +29,7 @@ import { ehConteiner } from '../jogo/permissao';
 import { celulasDoTubo } from '../jogo/torreBaile';
 import { celulasDoTrem } from '../jogo/tremBaile';
 import { celulasDosBrinquedos } from '../jogo/brinquedosBaile';
+import { celulasDosArcos } from '../jogo/arcosBaile';
 
 /**
  * A versão da conversão gravada em `extras.baile.v`: 2, o lado de dentro da parte 2; 3, o laço do
@@ -83,7 +84,8 @@ export function celulasDaParte2(p: PlanoBaile): [number, number, number][] {
 /**
  * As células que a conversão limpa a partir da versão `desde` (a gravada no salvamento), sem
  * repetir: a parte 2 (as salas, o poço e o tubo da torre) se o mundo ainda não passou por ela, e
- * a parte 3 (o laço do trem, `celulasDoTrem`; o carrossel e o balanço, `celulasDosBrinquedos`).
+ * a parte 3 (o laço do trem, `celulasDoTrem`; o carrossel e o balanço, `celulasDosBrinquedos`; os
+ * três arcos da n9, `celulasDosArcos`).
  */
 export function celulasDaConversao(p: PlanoBaile, desde: number): [number, number, number][] {
   const vistos = new Set<string>();
@@ -98,6 +100,7 @@ export function celulasDaConversao(p: PlanoBaile, desde: number): [number, numbe
   if (desde < 3) {
     for (const c of celulasDoTrem(p.passeios.trem)) por(c);
     for (const c of celulasDosBrinquedos(p.passeios.carrossel, p.passeios.balanco)) por(c);
+    for (const c of celulasDosArcos(p.passeios.arcos)) por(c);
   }
   return out;
 }

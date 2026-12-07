@@ -273,6 +273,8 @@ export function sanear(c: unknown): Comando | null {
       if (o.a === 'sentar' && inteiro(o.b, 0, 2))
         return { t: 'baile', a: 'sentar', b: o.b } as unknown as Comando;
       if (o.a === 'sair') return { t: 'baile', a: 'sair' } as unknown as Comando;
+      // (T36: o tchau aos fantasminhas do túnel, sentada no trem; o núcleo confere a janela)
+      if (o.a === 'tchau') return { t: 'baile', a: 'tchau' } as unknown as Comando;
       return null;
     case 'pularPerto':
       // spec 021: só o id de um amigo (texto curto)

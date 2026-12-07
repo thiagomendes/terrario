@@ -284,6 +284,12 @@ type ComandoSemSeq =
   | { t: 'baile'; a: 'sentar'; b: number }
   | { t: 'baile'; a: 'sair' }
   /**
+   * Spec 027, parte 3 (T36): o tchau aos fantasminhas do túnel (a n10), sentada no trem. O
+   * núcleo confere o lugar na janela do túnel pelo relógio e conta uma vez por embarque; o
+   * fantasminha acena de volta para todos (`baileTchau`). O "acenar" da roda vale o mesmo.
+   */
+  | { t: 'baile'; a: 'tchau' }
+  /**
    * Spec 026 (parte 3): na Casa anos 80, trocar o canal da TV, pôr a fita da locadora no
    * videocassete, ligar e desligar o disco e pegar um brinquedo do baú; na pista de skate, pedir
    * o trilho da rampa para o lado `l` (1 a curva do leste, -1 a do oeste). O núcleo confere o

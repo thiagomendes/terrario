@@ -30,6 +30,7 @@ import { Bloco } from './blocks';
 import { hash2 } from './noise';
 import { metaDoMovel } from '../jogo/moveis';
 import type { RelevoVila, RetanguloVila } from './vilaNeon';
+import type { ArcoRinque } from '../jogo/rinque';
 
 /** Tamanho da vila da festa (o mapa). */
 export const LARGURA_BAILE = 124;
@@ -332,6 +333,12 @@ export interface PasseiosBaile {
   trem: PlanoTrem;
   carrossel: CarrosselBaile;
   balanco: BalancoBaile;
+  /**
+   * T36: os três arcos de lanternas da n9 (a geometria do arco do rinque, `dentroDoArco`): um na
+   * rua, de calçada a calçada, e dois na praça, nos corredores dos dois lados da abóbora gigante.
+   * Só peças (nunca blocos), na ordem do caminho de quem desce a rua.
+   */
+  arcos: ArcoRinque[];
 }
 
 export interface PlanoBaile {
@@ -606,6 +613,18 @@ const TREM_LACO = {
   raio: 6,
   estacao: [62, GRAMADO.v0 + 8, 74, GRAMADO.v0 + 11],
 } as const;
+/**
+ * T36: os três arcos de lanternas da n9 (u e v do meio, e a meia largura até o meio de cada poste).
+ * O da rua tem os postes na beira da rua (nas células 48 e 54), entre as portas das casinhas (a 3
+ * blocos ou mais dos vizinhos que esperam nelas) e longe dos postes de lanterna; os da praça, nos
+ * corredores a oeste e a leste da abóbora gigante, entre as barracas e as mesinhas, a um bloco da
+ * casca dela.
+ */
+const ARCOS_BAILE: readonly (readonly [number, number, number])[] = [
+  [51.5, 29.5, 3],
+  [56.5, 56.5, 3],
+  [80.5, 59.5, 3],
+];
 const CASTELO = { u0: 5, v0: 89, u1: 25, v1: 107 } as const;
 /** O caminho do bosque, da praça ao castelinho (pontos em u, v). */
 const TRILHA_BOSQUE: [number, number][] = [
@@ -1875,6 +1894,8 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
       // chega à estação (o carrossel a oeste, o balanço a leste), longe dos postes de lanterna
       carrossel: { x: X(58), y: Y, z: Z(GRAMADO.v0 + 4.5), raio: 2.2, beira: 3 },
       balanco: { x: X(79), y: Y, z: Z(GRAMADO.v0 + 4.5), meiaViga: 2, alto: 3.4, corda: 2.65, raio: 1 },
+      // T36: os três arcos de lanternas da n9 (passa-se por eles andando em z)
+      arcos: ARCOS_BAILE.map(([u, v, meia]) => ({ x: X(u), y: Y, z: Z(v), eixo: 'x' as const, meia })),
     },
   };
   return { plano, piso, largura, porChunk };
