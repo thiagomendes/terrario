@@ -53,8 +53,13 @@ let mundoDaVassoura = false;
 export function definirMundoDaVassoura(sim: boolean): void {
   mundoDaVassoura = sim;
 }
-/** A peça que a mão esquerda segura (some na vassoura): a varinha, o cetro e o tesouro da mão. */
-const seguraNaMaoE = (p: Peca): boolean => p.junta === 'maoE' && (!!p.premium || /^(varinha|cetro)-/.test(p.nome));
+/**
+ * A peça que a mão esquerda segura (some na vassoura): a varinha e o cetro da fantasia, a
+ * lanterninha do Conde Dudu e os tesouros da mão (a varinha de bolhas, o guarda-chuva, a pipa).
+ * Só o que se segura: a roupa da mão (a luva, as garrinhas do dragão) fica.
+ */
+const seguraNaMaoE = (p: Peca): boolean =>
+  p.junta === 'maoE' && /^(varinha|cetro|lanterninha|guardachuva|pipa)-/.test(p.nome);
 
 /**
  * Spec 038 (portão): a saia montada num brinquedo de pedal ou de apoio: inclinada para a frente

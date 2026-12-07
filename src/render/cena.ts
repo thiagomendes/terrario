@@ -5717,10 +5717,16 @@ export function criarCena(
       // provar entrar); T06: o brinquedo de andar se prova montada (só na tela dela)
       provando = premium !== null;
       if (provando) descerDoBrinquedo();
+      // (spec 027, T32: provando um brinquedo de andar montada, a vassoura sai do look de provar)
       personagem.aplicarAparencia(
         premium === null
           ? aparencia
-          : normalizarAparencia({ ...aparencia, premium, montado: montada ? true : undefined }),
+          : normalizarAparencia({
+              ...aparencia,
+              premium,
+              montado: montada ? true : undefined,
+              vassoura: montada ? undefined : aparencia.vassoura,
+            }),
       );
     },
     vitrineBicho: (id, x = 0, y = 0, z = 0, yaw = 0) => {

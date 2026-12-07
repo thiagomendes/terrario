@@ -6,6 +6,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { criarBoneco, definirMundoDaVassoura } from '../../src/render/boneco';
 import { normalizarAparencia } from '../../src/personagem/aparencia';
+import { planoBoneco } from '../../src/personagem/boneco';
 import { VASSOURA, pecasDaVassoura } from '../../src/personagem/vassouraBoneco';
 import type { Pose } from '../../src/personagem/poses';
 import '../../src/temas/todos';
@@ -98,6 +99,49 @@ describe('a vassoura no boneco (T32)', () => {
     dentro.scene.dispose();
     sem.scene.dispose();
     semDentro.scene.dispose();
+  });
+
+  it('só o que a mão segura se guarda: o tesouro da mão sim, a roupa da mão (as garrinhas do dragão) não', () => {
+    definirMundoDaVassoura(true);
+    const apagadasNaVassoura = (premium: Record<string, string>, prefixo: string) => {
+      const { scene, b, malhas } = montar(normalizarAparencia({ premium }), prefixo);
+      const doBoneco = () => malhas().filter((m) => !m.name.includes('-vassoura-'));
+      expect(acesas(doBoneco())).toHaveLength(doBoneco().length);
+      b.definirVassoura?.('pes');
+      const n = doBoneco().filter((m) => !m.isEnabled()).length;
+      scene.dispose();
+      return n;
+    };
+    // (o dragão vestido de verdade: as patinhas com as garrinhas na mão esquerda)
+    const dragao = planoBoneco(normalizarAparencia({ premium: { fantasia: 'dragao' } }));
+    expect(dragao.pecas.some((p) => p.junta === 'maoE' && /garra/.test(p.nome))).toBe(true);
+    expect(apagadasNaVassoura({ fantasia: 'dragao' }, 'e')).toBe(0);
+    expect(apagadasNaVassoura({ mao: 'guarda-chuva-gotinhas' }, 'f')).toBeGreaterThan(0);
+    expect(apagadasNaVassoura({ mao: 'varinha-bolhas' }, 'g')).toBeGreaterThan(0);
+  });
+
+  it('o pé de trás: andando, levantado atrás no impulso; parada, descansa mais baixo (ainda no ar)', () => {
+    definirMundoDaVassoura(true);
+    const { scene, b } = montar({ ...BRUXA, vassoura: true });
+    const perna = scene.getTransformNodeByName('personagem-junta-pernaE')!;
+    const frente = scene.getTransformNodeByName('personagem-junta-pernaD')!;
+    const vista = (passada: number) => ({ tempo: 0, passada, golpe: null, colocar: null, noAr: 0, comer: null });
+    const quadros = (passada: number, n: number) => {
+      let maior = -Infinity;
+      for (let i = 0; i < n; i++) {
+        b.aplicarPose(emPe(), { dt: 1 / 30, olhar: 0, vista: vista(passada) });
+        maior = Math.max(maior, perna.rotation.x);
+      }
+      return maior;
+    };
+    // andando 3 s: o pé de trás bem levantado (perto de 1,3 rad), e o da frente firme no deque
+    expect(quadros(1, 90)).toBeGreaterThan(1.1);
+    expect(Math.abs(frente.rotation.x)).toBeLessThan(0.1);
+    // parada: desce para ~0,55 rad (ainda atrás, no ar)
+    quadros(0, 90);
+    expect(perna.rotation.x).toBeGreaterThan(0.4);
+    expect(perna.rotation.x).toBeLessThan(0.7);
+    scene.dispose();
   });
 
   it('na vassoura, o corpo sobe para o deque e as mãos fecham nos pegadores do cabo', () => {
