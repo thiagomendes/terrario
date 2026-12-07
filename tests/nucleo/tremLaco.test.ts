@@ -6,7 +6,7 @@ import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO, indice, TAM_X, TAM_Z }
 import { limparPovoados } from '../../src/world/povoado';
 import { Bloco } from '../../src/world/blocks';
 import { empacotar } from '../../src/world/edicoes';
-import { Protecao, protecaoDoMundo } from '../../src/world/protecao';
+import { Protecao, naoColoca, protecaoDoMundo } from '../../src/world/protecao';
 import { comPecasDaVila } from '../../src/world/vilaSolidos';
 import {
   ALTURA_JOGADOR,
@@ -18,12 +18,13 @@ import {
 } from '../../src/player/fisica';
 import type { Comando, EventoNucleo } from '../../src/nucleo/protocolo';
 import { idDoBloco } from '../../src/jogo/itens';
-import { metaDoMovel } from '../../src/jogo/moveis';
+import { FORMA_CAMA, celulasDaForma, metaDoMovel } from '../../src/jogo/moveis';
 import { celulasDoTubo } from '../../src/jogo/torreBaile';
 import {
   CERCA_TREM,
   ESPERA_TREM,
   VOLTA_TREM,
+  celulasDoMiolo,
   celulasDoTrem,
   colunaDoLaco,
   comprimentoDoTrilho,
@@ -294,6 +295,81 @@ describe('spec 027 (T34): a conversão 3 dos mundos salvos', () => {
     m.conectar('bia', { perfil: { apelido: 'bia', aparencia: {} } });
     expect(m.estado.jogadores.get('bia')!.inventario.contar(idDoBloco(Bloco.SOFA))).toBe(1);
     expect(m.salvar().extras['baile']).toEqual({ v: 3 });
+  });
+
+  /**
+   * Revisão de 7 dez (o apontamento 3, decisão do dono): o que foi construído no miolo do laço
+   * volta à mochila, como no trilho: o bloco inteiro, a cama e o baú com o que tinha dentro. As
+   * flores do plano ficam. Quem tinha o lugar de nascer ao lado da cama, no miolo, nasce na estação.
+   */
+  it('revisão (7 dez): a casinha, o baú cheio e a cama no miolo do laço voltam para a dona; as flores do plano ficam', () => {
+    definirEstiloMundo(BAILE);
+    limparPovoados();
+    const miolo = celulasDoMiolo(t());
+    const tem = new Set(miolo.map((c) => c.join()));
+    expect(miolo.length).toBeGreaterThan(100);
+    // um canto do miolo com espaço para a casinha (2 x 3 de altura), o baú e a cama
+    const chao = miolo.filter(([, y]) => y === Y());
+    const livre = (x: number, y: number, z: number) => tem.has([x, y, z].join());
+    const [x, , z] = chao.find(([cx, , cz]) =>
+      [0, 1, 2, 3, 4].every((dx) => [0, 1, 2].every((dz) => livre(cx + dx, Y(), cz + dz) && livre(cx + dx, Y() + 2, cz + dz))),
+    )!;
+    const casinha: [number, number, number][] = [
+      [x, Y(), z],
+      [x + 1, Y(), z],
+      [x, Y() + 1, z],
+      [x + 1, Y() + 1, z],
+      [x, Y() + 2, z],
+    ];
+    const bau: [number, number, number] = [x + 3, Y(), z];
+    const cama = celulasDaForma(FORMA_CAMA, x, Y(), z + 2, 0);
+    for (const c of cama) expect(livre(c.x, c.y, c.z), 'a cama cabe no miolo').toBe(true);
+    const cheio = [
+      { item: 'picareta_ferro', qtd: 1, dur: 21 },
+      ...Array.from({ length: 3 }, () => ({ item: idDoBloco(Bloco.TIJOLOS), qtd: 64 })),
+    ];
+    const dados = {
+      versao: 1,
+      hora: 0.3,
+      edicoes: edicoesCom([
+        ...casinha.map(([a, b, c]): [number, number, number, number] => [a, b, c, empacotar(Bloco.PEDREGULHO, 0, 1)]),
+        [...bau, empacotar(Bloco.BAU, 0, 1)],
+        ...cama.map((c): [number, number, number, number] => [c.x, c.y, c.z, empacotar(Bloco.CAMA, metaDoMovel(0, c.parte), 1)]),
+      ]),
+      extras: { donos: [['bia', 'bia']], camas: 2, baile: { v: 2 }, conteineres: { baus: { [bau.join(',')]: cheio } } },
+    };
+    // as flores do plano no miolo (blocos que a geração pôs, não edições)
+    const n = abrir({ confiar: false, quem: ['ana'], dados });
+    const flores = miolo.filter(([a, b, c]) => {
+      const v = n.estado.mundo.bloco(a, b, c);
+      return v !== Bloco.AR && n.estado.edicoes.obter(a, b, c) === undefined;
+    });
+    for (const c of [...casinha, bau, ...cama.map((k): [number, number, number] => [k.x, k.y, k.z])])
+      expect(n.estado.edicoes.obter(...c), c.join()).toBeUndefined();
+    // a Bia entra (com o lugar de nascer ao lado da cama, no miolo): recebe tudo de volta
+    n.conectar('bia', {
+      perfil: { apelido: 'bia', aparencia: {} },
+      salvo: { pos: { x: t().saida[0], y: t().saida[1], z: t().saida[2], yaw: 0, pitch: 0 }, spawn: { x: x + 1.5, z: z + 2.5 } } as never,
+    });
+    const inv = n.estado.jogadores.get('bia')!.inventario;
+    expect(inv.contar(idDoBloco(Bloco.PEDREGULHO))).toBe(5);
+    expect(inv.contar(idDoBloco(Bloco.BAU))).toBe(1);
+    expect(inv.contar(idDoBloco(Bloco.CAMA))).toBe(1);
+    expect(inv.contar(idDoBloco(Bloco.TIJOLOS))).toBe(3 * 64);
+    expect(inv.slots.filter((s) => s?.item === 'picareta_ferro')).toEqual([{ item: 'picareta_ferro', qtd: 1, dur: 21 }]);
+    // as flores do plano continuam onde estavam
+    for (const [a, b, c] of flores) expect(n.estado.mundo.bloco(a, b, c)).not.toBe(Bloco.AR);
+    console.log(`MIOLO: ${miolo.length} células, ${flores.length} blocos do plano que ficam`);
+    // o lugar de nascer dela não fica dentro da cerca: na estação
+    const s = n.estado.jogadores.get('bia')!.spawn;
+    expect(noLaco(t(), s.x, s.z)).toBe(false);
+    expect([s.x, s.z]).toEqual([t().saida[0], t().saida[2]]);
+    // e ninguém põe bloco no miolo (a PASSAGEM, como no trilho; as flores do plano são da estrutura)
+    for (const [a, b, c] of miolo) {
+      const p = protecaoDoMundo(a, b, c, SEMENTE);
+      expect(naoColoca(p), `${a},${b},${c}`).toBe(true);
+      if (n.estado.mundo.bloco(a, b, c) === Bloco.AR) expect(p, `${a},${b},${c}`).toBe(Protecao.PASSAGEM);
+    }
   });
 });
 

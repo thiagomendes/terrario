@@ -720,6 +720,17 @@ export function criarBaile(ctx: CtxBaile) {
       return foraDosBrinquedos(carrossel, balanco, x, y, z) ?? foraDosArcos(ctx.plano.passeios.arcos, x, y, z);
     },
     /**
+     * Revisão de 7 dez: o lugar de nascer (só x e z, no chão da festa) que cai no laço do trem ou
+     * dentro de um brinquedo (a cama dela estava no miolo e saiu na conversão 3) passa para a
+     * saída dele; null quando está fora.
+     */
+    nascerForaDosPasseios(x: number, z: number): { x: number; z: number } | null {
+      const { trem: t, carrossel, balanco, arcos } = ctx.plano.passeios;
+      const y = t.trilho.y;
+      const f = presoNoLaco(t, x, y, z) ? t.saida : (foraDosBrinquedos(carrossel, balanco, x, y, z) ?? foraDosArcos(arcos, x, y, z));
+      return f ? { x: f[0], z: f[2] } : null;
+    },
+    /**
      * T34: quem pisa no laço sem estar no trem (pulou de cima de um bloco, pousou voando) volta à
      * estação: o lugar dela, ou null. Quem vai no trem, ou acabou de descer, não; e uma vez por
      * `ESPERA_LACO` (as posições de antes do salto ainda chegam).

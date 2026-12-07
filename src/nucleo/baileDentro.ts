@@ -27,7 +27,7 @@ import { idDoBloco } from '../jogo/itens';
 import type { Pilha } from '../jogo/inventario';
 import { ehConteiner } from '../jogo/permissao';
 import { celulasDoTubo } from '../jogo/torreBaile';
-import { celulasDoTrem } from '../jogo/tremBaile';
+import { celulasDoMiolo, celulasDoTrem } from '../jogo/tremBaile';
 import { celulasDosBrinquedos } from '../jogo/brinquedosBaile';
 import { celulasDosArcos } from '../jogo/arcosBaile';
 
@@ -99,6 +99,8 @@ export function celulasDaConversao(p: PlanoBaile, desde: number): [number, numbe
   if (desde < 2) for (const c of celulasDaParte2(p)) por(c);
   if (desde < 3) {
     for (const c of celulasDoTrem(p.passeios.trem)) por(c);
+    // (revisão de 7 dez: e o miolo do laço, onde ninguém fica)
+    for (const c of celulasDoMiolo(p.passeios.trem)) por(c);
     for (const c of celulasDosBrinquedos(p.passeios.carrossel, p.passeios.balanco)) por(c);
     for (const c of celulasDosArcos(p.passeios.arcos)) por(c);
   }

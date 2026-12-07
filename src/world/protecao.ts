@@ -49,7 +49,7 @@ import {
 } from './povoado';
 import { lavouraDoBloco } from '../jogo/plantio';
 import { celulasDoTubo } from '../jogo/torreBaile';
-import { celulasDoTrem } from '../jogo/tremBaile';
+import { celulasDoMiolo, celulasDoTrem } from '../jogo/tremBaile';
 import { celulasDosBrinquedos } from '../jogo/brinquedosBaile';
 import { celulasDosArcos } from '../jogo/arcosBaile';
 import { distanciaDaCidade, passagensDaCidade } from './cidade';
@@ -304,6 +304,9 @@ export function protecaoDoChunk(
       if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
     // (parte 3, T34: e o laço do trem, o túnel, a estação e o que a cerca toca)
     for (const [wx, y, wz] of celulasDoTrem(p.passeios.trem))
+      if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
+    // (revisão de 7 dez: e o miolo do laço, onde ninguém fica: ninguém põe bloco ali)
+    for (const [wx, y, wz] of celulasDoMiolo(p.passeios.trem))
       if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
     // (T35: e o carrossel de morcegos e o balanço de teia, com o que eles alcançam e o vai e vem)
     for (const [wx, y, wz] of celulasDosBrinquedos(p.passeios.carrossel, p.passeios.balanco))

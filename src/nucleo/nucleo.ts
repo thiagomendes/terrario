@@ -3492,6 +3492,10 @@ export function criarNucleo(op: OpcoesNucleo) {
    * da cama, então vai para o lado dela.
    */
   function foraDaCama(s: { x: number; z: number }): { x: number; z: number } {
+    // spec 027 (revisão de 7 dez): o lugar de nascer dentro do laço do trem ou de um brinquedo da
+    // festa (a cama estava no miolo do laço e voltou à mochila na conversão 3) vai para a saída
+    const fora = baile?.nascerForaDosPasseios(s.x, s.z);
+    if (fora) return fora;
     const x = Math.floor(s.x);
     const z = Math.floor(s.z);
     const livre = (y: number) => !obterBloco(mundo.bloco(x, y, z))?.solido;

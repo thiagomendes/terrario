@@ -548,3 +548,26 @@ function calcularCelulasDoTrem(p: PlanoTrem): [number, number, number][] {
       for (let y = Math.floor(q[1]); y < q[4]; y++) for (let z = Math.floor(q[2]); z < q[5]; z++) por(x, y, z);
   return out;
 }
+
+/**
+ * Revisão de 7 dez (decisão do dono): o miolo do laço, dentro da cerquinha de dentro e fora do
+ * volume do trilho (`celulasDoTrem`), na altura de quem anda. Ninguém fica ali (quem pisa vai para
+ * a estação, `presoNoLaco`): o que foi construído ali volta à mochila (a conversão 3) e ninguém
+ * põe bloco ali (a `PASSAGEM`). As flores e as peças do plano ficam (a conversão só tira edições).
+ */
+export function celulasDoMiolo(p: PlanoTrem): readonly [number, number, number][] {
+  const c = mioloPorPlano.get(p);
+  if (c) return c;
+  const Y = p.trilho.y;
+  const { cx, cz, meio, raio } = p.trilho;
+  const banda = CERCA_TREM.afastada + 0.2;
+  const out: [number, number, number][] = [];
+  for (let x = Math.floor(cx - meio - raio); x <= Math.ceil(cx + meio + raio); x++)
+    for (let z = Math.floor(cz - raio); z <= Math.ceil(cz + raio); z++) {
+      if (!noLaco(p, x + 0.5, z + 0.5, -DENTRO_DO_LACO) || distanciaAoTrilho(p, x + 0.5, z + 0.5) <= banda) continue;
+      for (let y = Y; y < Y + ALTO_DO_LACO; y++) out.push([x, y, z]);
+    }
+  mioloPorPlano.set(p, out);
+  return out;
+}
+const mioloPorPlano = new WeakMap<PlanoTrem, readonly [number, number, number][]>();
