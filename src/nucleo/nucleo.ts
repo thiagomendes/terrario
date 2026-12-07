@@ -138,7 +138,7 @@ import { MAX_AJUDANTES_OBRA, type ObraSalva } from './saneamento';
 import { COMBATE_PULO, ESPERA_CHAMAR, ESPERA_PULO } from '../jogo/acharAmigo';
 import { lugarDoPulo, type MundoDoPulo } from './lugarPulo';
 import { comPecas } from '../jogo/caminho';
-import { celulaTomadaPelaVila } from '../world/vilaSolidos';
+import { celulaTomadaPelaVila, celulaTomadaPeloBaile } from '../world/vilaSolidos';
 import { colunaDoLaco } from '../jogo/tremBaile';
 import {
   acesoOuApagado,
@@ -3508,13 +3508,14 @@ export function criarNucleo(op: OpcoesNucleo) {
   /** Spec 021: o mundo como o lugar do pulo o vê (blocos, proteção da 016 e donos). */
   const mundoDoPulo: MundoDoPulo = {
     // spec 026: nunca cair dentro de um carro ou banco da Vila Neon (spec 027, T34: nem dentro da
-    // cerca do laço do trem, com o amigo sentado nele: cai do lado de fora)
+    // cerca do laço do trem, com o amigo sentado nele: cai do lado de fora; revisão de 7 dez: nem
+    // dentro das peças da festa, do carrossel, do balanço ou dos arcos)
     bloco: comPecas(
       (x, y, z) => mundo.bloco(x, y, z),
       planoVila
         ? (x, y, z) => celulaTomadaPelaVila(planoVila, x, y, z)
         : planoBaile
-          ? (x, _y, z) => colunaDoLaco(planoBaile.passeios.trem, x, z)
+          ? (x, y, z) => colunaDoLaco(planoBaile.passeios.trem, x, z) || celulaTomadaPeloBaile(planoBaile, x, y, z)
           : null,
     ),
     protecao: (x, y, z) => protecao.em(x, y, z),

@@ -20,6 +20,8 @@ import {
   vaiEVem,
 } from '../../src/jogo/brinquedosBaile';
 import { LONGE_DA_CADEIRA } from '../../src/nucleo/cadeiras';
+import { indiceDoBaile } from '../../src/world/vilaSolidos';
+import { ALTURA_JOGADOR, MEIA_LARGURA } from '../../src/player/fisica';
 
 /**
  * Spec 027, parte 3 (T33) no núcleo: o sentar no brinquedo generalizado, com o Trem das Risadas.
@@ -695,6 +697,55 @@ describe('spec 027 (parte 3, T35): ninguém fica preso dentro do carrossel ou do
       expect([j.tel.x, j.tel.y, j.tel.z]).toEqual(f);
       expect(foraDosBrinquedos(c, b, j.tel.x, j.tel.y, j.tel.z)).toBeNull();
     }
+  });
+
+  /**
+   * Revisão de 7 dez (o apontamento 2): o pulo para perto de quem está no balanço caía dentro da
+   * caixa sólida do pórtico (o mundo do pulo da festa só tirava as colunas do laço). Agora as
+   * caixas das peças da festa, do trem, do carrossel, do balanço e dos arcos ficam de fora, para o
+   * pulo e para a visita que entra perto de alguém.
+   */
+  it('revisão (7 dez): o pulo para perto, e a visita que chega perto, de quem está no carrossel ou no balanço caem fora das caixas', () => {
+    const corpo = (x: number, y: number, z: number) => [x - MEIA_LARGURA, y, z - MEIA_LARGURA, x + MEIA_LARGURA, y + ALTURA_JOGADOR, z + MEIA_LARGURA];
+    const cruza = (a: number[], c: readonly number[]) =>
+      a[0] < c[3] - 1e-6 && a[3] > c[0] + 1e-6 && a[1] < c[4] - 1e-6 && a[4] > c[1] + 1e-6 && a[2] < c[5] - 1e-6 && a[5] > c[2] + 1e-6;
+    let pulos = 0;
+    const dentro: string[] = [];
+    for (const b of [CARROSSEL, BALANCO])
+      for (const confiar of [true, false]) {
+        const n = abrir({ confiar, quem: ['ana', 'bia'] });
+        const caixas = indiceDoBaile(plano()).caixas;
+        if (b === CARROSSEL) pertoDoCarrossel(n, 'ana');
+        else pertoDoBalanco(n, 'ana');
+        andar(n, 2, []);
+        n.comando('ana', cmd('sentar', { b }));
+        andar(n, 1, ['ana']);
+        expect(lugar(n, 'ana')).toMatchObject({ b: PASSEIOS_BAILE[b] });
+        // de vários lados (Bia longe, em volta) e em vários momentos do giro e do vai e vem
+        for (let k = 0; k < 8; k++) {
+          andar(n, segundos(1.3), ['ana']);
+          const a = n.estado.jogadores.get('ana')!.tel;
+          const ang = (k * Math.PI) / 4;
+          ir(n, 'bia', a.x + Math.sin(ang) * 20, a.z + Math.cos(ang) * 20, plano().h + 1);
+          andar(n, 1, ['ana']);
+          n.estado.jogadores.get('bia')!.passoPulo = -1e9;
+          n.comando('bia', { t: 'pularPerto', alvo: 'ana' });
+          const evs = andar(n, 1, ['ana']);
+          const e = de(evs, 'bia').find((x) => x.e === 'teleporte') as { x: number; y: number; z: number } | undefined;
+          if (!e) continue;
+          pulos++;
+          const c = caixas.find((cx) => cruza(corpo(e.x, e.y, e.z), cx));
+          if (c) dentro.push(`${PASSEIOS_BAILE[b]} ${k}: ${e.x},${e.y},${e.z} na caixa ${c.map((v) => v.toFixed(2)).join(',')}`);
+        }
+        // a visita que entra perto da Ana
+        n.conectar('caio', { perfil: { apelido: 'caio', aparencia: {} }, perto: 'ana' });
+        const v = n.estado.jogadores.get('caio')!.tel;
+        const cv = caixas.find((cx) => cruza(corpo(v.x, v.y, v.z), cx));
+        if (cv) dentro.push(`${PASSEIOS_BAILE[b]} visita: ${v.x},${v.y},${v.z}`);
+      }
+    console.log(`PULO perto dos brinquedos: ${pulos} pulos, ${dentro.length} dentro de uma caixa`);
+    expect(pulos).toBeGreaterThan(20);
+    expect(dentro).toEqual([]);
   });
 });
 
