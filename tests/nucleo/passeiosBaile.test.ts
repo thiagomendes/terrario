@@ -63,14 +63,27 @@ interface Abrir {
   modo?: 'criativo' | 'sobrevivencia';
   /** Sem os atalhos de depuração: na nuvem, a posição passa pela conferência de "não saltar". */
   depuracao?: boolean;
+  /**
+   * Revisão de 7 dez (o apontamento 6): as posições que a tela manda no `andar` chegam tantos
+   * passos (de 50 ms) atrasadas, como na rede; as que estavam a caminho chegam depois de descer.
+   */
+  atraso?: number;
 }
-function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo', depuracao = true }: Abrir = {}): Nucleo {
+/** As posições a caminho de cada núcleo (as do `andar`, com o atraso da rede). */
+const aCaminho = new WeakMap<Nucleo, { atraso: number; fila: { falta: number; q: string; c: Comando }[] }>();
+function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo', depuracao = true, atraso = 0 }: Abrir = {}): Nucleo {
   definirEstiloMundo(BAILE);
   limparPovoados();
   const n = criarNucleo({ semente: SEMENTE, modo, versaoMundo: 2, confiarNoCliente: confiar, depuracao, dono: 'ana' });
   for (const q of quem) n.conectar(q, { perfil: { apelido: q, aparencia: {} } });
+  aCaminho.set(n, { atraso, fila: [] });
   return n;
 }
+/**
+ * Na nuvem (os testes de cima que dizem "na nuvem"): sem os atalhos de depuração e com as posições
+ * chegando 150 ms atrasadas.
+ */
+const naNuvem = (confiar: boolean): Abrir => (confiar ? { confiar } : { confiar, depuracao: false, atraso: 3 });
 type Ev = EventoNucleo;
 const plano = () => baileDoMundo(SEMENTE)!;
 const trem = () => plano().passeios.trem;
@@ -81,6 +94,12 @@ const lugar = (n: Nucleo, q: string) => noPasseioDaVista(vista(n), q);
 
 /** Vai para (x, z) no chão da festa (de uma vez, como depois de um pulo). */
 function ir(n: Nucleo, quem: string, x: number, z: number, y = plano().h + 1): void {
+  // (as posições dela que ainda estavam a caminho chegam antes: a rede não troca a ordem)
+  const rede = aCaminho.get(n);
+  if (rede) {
+    for (const p of rede.fila.filter((p) => p.q === quem)) n.comando(quem, p.c);
+    rede.fila = rede.fila.filter((p) => p.q !== quem);
+  }
   n.estado.jogadores.get(quem)!.saltoPermitido = true;
   n.comando(quem, tel(x, y, z));
 }
@@ -96,20 +115,31 @@ function naEstacao(n: Nucleo, quem: string, k = 0): void {
  */
 function andar(n: Nucleo, k: number, quem: string[] = ['ana', 'bia', 'caio']): Map<string, Ev[]> {
   const r = new Map<string, Ev[]>();
+  const rede = aCaminho.get(n) ?? { atraso: 0, fila: [] };
+  const mandar = (q: string, c: Comando) => {
+    if (rede.atraso > 0) rede.fila.push({ falta: rede.atraso, q, c });
+    else n.comando(q, c);
+  };
   for (let i = 0; i < k; i++) {
+    // (chegam as posições que estavam a caminho, na ordem em que saíram)
+    for (const p of rede.fila) p.falta--;
+    while (rede.fila.length && rede.fila[0].falta <= 0) {
+      const p = rede.fila.shift()!;
+      if (n.estado.jogadores.has(p.q)) n.comando(p.q, p.c);
+    }
     const t = tempo(n);
     for (const q of quem) {
       if (!n.estado.jogadores.has(q)) continue;
       const s = lugar(n, q);
       const l = s ? lugarNoPasseio(plano(), s, t) : null;
-      if (l) n.comando(q, tel(l.x, l.y, l.z));
+      if (l) mandar(q, tel(l.x, l.y, l.z));
     }
     n.passo();
     for (const [q, f] of n.quadros()) {
       const evs = f.eventos ?? [];
       r.set(q, [...(r.get(q) ?? []), ...evs]);
       for (const e of evs)
-        if (e.e === 'baileDesceu' && e.quem === q) n.comando(q, tel(e.x, e.y, e.z));
+        if (e.e === 'baileDesceu' && e.quem === q) mandar(q, tel(e.x, e.y, e.z));
     }
   }
   return r;
@@ -133,7 +163,7 @@ describe('spec 027 (parte 3, T33): o protocolo', () => {
 for (const confiar of [true, false])
   describe(`spec 027 (parte 3, T33): o trem no núcleo (${confiar ? 'no aparelho' : 'na nuvem'})`, () => {
     it('sozinha: da estação o trem sai em até 3 s, dá a volta inteira e ela desce na estação', () => {
-      const n = abrir({ confiar, quem: ['ana'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana'] });
       naEstacao(n, 'ana');
       andar(n, 2);
       expect(vista(n)).toBeUndefined();
@@ -145,8 +175,9 @@ for (const confiar of [true, false])
       expect(s.vez - t0).toBeLessThanOrEqual(ESPERA_TREM + 0.05);
       expect(vista(n)!.tr).toBe(s.vez);
       expect(de(evs, 'ana')).toContainEqual(expect.objectContaining({ e: 'baileSentou', quem: 'ana', b: 0, i: 0, vez: s.vez }));
-      // a volta inteira, com a tela seguindo o lugar: nenhum "teleporte" de volta na nuvem
-      const volta = andar(n, segundos(s.vez + VOLTA_TREM - tempo(n)) + 2);
+      // a volta inteira, com a tela seguindo o lugar: nenhum "teleporte" de volta na nuvem (nem
+      // com as posições do vagão ainda a caminho depois de descer; a da estação chega 150 ms depois)
+      const volta = andar(n, segundos(s.vez + VOLTA_TREM - tempo(n)) + 5);
       expect(de(volta, 'ana').filter((e) => e.e === 'teleporte')).toEqual([]);
       const desceu = de(volta, 'ana').find((e) => e.e === 'baileDesceu');
       const [sx, sy, sz] = saidaDoTrem(trem(), 0);
@@ -160,7 +191,7 @@ for (const confiar of [true, false])
     });
 
     it('dois amigos no mesmo vagão: quem senta nos 3 s vai junto', () => {
-      const n = abrir({ confiar });
+      const n = abrir(naNuvem(confiar));
       naEstacao(n, 'ana', 0);
       naEstacao(n, 'bia', 1);
       andar(n, 2);
@@ -181,7 +212,7 @@ for (const confiar of [true, false])
     });
 
     it('três: quem chega com o trem fora espera na estação, embarca na volta dele e sai 3 s depois', () => {
-      const n = abrir({ confiar, quem: ['ana', 'bia', 'caio'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana', 'bia', 'caio'] });
       naEstacao(n, 'ana', 0);
       naEstacao(n, 'bia', 1);
       naEstacao(n, 'caio', 2);
@@ -220,7 +251,7 @@ for (const confiar of [true, false])
     });
 
     it('quem cai da rede no meio volta à estação, e o amigo segue a volta dele', () => {
-      const n = abrir({ confiar });
+      const n = abrir(naNuvem(confiar));
       naEstacao(n, 'ana', 0);
       naEstacao(n, 'bia', 1);
       andar(n, 2);
@@ -240,7 +271,7 @@ for (const confiar of [true, false])
     });
 
     it('quem vai para longe por outro caminho, ou pede para sair, desce na estação (nunca preso no laço)', () => {
-      const n = abrir({ confiar });
+      const n = abrir(naNuvem(confiar));
       naEstacao(n, 'ana', 0);
       naEstacao(n, 'bia', 1);
       andar(n, 2);
@@ -266,7 +297,9 @@ for (const confiar of [true, false])
       expect(Math.hypot(ev2.x - l.x, ev2.z - l.z)).toBeGreaterThan(LONGE_DA_CADEIRA);
       const [sx, , sz] = trem().saida;
       expect(Math.hypot(ev2.x - sx, ev2.z - sz)).toBeLessThan(3);
-      andar(n, 2, ['bia']);
+      // (na nuvem, a posição da estação chega 150 ms depois, atrás das do vagão)
+      const chega = andar(n, 5, ['bia']);
+      expect(de(chega, 'bia').filter((e) => e.e === 'teleporte')).toEqual([]);
       const j = n.estado.jogadores.get('bia')!;
       expect(Math.hypot(j.tel.x - ev2.x, j.tel.z - ev2.z)).toBeLessThan(0.1);
       // o trem segue a volta vazio e volta para a estação
@@ -359,7 +392,7 @@ for (const confiar of [true, false])
     });
 
     it('de longe da estação não senta; quem desiste antes da partida deixa o trem na estação', () => {
-      const n = abrir({ confiar, quem: ['ana'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana'] });
       const p = plano();
       ir(n, 'ana', p.nascimento.x, p.nascimento.z);
       andar(n, 2);
@@ -484,7 +517,7 @@ const TREM_I = PASSEIOS_BAILE.indexOf('trem');
 for (const confiar of [true, false])
   describe(`spec 027 (parte 3, T35): o carrossel de morcegos e o balanço de teia (${confiar ? 'no aparelho' : 'na nuvem'})`, () => {
     it('o carrossel: senta, gira junto (sem "teleporte"), não acaba sozinho e desce para fora quando pede', () => {
-      const n = abrir({ confiar, quem: ['ana'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana'] });
       pertoDoCarrossel(n, 'ana', 1);
       andar(n, 2);
       n.comando('ana', cmd('sentar', { b: CARROSSEL }));
@@ -509,7 +542,8 @@ for (const confiar of [true, false])
       const [sx, sy, sz] = saidaDoCarrossel(carrossel(), s.i, t);
       expect(Math.hypot(d.x - sx, d.z - sz)).toBeLessThan(0.3);
       expect(d.y).toBe(sy);
-      const depois = andar(n, 2, ['ana']);
+      // (na nuvem, a posição da saída chega 150 ms depois, atrás das do morceguinho)
+      const depois = andar(n, 5, ['ana']);
       expect(de(depois, 'ana').filter((e) => e.e === 'teleporte')).toEqual([]);
       expect(lugar(n, 'ana')).toBeNull();
       const j = n.estado.jogadores.get('ana')!;
@@ -517,7 +551,7 @@ for (const confiar of [true, false])
     });
 
     it('amigos juntos no carrossel: quem chega do outro lado monta do lado de quem já está; com o trem andando, ninguém divide o morceguinho', () => {
-      const n = abrir({ confiar, quem: ['ana', 'bia', 'caio', 'duda'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana', 'bia', 'caio', 'duda'] });
       pertoDoCarrossel(n, 'ana', 0);
       pertoDoCarrossel(n, 'bia', 4);
       naEstacao(n, 'caio');
@@ -544,7 +578,7 @@ for (const confiar of [true, false])
     });
 
     it('o balanço: cabem três, o quarto não senta; vai e vem sem acabar; cada um desce do lado dele', () => {
-      const n = abrir({ confiar, quem: ['ana', 'bia', 'caio', 'duda'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana', 'bia', 'caio', 'duda'] });
       pertoDoBalanco(n, 'ana', true, -1);
       pertoDoBalanco(n, 'bia', true, 1);
       pertoDoBalanco(n, 'caio', false, 0);
@@ -584,7 +618,7 @@ for (const confiar of [true, false])
 
     it('logo ao abrir o mundo, pedir para sair desce (não há fila no carrossel nem no balanço)', () => {
       for (const b of [CARROSSEL, BALANCO]) {
-        const n = abrir({ confiar, quem: ['ana'] });
+        const n = abrir({ ...naNuvem(confiar), quem: ['ana'] });
         if (b === CARROSSEL) pertoDoCarrossel(n, 'ana');
         else pertoDoBalanco(n, 'ana');
         n.comando('ana', cmd('sentar', { b }));
@@ -600,7 +634,7 @@ for (const confiar of [true, false])
 
     it('quem cai da rede no meio fica salva na saída do brinquedo; quem vai para longe desce nela', () => {
       for (const b of [CARROSSEL, BALANCO]) {
-        const n = abrir({ confiar, quem: ['ana', 'bia'] });
+        const n = abrir({ ...naNuvem(confiar), quem: ['ana', 'bia'] });
         for (const q of ['ana', 'bia']) {
           if (b === CARROSSEL) pertoDoCarrossel(n, q, q === 'ana' ? 0 : 3);
           else pertoDoBalanco(n, q, q === 'ana');
@@ -628,7 +662,7 @@ for (const confiar of [true, false])
     });
 
     it('um lugar por vez: montada no carrossel não senta no balanço nem no trem; nada disso mexe no trem', () => {
-      const n = abrir({ confiar, quem: ['ana'] });
+      const n = abrir({ ...naNuvem(confiar), quem: ['ana'] });
       pertoDoCarrossel(n, 'ana', 2);
       andar(n, 2);
       n.comando('ana', cmd('sentar', { b: CARROSSEL }));
@@ -714,7 +748,7 @@ describe('spec 027 (parte 3, T35): ninguém fica preso dentro do carrossel ou do
     const dentro: string[] = [];
     for (const b of [CARROSSEL, BALANCO])
       for (const confiar of [true, false]) {
-        const n = abrir({ confiar, quem: ['ana', 'bia'] });
+        const n = abrir({ ...naNuvem(confiar), quem: ['ana', 'bia'] });
         const caixas = indiceDoBaile(plano()).caixas;
         if (b === CARROSSEL) pertoDoCarrossel(n, 'ana');
         else pertoDoBalanco(n, 'ana');
