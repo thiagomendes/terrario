@@ -30,6 +30,11 @@ export interface AssentoDoAmigo {
   z: number;
   yaw: number;
   juntas: Juntas;
+  /**
+   * Spec 027 (parte 3, T33): as juntas enquanto um gesto da roda toca (no trem, só as pernas e o
+   * corpo: os braços são do gesto, e o amigo vê o tchau). Sem elas, as de sempre.
+   */
+  juntasComGesto?: Juntas;
   /** Parte 3: no trilho da rampa de skate, a inclinação da prancha (o boneco deita junto). */
   inclina?: number;
 }
@@ -416,7 +421,10 @@ export function criarOutrosJogadores(scene: Scene) {
           alvoYaw: fixo !== null ? fixo : agindo && !cadeira ? o.yaw : null,
           olharYaw: fixo ?? o.yaw,
         });
-        if (cadeira) pose = aplicarJuntas(pose, cadeira.juntas, 1);
+        if (cadeira) {
+          const comGesto = !!cadeira.juntasComGesto && gestoDoAnimador(o.animador) !== null;
+          pose = aplicarJuntas(pose, comGesto ? cadeira.juntasComGesto! : cadeira.juntas, 1);
+        }
         // spec 027 (T32): a vassoura nos pés andando; na mão dentro das casas, voando, nadando e
         // sentado (só o desenho: não refaz o boneco)
         if (o.vassoura) {

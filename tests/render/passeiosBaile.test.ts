@@ -183,7 +183,11 @@ describe('spec 027 (T33): o trem na tela da criança', () => {
     const tn = 800;
     const v: PasseiosVista = { tr: tn - 5, s: { bia: [0, 7, tn - 6, tn - 5], caio: [0, 0, tn - 1, tn + 20] } };
     const bia = amigoNoPasseio(PLANO, v, 'bia', tn)!;
-    expect(bia).toEqual({ ...lugarNoTrem(TREM, 7, tn, tn - 5), juntas: JUNTAS_PASSEIO.trem });
+    expect(bia).toEqual({
+      ...lugarNoTrem(TREM, 7, tn, tn - 5),
+      juntas: JUNTAS_PASSEIO.trem,
+      juntasComGesto: semOsBracos(JUNTAS_PASSEIO.trem),
+    });
     expect(amigoNoPasseio(PLANO, v, 'caio', tn)).toBeNull();
     expect(amigoNoPasseio(PLANO, v, 'dani', tn)).toBeNull();
     expect(amigoNoPasseio(PLANO, undefined, 'bia', tn)).toBeNull();

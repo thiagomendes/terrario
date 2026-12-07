@@ -349,6 +349,24 @@ describe('spec 027 (parte 3, T33): um lugar por vez, e a queda não machuca', ()
   });
 });
 
+describe('spec 027 (parte 3, T33): os passeios que ainda não existem', () => {
+  it('na nuvem, sentar no passeio 1 ou 2 (o carrossel e o balanço são da T35) não faz nada nem derruba a sala', () => {
+    const n = abrir({ confiar: false, quem: ['ana'] });
+    naEstacao(n, 'ana');
+    andar(n, 2);
+    for (const b of [1, 2]) {
+      expect(() => n.comando('ana', sanear({ t: 'baile', a: 'sentar', b }) as Comando)).not.toThrow();
+      const evs = andar(n, 2);
+      expect(lugar(n, 'ana')).toBeNull();
+      expect(de(evs, 'ana').filter((e) => e.e === 'baileSentou')).toEqual([]);
+    }
+    // e o trem continua valendo
+    n.comando('ana', cmd('sentar', { b: 0 }));
+    andar(n, 1);
+    expect(lugar(n, 'ana')).toMatchObject({ b: 'trem' });
+  });
+});
+
 describe('spec 027 (parte 3, T33): a roda de gestos com a criança sentada no trem', () => {
   it('na nuvem, o tchau de quem vai no trem andando chega ao amigo do vagão e ao da estação', () => {
     const n = abrir({ confiar: false, quem: ['ana', 'bia', 'caio'] });

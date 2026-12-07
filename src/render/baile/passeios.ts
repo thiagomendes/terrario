@@ -207,9 +207,11 @@ export function amigoNoPasseio(
   vista: PasseiosVista | null | undefined,
   id: string,
   tNucleo: number,
-): (Lugar & { juntas: Juntas }) | null {
+): (Lugar & { juntas: Juntas; juntasComGesto: Juntas }) | null {
   const s = noPasseioDaVista(vista, id);
   if (!s) return null;
   const l = lugarNoPasseio(plano, s, tNucleo);
-  return l ? { ...l, juntas: JUNTAS_PASSEIO[s.b] } : null;
+  // (com um gesto da roda tocando, o amigo também vê os braços do gesto)
+  const j = JUNTAS_PASSEIO[s.b];
+  return l ? { ...l, juntas: j, juntasComGesto: semOsBracos(j) } : null;
 }
