@@ -1258,7 +1258,10 @@ export function criarNucleo(op: OpcoesNucleo) {
       versaoDonos: -1,
       pedreiroViu: false,
       passoColher: -Infinity,
-      perfil: oc?.perfil ?? { apelido: 'Jogador', aparencia: {} },
+      // (spec 027, T32: a vassoura que chega na entrada, fora da Noite das Fantasias, sai)
+      perfil: oc?.perfil
+        ? { ...oc.perfil, aparencia: semVassouraForaDoBaile(oc.perfil.aparencia) }
+        : { apelido: 'Jogador', aparencia: {} },
       constroi: oc?.constroi ?? true,
       corpo: { x, y: y0, z, vivo: true, criativo: modo === 'criativo', mao: null, id },
     };
@@ -3184,6 +3187,13 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** A aparência passada a limpo, em texto (as chaves saem sempre na mesma ordem). */
   const chaveAparencia = (a: unknown): string => JSON.stringify(normalizarAparencia(a));
+  /** Spec 027 (T32): fora da Noite das Fantasias, a aparência sem a vassoura (a de lá sai igual). */
+  function semVassouraForaDoBaile<T extends Record<string, unknown>>(a: T): T {
+    if (planoBaile || !('vassoura' in a)) return a;
+    const { vassoura: _v, ...resto } = a;
+    void _v;
+    return resto as T;
+  }
 
   function aplicarAparencia(j: Jogador, a: Record<string, unknown>): void {
     // spec 039 (T04): quem está sentado e monta no brinquedo de andar levanta (nunca os dois)
@@ -3199,7 +3209,9 @@ export function criarNucleo(op: OpcoesNucleo) {
    * jogador. A que chega dentro da janela fica guardada (só a última) e entra quando a janela
    * fecha: o visual final sempre chega.
    */
-  function pedirAparencia(j: Jogador, a: Record<string, unknown>): void {
+  function pedirAparencia(j: Jogador, recebida: Record<string, unknown>): void {
+    // spec 027 (T32): a vassoura-patinete é só da Noite das Fantasias (nos outros mundos, sai)
+    const a = semVassouraForaDoBaile(recebida);
     const chave = chaveAparencia(a);
     if (chave === chaveAparencia(j.perfil.aparencia)) {
       j.aparenciaPendente = null;

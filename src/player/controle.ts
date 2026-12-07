@@ -124,8 +124,11 @@ export function criarControle(
     if (e.movementX !== 0 || e.movementY !== 0) mexeuEm = agora();
   });
 
-  /** Spec 026: calçado de patins (a pista onde o embalo desliza), ou null. */
-  let pistaPatins: ((x: number, z: number) => boolean) | null = null;
+  /**
+   * Spec 026: calçado de patins (o rinque); spec 027 (T32): na vassoura (a pedrinha lilás). A
+   * pista onde o embalo desliza, ou null.
+   */
+  let pistaDeslize: ((x: number, z: number, y: number) => boolean) | null = null;
   /**
    * Spec 026 (parte 2): sentado num brinquedo do parque, o boneco fica onde a cadeira está (a
    * física descansa: não anda, não cai, não esbarra). A câmera continua da criança.
@@ -171,7 +174,7 @@ export function criarControle(
         descer: voando && !!teclas.correr,
         puloAutomatico,
         yaw,
-        ...(pistaPatins ? { patins: { pista: pistaPatins } } : {}),
+        ...(pistaDeslize ? { deslize: { pista: pistaDeslize } } : {}),
       },
       dt,
       solido,
@@ -253,12 +256,15 @@ export function criarControle(
     definirMouse,
     definirPuloAutomatico,
     definirVoo,
-    /** Spec 026: patins (a pista onde desliza) ou null (descalço dos patins). */
-    definirPatins(pista: ((x: number, z: number) => boolean) | null) {
-      pistaPatins = pista;
+    /**
+     * Spec 026: patins; spec 027 (T32): a vassoura. A pista onde desliza, ou null (a pé: nada
+     * desliza).
+     */
+    definirDeslize(pista: ((x: number, z: number, y: number) => boolean) | null) {
+      pistaDeslize = pista;
     },
-    get patins() {
-      return !!pistaPatins;
+    get deslize() {
+      return !!pistaDeslize;
     },
     /** Spec 026 (parte 2): o lugar da cadeira onde o boneco está sentado (null: em pé). */
     definirAssento(f: (() => { x: number; y: number; z: number } | null) | null) {

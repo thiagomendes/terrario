@@ -20,6 +20,8 @@ export function salvarAparencia(
     const limpa = normalizarAparencia(aparencia);
     delete limpa.patins;
     delete limpa.skate;
+    // spec 027 (T32): nem a vassoura da Noite das Fantasias (pegar é no porta-vassouras)
+    delete limpa.vassoura;
     // spec 036: montar no brinquedo de andar também não vai salvo (recarregar entra a pé)
     delete limpa.montado;
     const dado = { versao: VERSAO_APARENCIA, aparencia: limpa };
@@ -43,6 +45,7 @@ export function carregarAparencia(armazenamento: Armazenamento | null): Aparenci
     const a = normalizarAparencia(obj.aparencia);
     delete a.patins;
     delete a.skate;
+    delete a.vassoura;
     delete a.montado;
     return a;
   } catch {

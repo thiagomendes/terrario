@@ -318,6 +318,7 @@
         "src/nucleo/baileFesta.ts",
         "src/jogo/baile.ts",
         "src/jogo/torreBaile.ts",
+        "src/jogo/vassoura.ts",
         "src/cliente/baile.ts",
         "src/ui/alma/baile.ts",
         "src/ui/alma/arteFesta.ts",

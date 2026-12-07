@@ -128,8 +128,15 @@ import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
  * do mundo. Não há volta: um servidor 21 não conhece o saguão nem a porta, e um navegador 21
  * contaria com o código no estado da sala. O servidor publica antes do site. A 027, parte 3,
  * passa para a 23.
+ *
+ * 23: spec 027, parte 3 (Os passeios), numa publicação só (dono, 7 dez, D2). T32: a `vassoura`
+ * na aparência (a vassoura-patinete do porta-vassouras; o núcleo a tira fora da Noite das
+ * Fantasias, e a varinha não age com ela). Um servidor 22 tiraria a vassoura da aparência (os
+ * amigos veriam a criança a pé), e um navegador 22 não desenha ninguém nela: por isso a parte 3
+ * sobe a versão inteira. As próximas tarefas da parte 3 (o sentar nos brinquedos, o trem, a n9 e a
+ * n10) somam aqui, sem subir de novo. O servidor publica antes do site.
  */
-export const VERSAO_REDE = 22;
+export const VERSAO_REDE = 23;
 /** Jogadores por mundo. */
 export const MAX_JOGADORES = 8;
 

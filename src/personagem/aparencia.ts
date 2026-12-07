@@ -81,9 +81,16 @@ export interface Aparencia {
    */
   skate?: true;
   /**
+   * Spec 027 (parte 3, T32): na vassoura-patinete (a do porta-vassouras da Vovó; só na Noite das
+   * Fantasias, nunca salva, nunca junto dos patins nem do skate). Vai pela rede (os amigos veem a
+   * criança na vassoura); pegar e guardar não refazem o boneco de ninguém. Sem vassoura, o campo
+   * não existe.
+   */
+  vassoura?: true;
+  /**
    * Spec 036: montada no brinquedo de andar vestido (`premium.andar`). Só existe com ele e sem
-   * patins nem skate; vai pela rede (os amigos veem a criança montada), nunca vai salvo (quem
-   * recarrega entra a pé, como de patins). Sem montar, o campo não existe.
+   * patins, skate nem vassoura; vai pela rede (os amigos veem a criança montada), nunca vai salvo
+   * (quem recarrega entra a pé, como de patins). Sem montar, o campo não existe.
    */
   montado?: true;
   /**
@@ -434,9 +441,12 @@ export function normalizarAparencia(entrada: unknown): Aparencia {
   if (obj.patins === true) a.patins = true;
   // parte 3: o skate (só o sim, e nunca junto dos patins: os patins ganham)
   else if (obj.skate === true) a.skate = true;
-  // spec 036: montada no brinquedo de andar (só o sim, só com ele vestido, nunca de patins nem
-  // de skate)
-  if (obj.montado === true && a.premium?.andar && !a.patins && !a.skate) a.montado = true;
+  // spec 027 (T32): a vassoura-patinete (só o sim, e nunca junto dos patins nem do skate: eles
+  // ganham)
+  else if (obj.vassoura === true) a.vassoura = true;
+  // spec 036: montada no brinquedo de andar (só o sim, só com ele vestido, nunca de patins, de
+  // skate nem na vassoura)
+  if (obj.montado === true && a.premium?.andar && !a.patins && !a.skate && !a.vassoura) a.montado = true;
   // spec 023 (T09): os presentes de nível que os amigos veem
   if (obj.etiqueta === 'cor' || obj.etiqueta === 'estrela') a.etiqueta = obj.etiqueta;
   if (obj.balao === 'estrela') a.balao = 'estrela';
@@ -471,10 +481,11 @@ export function semDesbloqueios<T extends { desbloqueios?: unknown }>(
  * Spec 036: a aparência nova (da tela do personagem, de "Meus tesouros", da lojinha) com o
  * montado de antes, como os patins: quem não sabe do brinquedo não desmonta a criança. Só
  * montar e descer mudam o montado; aqui ele só cai quando deixa de valer (o brinquedo de andar
- * saiu, ou entraram os patins ou o skate). Trocar de brinquedo vestido continua montada no novo.
+ * saiu, ou entraram os patins, o skate ou a vassoura). Trocar de brinquedo vestido continua
+ * montada no novo.
  */
 export function manterMontado(montadaAntes: boolean, nova: Aparencia): Aparencia {
-  const vale = montadaAntes && !!nova.premium?.andar && !nova.patins && !nova.skate;
+  const vale = montadaAntes && !!nova.premium?.andar && !nova.patins && !nova.skate && !nova.vassoura;
   if (vale === !!nova.montado) return nova;
   const out: Aparencia = { ...nova };
   if (vale) out.montado = true;

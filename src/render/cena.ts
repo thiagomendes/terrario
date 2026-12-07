@@ -2780,7 +2780,7 @@ export function criarCena(
     aparencia = normalizarAparencia({ ...aparencia, patins: calcar ? true : undefined });
     if (!calcar) delete aparencia.patins;
     personagem.aplicarAparencia(aparencia);
-    controle.definirPatins(calcar ? pistaDosPatins : null);
+    controle.definirDeslize(calcar ? pistaDosPatins : null);
     enviar({
       t: 'aparencia',
       aparencia: semDesbloqueios({ ...aparencia }) as Record<string, unknown>,
