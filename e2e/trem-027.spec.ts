@@ -161,12 +161,13 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     }, parado);
     console.log(`TREM-027 ${tela} tempos ${JSON.stringify(tempos)}`);
     expect(tempos.toque).toBe(true);
-    expect(tempos.sentou).not.toBeNull();
-    expect(tempos.sentou!).toBeLessThan(1);
+    // (os tempos só valem no aparelho, dono, 4 dez: aqui eles vão para o registro; a conferência é
+    // que senta e que o trem sai sozinho, nunca antes da espera)
     // (o trem sai `ESPERA_TREM` depois de a primeira criança sentar, D4: "~3 s"; a medida da spec,
     // "do toque até o trem andar, até 3 s", é essa espera mais a viagem do toque até o núcleo)
+    expect(tempos.sentou).not.toBeNull();
     expect(tempos.andou).not.toBeNull();
-    expect(tempos.andou!).toBeLessThan(ESPERA_TREM + 0.5);
+    expect(tempos.andou!).toBeGreaterThan(ESPERA_TREM - 0.5);
     const sentado = await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado());
     // (o lugar é o núcleo que escolhe: o vagão que já tem gente, ou o primeiro)
     expect(sentado).toMatchObject({ b: 'trem' });
@@ -181,14 +182,14 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
       async ({ t0, t1, cz, raio }) => {
         const e = window.__brumaluz!;
         const quadro = () => new Promise<number>((r) => requestAnimationFrame(r));
-        const amostras: { cam: number[]; noTunel: boolean }[] = [];
+        const amostras: { cam: number[]; pes: number[]; noTunel: boolean }[] = [];
         const ini = performance.now();
         while (performance.now() - ini < 40_000 && e.bailePasseios!.noLugar()) {
           await quadro();
           const p = e.jogadorPes!();
           const noTunel = p[0] > t0 && p[0] < t1 && Math.abs(p[2] - (cz + raio)) < 1;
           const s = (e as unknown as { salaBaile?: () => { camOlho: number[] } }).salaBaile?.();
-          if (s) amostras.push({ cam: s.camOlho, noTunel });
+          if (s) amostras.push({ cam: s.camOlho, pes: [...p], noTunel });
         }
         return { amostras, fps: amostras.length / ((performance.now() - ini) / 1000) };
       },
@@ -196,24 +197,42 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     );
     const tz = trem.trilho.cz + trem.trilho.raio;
     const ty = trem.trilho.y;
+    // A regra, em cada quadro da volta: a linha da câmera até a cabeça da criança nunca atravessa
+    // a casca do túnel (as paredes de tábuas, o arco e a moldura das bocas). Entre as bocas, cada
+    // ponto dela fica no vão; de fora, a câmera olha pela boca (e nunca fica dentro da casca).
+    const BOCA = 0.2;
     let piorFolga = Infinity;
     let noCorte = 0;
-    for (const { cam } of volta.amostras) {
-      // (a câmera no corte do túnel, entre as bocas e da altura do arco para baixo: no vão)
-      if (cam[0] < t0 || cam[0] > t1) continue;
-      if (Math.abs(cam[2] - tz) > TUNEL_TREM.raio + 0.5 || cam[1] - ty > TUNEL_TREM.parede + TUNEL_TREM.raio + 0.5) continue;
+    const ruins: { cam: number[]; pes: number[]; folga: number }[] = [];
+    const naCasca = (x: number, y: number, z: number) => {
+      if (x < t0 - BOCA || x > t1 + BOCA) return null;
+      const dz = z - tz;
+      const dy = y - ty;
+      if (Math.abs(dz) > TUNEL_TREM.raio + 0.3 || dy > TUNEL_TREM.parede + TUNEL_TREM.raio + 0.3) return null;
+      return folgaNoTunel(dz, dy);
+    };
+    for (const { cam, pes } of volta.amostras) {
+      const cabeca = [pes[0], pes[1] + 1.3, pes[2]];
+      let pior: number | null = null;
+      for (let k = 0; k <= 50; k++) {
+        const f = k / 50;
+        const q = naCasca(cam[0] + (cabeca[0] - cam[0]) * f, cam[1] + (cabeca[1] - cam[1]) * f, cam[2] + (cabeca[2] - cam[2]) * f);
+        if (q !== null) pior = pior === null ? q : Math.min(pior, q);
+      }
+      if (pior === null) continue;
       noCorte++;
-      piorFolga = Math.min(piorFolga, folgaNoTunel(cam[2] - tz, cam[1] - ty));
+      piorFolga = Math.min(piorFolga, pior);
+      if (!(pior > 0)) ruins.push({ cam, pes, folga: pior });
     }
     const comElaNoTunel = volta.amostras.filter((a) => a.noTunel).length;
     console.log(
-      `TREM-027 ${tela} túnel ${JSON.stringify({ quadros: volta.amostras.length, fps: volta.fps, comElaNoTunel, noCorte, piorFolga })}`,
+      `TREM-027 ${tela} túnel ${JSON.stringify({ quadros: volta.amostras.length, fps: volta.fps, comElaNoTunel, noCorte, piorFolga, ruins: ruins.length, exemplos: ruins.slice(0, 5) })}`,
     );
-    // (a volta inteira desenhada, e pelo menos um quadro com ela e a câmera dentro do túnel)
+    // (a volta inteira desenhada, e quadros com ela e a câmera no túnel)
     expect(volta.amostras.length).toBeGreaterThan(20);
     expect(comElaNoTunel).toBeGreaterThan(0);
     expect(noCorte).toBeGreaterThan(0);
-    expect(piorFolga).toBeGreaterThan(0);
+    expect(ruins).toEqual([]);
     expect(piorFolga).toBeLessThan(TUNEL_TREM.raio + 1);
 
     // o "Sair do brinquedo" no meio do túnel, na volta seguinte: desce na estação, fora da cerca
@@ -267,55 +286,56 @@ for (const tela of FOTOS)
       // a estação: o arco com a abóbora, a plataforma e o trem parado, de quem chega da praça
       await camera([trem.portal.x - 3.5 * longe, y + 3.2, trem.portal.z - 6.5 * longe], [trem.portal.x + 1, y + 1.2, trem.portal.z + 3.5]);
       await foto(`estacao-${nome}`, 2500);
-      // o túnel claro com os fantasminhas nas janelinhas, do gramado de fora do laço
-      await camera([cx - 1.5, y + 2.6, tz + 7.5 * longe], [cx, y + 1.6, tz]);
+      // o túnel claro com os fantasminhas nas janelinhas, do gramado de fora do laço (antes das
+      // árvores da beira)
+      await camera([cx - 1, y + 2.2, tz + 3.6 + 1.2 * longe], [cx, y + 1.5, tz]);
       await foto(`tunel-${nome}`);
       // o laço inteiro de cima: o trilho, a cerquinha, o túnel e a estação
       await camera([cx, y + 14 * longe, cz - 12 * longe], [cx, y, cz + 1]);
       await foto(`laco-${nome}`);
       await camera(null);
     }
-    // a bordo: senta pelo toque e vai com o trem; a foto chegando no túnel e dentro dele
-    await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
-    await tocarNoVagao(page, tela, 2);
-    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 10_000 });
-    await foto('a-bordo-sentada-dia', 1200);
-    await page.waitForFunction(
-      ({ x1, tz }) => {
-        const p = window.__brumaluz!.jogadorPes!();
-        return p[0] < x1 + 5 && p[0] > x1 + 2 && Math.abs(p[2] - tz) < 1;
-      },
-      { x1: trem.tunel.x1, tz },
-      { timeout: 40_000, polling: 30 },
-    );
-    await foto('a-bordo-chegando-no-tunel-dia', 0);
-    await page.waitForFunction(
-      ({ x0, x1, tz }) => {
-        const p = window.__brumaluz!.jogadorPes!();
-        return p[0] < (x0 + x1) / 2 + 0.5 && Math.abs(p[2] - tz) < 1;
-      },
-      { x0: trem.tunel.x0, x1: trem.tunel.x1, tz },
-      { timeout: 20_000, polling: 30 },
-    );
-    await foto('a-bordo-no-tunel-dia', 0);
-    // de noite, na volta seguinte
-    await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 40_000 });
-    await page.evaluate((h) => (window.__brumaluz!.hora = h), NOITE);
+    // a bordo: uma foto por volta (desenhando por software, a foto demora mais que a passagem
+    // no túnel): senta pelo toque, espera o trecho e tira a foto; depois espera a volta acabar
+    const aBordo = async (nome: string, hora: number, x0: number, x1: number) => {
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), hora);
+      await page.waitForTimeout(1500);
+      await tocarNoVagao(page, tela, 2);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 10_000 });
+      if (x0 === x1) await foto(nome, 1200);
+      else {
+        await page.waitForFunction(
+          ({ x0, x1, tz }) => {
+            const p = window.__brumaluz!.jogadorPes!();
+            return p[0] > x0 && p[0] < x1 && Math.abs(p[2] - tz) < 1;
+          },
+          { x0, x1, tz },
+          { timeout: 40_000, polling: 30 },
+        );
+        await foto(nome, 0);
+      }
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 60_000 });
+    };
+    const { x0: b0, x1: b1 } = trem.tunel;
+    await aBordo('a-bordo-sentada-dia', DIA, 0, 0);
+    await aBordo('a-bordo-chegando-no-tunel-dia', DIA, b1 + 1.5, b1 + 4);
+    await aBordo('a-bordo-no-tunel-dia', DIA, (b0 + b1) / 2 - 1, (b0 + b1) / 2 + 2);
+    await aBordo('a-bordo-no-tunel-noite', NOITE, (b0 + b1) / 2 - 1, (b0 + b1) / 2 + 2);
+    // o trem passando na curva do gramado, de noite, visto de fora (a fumacinha e as luzinhas): a
+    // criança vai nele, e a câmera solta espera a locomotiva na curva
     await page.waitForTimeout(1500);
     await tocarNoVagao(page, tela, 2);
     await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 10_000 });
+    await camera([cx + meio + raio + 4.5, y + 2.4, cz - 4], [cx + meio + 2, y + 0.8, cz]);
     await page.waitForFunction(
-      ({ x0, x1, tz }) => {
-        const p = window.__brumaluz!.jogadorPes!();
-        return p[0] < (x0 + x1) / 2 + 0.5 && Math.abs(p[2] - tz) < 1;
+      ({ xc }) => {
+        const c = window.__brumaluz!.baileTrem!()!.carros[0];
+        return c.x > xc;
       },
-      { x0: trem.tunel.x0, x1: trem.tunel.x1, tz },
+      { xc: cx + meio + raio * 0.5 },
       { timeout: 40_000, polling: 30 },
     );
-    await foto('a-bordo-no-tunel-noite', 0);
-    // o trem passando no gramado, de noite, visto de fora (a fumacinha e as luzinhas)
-    await camera([cx + meio + raio + 5, y + 2.2, cz - 3], [cx + meio, y + 0.8, cz]);
-    await foto('passando-noite', 2500);
+    await foto('passando-noite', 0);
     await camera(null);
     await page.context().close();
   });
