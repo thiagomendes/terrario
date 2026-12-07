@@ -14,6 +14,18 @@ export interface ExtrasPose {
   vista: Vista;
 }
 
+/**
+ * Spec 027 (parte 3, acerto do dono): um trecho onde a mão segura (a barra do guidão, uma corda,
+ * a beirada), de `[0]` a `[1]`, no espaço da raiz do boneco (os pés, olhando para +z). A mão fecha
+ * no ponto do trecho que o braço alcança; se os dois alcançam, no mais perto de `[1]`.
+ */
+export type Pegada = readonly [readonly [number, number, number], readonly [number, number, number]];
+/** Onde cada mão segura (null: a mão fica na pose). */
+export interface PegadasDasMaos {
+  E: Pegada | null;
+  D: Pegada | null;
+}
+
 /** Limite de peças do personagem de caixas (plano de modelo.ts, usado nos retratos). */
 export const MAXIMO_MALHAS_PERSONAGEM = 12;
 
@@ -41,6 +53,12 @@ export interface Personagem {
   definirGuardado?(sim: boolean): void;
   /** Spec 027 (T34): está guardado agora (no desenho)? */
   guardado?(): boolean;
+  /**
+   * Spec 027 (parte 3, acerto do dono): sentada num passeio da festa, onde as mãos seguram (a
+   * cada quadro, antes de `aplicarPose`); null solta (devagar) e os braços voltam à pose. A
+   * cena manda null enquanto um gesto da roda toca (o gesto manda nos braços).
+   */
+  definirMaos?(m: PegadasDasMaos | null): void;
   aplicarPose(pose: Pose, extras?: ExtrasPose): void;
   posicionar(x: number, y: number, z: number, yaw: number): void;
   definirVisivel(visivel: boolean): void;

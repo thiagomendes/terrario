@@ -41,6 +41,10 @@ import type { Lugar } from '../../jogo/cadeiras';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import { aplicarJuntas, type Juntas } from '../../personagem/gestos';
 import type { Pose } from '../../personagem/poses';
+import { CARROS_TREM, LUGARES_POR_VAGAO, carroDoTrem, vagaoDoLugar } from '../../jogo/tremBaile';
+import type { Pegada, PegadasDasMaos } from '../personagem';
+import { BEIRADA_VAGAO } from './trem';
+import { GUIDAO_MORCEGO } from './brinquedos';
 
 /** As juntas de quem está sentado em cada passeio (o referencial dos gestos). */
 export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
@@ -54,8 +58,8 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     bdZ: 0.2,
     beZ: -0.2,
   },
-  // montada no morceguinho (T35): as pernas abertas para baixo, as duas mãos nas orelhas dele
-  // (as mesmas do cavalinho da Vila)
+  // montada no morceguinho (T35): as pernas abertas para baixo, os braços para a frente (as
+  // juntas do cavalinho da Vila; sentada, as mãos fecham no guidão, `maosNoPasseio`)
   carrossel: {
     pernaD: -0.5,
     pernaE: -0.5,
@@ -66,7 +70,7 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     beZ: 0,
   },
   // sentada na beirada do balanço, olhando para fora (T35): as pernas penduradas para a frente,
-  // as mãos na beirada, do lado
+  // os braços para baixo, do lado (sentada, as mãos fecham no colo, `maosNoPasseio`)
   balanco: {
     pernaD: -1.2,
     pernaE: -1.2,
@@ -77,6 +81,73 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     beZ: -0.3,
   },
 };
+
+type P3 = [number, number, number];
+
+/** Um ponto do mundo no espaço de um lugar (os pés de quem senta, olhando para +z). */
+function noLugar(l: Lugar, p: readonly number[]): P3 {
+  const dx = p[0] - l.x;
+  const dz = p[2] - l.z;
+  const c = Math.cos(l.yaw);
+  const s = Math.sin(l.yaw);
+  return [dx * c - dz * s, p[1] - l.y, dx * s + dz * c];
+}
+
+/** Um ponto do espaço de um lugar (ou de um carro) no mundo. */
+function doLugar(l: Lugar, p: readonly number[]): P3 {
+  const c = Math.cos(l.yaw);
+  const s = Math.sin(l.yaw);
+  return [l.x + p[0] * c + p[2] * s, l.y + p[1], l.z - p[0] * s + p[2] * c];
+}
+
+/**
+ * Acerto do dono: onde as mãos de quem vai sentado seguram, no espaço do lugar (o da raiz do
+ * boneco), no instante `t` do relógio do núcleo (o mesmo que põe o lugar e o brinquedo):
+ * - **no carrossel:** os pegadores do guidão dourado do morceguinho (`GUIDAO_MORCEGO`), que sobe e
+ *   desce com ele (no espaço do lugar, parado);
+ * - **no balanço:** por enquanto, no colo (`COLO_BALANCO`; as cordas de hoje não ficam no alcance
+ *   do braço, ver abaixo);
+ * - **no trem:** a beirada de cima das paredes do vagão, dos dois lados (`BEIRADA_VAGAO`), com a
+ *   mão por cima dela, para a frente.
+ * Null: fora de um lugar.
+ */
+export function maosNoPasseio(plano: PlanoBaile, s: NoPasseio, t: number): PegadasDasMaos | null {
+  const l = lugarNoPasseio(plano, s, t);
+  if (!l) return null;
+  if (s.b === 'carrossel') {
+    const g = GUIDAO_MORCEGO;
+    const lado = (x: number): Pegada => [
+      [x * g.pegador, g.y, g.z],
+      [x * g.meia, g.y, g.z],
+    ];
+    return { E: lado(-1), D: lado(1) };
+  }
+  if (s.b === 'trem') {
+    const i = Number.isInteger(s.i) && s.i >= 0 ? s.i : 0;
+    const carro = carroDoTrem(plano.passeios.trem, vagaoDoLugar(i) + 1, t, s.vez);
+    // (o banco, no espaço do vagão: os lugares vão para trás)
+    const zb = -(CARROS_TREM.lugares[i % LUGARES_POR_VAGAO] ?? 0);
+    const y = BEIRADA_VAGAO.alto + 0.05;
+    const x = BEIRADA_VAGAO.lado - 0.02;
+    const lado = (sx: number): Pegada => [noLugar(l, doLugar(carro, [sx * x, y, zb - 0.4])), noLugar(l, doLugar(carro, [sx * x, y, zb + 0.7]))];
+    return { E: lado(-1), D: lado(1) };
+  }
+  // no balanço, por enquanto, no colo: as quatro cordas ficam longe do braço (a 0,34 do ombro no
+  // lugar da frente) e, nos dois lugares de trás, a do lado passa dentro da cabeça de quem senta
+  // em parte do vai e vem (o desenho das cordas é da T35; a mudança fica para o orquestrador)
+  const c = COLO_BALANCO;
+  const lado = (x: number): Pegada => [
+    [x * c.lado, c.alto, c.de],
+    [x * c.lado, c.alto, c.ate],
+  ];
+  return { E: lado(-1), D: lado(1) };
+}
+
+/**
+ * No balanço, as mãos no colo, em cima das coxas (no espaço do lugar): para o lado, a altura do
+ * meio da mão e de onde até onde, para a frente (a mão fecha no mais para a frente que alcança).
+ */
+export const COLO_BALANCO = { lado: 0.17, alto: 0.26, de: 0.08, ate: 0.32 } as const;
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */
 export function semOsBracos(j: Juntas): Juntas {
@@ -139,6 +210,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   /** Sair andando: o controle foi solto depois de sentar, e há quanto tempo está empurrado. */
   let soltou = false;
   let empurrando = 0;
+  /** O relógio do núcleo deste quadro (o do lugar). */
+  let tnQuadro: number | null = null;
   /** No carrossel: o zoom de antes de sentar, o que a criança quer e o posto (encurtado pelo mastro). */
   let zoomAntes: number | null = null;
   let zoomQuer = 0;
@@ -310,6 +383,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         descendo = null;
       }
       ultimo = lugarDaVez();
+      tnQuadro = d.tempoNucleo();
       if (atual?.b === 'carrossel' && embarcou && ultimo) seguirNoCarrossel(t, dt, ultimo);
     },
     /** Onde o boneco fica agora (null: em pé, a física vale). */
@@ -349,6 +423,14 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       const j = JUNTAS_PASSEIO[atual.b];
       return aplicarJuntas(pose, gesto ? semOsBracos(j) : j, suave((agora - sentouEm) / 0.3));
     },
+    /**
+     * Onde as mãos seguram agora (acerto do dono), depois do pulinho de sentar; null com um gesto
+     * da roda tocando (os braços são do gesto) e fora de um lugar.
+     */
+    maos(gesto = false): PegadasDasMaos | null {
+      if (gesto || !atual || !embarcou || tnQuadro === null || agora - sentouEm < DURA_SENTAR) return null;
+      return maosNoPasseio(d.plano, atual, tnQuadro);
+    },
   };
 }
 
@@ -360,12 +442,12 @@ export function amigoNoPasseio(
   vista: PasseiosVista | null | undefined,
   id: string,
   tNucleo: number,
-): (Lugar & { juntas: Juntas; juntasComGesto: Juntas; guardar: boolean }) | null {
+): (Lugar & { juntas: Juntas; juntasComGesto: Juntas; guardar: boolean; maos: PegadasDasMaos | null }) | null {
   const s = noPasseioDaVista(vista, id);
   if (!s) return null;
   const l = lugarNoPasseio(plano, s, tNucleo);
   // (com um gesto da roda tocando, o amigo também vê os braços do gesto; T34: no banco, o tesouro
-  // fica guardado e as asas, dobradas)
+  // fica guardado e as asas, dobradas; e as mãos onde seguram, como as da criança desta tela)
   const j = JUNTAS_PASSEIO[s.b];
-  return l ? { ...l, juntas: j, juntasComGesto: semOsBracos(j), guardar: true } : null;
+  return l ? { ...l, juntas: j, juntasComGesto: semOsBracos(j), guardar: true, maos: maosNoPasseio(plano, s, tNucleo) } : null;
 }

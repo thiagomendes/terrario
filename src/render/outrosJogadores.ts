@@ -42,6 +42,11 @@ export interface AssentoDoAmigo {
    * (o boneco cabe no vagão e no túnel, como o da criança desta tela).
    */
   guardar?: boolean;
+  /**
+   * Spec 027 (parte 3, acerto do dono): num passeio da festa, onde as mãos seguram (o guidão do
+   * morceguinho, as cordas do balanço, a beirada do vagão). Com um gesto da roda tocando, soltam.
+   */
+  maos?: import('./personagem').PegadasDasMaos | null;
 }
 import { criarBalao, type BalaoGesto } from './balaoGesto';
 
@@ -427,10 +432,9 @@ export function criarOutrosJogadores(scene: Scene) {
           alvoYaw: fixo !== null ? fixo : agindo && !cadeira ? o.yaw : null,
           olharYaw: fixo ?? o.yaw,
         });
-        if (cadeira) {
-          const comGesto = !!cadeira.juntasComGesto && gestoDoAnimador(o.animador) !== null;
-          pose = aplicarJuntas(pose, comGesto ? cadeira.juntasComGesto! : cadeira.juntas, 1);
-        }
+        const comGesto = !!cadeira?.juntasComGesto && gestoDoAnimador(o.animador) !== null;
+        if (cadeira) pose = aplicarJuntas(pose, comGesto ? cadeira.juntasComGesto! : cadeira.juntas, 1);
+        o.personagem.definirMaos?.(cadeira && !comGesto ? (cadeira.maos ?? null) : null);
         // spec 027 (T32): a vassoura nos pés andando; na mão dentro das casas, voando, nadando e
         // sentado (só o desenho: não refaz o boneco)
         if (o.vassoura) {

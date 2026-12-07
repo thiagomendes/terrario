@@ -209,6 +209,11 @@ function fantasminhaAcenando(): PecaCriatura[] {
 /** O topo do trilho (os pés das rodas) e o raio das rodas. */
 const RT = 0.145;
 const RODA = 0.2;
+/**
+ * A beirada de cima das paredes do lado do vagão (no espaço do vagão, do chão do trilho): o meio
+ * dela para o lado e o alto dela (onde as mãos de quem vai sentado se apoiam, `passeios.ts`).
+ */
+export const BEIRADA_VAGAO = { lado: 0.45, alto: RT + 0.5 + 0.46 + 0.035 } as const;
 /** A chaminé na locomotiva (local): um tico para o lado (a câmera de bordo vê o trilho) e na frente. */
 const XCH = 0.2;
 const ZCH = 0.56;
@@ -664,7 +669,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     for (const s of [-1, 1]) {
       k.caixa([0.08, H, VAGAO - 0.04], [s * 0.45, yF + H / 2, 0], cor, 0.035);
       k.caixa([0.98, H, 0.08], [0, yF + H / 2, s * (VAGAO / 2 - 0.06)], cor, 0.035);
-      k.caixa([0.12, 0.07, VAGAO], [s * 0.45, yF + H, 0], borda, 0.03);
+      k.caixa([0.12, 0.07, VAGAO], [s * BEIRADA_VAGAO.lado, yF + H, 0], borda, 0.03);
       k.caixa([1.02, 0.07, 0.12], [0, yF + H, s * (VAGAO / 2 - 0.06)], borda, 0.03);
       // os enfeites de cada lado: bolinhas de abóbora, uma por banco
       for (const zl of CARROS_TREM.lugares) {

@@ -3,6 +3,7 @@ import {
   JUNTAS_PASSEIO,
   amigoNoPasseio,
   criarPasseiosNaTela,
+  maosNoPasseio,
   semOsBracos,
 } from '../../src/render/baile/passeios';
 import { DURA_DESCER, DURA_SENTAR } from '../../src/render/vila/passeio';
@@ -189,7 +190,10 @@ describe('spec 027 (T33): o trem na tela da criança', () => {
       juntasComGesto: semOsBracos(JUNTAS_PASSEIO.trem),
       // (T34: no banco, o tesouro guardado e as asas dobradas, como a criança desta tela)
       guardar: true,
+      // (acerto do dono: as mãos na beirada do vagão, como as da criança desta tela)
+      maos: maosNoPasseio(PLANO, { b: 'trem', i: 7, desde: tn - 6, vez: tn - 5 }, tn),
     });
+    expect(bia.maos?.E).toBeTruthy();
     expect(amigoNoPasseio(PLANO, v, 'caio', tn)).toBeNull();
     expect(amigoNoPasseio(PLANO, v, 'dani', tn)).toBeNull();
     expect(amigoNoPasseio(PLANO, undefined, 'bia', tn)).toBeNull();

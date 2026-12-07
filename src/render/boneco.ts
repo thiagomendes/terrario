@@ -93,7 +93,7 @@ import {
 } from './formas';
 import { docinhosNaSacola, modeloNaMao, type ModeloItem } from './itensBrinquedo';
 import { PONTOS_LOJINHA } from '../personagem/bonecoPremiumLojinha';
-import type { ExtrasPose, Personagem } from './personagem';
+import type { ExtrasPose, PegadasDasMaos, Personagem } from './personagem';
 
 export const MAXIMO_MALHAS_BONECO = 90;
 
@@ -362,6 +362,36 @@ const INCLINA_MIN = -0.07;
 const DENTRO_DO_PUNHO = 0.03;
 /** A folga entre o cabo e a cabeça: 3 cm, mais a grossura do cabo e o balanço dele. */
 const FOLGA_GUARDA = 0.08;
+
+/**
+ * Spec 027 (parte 3): o ponto do trecho de `a` a `b` a `alcance` de `o` (onde fecha a mão do
+ * braço que sai de `o`): se dois, o mais perto de `b`. Se nenhum ponto do trecho fica a essa
+ * distância, o ponto dele cuja distância chega mais perto dela (a mão vai o mais perto que dá).
+ */
+export function pontoNoAlcance(o: Vector3, alcance: number, a: Vector3, b: Vector3): Vector3 {
+  const ab = b.subtract(a);
+  const ao = a.subtract(o);
+  const A = ab.lengthSquared();
+  if (A < 1e-12) return a.clone();
+  // |a + u·ab − o|² = A·u² + B·u + (C + alcance²)
+  const B = 2 * Vector3.Dot(ab, ao);
+  const C = ao.lengthSquared() - alcance * alcance;
+  const delta = B * B - 4 * A * C;
+  if (delta >= 0) {
+    const r = Math.sqrt(delta);
+    for (const u of [(-B + r) / (2 * A), (-B - r) / (2 * A)]) if (u >= 0 && u <= 1) return a.add(ab.scale(u));
+  }
+  let melhor = 0;
+  let erro = Infinity;
+  for (const u of [0, 1, Math.max(0, Math.min(1, -B / (2 * A)))]) {
+    const e = Math.abs(Math.sqrt(Math.max(0, A * u * u + B * u + C + alcance * alcance)) - alcance);
+    if (e < erro) {
+      erro = e;
+      melhor = u;
+    }
+  }
+  return a.add(ab.scale(melhor));
+}
 /** A altura de cada fatia do perfil da cabeça. */
 const PERFIL_FATIA = 0.04;
 
@@ -1216,6 +1246,47 @@ export function criarBoneco(
     }
   }
   /**
+   * Spec 027 (parte 3, acerto do dono): sentada num passeio da festa, as mãos fecham onde seguram
+   * (o guidão do morceguinho, as cordas do balanço, a beirada do vagão). A pegada chega no espaço
+   * da raiz (`definirMaos`, a cada quadro); aqui ela vai para o espaço do tronco deste quadro e o
+   * braço aponta, como no guidão, para o ponto dela a um braço do ombro: o punho fica nela.
+   */
+  let pegadas: PegadasDasMaos | null = null;
+  let querPegar = false;
+  let pesoPegada = 0;
+  const vA = new Vector3();
+  const vB = new Vector3();
+  function definirMaos(m: PegadasDasMaos | null): void {
+    querPegar = !!m;
+    if (m) pegadas = m;
+  }
+  function maosNaPegada(w: number): void {
+    const m = pegadas;
+    if (!m || w <= 0 || !juntas.tronco) return;
+    for (const n of [raiz, escalar, juntas.corpo, juntas.tronco]) n.computeWorldMatrix(true);
+    juntas.tronco.getWorldMatrix().invertToRef(mInv);
+    const mr = raiz.getWorldMatrix();
+    for (const [lado, braco, mao] of [
+      ['E', juntas.bracoE, juntas.maoE],
+      ['D', juntas.bracoD, juntas.maoD],
+    ] as const) {
+      const p = m[lado];
+      if (!p || !mao) continue;
+      vA.set(p[0][0], p[0][1], p[0][2]);
+      vB.set(p[1][0], p[1][1], p[1][2]);
+      Vector3.TransformCoordinatesToRef(vA, mr, vA);
+      Vector3.TransformCoordinatesToRef(vA, mInv, vA);
+      Vector3.TransformCoordinatesToRef(vB, mr, vB);
+      Vector3.TransformCoordinatesToRef(vB, mInv, vB);
+      const d = pontoNoAlcance(braco.position, mao.position.length(), vA, vB).subtractInPlace(braco.position).normalize();
+      const rz = Math.asin(Math.max(-1, Math.min(1, d.x)));
+      const rx = Math.atan2(-d.z, -d.y);
+      braco.rotation.x += (rx - braco.rotation.x) * w;
+      braco.rotation.z += (rz - braco.rotation.z) * w;
+      braco.rotation.y *= 1 - w;
+    }
+  }
+  /**
    * Spec 038 (T02): montada num brinquedo de pedal ou de apoio, a perna e o joelho saem da conta
    * (`pernaNoPedal`) a cada quadro, com o quadril de verdade deste quadro (depois de o corpo ser
    * suavizado): a sola pisa no alto do pedal em toda a volta. A conta não passa pelo `suave`; ao
@@ -1378,6 +1449,11 @@ export function criarBoneco(
       maosNoGuidao(GUIDAO[andarVestido as keyof typeof GUIDAO], 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
     // spec 027 (T32): na vassoura, as duas mãos fecham nos pegadores do cabo
     if (naVassoura) maosNoGuidao(VASSOURA.guidao, 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
+    // spec 027 (parte 3, acerto do dono): sentada num passeio da festa, as mãos onde seguram (a
+    // pegada entra e sai devagar: o gesto da roda e o sentar não dão tranco nos braços)
+    pesoPegada += ((querPegar ? 1 : 0) - pesoPegada) * k;
+    if (!querPegar && pesoPegada < 0.002) pesoPegada = 0;
+    maosNaPegada(pesoPegada);
     // spec 038 (T02): os pés no pedal (ou no apoio), depois da suavização, a cada quadro
     pesNoPedal(k);
     j.cabeca.rotation.x = suave('cabecaX', alvo.cabeca[0], k);
@@ -1436,6 +1512,7 @@ export function criarBoneco(
     vassoura: () => vassoura,
     definirGuardado,
     guardado: () => guardado,
+    definirMaos,
     aplicarPose,
     posicionar(x, y, z, yaw) {
       raiz.position.set(x, y, z);

@@ -5797,6 +5797,8 @@ export function criarCena(
     if (passeio) pose = passeio.pose(pose);
     // (spec 027, parte 3: no banco do trem; com um gesto da roda tocando, os braços são dele)
     if (passeiosBaile) pose = passeiosBaile.pose(pose, gestoDoAnimador(animador) !== null);
+    // (acerto do dono: e as mãos onde seguram, o guidão, as cordas ou a beirada, fora do gesto)
+    if (passeiosBaile) personagem.definirMaos?.(passeiosBaile.maos(gestoDoAnimador(animador) !== null));
     // (T34: no banco do trem, o tesouro da mão fica guardado e as asas, dobradas: o boneco cabe no
     // vagão e no túnel)
     if (passeiosBaile) personagem.definirGuardado?.(passeiosBaile.noLugar());

@@ -6,7 +6,8 @@
  * - **O carrossel de morcegos:** a plataforma roxa redonda com as luzinhas na beira, o mastro de
  *   listras com a abobrinha no alto, o toldo de gomos roxos e laranja com o babado e as lâmpadas,
  *   e oito morceguinhos de montar (lilás de barriga creme, asa aberta e redonda de borda clara,
- *   orelhinhas rosadas e sorriso), cada um no seu varão dourado, subindo e descendo.
+ *   orelhinhas rosadas e sorriso), cada um no seu varão dourado, subindo e descendo, com o
+ *   guidão dourado onde a criança montada segura.
  * - **O balanço de teia:** o pórtico de tábua em A, com a viga pintada e as lanterninhas nas
  *   pontas, quatro cordas grossas creme e o balanço redondo de corda trançada (a teia creme sobre
  *   o fundo roxo, sem aranha), indo e vindo devagar.
@@ -86,10 +87,20 @@ function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8): void {
 
 /**
  * O morceguinho de montar (o desenho do morceguinho da festa, crescido para a criança montar): a
- * origem é a sela (os pés de quem monta), a frente é +z. O varão passa no pescoço, na frente da
- * sela (longe do rosto de quem monta).
+ * origem é a sela (os pés de quem monta), a frente é +z. O varão passa na cabeça dele, na frente
+ * da sela, e na frente do rosto de quem monta (a cara do boneco vai até 0,39 na frente dos pés:
+ * a 0,4, o varão passava dentro dela).
  */
-export const VARAO_MORCEGO = 0.4;
+export const VARAO_MORCEGO = 0.48;
+/**
+ * O guidão dourado do morceguinho (acerto do dono: montada, a criança segura com as duas mãos):
+ * uma barra de lado a lado na frente do peito, abaixo do queixo, presa no varão por uma haste
+ * curta, com os pegadores nas pontas. O braço do boneco (0,31) não chega no varão, que passa na
+ * frente do rosto; a barra fica onde as mãos chegam. Ela é do morceguinho: sobe e desce com ele,
+ * correndo no varão. `y` e `z` são o meio da barra (do espaço do morceguinho), `meia` a meia
+ * largura e `pegador` onde o pegador começa (para o lado).
+ */
+export const GUIDAO_MORCEGO = { y: 0.38, z: 0.3, meia: 0.34, pegador: 0.22 } as const;
 function morcegoDeMontar(k: Kit): void {
   const corpo = '#9b80d6';
   const asa = '#8a6dc9';
@@ -131,6 +142,16 @@ function morcegoDeMontar(k: Kit): void {
     k.bola(0.46, [s * 0.6, 0.075, -0.0], asa, [1, 0.11, 0.64], rot, 6);
     // o bracinho por cima da asa, da costa até a ponta
     k.caixa([0.84, 0.05, 0.05], [s * 0.6, 0.14, 0.24], osso, 0.02, [0, s * 0.25, s * 0.42]);
+  }
+  // o guidão dourado: a haste do varão até a barra (a argolinha corre no varão, entre as
+  // orelhas), a barra e os pegadores laranja nas pontas, com a bolinha de cada ponta
+  const g = GUIDAO_MORCEGO;
+  haste(k, [0, g.y, g.z], [0, g.y, VARAO_MORCEGO], 0.026, COR.ouro, 6);
+  k.bola(0.065, [0, g.y, VARAO_MORCEGO], COR.ouro, [1, 0.8, 1], undefined, 6);
+  haste(k, [-g.meia, g.y, g.z], [g.meia, g.y, g.z], 0.026, COR.ouro, 6);
+  for (const s of [-1, 1]) {
+    haste(k, [s * g.pegador, g.y, g.z], [s * (g.meia - 0.01), g.y, g.z], 0.04, COR.laranja, 8);
+    k.bola(0.048, [s * g.meia, g.y, g.z], COR.ouro, [1, 1, 1], undefined, 5);
   }
 }
 const COR_CREME = COR.creme;
