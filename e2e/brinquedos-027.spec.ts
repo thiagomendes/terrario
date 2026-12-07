@@ -431,7 +431,8 @@ for (const tela of FOTOS_MAOS)
       await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ fantasia: undefined, ...a } as never), a);
       await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
       await sentar(2);
-      await perto([0.5, 0.4, 0.8], [0, 0.5, 0.15]);
+      // (no computador, mais de longe e mirando mais alto: o chapéu inteiro e as cordas até o aro)
+      await perto([0.5, 0.4, 0.8], tela === 'pc' ? [0, 1.0, 0.15] : [0, 0.5, 0.15], tela === 'pc' ? 3.6 : 2.4);
       await foto(nome);
       await descer();
     }
