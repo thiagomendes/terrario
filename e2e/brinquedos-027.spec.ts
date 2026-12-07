@@ -427,9 +427,9 @@ for (const tela of FOTOS_MAOS)
       andando = andou && b.noVagao && b.livre && Math.hypot(b.c![0] - sx, b.c![1] - sz) > 9;
     }
     expect(andando, 'o trem andando com ela num vagão').toBe(true);
-    // (no computador o passeio vai em primeira pessoa e o boneco dela some; para a foto, a câmera
-    // de fora: a de terceira pessoa, como os amigos a veem)
-    await page.evaluate(() => window.__brumaluz!.primeiraPessoa?.ligar(false));
+    // (no computador, a bordo, a câmera do jogo fica perto dela e o jogo a deixa meio transparente
+    // na tela dela; os amigos a veem inteira, e a foto é essa: o boneco inteiro, como eles veem)
+    await page.evaluate(() => (window.__brumaluz!.semTransparenciaDoBoneco = true));
     await page.waitForTimeout(1500);
     await perto([0.75, 0.55, 0.45], [0, 0.55, 0.2]);
     await foto('trem', 800);

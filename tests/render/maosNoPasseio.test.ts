@@ -200,6 +200,28 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
     scene.dispose();
   });
 
+  it('com a vassoura na mão (depois da n9, sentada no carrossel e no trem): a mão segura do mesmo jeito e a vassoura vai junto dela', () => {
+    const { scene, b, no, sentar } = montar('andarilho');
+    b.definirVassoura?.('mao');
+    const vassoura = no('crianca-andarilho-vassoura');
+    const maoE = no('crianca-andarilho-junta-maoE');
+    const g = GUIDAO_MORCEGO;
+    for (let k = 0; k < 4; k++) {
+      const t = 40 + (k * SOBE_DESCE_MORCEGO) / 4;
+      const maos = sentar(lugar('carrossel', 2), t);
+      const p = noNo(no('baile-carrossel-morcego2'), maos.E);
+      expect(aoTrecho(p, [-g.pegador, g.y, g.z], [-g.meia, g.y, g.z]), `t ${t}`).toBeLessThan(FOLGA);
+      expect(vassoura.parent).toBe(maoE);
+      expect(vassoura.isEnabled()).toBe(true);
+    }
+    const vez = 100;
+    const maos = sentar(lugar('trem', 4, vez), vez + 0.5 * VOLTA_TREM);
+    const p = noNo(no(`baile-trem-vagao${vagaoDoLugar(4)}`), maos.E);
+    expect(Math.abs(p.x + BEIRADA_VAGAO.lado)).toBeLessThan(FOLGA);
+    expect(vassoura.parent).toBe(maoE);
+    scene.dispose();
+  });
+
   it('com o tchau da roda os braços são do gesto (a mão solta) e voltam a segurar depois', () => {
     const { scene, b, no, sentar } = montar('andarilho');
     const s = lugar('carrossel', 1);
