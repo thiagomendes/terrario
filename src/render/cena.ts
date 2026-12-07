@@ -139,7 +139,7 @@ const ESPERA_TCHAU = 0.7;
 import { criarTremNaTela } from './baile/trem';
 import { criarBrinquedosNaTela } from './baile/brinquedos';
 import { criarArcosNaTela } from './baile/arcos';
-import { bichoForaDoLaco, carroDoTrem, seguraCameraNoTunel } from '../jogo/tremBaile';
+import { bichoForaDoLaco, carroDoTrem, seguraCameraNaCerca, seguraCameraNoTunel } from '../jogo/tremBaile';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
 import { criarReplicaBate } from '../cliente/bate';
@@ -4320,6 +4320,9 @@ export function criarCena(
     // spec 027 (parte 3, T34): a casca do túnel do trem segura a câmera; o vão de dentro não (a
     // câmera a bordo chega perto da criança e nunca atravessa a parede de tábuas)
     if (planoBaile && seguraCameraNoTunel(planoBaile.passeios.trem, x, y, z)) return true;
+    // T37: a bordo do trem, a cerquinha do laço também segura (ela não passa na frente da cabeça)
+    if (planoBaile && passeiosBaile?.sentado()?.b === 'trem' && seguraCameraNaCerca(planoBaile.passeios.trem, x, y, z))
+      return true;
     const k = ((x + 131072) * 1024 + (y + 512)) * 262144 + (z + 131072);
     const ja = celulasCamera.get(k);
     if (ja !== undefined) return ja;

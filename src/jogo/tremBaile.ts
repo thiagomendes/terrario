@@ -301,6 +301,33 @@ export function seguraCameraNoTunel(p: PlanoTrem, x: number, y: number, z: numbe
   return false;
 }
 
+/**
+ * T37 (portão visual da T34): a bordo do trem, a célula (inteira) por onde passa a cerquinha do
+ * laço, de fora ou de dentro, segura a câmera até o alto da cerca. Sem isso, olhando para cima, a
+ * câmera ficava baixa do outro lado da cerca (na plataforma da estação) e as tábuas passavam na
+ * frente da cabeça da criança; assim ela para antes da cerca, ou passa por cima dela. No túnel a
+ * cerca não existe (as paredes dele seguram, `seguraCameraNoTunel`). Só a bordo: em pé, a câmera
+ * continua livre por cima da cerquinha baixa.
+ */
+export function seguraCameraNaCerca(p: PlanoTrem, x: number, y: number, z: number): boolean {
+  const { cx, cz, meio, raio } = p.trilho;
+  if (y >= p.trilho.y + CERCA_TREM.altura || y + 1 <= p.trilho.y) return false;
+  const t = tunelDoTrem(p);
+  // (a célula inteira no trecho do túnel; a das bocas ainda tem cerca até elas)
+  if (z + 1 > cz && x >= t.x0 && x + 1 <= t.x1) return false;
+  // a distância da célula até a linha do meio do laço (a reta entre os meios das curvas, menos o
+  // raio): a menor, da célula inteira; a maior, numa das quinas (a conta é convexa)
+  const gx = Math.max(0, x - (cx + meio), cx - meio - (x + 1));
+  const gz = Math.max(0, z - cz, cz - (z + 1));
+  const menor = Math.hypot(gx, gz) - raio;
+  let maior = -Infinity;
+  for (const qx of [x, x + 1])
+    for (const qz of [z, z + 1])
+      maior = Math.max(maior, Math.hypot(Math.max(0, Math.abs(qx - cx) - meio), qz - cz) - raio);
+  const a = CERCA_TREM.afastada;
+  return (menor <= a && maior >= a) || (menor <= -a && maior >= -a);
+}
+
 /** O lugar está na janela do túnel (o trecho dele e `JANELA_TUNEL` antes e depois)? */
 export function naJanelaDoTunel(p: PlanoTrem, x: number, z: number): boolean {
   const t = tunelDoTrem(p);
