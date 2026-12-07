@@ -40,6 +40,28 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     bdZ: 0.2,
     beZ: -0.2,
   },
+  // montada no morceguinho (T35): as pernas abertas para baixo, as duas mãos nas orelhas dele
+  // (as mesmas do cavalinho da Vila)
+  carrossel: {
+    pernaD: -0.5,
+    pernaE: -0.5,
+    corpoY: -0.3,
+    bdX: -1.3,
+    beX: -1.3,
+    bdZ: 0,
+    beZ: 0,
+  },
+  // sentada na beirada do balanço, olhando para fora (T35): as pernas penduradas para a frente,
+  // as mãos na beirada, do lado
+  balanco: {
+    pernaD: -1.2,
+    pernaE: -1.2,
+    corpoY: -0.24,
+    bdX: -0.6,
+    beX: -0.6,
+    bdZ: 0.3,
+    beZ: -0.3,
+  },
 };
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */

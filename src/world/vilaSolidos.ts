@@ -22,6 +22,7 @@ import { LETREIRO, type PecaVila, type PlanoVila, type TipoPecaVila } from './vi
 import type { PlanoBaile } from './noiteFantasias';
 import { caixasDaPecaBaile } from './baileSolidos';
 import { caixasDoTrem } from '../jogo/tremBaile';
+import { caixasDosBrinquedos } from '../jogo/brinquedosBaile';
 import { MEDIDA_RAMPA, alturaDoDeck, alturaNaRampa } from '../jogo/rampa';
 import { COMPRIMENTO_RAMPA } from './vilaRampa';
 
@@ -304,7 +305,8 @@ export function indiceDaVila(plano: PlanoVila): IndiceVila {
 /**
  * Spec 027: o índice das caixas das peças da Noite das Fantasias (a abóbora gigante, as barracas,
  * as portas fechadas...), o mesmo jeito do bairro. Parte 3 (T34): e o trem parado no mundo (a
- * cerquinha do laço, as paredes e a moldura do túnel, os postes do arco da estação).
+ * cerquinha do laço, as paredes e a moldura do túnel, os postes do arco da estação); T35: o
+ * carrossel de morcegos e o balanço de teia.
  */
 export function indiceDoBaile(plano: PlanoBaile): IndiceVila {
   let idx = indices.get(plano);
@@ -312,6 +314,8 @@ export function indiceDoBaile(plano: PlanoBaile): IndiceVila {
   const caixas: CaixaSolida[] = [];
   for (const p of plano.pecas) caixas.push(...caixasDaPecaBaile(p));
   caixas.push(...caixasDoTrem(plano.passeios.trem));
+  // (T35: o carrossel de morcegos e o balanço de teia, inteiros: sobe-se neles pelo toque)
+  caixas.push(...caixasDosBrinquedos(plano.passeios.carrossel, plano.passeios.balanco));
   idx = indiceDasCaixas(caixas);
   indices.set(plano, idx);
   return idx;

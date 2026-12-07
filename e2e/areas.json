@@ -321,6 +321,7 @@
         "src/jogo/baile.ts",
         "src/jogo/torreBaile.ts",
         "src/jogo/tremBaile.ts",
+        "src/jogo/brinquedosBaile.ts",
         "src/jogo/passeiosBaile.ts",
         "src/nucleo/passeiosBaile.ts",
         "src/nucleo/cadeiras.ts",

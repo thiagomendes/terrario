@@ -1,17 +1,20 @@
 /**
  * Os passeios de sentar da Noite das Fantasias (spec 027, parte 3), puros: o número de cada
  * brinquedo na rede, o que vai no quadro e onde está quem está sentado. O núcleo é
- * `src/nucleo/passeiosBaile.ts`; a conta de cada brinquedo, `src/jogo/tremBaile.ts` (o trem; o
- * carrossel de morcegos e o balanço de teia entram na T35).
+ * `src/nucleo/passeiosBaile.ts`; a conta de cada brinquedo, `src/jogo/tremBaile.ts` (o trem) e
+ * `src/jogo/brinquedosBaile.ts` (o carrossel de morcegos e o balanço de teia, T35).
  */
 import type { PlanoBaile } from '../world/noiteFantasias';
 import type { BrinquedoDeCadeiras, Lugar } from './cadeiras';
 import { embarqueNaVolta, tremComoBrinquedo } from './tremBaile';
+import { balancoComoBrinquedo, carrosselComoBrinquedo } from './brinquedosBaile';
 
 /** Os brinquedos de sentar da festa, pelo número que vai na rede. */
-export const PASSEIOS_BAILE = ['trem'] as const;
+export const PASSEIOS_BAILE = ['trem', 'carrossel', 'balanco'] as const;
 export type PasseioBaile = (typeof PASSEIOS_BAILE)[number];
 export const TREM = 0;
+export const CARROSSEL_BAILE = 1;
+export const BALANCO_BAILE = 2;
 
 /** O que vai para a tela (dentro do quadro da festa), só com o trem já usado ou alguém sentado. */
 export interface PasseiosVista {
@@ -31,7 +34,24 @@ export interface NoPasseio {
 
 /** O brinquedo `b` da festa como brinquedo de cadeiras (undefined: não existe). */
 export function brinquedoDoBaile(p: PlanoBaile, b: number): BrinquedoDeCadeiras | undefined {
-  return b === TREM ? tremComoBrinquedo(p.passeios.trem) : undefined;
+  let porPlano = brinquedos.get(p);
+  if (!porPlano) {
+    porPlano = [
+      tremComoBrinquedo(p.passeios.trem),
+      carrosselComoBrinquedo(p.passeios.carrossel),
+      balancoComoBrinquedo(p.passeios.balanco),
+    ];
+    brinquedos.set(p, porPlano);
+  }
+  return Number.isInteger(b) ? porPlano[b] : undefined;
+}
+const brinquedos = new WeakMap<PlanoBaile, BrinquedoDeCadeiras[]>();
+
+/** O chão de quem está em volta do brinquedo `b` (os pés; no trem, a plataforma da estação). */
+export function chaoDoPasseio(p: PlanoBaile, b: number): number {
+  if (b === CARROSSEL_BAILE) return p.passeios.carrossel.y;
+  if (b === BALANCO_BAILE) return p.passeios.balanco.y;
+  return p.passeios.trem.estacao.y;
 }
 
 /** O lugar de um jogador na vista (null: em pé). */

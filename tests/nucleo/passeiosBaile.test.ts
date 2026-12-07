@@ -9,7 +9,16 @@ import { sanear } from '../../src/nucleo/saneamento';
 import type { Comando, EventoNucleo } from '../../src/nucleo/protocolo';
 import { VERSAO_REDE } from '../../src/rede/protocolo';
 import { ESPERA_TREM, VOLTA_TREM, lugarNoTrem, saidaDoTrem } from '../../src/jogo/tremBaile';
-import { lugarNoPasseio, noPasseioDaVista } from '../../src/jogo/passeiosBaile';
+import { PASSEIOS_BAILE, brinquedoDoBaile, lugarNoPasseio, noPasseioDaVista } from '../../src/jogo/passeiosBaile';
+import {
+  MORCEGOS_CARROSSEL,
+  PERIODO_BALANCO,
+  VOLTA_CARROSSEL_BAILE,
+  foraDosBrinquedos,
+  saidaDoBalanco,
+  saidaDoCarrossel,
+  vaiEVem,
+} from '../../src/jogo/brinquedosBaile';
 import { LONGE_DA_CADEIRA } from '../../src/nucleo/cadeiras';
 
 /**
@@ -436,8 +445,8 @@ describe('spec 027 (parte 3, T33): um lugar por vez, e a queda não machuca', ()
   });
 });
 
-describe('spec 027 (parte 3, T33): os passeios que ainda não existem', () => {
-  it('na nuvem, sentar no passeio 1 ou 2 (o carrossel e o balanço são da T35) não faz nada nem derruba a sala', () => {
+describe('spec 027 (parte 3, T35): cada brinquedo com o alcance dele', () => {
+  it('na nuvem, da estação o carrossel e o balanço ficam longe: sentar neles não faz nada; o trem vale', () => {
     const n = abrir({ confiar: false, quem: ['ana'] });
     naEstacao(n, 'ana');
     andar(n, 2);
@@ -451,6 +460,241 @@ describe('spec 027 (parte 3, T33): os passeios que ainda não existem', () => {
     n.comando('ana', cmd('sentar', { b: 0 }));
     andar(n, 1);
     expect(lugar(n, 'ana')).toMatchObject({ b: 'trem' });
+  });
+});
+
+/** Na grama em volta do carrossel (k: a volta, em oitavos) ou na frente e atrás do balanço. */
+const carrossel = () => plano().passeios.carrossel;
+const balanco = () => plano().passeios.balanco;
+function pertoDoCarrossel(n: Nucleo, quem: string, k = 0): void {
+  const c = carrossel();
+  const a = (k * Math.PI) / 4;
+  ir(n, quem, c.x + Math.sin(a) * (c.beira + 1.2), c.z + Math.cos(a) * (c.beira + 1.2), c.y);
+}
+function pertoDoBalanco(n: Nucleo, quem: string, frente = true, dx = 0): void {
+  const b = balanco();
+  ir(n, quem, b.x + dx, b.z + (frente ? 1 : -1) * (vaiEVem(b) + b.raio + 1.2), b.y);
+}
+const CARROSSEL = PASSEIOS_BAILE.indexOf('carrossel');
+const BALANCO = PASSEIOS_BAILE.indexOf('balanco');
+
+for (const confiar of [true, false])
+  describe(`spec 027 (parte 3, T35): o carrossel de morcegos e o balanço de teia (${confiar ? 'no aparelho' : 'na nuvem'})`, () => {
+    it('o carrossel: senta, gira junto (sem "teleporte"), não acaba sozinho e desce para fora quando pede', () => {
+      const n = abrir({ confiar, quem: ['ana'] });
+      pertoDoCarrossel(n, 'ana', 1);
+      andar(n, 2);
+      n.comando('ana', cmd('sentar', { b: CARROSSEL }));
+      const evs = andar(n, 1);
+      const s = lugar(n, 'ana')!;
+      expect(s).toMatchObject({ b: 'carrossel', vez: 0 });
+      expect(de(evs, 'ana')).toContainEqual(expect.objectContaining({ e: 'baileSentou', quem: 'ana', b: CARROSSEL, i: s.i, vez: 0 }));
+      // (o trem não se mexe por isso)
+      expect(n.estado.baile!.passeios.horario()).toEqual({ atual: -Infinity, proxima: null });
+      expect(vista(n)!.tr).toBeUndefined();
+      // duas voltas inteiras com a tela seguindo o morceguinho: nada a tira dele
+      const voltas = andar(n, segundos(2 * VOLTA_CARROSSEL_BAILE));
+      expect(de(voltas, 'ana').filter((e) => e.e === 'teleporte' || e.e === 'baileDesceu')).toEqual([]);
+      expect(lugar(n, 'ana')).toMatchObject({ b: 'carrossel', i: s.i });
+      // pede para sair: desce para fora, no rumo do morceguinho, e a posição de lá vale
+      const t = tempo(n);
+      n.comando('ana', cmd('sair'));
+      const sai = andar(n, 1, ['ana']);
+      const d = de(sai, 'ana').find((e) => e.e === 'baileDesceu') as { x: number; y: number; z: number; fim?: true };
+      expect(d).toBeDefined();
+      expect(d.fim).toBeUndefined();
+      const [sx, sy, sz] = saidaDoCarrossel(carrossel(), s.i, t);
+      expect(Math.hypot(d.x - sx, d.z - sz)).toBeLessThan(0.3);
+      expect(d.y).toBe(sy);
+      const depois = andar(n, 2, ['ana']);
+      expect(de(depois, 'ana').filter((e) => e.e === 'teleporte')).toEqual([]);
+      expect(lugar(n, 'ana')).toBeNull();
+      const j = n.estado.jogadores.get('ana')!;
+      expect(Math.hypot(j.tel.x - d.x, j.tel.z - d.z)).toBeLessThan(0.1);
+    });
+
+    it('amigos juntos no carrossel: quem chega do outro lado monta do lado de quem já está; com o trem andando, ninguém divide o morceguinho', () => {
+      const n = abrir({ confiar, quem: ['ana', 'bia', 'caio', 'duda'] });
+      pertoDoCarrossel(n, 'ana', 0);
+      pertoDoCarrossel(n, 'bia', 4);
+      naEstacao(n, 'caio');
+      andar(n, 2);
+      n.comando('ana', cmd('sentar', { b: CARROSSEL }));
+      andar(n, 1);
+      const a = lugar(n, 'ana')!;
+      n.comando('bia', cmd('sentar', { b: CARROSSEL }));
+      andar(n, 1);
+      const b = lugar(n, 'bia')!;
+      expect(b.b).toBe('carrossel');
+      expect([(a.i + 1) % MORCEGOS_CARROSSEL, (a.i + MORCEGOS_CARROSSEL - 1) % MORCEGOS_CARROSSEL]).toContain(b.i);
+      // o Caio pega o trem e ele sai; a Duda chega depois ao carrossel: um morceguinho só dela
+      n.comando('caio', cmd('sentar', { b: 0 }));
+      andar(n, segundos(ESPERA_TREM + 1));
+      expect(Number.isFinite(n.estado.baile!.passeios.horario().atual)).toBe(true);
+      pertoDoCarrossel(n, 'duda', 2);
+      andar(n, 2);
+      n.comando('duda', cmd('sentar', { b: CARROSSEL }));
+      andar(n, 1);
+      const d = lugar(n, 'duda')!;
+      expect(d).toMatchObject({ b: 'carrossel', vez: 0 });
+      expect(new Set([a.i, b.i, d.i]).size).toBe(3);
+    });
+
+    it('o balanço: cabem três, o quarto não senta; vai e vem sem acabar; cada um desce do lado dele', () => {
+      const n = abrir({ confiar, quem: ['ana', 'bia', 'caio', 'duda'] });
+      pertoDoBalanco(n, 'ana', true, -1);
+      pertoDoBalanco(n, 'bia', true, 1);
+      pertoDoBalanco(n, 'caio', false, 0);
+      pertoDoBalanco(n, 'duda', false, 1);
+      andar(n, 2);
+      for (const q of ['ana', 'bia', 'caio']) {
+        n.comando(q, cmd('sentar', { b: BALANCO }));
+        andar(n, 1);
+      }
+      const lugares = ['ana', 'bia', 'caio'].map((q) => lugar(n, q)!);
+      expect(lugares.map((s) => s.b)).toEqual(['balanco', 'balanco', 'balanco']);
+      expect(new Set(lugares.map((s) => s.i)).size).toBe(3);
+      n.comando('duda', cmd('sentar', { b: BALANCO }));
+      andar(n, 1);
+      expect(lugar(n, 'duda')).toBeNull();
+      // três vai e vens inteiros, com a tela de cada um seguindo o lugar dele
+      const evs = andar(n, segundos(3 * PERIODO_BALANCO));
+      for (const q of ['ana', 'bia', 'caio']) {
+        expect(de(evs, q).filter((e) => e.e === 'teleporte' || e.e === 'baileDesceu')).toEqual([]);
+        expect(lugar(n, q)).toMatchObject({ b: 'balanco' });
+      }
+      // cada um pede para sair: pela frente ou por trás, o lado do lugar dele, fora do vai e vem
+      for (const [k, q] of ['ana', 'bia', 'caio'].entries()) {
+        n.comando(q, cmd('sair'));
+        const sai = andar(n, 1);
+        const d = de(sai, q).find((e) => e.e === 'baileDesceu') as { x: number; y: number; z: number };
+        expect(d).toBeDefined();
+        const [sx, , sz] = saidaDoBalanco(balanco(), lugares[k].i);
+        expect(Math.hypot(d.x - sx, d.z - sz)).toBeLessThan(0.02);
+        expect(lugar(n, q)).toBeNull();
+      }
+      // e agora a Duda senta
+      n.comando('duda', cmd('sentar', { b: BALANCO }));
+      andar(n, 1);
+      expect(lugar(n, 'duda')).toMatchObject({ b: 'balanco' });
+    });
+
+    it('logo ao abrir o mundo, pedir para sair desce (não há fila no carrossel nem no balanço)', () => {
+      for (const b of [CARROSSEL, BALANCO]) {
+        const n = abrir({ confiar, quem: ['ana'] });
+        if (b === CARROSSEL) pertoDoCarrossel(n, 'ana');
+        else pertoDoBalanco(n, 'ana');
+        n.comando('ana', cmd('sentar', { b }));
+        andar(n, 1, []);
+        expect(lugar(n, 'ana')).toMatchObject({ b: PASSEIOS_BAILE[b] });
+        expect(tempo(n)).toBeLessThan(1);
+        n.comando('ana', cmd('sair'));
+        const evs = andar(n, 1, []);
+        expect(de(evs, 'ana').filter((e) => e.e === 'baileDesceu')).toHaveLength(1);
+        expect(lugar(n, 'ana')).toBeNull();
+      }
+    });
+
+    it('quem cai da rede no meio fica salva na saída do brinquedo; quem vai para longe desce nela', () => {
+      for (const b of [CARROSSEL, BALANCO]) {
+        const n = abrir({ confiar, quem: ['ana', 'bia'] });
+        for (const q of ['ana', 'bia']) {
+          if (b === CARROSSEL) pertoDoCarrossel(n, q, q === 'ana' ? 0 : 3);
+          else pertoDoBalanco(n, q, q === 'ana');
+        }
+        andar(n, 2);
+        n.comando('ana', cmd('sentar', { b }));
+        n.comando('bia', cmd('sentar', { b }));
+        andar(n, segundos(5));
+        const sb = lugar(n, 'bia')!;
+        const t = tempo(n);
+        const d = n.desconectar('bia')!;
+        const br = brinquedoDoBaile(plano(), b)!;
+        const [sx, sy, sz] = br.saida(sb.i, t, plano().h + 1);
+        expect(Math.hypot(d.pos!.x - sx, d.pos!.z - sz)).toBeLessThan(0.1);
+        expect(d.pos!.y).toBe(sy);
+        // a Ana pulou para longe (para casa): desce na saída do brinquedo dela
+        const sa = lugar(n, 'ana')!;
+        const p = plano();
+        ir(n, 'ana', p.nascimento.x, p.nascimento.z);
+        const longe = andar(n, 8, []);
+        const ev = de(longe, 'ana').find((e) => e.e === 'baileDesceu') as { b: number; i: number } | undefined;
+        expect(ev).toMatchObject({ b, i: sa.i });
+        expect(lugar(n, 'ana')).toBeNull();
+      }
+    });
+
+    it('um lugar por vez: montada no carrossel não senta no balanço nem no trem; nada disso mexe no trem', () => {
+      const n = abrir({ confiar, quem: ['ana'] });
+      pertoDoCarrossel(n, 'ana', 2);
+      andar(n, 2);
+      n.comando('ana', cmd('sentar', { b: CARROSSEL }));
+      andar(n, 1);
+      const s = lugar(n, 'ana')!;
+      for (const b of [BALANCO, 0]) {
+        n.comando('ana', cmd('sentar', { b }));
+        andar(n, 1);
+        expect(lugar(n, 'ana')).toMatchObject({ b: 'carrossel', i: s.i });
+      }
+      expect(n.estado.baile!.passeios.horario()).toEqual({ atual: -Infinity, proxima: null });
+    });
+
+    describe('a falta de posição não tira ninguém do carrossel nem do balanço', () => {
+      for (const b of [CARROSSEL, BALANCO])
+        it(`${PASSEIOS_BAILE[b]}: 10 s calada, continua; a posição do lugar de agora vale; desce sem machucar`, () => {
+          const n = abrir({ confiar, quem: ['ana'], depuracao: false, modo: 'sobrevivencia' });
+          const vida = () => n.estado.jogadores.get('ana')!.sobrevivencia.estado.vida;
+          if (b === CARROSSEL) pertoDoCarrossel(n, 'ana');
+          else pertoDoBalanco(n, 'ana');
+          andar(n, 2);
+          n.comando('ana', cmd('sentar', { b }));
+          andar(n, segundos(3));
+          const s = lugar(n, 'ana')!;
+          expect(s).toMatchObject({ b: PASSEIOS_BAILE[b] });
+          const calada = andar(n, segundos(10), []);
+          expect(de(calada, 'ana').filter((e) => e.e === 'baileDesceu')).toEqual([]);
+          expect(lugar(n, 'ana')).toMatchObject({ b: PASSEIOS_BAILE[b], i: s.i });
+          // de volta: a tela põe a criança no lugar de agora (longe da última, no carrossel)
+          const volta = andar(n, segundos(2), ['ana']);
+          expect(de(volta, 'ana').filter((e) => e.e === 'teleporte' || e.e === 'baileDesceu')).toEqual([]);
+          const j = n.estado.jogadores.get('ana')!;
+          const l = lugarNoPasseio(plano(), lugar(n, 'ana')!, tempo(n) - 0.05)!;
+          expect(Math.hypot(l.x - j.tel.x, l.y - j.tel.y, l.z - j.tel.z)).toBeLessThan(0.5);
+          // a queda sentada não machuca; pede para sair e cai logo depois: também não
+          const antes = vida();
+          n.comando('ana', tel(l.x, l.y, l.z, [12]));
+          andar(n, 1, []);
+          expect(vida()).toBe(antes);
+          n.comando('ana', cmd('sair'));
+          const sai = andar(n, 1, []);
+          const d = de(sai, 'ana').find((e) => e.e === 'baileDesceu') as { x: number; y: number; z: number };
+          expect(d).toBeDefined();
+          n.comando('ana', tel(d.x, d.y, d.z, [12]));
+          const depois = andar(n, 1, []);
+          expect(de(depois, 'ana').filter((e) => e.e === 'teleporte')).toEqual([]);
+          expect(vida()).toBe(antes);
+        });
+    });
+  });
+
+describe('spec 027 (parte 3, T35): ninguém fica preso dentro do carrossel ou do balanço', () => {
+  it('quem entra salva dentro deles (de antes de eles existirem) fica do lado de fora, na saída', () => {
+    definirEstiloMundo(BAILE);
+    limparPovoados();
+    const c = carrossel();
+    const b = balanco();
+    for (const [x, z] of [
+      [c.x + 0.7, c.z + 0.4],
+      [b.x - 0.5, b.z - 0.3],
+    ]) {
+      const n = criarNucleo({ semente: SEMENTE, modo: 'criativo', versaoMundo: 2, confiarNoCliente: false, dono: 'ana' });
+      n.conectar('ana', { perfil: { apelido: 'ana', aparencia: {} }, salvo: { pos: { x, y: c.y, z, yaw: 0, pitch: 0 } } as never });
+      const j = n.estado.jogadores.get('ana')!;
+      const f = foraDosBrinquedos(c, b, x, c.y, z)!;
+      expect(f).not.toBeNull();
+      expect([j.tel.x, j.tel.y, j.tel.z]).toEqual(f);
+      expect(foraDosBrinquedos(c, b, j.tel.x, j.tel.y, j.tel.z)).toBeNull();
+    }
   });
 });
 

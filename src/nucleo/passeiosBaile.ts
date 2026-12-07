@@ -3,8 +3,9 @@
  * igual no aparelho e na nuvem. Puro (sem tela): `criarBaile` passa o que este módulo precisa.
  *
  * - **Os brinquedos de sentar** usam as cadeiras de `src/nucleo/cadeiras.ts`, as mesmas do parque
- *   da Vila Neon. Agora o Trem das Risadas (o brinquedo 0); o carrossel de morcegos e o balanço de
- *   teia entram na T35.
+ *   da Vila Neon: o Trem das Risadas (o brinquedo 0), o carrossel de morcegos (1) e o balanço de
+ *   teia (2), da T35. O carrossel e o balanço não param nem acabam: a vez é 0, sem fila, e a
+ *   criança desce quando escolhe (`sair`), na saída do brinquedo; quem vai para longe também.
  * - **O trem** (dono, 7 dez, D4): espera na estação e sai `ESPERA_TREM` depois da primeira criança
  *   sentar; quem senta antes vai junto. Quem chega com ele fora fica na fila da estação e embarca
  *   na volta dele (sair de perto da estação tira da fila). O núcleo guarda só a hora da partida
@@ -24,10 +25,9 @@ import {
   VOLTA_TREM,
   distanciaDaEstacao,
   embarqueNaVolta,
-  tremComoBrinquedo,
   vezDoEmbarque,
 } from '../jogo/tremBaile';
-import { TREM, type PasseiosVista } from '../jogo/passeiosBaile';
+import { TREM, brinquedoDoBaile, chaoDoPasseio, type PasseiosVista } from '../jogo/passeiosBaile';
 import { criarCadeiras, type Assento, type JogadorCadeira } from './cadeiras';
 
 /** Depois de descer de um passeio, a queda não machuca por tanto tempo (s). */
@@ -67,30 +67,35 @@ const ms = (v: number) => Math.round(v * 1000) / 1000;
 
 export function criarPasseiosBaile(ctx: CtxPasseios) {
   const plano = ctx.plano.passeios.trem;
-  const trem = tremComoBrinquedo(plano);
+  const brinquedo = (b: number) => brinquedoDoBaile(ctx.plano, b);
+  const chao = (b: number) => chaoDoPasseio(ctx.plano, b);
   /** A partida da volta de agora (-Infinity: o trem nunca saiu) e a marcada por quem espera. */
   let atual = -Infinity;
   let proxima: number | null = null;
   /** Quando cada criança desceu (a queda logo depois não machuca). */
   const desceu = new Map<string, number>();
+  /** Na fila da estação, esperando o trem voltar (só no trem: os outros brinquedos não param). */
+  const naFila = (s: Assento, t: number) => s.b === TREM && t < embarqueNaVolta(s.vez, s.desde);
 
   const cadeiras = criarCadeiras({
-    brinquedo: (b) => (b === TREM ? trem : undefined),
-    chao: () => plano.estacao.y,
+    brinquedo,
+    chao,
     agora: ctx.agora,
     jogador: ctx.jogador,
-    // (ninguém fica preso dentro da cerca do laço: quem vai para longe desce na estação)
+    // (ninguém fica preso dentro da cerca do laço, nem no carrossel ou no balanço: quem vai para
+    // longe desce na saída do brinquedo)
     longe: 'descer',
     // (o lugar é do núcleo: calada, ela segue no passeio; só a posição recebida longe tira)
     atraso: ATRASO_NO_PASSEIO,
-    vez: (_b, t) => vezDoEmbarque(atual, proxima, t),
+    // (no trem, a partida da volta; o carrossel e o balanço não param: 0)
+    vez: (b, t) => (b === TREM ? vezDoEmbarque(atual, proxima, t) : 0),
     // (quem espera a volta do trem está na estação, não no lugar: a fila é conferida no passo)
-    naCadeira: (s, t) => t >= embarqueNaVolta(s.vez, s.desde),
+    naCadeira: (s, t) => !naFila(s, t),
     // (quem esperou na fila entra quando o trem volta: a folga de sentar conta daí)
-    chegou: (s) => embarqueNaVolta(s.vez, s.desde),
+    chegou: (s) => (s.b === TREM ? embarqueNaVolta(s.vez, s.desde) : s.desde),
     sentou(id, s) {
       const t = ctx.agora();
-      if (s.vez !== atual && s.vez !== proxima) {
+      if (s.b === TREM && s.vez !== atual && s.vez !== proxima) {
         // a volta de quem sentou: a que vem depois da de agora (o trem está fora) ou uma nova
         if (t < atual + VOLTA_TREM) proxima = s.vez;
         else atual = s.vez;
@@ -151,7 +156,7 @@ export function criarPasseiosBaile(ctx: CtxPasseios) {
         const s = cadeiras.de(id);
         if (!s) return;
         // (na fila, ainda na estação: só sai da fila)
-        if (ctx.agora() < embarqueNaVolta(s.vez, s.desde)) cadeiras.largar(id);
+        if (naFila(s, ctx.agora())) cadeiras.largar(id);
         else cadeiras.descer(id);
       }
     },
@@ -161,14 +166,16 @@ export function criarPasseiosBaile(ctx: CtxPasseios) {
       const t = ctx.agora();
       cuidarDoHorario(t);
       cadeiras.passo((id, s, tt) => {
+        // (o carrossel e o balanço não acabam sozinhos: ela desce quando escolhe)
+        if (s.b !== TREM) return;
         const j = ctx.jogador(id)!;
-        if (tt < embarqueNaVolta(s.vez, s.desde)) {
+        if (naFila(s, tt)) {
           // na fila da estação: quem se afasta dela sai da fila (ainda do lado de fora)
           if (distanciaDaEstacao(plano, j.x, j.z) > ALCANCE_ESTACAO + SAI_DA_FILA) cadeiras.largar(id);
           return;
         }
         // a volta inteira: o trem parou na estação e todos descem
-        if (s.b === TREM && tt >= s.vez + VOLTA_TREM) cadeiras.descer(id, true);
+        if (tt >= s.vez + VOLTA_TREM) cadeiras.descer(id, true);
       });
       cuidarDoHorario(t);
     },
@@ -195,10 +202,10 @@ export function criarPasseiosBaile(ctx: CtxPasseios) {
       const d = desceu.get(id);
       return d !== undefined && ctx.agora() - d < FOLGA_QUEDA_PASSEIO;
     },
-    /** Onde fica quem sai do mundo no meio do passeio (a saída dele), ou null. */
+    /** Onde fica quem sai do mundo no meio do passeio (a saída do brinquedo dele), ou null. */
     volta(id: string): [number, number, number] | null {
       const s = cadeiras.de(id);
-      return s ? trem.saida(s.i, ctx.agora(), plano.estacao.y, s.vez) : null;
+      return (s && brinquedo(s.b)?.saida(s.i, ctx.agora(), chao(s.b), s.vez)) ?? null;
     },
     /** Quem sai do mundo deixa o lugar. */
     saiu(id: string): void {

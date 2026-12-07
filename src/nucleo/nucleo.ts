@@ -1200,9 +1200,10 @@ export function criarNucleo(op: OpcoesNucleo) {
     const legado = !oc;
     const salva = legado ? posSalva : oc.salvo?.pos;
     // spec 027 (parte 2): quem saiu no meio do passeio da torre (no ar) volta ao pé da escada
-    // (parte 3, T34: e quem ficou salva no laço do trem, dentro da cerca, volta à estação)
+    // (parte 3, T34: e quem ficou salva no laço do trem, dentro da cerca, volta à estação; T35:
+    // dentro do carrossel ou do balanço, na saída dele)
     const pe = salva
-      ? (baile?.noTuboDaTorre(salva.x, salva.y, salva.z) ?? baile?.noLacoDoTrem(salva.x, salva.y, salva.z))
+      ? (baile?.noTuboDaTorre(salva.x, salva.y, salva.z) ?? baile?.presoNoPasseio(salva.x, salva.y, salva.z))
       : null;
     const pos = salva && pe ? { ...salva, x: pe[0], y: pe[1], z: pe[2] } : salva;
     // spec 041: a visita que entra pela porta (sem posição guardada) chega ao lado do dono, no
@@ -1352,9 +1353,10 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** Onde o jogador fica salvo: no meio do passeio da torre (no ar), no pé da escada (spec 027). */
   function posDeSalvar(j: Jogador): NonNullable<DadosJogador['pos']> {
-    // (parte 3: e quem sai no meio do passeio do trem, ou dentro da cerca do laço, volta à estação)
+    // (parte 3: e quem sai no meio do passeio, ou dentro da cerca do laço, do carrossel ou do
+    // balanço, fica na saída dele)
     const pe =
-      baile?.voltaDaTorre(j.id) ?? baile?.voltaDoPasseio(j.id) ?? baile?.noLacoDoTrem(j.tel.x, j.tel.y, j.tel.z);
+      baile?.voltaDaTorre(j.id) ?? baile?.voltaDoPasseio(j.id) ?? baile?.presoNoPasseio(j.tel.x, j.tel.y, j.tel.z);
     const [x, y, z] = pe ?? [j.tel.x, j.tel.y, j.tel.z];
     return { x, y, z, yaw: j.tel.yaw, pitch: j.tel.pitch };
   }

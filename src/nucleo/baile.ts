@@ -49,6 +49,7 @@ import {
 import type { BaileVista } from '../jogo/baile';
 import { VERSAO_DENTRO_BAILE, versaoDoDentro } from './baileDentro';
 import { presoNoLaco } from '../jogo/tremBaile';
+import { foraDosBrinquedos } from '../jogo/brinquedosBaile';
 import { criarPasseiosBaile, type ComandoPasseio, type EventoPasseio } from './passeiosBaile';
 
 /**
@@ -667,11 +668,13 @@ export function criarBaile(ctx: CtxBaile) {
     voltaDoPasseio: (id: string): [number, number, number] | null => passeios.volta(id),
     /**
      * T34: a posição (salva, ou de quem entra) cai no laço do trem, dentro da cerca? Então fica na
-     * estação, como no tubo da torre (ninguém fica preso dentro da cerca).
+     * estação, como no tubo da torre (ninguém fica preso dentro da cerca). T35: e dentro do
+     * carrossel ou do balanço (as caixas deles), na saída do brinquedo do lado dela.
      */
-    noLacoDoTrem(x: number, y: number, z: number): [number, number, number] | null {
-      const t = ctx.plano.passeios.trem;
-      return presoNoLaco(t, x, y, z) ? [...t.saida] : null;
+    presoNoPasseio(x: number, y: number, z: number): [number, number, number] | null {
+      const { trem: t, carrossel, balanco } = ctx.plano.passeios;
+      if (presoNoLaco(t, x, y, z)) return [...t.saida];
+      return foraDosBrinquedos(carrossel, balanco, x, y, z);
     },
     /**
      * T34: quem pisa no laço sem estar no trem (pulou de cima de um bloco, pousou voando) volta à

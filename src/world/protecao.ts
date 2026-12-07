@@ -50,6 +50,7 @@ import {
 import { lavouraDoBloco } from '../jogo/plantio';
 import { celulasDoTubo } from '../jogo/torreBaile';
 import { celulasDoTrem } from '../jogo/tremBaile';
+import { celulasDosBrinquedos } from '../jogo/brinquedosBaile';
 import { distanciaDaCidade, passagensDaCidade } from './cidade';
 import { construirVila, distanciaDaVila } from './vilaNeon';
 import { construirBaile, distanciaDoBaile } from './noiteFantasias';
@@ -302,6 +303,9 @@ export function protecaoDoChunk(
       if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
     // (parte 3, T34: e o laço do trem, o túnel, a estação e o que a cerca toca)
     for (const [wx, y, wz] of celulasDoTrem(p.passeios.trem))
+      if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
+    // (T35: e o carrossel de morcegos e o balanço de teia, com o que eles alcançam e o vai e vem)
+    for (const [wx, y, wz] of celulasDosBrinquedos(p.passeios.carrossel, p.passeios.balanco))
       if (wx >= x0 && wx < x0 + TAM_X && wz >= z0 && wz < z0 + TAM_Z) passagem(wx, y, wz);
   } else if (e.tipo === 'canto') {
     // spec 031: o canto das missões. O chão das peças não se cava; as passagens ficam vazias;

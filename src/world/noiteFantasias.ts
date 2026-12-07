@@ -297,9 +297,41 @@ export interface PlanoTrem {
   portal: { x: number; z: number; vao: number };
 }
 
+/**
+ * Parte 3 (T35): o carrossel de morcegos (a conta é de `src/jogo/brinquedosBaile.ts`): gira sempre,
+ * no relógio do mundo, com os morceguinhos de montar subindo e descendo.
+ */
+export interface CarrosselBaile {
+  /** O meio (mundo) e o chão (os pés de quem está em volta). */
+  x: number;
+  y: number;
+  z: number;
+  /** A roda dos morceguinhos e a beira da plataforma (blocos, do meio). */
+  raio: number;
+  beira: number;
+}
+
+/**
+ * Parte 3 (T35): o balanço de teia, redondo, pendurado num pórtico de tábua; balança sozinho,
+ * devagar, de frente para trás (a viga vai em x, o balanço vai e vem em z).
+ */
+export interface BalancoBaile {
+  /** O meio do pórtico no chão (mundo; y é o chão). */
+  x: number;
+  y: number;
+  z: number;
+  /** Metade da viga (blocos, em x), a altura dela, o comprimento das cordas e o raio do balanço. */
+  meiaViga: number;
+  alto: number;
+  corda: number;
+  raio: number;
+}
+
 /** Parte 3: os passeios (fora da leitura do hash: tudo cai no gramado, menos os três arcos). */
 export interface PasseiosBaile {
   trem: PlanoTrem;
+  carrossel: CarrosselBaile;
+  balanco: BalancoBaile;
 }
 
 export interface PlanoBaile {
@@ -1839,6 +1871,10 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
         // (o arco na beira de cima da plataforma, por cima do caminho de 5 de largura)
         portal: { x: X(68.5), z: Z(TREM_LACO.estacao[1]) + 0.3, vao: 5.8 },
       },
+      // T35: na beira de cima do gramado, do lado de fora do laço, um de cada lado do caminho que
+      // chega à estação (o carrossel a oeste, o balanço a leste), longe dos postes de lanterna
+      carrossel: { x: X(58), y: Y, z: Z(GRAMADO.v0 + 4.5), raio: 2.2, beira: 3 },
+      balanco: { x: X(79), y: Y, z: Z(GRAMADO.v0 + 4.5), meiaViga: 2, alto: 3.4, corda: 2.65, raio: 1 },
     },
   };
   return { plano, piso, largura, porChunk };
