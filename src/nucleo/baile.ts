@@ -48,6 +48,7 @@ import {
 } from '../jogo/torreBaile';
 import type { BaileVista } from '../jogo/baile';
 import { VERSAO_DENTRO_BAILE } from './baileDentro';
+import { criarPasseiosBaile, type ComandoPasseio, type EventoPasseio } from './passeiosBaile';
 
 /**
  * De cada item, no máximo tantos esperando o dono (um mundo salvo mexido não enche o chão); cabem
@@ -139,6 +140,13 @@ export interface CtxBaile {
    * ele, só blocos (`bloco:N`) passam.
    */
   itemValido?(item: string): boolean;
+  /** Parte 3: a próxima posição que ele mandar vale mesmo longe da de antes (desceu do passeio). */
+  soltar?(id: string): void;
+  /**
+   * Parte 3: sentou num passeio. Um lugar por vez: levanta do móvel (039) e desce do brinquedo de
+   * andar (036).
+   */
+  sentouNoPasseio?(id: string): void;
 }
 
 export type EventoBaile =
@@ -162,7 +170,9 @@ export type EventoBaile =
    */
   | { e: 'baileOrgao'; quem: string; i: number }
   /** T29: as n6 a n8 (as frutas, o caldeirão, os instrumentos e a festa do palco). */
-  | EventoFesta;
+  | EventoFesta
+  /** Parte 3 (T33): sentou e desceu dos passeios (o trem). */
+  | EventoPasseio;
 
 /**
  * O comando `baile`: comprar o lanche `i` de `balcoesDoBaile` (T14); a varinha no ponto x, y, z
@@ -178,7 +188,9 @@ export type ComandoBaile =
   | { a: 'orgao'; i: number }
   /** T29: as n6 a n8 (a hortelã, a maçã, o caldeirão, o espelho e o instrumento `i`). */
   | ComandoFesta
-  | ComandoMissoesBaile;
+  | ComandoMissoesBaile
+  /** Parte 3 (T33): sentar no passeio `b` (0 o trem) e sair dele. */
+  | ComandoPasseio;
 
 /** O abraço de agora (um por vez). */
 interface AbracoAgora {
@@ -412,6 +424,20 @@ export function criarBaile(ctx: CtxBaile) {
   /** As células do tubo (mundo), para quem volta ao mundo no meio do passeio. */
   const tubo = new Set(celulasDoTubo(ctx.plano).map(([x, y, z]) => `${x},${y},${z}`));
 
+  // ------------------------------------------------------------------ os passeios (parte 3)
+  // o trem (T33), com as cadeiras do parque da Vila; um lugar por vez: quem está no passeio da
+  // torre (ou na fila dela) não senta, e quem está sentado não sobe na torre
+  const passeios = criarPasseiosBaile({
+    plano: ctx.plano,
+    agora: ctx.agora,
+    jogador: ctx.jogador,
+    soltar: (id) => ctx.soltar?.(id),
+    sentou: (id) => ctx.sentouNoPasseio?.(id),
+    pode: (id) => !naTorre.has(id),
+    espalhar: ctx.espalhar,
+    sujar: ctx.sujar,
+  });
+
   // ------------------------------------------------------------------ a devolução (T26)
   /**
    * O que a conversão dos mundos de antes tirou do caminho da parte 2 (os blocos e o que estava
@@ -495,6 +521,7 @@ export function criarBaile(ctx: CtxBaile) {
       missoes.passo(n);
       festa.passo(n);
       cuidarDaTorre();
+      passeios.passo();
     },
     /**
      * O comando `baile` (já saneado): comprar numa barraca da festa; a varinha; as missões; o
@@ -506,7 +533,11 @@ export function criarBaile(ctx: CtxBaile) {
       if (c.a === 'comprar') compras.comando(id, c);
       else if (c.a === 'varinha') varinha(j, c);
       else if (c.a === 'cabide') cabide(j, c.i);
-      else if (c.a === 'torre') subirNaTorre(j);
+      else if (c.a === 'torre') {
+        if (!passeios.sentado(id)) subirNaTorre(j);
+      }
+      // (parte 3: sentar no trem e sair dele)
+      else if (c.a === 'sentar' || c.a === 'sair') passeios.comando(id, c);
       else if (c.a === 'orgao') {
         // (de perto do órgão; o limite de toques por segundo já passou)
         if (Number.isInteger(c.i) && c.i >= 0 && c.i < NOTAS_ORGAO && pertoNoChao(ctx.plano.dentro.orgao, j.x, j.y, j.z, ALCANCE_ORGAO))
@@ -530,11 +561,14 @@ export function criarBaile(ctx: CtxBaile) {
       // (T29: o passo da n7 desta criança, para o guia e o cartão)
       const jm = ctx.jogadorMissoes?.(id);
       const dp = jm?.aberta(M_DESFILE) ? (jm.progresso?.(M_DESFILE) ?? 0) : undefined;
+      // (parte 3: o trem e quem está sentado nos passeios)
+      const pa = passeios.vista();
       return {
         ...v,
         ...(naTorre.size ? { tr: Object.fromEntries(naTorre) } : {}),
         ...(fs ? { fs } : {}),
         ...(dp !== undefined ? { dp } : {}),
+        ...(pa ? { pa } : {}),
       };
     },
     /**
@@ -603,7 +637,17 @@ export function criarBaile(ctx: CtxBaile) {
     /** T28: quem sai do mundo deixa o passeio (o "antes" do cabide fica, salvo com o mundo). */
     saiu(id: string): void {
       naTorre.delete(id);
+      passeios.saiu(id);
     },
+    // ---------------------------------------------------------------- a parte 3 (T33)
+    /** No passeio (o trem), ou acabou de descer: a queda não machuca. */
+    noPasseio: (id: string): boolean => passeios.levado(id),
+    /** Onde fica quem sai do mundo no meio do passeio (a estação), ou null. */
+    voltaDoPasseio: (id: string): [number, number, number] | null => passeios.volta(id),
+    /** Sentou no móvel: solta o passeio (um lugar por vez). */
+    largarPasseio: (id: string): void => passeios.largar(id),
+    /** Testes: o trem e os lugares. */
+    passeios,
     /** Testes: quem está na torre. */
     torre: () => new Map(naTorre),
     /** Testes: as compras (os lanches a caminho). */

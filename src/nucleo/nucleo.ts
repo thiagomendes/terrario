@@ -1081,6 +1081,18 @@ export function criarNucleo(op: OpcoesNucleo) {
         },
         // T26: a devolução salva só aceita item que existe (bloco sem item não) e é deste tema
         itemValido: (item) => !!obterItem(item) && itemNoMundo(item, estiloMundo()),
+        // parte 3 (T33): desceu do trem (o lugar seguinte vale, mesmo longe) e, ao sentar, um
+        // lugar por vez: levanta do móvel e desce do brinquedo de andar
+        soltar: (id) => {
+          const o = jogadores.get(id);
+          if (o) o.saltoPermitido = true;
+        },
+        sentouNoPasseio: (id) => {
+          const o = jogadores.get(id);
+          if (!o) return;
+          levantar(o);
+          descerDoMontado(o);
+        },
       })
     : null;
 
@@ -1328,7 +1340,8 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** Onde o jogador fica salvo: no meio do passeio da torre (no ar), no pé da escada (spec 027). */
   function posDeSalvar(j: Jogador): NonNullable<DadosJogador['pos']> {
-    const pe = baile?.voltaDaTorre(j.id);
+    // (parte 3: e quem sai no meio do passeio do trem volta à estação)
+    const pe = baile?.voltaDaTorre(j.id) ?? baile?.voltaDoPasseio(j.id);
     const [x, y, z] = pe ?? [j.tel.x, j.tel.y, j.tel.z];
     return { x, y, z, yaw: j.tel.yaw, pitch: j.tel.pitch };
   }
@@ -2821,15 +2834,11 @@ export function criarNucleo(op: OpcoesNucleo) {
     return true;
   }
 
-  /** Ocupa os assentos (quem está montado desce antes) e conta a quem sentou. */
-  function ocupar(
-    j: Jogador,
-    m: MovelAchado,
-    chaves: string[],
-    l: { x: number; y: number; z: number; px: number; pz: number; deitado: boolean },
-  ): void {
-    levantar(j);
-    // quem está no brinquedo de andar desce antes de sentar
+  /**
+   * Quem está no brinquedo de andar desce antes de sentar (no móvel ou num passeio). Devolve se
+   * estava montada.
+   */
+  function descerDoMontado(j: Jogador): boolean {
     const montado = j.perfil.aparencia.montado === true;
     if (montado) {
       const { montado: _m, ...resto } = j.perfil.aparencia;
@@ -2843,6 +2852,20 @@ export function criarNucleo(op: OpcoesNucleo) {
       void _p;
       j.aparenciaPendente = resto;
     }
+    return montado;
+  }
+
+  /** Ocupa os assentos (quem está montado desce antes) e conta a quem sentou. */
+  function ocupar(
+    j: Jogador,
+    m: MovelAchado,
+    chaves: string[],
+    l: { x: number; y: number; z: number; px: number; pz: number; deitado: boolean },
+  ): void {
+    levantar(j);
+    // spec 027 (parte 3): um lugar por vez; sentar no móvel solta o passeio da festa
+    baile?.largarPasseio(j.id);
+    const montado = descerDoMontado(j);
     for (const k of chaves) assentos.set(k, j.id);
     j.sentado = {
       chaves,
@@ -3549,7 +3572,9 @@ export function criarNucleo(op: OpcoesNucleo) {
     for (let i = 0; i < golpes; i++) j.sobrevivencia.acao();
     if (modo !== 'sobrevivencia' || j.sobrevivencia.estado.morto) return;
     // spec 027 (parte 2): o passeio da torre (a subida e o escorregador) nunca machuca
-    if (!baile?.naTorre(j.id)) for (const q of quedas) if (q > 0) j.sobrevivencia.queda(q);
+    // (parte 3: nem o dos passeios, nem o pulinho de descer deles)
+    if (!baile?.naTorre(j.id) && !baile?.noPasseio(j.id))
+      for (const q of quedas) if (q > 0) j.sobrevivencia.queda(q);
     for (let i = 0; i < pulos; i++) j.sobrevivencia.pulo(c.correndo);
   }
 
@@ -3815,6 +3840,8 @@ export function criarNucleo(op: OpcoesNucleo) {
         else if (c.a === 'cabide') baile?.comando(j.id, { a: 'cabide', i: c.i });
         else if (c.a === 'orgao') baile?.comando(j.id, { a: 'orgao', i: c.i });
         else if (c.a === 'instrumento') baile?.comando(j.id, { a: 'instrumento', i: c.i });
+        // (parte 3: sentar no passeio `b` e sair dele)
+        else if (c.a === 'sentar') baile?.comando(j.id, { a: 'sentar', b: c.b });
         else baile?.comando(j.id, { a: c.a });
         break;
       case 'salvar':

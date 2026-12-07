@@ -60,6 +60,8 @@ export interface CtxCadeiras {
    * conferência de longe é de quem cuida da fila.) Sem isto, todos.
    */
   naCadeira?(s: Assento, t: number): boolean;
+  /** Quando ela chegou à cadeira (a folga de sentar conta daí; sem isto, `desde`). */
+  chegou?(s: Assento): number;
   /** Sentou (já na lista): o "puf" para todos, o que é do brinquedo. */
   sentou(id: string, s: Assento): void;
   /** Saiu da lista (desceu ou largou). */
@@ -150,7 +152,7 @@ export function criarCadeiras(ctx: CtxCadeiras) {
         const l = ctx.naCadeira && !ctx.naCadeira(s, t) ? null : lugar(s, t);
         if (
           l &&
-          t - s.desde > FOLGA_AO_SENTAR &&
+          t - (ctx.chegou?.(s) ?? s.desde) > FOLGA_AO_SENTAR &&
           Math.hypot(j.x - l.x, j.y - l.y, j.z - l.z) > LONGE_DA_CADEIRA
         ) {
           if (ctx.longe === 'descer') descer(id);

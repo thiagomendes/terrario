@@ -135,6 +135,9 @@ import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
  * amigos veriam a criança a pé), e um navegador 22 não desenha ninguém nela: por isso a parte 3
  * sobe a versão inteira. As próximas tarefas da parte 3 (o sentar nos brinquedos, o trem, a n9 e a
  * n10) somam aqui, sem subir de novo. O servidor publica antes do site.
+ * T33: o comando `baile` ganhou o `sentar` (o passeio 0 a 2; o 0 é o trem) e o `sair`, os
+ * eventos o `baileSentou` e o `baileDesceu`, e a vista da festa o `pa` (a partida do trem e quem
+ * está em qual lugar).
  */
 export const VERSAO_REDE = 23;
 /** Jogadores por mundo. */

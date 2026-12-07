@@ -4,6 +4,7 @@
  */
 
 import type { PecaBaile, PlanoBaile } from '../world/noiteFantasias';
+import type { PasseiosVista } from './passeiosBaile';
 
 /** Do espaço da peça (x para a direita de quem olha a frente, z para a frente) para o mundo. */
 function noMundo(q: Pick<PecaBaile, 'x' | 'y' | 'z' | 'dir'>, lx: number, ly: number, lz: number): [number, number, number] {
@@ -296,4 +297,9 @@ export interface BaileVista {
   fs?: { tipo: TipoFesta; quem: string[]; desde: number };
   /** Parte 2 (T29): o passo da n7 desta criança nesta rodada (0 vestir, 1 o espelho, 2 o palco). */
   dp?: number;
+  /**
+   * Parte 3 (T33): os passeios de sentar (a partida do trem e quem está em qual lugar, de todos,
+   * para os amigos verem). Ausente: o trem nunca saiu e ninguém está sentado.
+   */
+  pa?: PasseiosVista;
 }
