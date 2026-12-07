@@ -50,11 +50,13 @@ interface Abrir {
   confiar?: boolean;
   quem?: string[];
   modo?: 'criativo' | 'sobrevivencia';
+  /** Sem os atalhos de depuração: na nuvem, a posição passa pela conferência de "não saltar". */
+  depuracao?: boolean;
 }
-function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo' }: Abrir = {}): Nucleo {
+function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo', depuracao = true }: Abrir = {}): Nucleo {
   definirEstiloMundo(BAILE);
   limparPovoados();
-  const n = criarNucleo({ semente: SEMENTE, modo, versaoMundo: 2, confiarNoCliente: confiar, depuracao: true, dono: 'ana' });
+  const n = criarNucleo({ semente: SEMENTE, modo, versaoMundo: 2, confiarNoCliente: confiar, depuracao, dono: 'ana' });
   for (const q of quem) n.conectar(q, { perfil: { apelido: q, aparencia: {} } });
   return n;
 }
@@ -258,6 +260,91 @@ for (const confiar of [true, false])
       expect(Math.hypot(j.tel.x - ev2.x, j.tel.z - ev2.z)).toBeLessThan(0.1);
       // o trem segue a volta vazio e volta para a estação
       expect(vista(n)!.tr).toBe(a.vez);
+    });
+
+    // Sentada no passeio, o lugar é do núcleo: a falta de posição (um soluço de rede, a aba em
+    // segundo plano, o desenho parado) não tira ninguém do trem. Só desce quem manda uma posição
+    // longe do lugar (pulou para longe, foi para casa; o teste de cima) ou pede para sair.
+    describe('a falta de posição não tira ninguém do trem', () => {
+      /** Ana sentada sozinha, com o trem já andando. */
+      function aBordo() {
+        // (sem depuração: na nuvem, cada posição passa pela conferência de "não saltar", que na
+        // sobrevivência é de 14 b/s)
+        const n = abrir({ confiar, quem: ['ana'], depuracao: false, modo: 'sobrevivencia' });
+        naEstacao(n, 'ana');
+        andar(n, 2);
+        n.comando('ana', cmd('sentar', { b: 0 }));
+        andar(n, 1);
+        const a = lugar(n, 'ana')!;
+        andar(n, segundos(a.vez + 4 - tempo(n)));
+        return { n, a };
+      }
+
+      it('10 s sem mandar posição: continua sentada; a posição seguinte, no lugar, vale (sem "teleporte")', () => {
+        const { n, a } = aBordo();
+        const calada = andar(n, segundos(10), []);
+        expect(lugar(n, 'ana')).toMatchObject({ vez: a.vez });
+        expect(de(calada, 'ana').filter((e) => e.e === 'baileDesceu')).toEqual([]);
+        // (e calada mais um pouco, até o trem ficar mais longe da última posição do que um salto
+        // de 1,3 s a 14 b/s: na nuvem, a conferência de "não saltar" recusaria a posição seguinte)
+        const j = n.estado.jogadores.get('ana')!;
+        const dist = () => {
+          const l = lugarNoPasseio(plano(), lugar(n, 'ana')!, tempo(n))!;
+          return Math.hypot(l.x - j.tel.x, l.z - j.tel.z);
+        };
+        while (dist() < 14 * 1.3 + 3 && tempo(n) < a.vez + VOLTA_TREM - 4) andar(n, 1, []);
+        expect(dist()).toBeGreaterThan(14 * 1.3 + 3);
+        expect(lugar(n, 'ana')).toMatchObject({ vez: a.vez });
+        // de volta (a aba voltou): a tela põe a criança no lugar de agora, longe da última posição
+        const volta = andar(n, segundos(2), ['ana']);
+        expect(de(volta, 'ana').filter((e) => e.e === 'teleporte' || e.e === 'baileDesceu')).toEqual([]);
+        expect(lugar(n, 'ana')).toMatchObject({ vez: a.vez });
+        const l2 = lugarNoPasseio(plano(), lugar(n, 'ana')!, tempo(n) - 0.05)!;
+        expect(Math.hypot(l2.x - j.tel.x, l2.z - j.tel.z)).toBeLessThan(0.5);
+        // e desce na estação no fim da volta, como sempre
+        const fim = andar(n, segundos(a.vez + VOLTA_TREM - tempo(n)) + 2, ['ana']);
+        expect(de(fim, 'ana')).toContainEqual(expect.objectContaining({ e: 'baileDesceu', quem: 'ana', fim: true }));
+      });
+
+      it('calada até depois do fim da volta: desce na estação no fim, e a posição de lá vale', () => {
+        const { n, a } = aBordo();
+        const evs = andar(n, segundos(a.vez + VOLTA_TREM - tempo(n)) + 2, []);
+        const desceu = de(evs, 'ana').filter((e) => e.e === 'baileDesceu');
+        expect(desceu).toEqual([expect.objectContaining({ quem: 'ana', fim: true })]);
+        const [sx, , sz] = saidaDoTrem(trem(), a.i);
+        expect((desceu[0] as { x: number }).x).toBeCloseTo(sx, 1);
+        expect((desceu[0] as { z: number }).z).toBeCloseTo(sz, 1);
+        // a aba volta: a tela vai para onde o núcleo mandou
+        const e = desceu[0] as { x: number; y: number; z: number };
+        n.comando('ana', tel(e.x, e.y, e.z));
+        const depois = andar(n, 2, []);
+        expect(de(depois, 'ana').filter((ev) => ev.e === 'teleporte')).toEqual([]);
+        const j = n.estado.jogadores.get('ana')!;
+        expect(Math.hypot(j.tel.x - sx, j.tel.z - sz)).toBeLessThan(0.1);
+      });
+
+      it('as posições de um soluço de rede chegam 3 s atrasadas, uma a cada passo: continua sentada', () => {
+        const { n, a } = aBordo();
+        const s = lugar(n, 'ana')!;
+        // 3 s sem chegar nada; depois, por 5 s, cada passo recebe o lugar de 3 s antes
+        andar(n, segundos(3), []);
+        let longe = 0;
+        const evs: Ev[] = [];
+        for (let k = 0; k < segundos(5); k++) {
+          const l = lugarNoPasseio(plano(), s, tempo(n) - 3)!;
+          n.comando('ana', tel(l.x, l.y, l.z));
+          const j = n.estado.jogadores.get('ana')!;
+          const agora = lugarNoPasseio(plano(), s, tempo(n))!;
+          if (Math.hypot(agora.x - j.tel.x, agora.y - j.tel.y, agora.z - j.tel.z) > LONGE_DA_CADEIRA) longe++;
+          n.passo();
+          for (const [q, f] of n.quadros()) if (q === 'ana') evs.push(...(f.eventos ?? []));
+        }
+        // (a posição que o núcleo tinha ficou longe do lugar de agora na maior parte do tempo)
+        expect(longe).toBeGreaterThan(segundos(3));
+        expect(evs.filter((e) => e.e === 'teleporte' || e.e === 'baileDesceu')).toEqual([]);
+        andar(n, segundos(1), ['ana']);
+        expect(lugar(n, 'ana')).toMatchObject({ vez: a.vez });
+      });
     });
 
     it('de longe da estação não senta; quem desiste antes da partida deixa o trem na estação', () => {

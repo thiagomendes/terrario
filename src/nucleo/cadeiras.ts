@@ -40,7 +40,12 @@ export interface JogadorCadeira {
   y: number;
   z: number;
   morto: boolean;
+  /** Quando a posição chegou (s do núcleo). Os passeios (`CtxCadeiras.atraso`) contam com ela. */
+  em?: number;
 }
+
+/** De quanto em quanto (s) se confere o caminho da cadeira para trás (`CtxCadeiras.atraso`). */
+const PASSO_DO_CAMINHO = 0.25;
 
 export interface CtxCadeiras {
   /** O brinquedo `b` agora (com o estado de agora: o empurrão da roda, os carrinhos). */
@@ -51,6 +56,14 @@ export interface CtxCadeiras {
   jogador(id: string): JogadorCadeira | undefined;
   /** Quem vai para longe da cadeira (passada a folga) só solta, ou desce no lugar de descer. */
   longe: 'largar' | 'descer';
+  /**
+   * Os passeios (o lugar é do núcleo): a falta de posição não tira ninguém. Só conta a posição
+   * recebida (`JogadorCadeira.em`) depois de chegar à cadeira e da folga, e ela vale se passou
+   * perto do caminho da cadeira em algum instante dos `atraso` s antes de chegar (a tela manda o
+   * lugar de quando saiu; um soluço de rede entrega as de antes de uma vez). Sem isto (o parque da
+   * Vila), a posição de agora contra o lugar de agora.
+   */
+  atraso?: number;
   /** A vez de quem senta agora no brinquedo `b` (sem isto, 0). */
   vez?(b: number, t: number): number;
   /** O fim do passeio de quem senta agora (a roda-gigante: o ângulo). */
@@ -84,6 +97,38 @@ export function criarCadeiras(ctx: CtxCadeiras) {
   /** Onde está a cadeira de quem está sentado agora. */
   function lugar(s: Assento, t: number): Lugar | null {
     return ctx.brinquedo(s.b)?.lugar(s.i, t, s.vez) ?? null;
+  }
+
+  /** Quando ela chegou à cadeira (a folga de sentar conta daí). */
+  const chegou = (s: Assento) => ctx.chegou?.(s) ?? s.desde;
+
+  /**
+   * Os passeios (`atraso`): a posição (x, y, z) que chegou em `em` passou perto do caminho da
+   * cadeira (o lugar de `em` e, para trás, até `atraso` s antes, nunca antes de ela chegar)?
+   */
+  function pertoDoCaminho(s: Assento, x: number, y: number, z: number, em: number): boolean {
+    const desde = chegou(s);
+    const perto = (t: number) => {
+      const l = lugar(s, t);
+      return !!l && Math.hypot(x - l.x, y - l.y, z - l.z) <= LONGE_DA_CADEIRA;
+    };
+    if (perto(em)) return true;
+    const ate = Math.max(desde, em - (ctx.atraso ?? 0));
+    for (let t = em - PASSO_DO_CAMINHO; t > ate; t -= PASSO_DO_CAMINHO) if (perto(t)) return true;
+    return perto(ate);
+  }
+
+  /** Foi para longe da cadeira por outro caminho (pulou para um amigo, voltou para casa)? */
+  function foiParaLonge(j: JogadorCadeira, s: Assento, t: number): boolean {
+    if (ctx.atraso === undefined) {
+      const l = ctx.naCadeira && !ctx.naCadeira(s, t) ? null : lugar(s, t);
+      return !!l && t - chegou(s) > FOLGA_AO_SENTAR && Math.hypot(j.x - l.x, j.y - l.y, j.z - l.z) > LONGE_DA_CADEIRA;
+    }
+    // os passeios: só a posição recebida depois da folga conta (calada, ela segue no lugar)
+    const em = j.em ?? t;
+    if (ctx.naCadeira && !ctx.naCadeira(s, em)) return false;
+    if (!(em - chegou(s) > FOLGA_AO_SENTAR)) return false;
+    return !pertoDoCaminho(s, j.x, j.y, j.z, em);
   }
 
   /** Senta a criança no brinquedo `b`, se ela alcança e há cadeira livre. Devolve o assento. */
@@ -127,6 +172,17 @@ export function criarCadeiras(ctx: CtxCadeiras) {
     descer,
     lugar,
     ocupada,
+    /**
+     * Os passeios: a posição que chega agora é a do lugar dela (sentada na cadeira, perto do
+     * caminho)? A tela pode mandá-la longe da última (a aba voltou do segundo plano), e vale.
+     */
+    noLugar(id: string, x: number, y: number, z: number): boolean {
+      const s = sentados.get(id);
+      if (!s || ctx.atraso === undefined) return false;
+      const t = ctx.agora();
+      if (ctx.naCadeira && !ctx.naCadeira(s, t)) return false;
+      return pertoDoCaminho(s, x, y, z, t);
+    },
     /** O assento da criança (ou undefined: em pé). */
     de: (id: string): Assento | undefined => sentados.get(id),
     lista: () => sentados.entries(),
@@ -149,12 +205,7 @@ export function criarCadeiras(ctx: CtxCadeiras) {
           continue;
         }
         // foi para longe por outro caminho (pulou para um amigo, voltou para casa)
-        const l = ctx.naCadeira && !ctx.naCadeira(s, t) ? null : lugar(s, t);
-        if (
-          l &&
-          t - (ctx.chegou?.(s) ?? s.desde) > FOLGA_AO_SENTAR &&
-          Math.hypot(j.x - l.x, j.y - l.y, j.z - l.z) > LONGE_DA_CADEIRA
-        ) {
+        if (foiParaLonge(j, s, t)) {
           if (ctx.longe === 'descer') descer(id);
           else largar(id);
           continue;

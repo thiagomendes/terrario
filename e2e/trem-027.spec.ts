@@ -319,6 +319,75 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     await page.context().close();
   });
 
+/**
+ * A tela parada não tira a criança do trem (o desenho travou, o celular engasgou: a posição para
+ * de ir ao núcleo). Sentada, o lugar é do núcleo: parada 10 s, ela segue no lugar quando a tela
+ * volta; parada até passar o fim da volta, ela está na estação. (A aba em segundo plano pausa o
+ * mundo da criança; na nuvem, o mundo segue, e é o mesmo caso: os testes do núcleo,
+ * `passeiosBaile.test.ts`, cobrem a nuvem.)
+ */
+test('o trem (em pé): a tela parada 10 s não tira a criança do trem; parada até o fim da volta, ela desce na estação', async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const page = await abrir(browser, 'empe', 'trem-027-parada');
+  const trem = await planoTrem(page);
+  await naEstacao(page, trem);
+  await tocarNoVagao(page, 'empe', 2);
+  await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+  const tNucleo = () =>
+    page.evaluate(() => {
+      const e = window.__brumaluz!;
+      return { t: e.baileReplica!()!.tempo(performance.now() / 1000)!, tr: e.baileEstado!()!.pa!.tr! };
+    });
+  // (o trem saiu)
+  await page.waitForFunction(
+    () => {
+      const e = window.__brumaluz!;
+      const tr = e.baileEstado?.()?.pa?.tr;
+      const t = e.baileReplica?.()?.tempo(performance.now() / 1000);
+      return tr !== undefined && t != null && t > tr + 0.5;
+    },
+    undefined,
+    { timeout: 30_000, polling: 100 },
+  );
+  const sentado = await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado());
+  /** Para o laço de desenho (e com ele a posição mandada ao núcleo) por `ms` e volta. */
+  const parar = (ms: number) =>
+    page.evaluate(async (ms) => {
+      const m = window.__brumaluz!.cenaBabylon!().getEngine() as unknown as {
+        _activeRenderLoops: (() => void)[];
+        stopRenderLoop(): void;
+        runRenderLoop(f: () => void): void;
+      };
+      const lacos = [...m._activeRenderLoops];
+      m.stopRenderLoop();
+      await new Promise((r) => setTimeout(r, ms));
+      for (const f of lacos) m.runRenderLoop(f);
+    }, ms);
+
+  // parada 10 s no meio da volta: segue no mesmo lugar, e o trem segue com ela
+  const antes = await tNucleo();
+  await parar(10_000);
+  const depois = await tNucleo();
+  console.log(`TREM-027 parada ${JSON.stringify({ antes, depois })}`);
+  expect(depois.t - antes.t).toBeGreaterThan(9);
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => window.__brumaluz!.bailePasseios!.noLugar())).toBe(true);
+  expect(await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado())).toEqual(sentado);
+
+  // parada até depois do fim da volta: quando a tela volta, ela está na estação
+  const agora = await tNucleo();
+  await parar((agora.tr + VOLTA_TREM - agora.t + 2) * 1000);
+  await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 20_000 });
+  await page.waitForTimeout(2000);
+  const fora = await pes(page);
+  expect(Math.hypot(fora[0] - trem.saida[0], fora[2] - trem.saida[2])).toBeLessThan(3);
+  expect(Math.abs(fora[1] - trem.saida[1])).toBeLessThan(0.5);
+  expect(await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado())).toBeNull();
+  await page.context().close();
+});
+
 // ------------------------------------------------------------------------------ as fotos
 for (const tela of FOTOS)
   test(`fotos do trem (${tela})`, async ({ browser }) => {

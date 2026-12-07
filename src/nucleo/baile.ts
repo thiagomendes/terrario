@@ -116,6 +116,8 @@ export interface JogadorBaile {
   y: number;
   z: number;
   morto: boolean;
+  /** Parte 3: quando a posição chegou (s do núcleo; os passeios só contam a recebida). */
+  em?: number;
 }
 
 export interface CtxBaile {
@@ -656,6 +658,11 @@ export function criarBaile(ctx: CtxBaile) {
     // ---------------------------------------------------------------- a parte 3 (T33)
     /** No passeio (o trem), ou acabou de descer: a queda não machuca. */
     noPasseio: (id: string): boolean => passeios.levado(id),
+    /**
+     * A posição que chega agora é a do lugar dela no passeio (sentada e perto do caminho da
+     * cadeira)? Então vale mesmo longe da última: a aba voltou do segundo plano, a rede soluçou.
+     */
+    noLugarDoPasseio: (id: string, x: number, y: number, z: number): boolean => passeios.noLugar(id, x, y, z),
     /** Onde fica quem sai do mundo no meio do passeio (a estação), ou null. */
     voltaDoPasseio: (id: string): [number, number, number] | null => passeios.volta(id),
     /**

@@ -34,6 +34,11 @@ import { criarCadeiras, type Assento, type JogadorCadeira } from './cadeiras';
 export const FOLGA_QUEDA_PASSEIO = 2;
 /** Na fila da estação, quem se afasta mais que isto (blocos, além do alcance) sai da fila. */
 export const SAI_DA_FILA = 2;
+/**
+ * A posição que chega de quem está no passeio vale se passou perto do lugar dela nestes últimos
+ * segundos (as de um soluço de rede chegam atrasadas, de uma vez). Ver `CtxCadeiras.atraso`.
+ */
+export const ATRASO_NO_PASSEIO = 10;
 
 export type EventoPasseio =
   /** Alguém sentou (o "puf" para todos); `vez`: no trem, a partida da volta dele. */
@@ -76,6 +81,8 @@ export function criarPasseiosBaile(ctx: CtxPasseios) {
     jogador: ctx.jogador,
     // (ninguém fica preso dentro da cerca do laço: quem vai para longe desce na estação)
     longe: 'descer',
+    // (o lugar é do núcleo: calada, ela segue no passeio; só a posição recebida longe tira)
+    atraso: ATRASO_NO_PASSEIO,
     vez: (_b, t) => vezDoEmbarque(atual, proxima, t),
     // (quem espera a volta do trem está na estação, não no lugar: a fila é conferida no passo)
     naCadeira: (s, t) => t >= embarqueNaVolta(s.vez, s.desde),
@@ -175,6 +182,11 @@ export function criarPasseiosBaile(ctx: CtxPasseios) {
     largar(id: string): void {
       if (cadeiras.de(id)) cadeiras.largar(id);
     },
+    /**
+     * A posição que chega agora é a do lugar dela no passeio? (Vale mesmo longe da última: a aba
+     * voltou do segundo plano, a rede soluçou.)
+     */
+    noLugar: (id: string, x: number, y: number, z: number): boolean => cadeiras.noLugar(id, x, y, z),
     /** Sentado (ou na fila) em algum passeio? */
     sentado: (id: string): boolean => !!cadeiras.de(id),
     /** No passeio, ou acabou de descer: a queda não machuca. */

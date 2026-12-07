@@ -1055,8 +1055,16 @@ export function criarNucleo(op: OpcoesNucleo) {
           })),
         jogador: (id) => {
           const o = jogadores.get(id);
+          // (parte 3: `em`, quando a posição chegou; nos passeios, só a recebida conta)
           return o
-            ? { id: o.id, x: o.tel.x, y: o.tel.y, z: o.tel.z, morto: o.sobrevivencia.estado.morto }
+            ? {
+                id: o.id,
+                x: o.tel.x,
+                y: o.tel.y,
+                z: o.tel.z,
+                morto: o.sobrevivencia.estado.morto,
+                em: o.passoTelemetria * PASSO,
+              }
             : undefined;
         },
         adicionar: (tipo, x, y, z) => populacao.adicionar(tipo, x, y, z),
@@ -3547,10 +3555,14 @@ export function criarNucleo(op: OpcoesNucleo) {
     const { quedas, pulos, golpes } = c;
     // spec 021: o pulo para perto vale por uns segundos (o cliente mostra o puf antes de ir)
     const destino = j.destinoSalto && n <= j.destinoSalto.ate ? j.destinoSalto : null;
+    // spec 027 (parte 3): sentada num passeio, o lugar é do núcleo; a posição do lugar dela vale
+    // mesmo longe da última (a aba voltou do segundo plano, a rede soluçou: o trem andou sem ela
+    // mandar nada). Quem se afasta do lugar passa pelas regras de sempre, e o passo a desce.
+    const noPasseio = !!baile &&Number.isFinite(c.x + c.y + c.z) && baile.noLugarDoPasseio(j.id, c.x, c.y, c.z);
     const chegouNoDestino = !!destino && Math.hypot(c.x - destino.x, c.z - destino.z) <= 8;
     // depois de entrar ou renascer, a primeira posição ainda tem que ser perto de onde
     // o núcleo sabe que o jogador está (ou do ponto de renascer)
-    if (!confiar && !depuracao && j.saltoPermitido) {
+    if (!confiar && !depuracao && j.saltoPermitido && !noPasseio) {
       const pertoDe = (x: number, z: number) => Math.hypot(c.x - x, c.z - z) <= 80;
       if (!pertoDe(j.tel.x, j.tel.z) && !pertoDe(j.spawn.x, j.spawn.z) && !chegouNoDestino) {
         j.eventos.push({ e: 'teleporte', x: j.tel.x, z: j.tel.z, y: j.tel.y });
@@ -3558,7 +3570,7 @@ export function criarNucleo(op: OpcoesNucleo) {
       }
     }
     // na nuvem a posição tem que ser possível: andar, correr, voar e cair, não saltar
-    if (!confiar && !depuracao && !j.saltoPermitido && !chegouNoDestino) {
+    if (!confiar && !depuracao && !j.saltoPermitido && !chegouNoDestino && !noPasseio) {
       // ficar calado não dá direito a saltar mais longe depois
       const dt = Math.min((n - j.passoTelemetria) * PASSO, 1) + 0.3;
       const horiz = Math.hypot(c.x - j.tel.x, c.z - j.tel.z);
