@@ -139,7 +139,7 @@ const ESPERA_TCHAU = 0.7;
 import { criarTremNaTela } from './baile/trem';
 import { criarBrinquedosNaTela } from './baile/brinquedos';
 import { criarArcosNaTela } from './baile/arcos';
-import { bichoForaDoLaco, seguraCameraNoTunel } from '../jogo/tremBaile';
+import { bichoForaDoLaco, carroDoTrem, seguraCameraNoTunel } from '../jogo/tremBaile';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
 import { criarReplicaBate } from '../cliente/bate';
@@ -227,6 +227,7 @@ import {
   type BrinquedoVila,
 } from '../audio/somVila';
 import { criarSomBaile, type SomBaile, type SomFesta } from '../audio/somBaile';
+import { criarSomPasseiosFesta, type SomPasseiosFesta } from '../audio/somPasseiosFesta';
 import { criarProgressoObra } from '../ui/progressoObra';
 import { MAO } from '../ui/dicaMira';
 import { EVENTO_ROLETA } from '../ui/roleta';
@@ -714,6 +715,8 @@ export interface EstadoDepuracao {
   tocarBrinquedoVila?: (qual: BrinquedoVila, i?: number) => boolean;
   /** Spec 027 (T21, testes): o ambiente da festa (o lugar, os pesos) e um som da festa agora. */
   somBaile?: () => ReturnType<SomBaile['info']> | null;
+  /** Parte 3 (T37, testes): o realejo do carrossel, os rangidos do balanço e os apitos do trem. */
+  somPasseios?: () => ReturnType<SomPasseiosFesta['info']> | null;
   /** (parte 2: `indice`, a versão certa, como a nota do órgão) */
   tocarFesta?: (som: SomFesta, onde: { x: number; z: number } | null, indice?: number) => boolean;
   /** Spec 027 (T21): onde o Tufinho está desenhado agora (em pé fora do banquinho, ou sentado nele). */
@@ -2332,6 +2335,8 @@ export function criarCena(
   let floresVarinha: FloresDaVarinha | null = null;
   /** T21: os sons da festa e o ambiente de cada lugar (criados com as vozes, mais abaixo). */
   let somBaile: SomBaile | null = null;
+  /** T37: o realejo do carrossel de morcegos, o rangido do balanço e a hora do apito. */
+  let somPasseios: SomPasseiosFesta | null = null;
   const ouvinteFesta = () => ({ x: controle.jogador.x, z: controle.jogador.z });
   /** T19: a vista da alma desta criança (as missões abertas e os lugares já vistos). */
   const almaVista = () =>
@@ -7113,7 +7118,7 @@ export function criarCena(
         // (parte 2: sem o pacote, a arara faz o "plim" de antes; o órgão e o escorregador calam,
         // em vez de um som fora da nota)
         else if (som === 'arara') tocarSomInterface('plim');
-        else if (som === 'orgao' || som === 'escorregador') return;
+        else if (som === 'orgao' || som === 'escorregador' || som === 'apito') return;
         else somEfeito(som === 'campainha' || som === 'abobora' ? 'coleta' : 'brilho', 80, lugar);
       },
       natureza: () => configAtual?.volumeAmbiente ?? 0.8,
@@ -7146,8 +7151,42 @@ export function criarCena(
   let calarDoParque = 0;
   let calarDaCasa = 0;
   let calarDosMoveis = 0;
+  let calarDosPasseios = 0;
   const calarTrilha = () =>
-    ambiente?.definirCalar(Math.max(calarDaVila, calarDoParque, calarDaCasa, calarDosMoveis));
+    ambiente?.definirCalar(
+      Math.max(calarDaVila, calarDoParque, calarDaCasa, calarDosMoveis, calarDosPasseios),
+    );
+  // spec 027 (parte 3, T37): os sons dos passeios da festa, feitos na hora (nada no pacote): o
+  // realejo do carrossel de morcegos, o rangido do balanço; e a hora do apito do trem (o som é o
+  // do pacote, pelo somBaile)
+  if (planoBaile) {
+    const pp = planoBaile.passeios;
+    const sp = criarSomPasseiosFesta({
+      motor: motorAudio,
+      carrossel: { x: pp.carrossel.x, z: pp.carrossel.z },
+      balanco: { x: pp.balanco.x, z: pp.balanco.z },
+      musica: () => configAtual?.volumeMusica ?? 0.6,
+      aoCalarTrilha: (f) => {
+        calarDosPasseios = f;
+        calarTrilha();
+      },
+      apitar: () => {
+        const vez = cliente.baile.estado?.pa?.tr;
+        if (vez === undefined) return;
+        const loco = carroDoTrem(pp.trem, 0, vez, vez);
+        somBaile?.tocar('apito', { x: loco.x, z: loco.z }, ouvinteFesta());
+      },
+      aoTocar: ehTesteDeTela()
+        ? (id) => {
+            sonsTocados.push(`passeio:${id}`);
+            if (sonsTocados.length > 300) sonsTocados.shift();
+          }
+        : undefined,
+    });
+    somPasseios = sp;
+    window.addEventListener('pagehide', () => sp.liberar());
+    estado.somPasseios = () => sp.info();
+  }
   // ------------------------------------------------------------ spec 039b (T04): os sons dos móveis
   // a musiquinha do som (só os dois mais perto tocam, do ponto em que o núcleo diz); a TV que liga,
   // o fogão cozinhando, a porta da geladeira e o comer junto (um som de móvel por vez, perto)
@@ -7699,6 +7738,12 @@ export function criarCena(
     // spec 027 (T21): o ambiente do lugar da festa (cruza em ~1,5 s ao mudar de lugar)
     // (a noite dos bichos: o grilinho só canta de noite, nunca no entardecer)
     somBaile?.quadro(Math.min(dtBruto, 0.25), ouvinteFesta(), noiteDosBichos(hora));
+    // parte 3 (T37): o realejo do carrossel, o rangido do balanço e o apito na partida do trem
+    somPasseios?.quadro(
+      ouvinteFesta(),
+      cliente.baile.tempo(performance.now() / 1000),
+      cliente.baile.estado?.pa?.tr,
+    );
     // parte 2 (T31): o "uiii" alegre quando a criança começa a descer o escorregador da torre
     if (somBaile) {
       const fase = naTorreAgora()?.fase ?? null;

@@ -232,6 +232,9 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     const sentado = await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado());
     // (o lugar é o núcleo que escolhe: o vagão que já tem gente, ou o primeiro)
     expect(sentado).toMatchObject({ b: 'trem' });
+    // T37: a hora do apito chegou uma vez, na partida (o som é o do pacote, medido na régua em
+    // `noite-fantasias-som`)
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.somPasseios!()!.apitos), { timeout: 5_000 }).toBe(1);
 
     // a bordo, pelo túnel: a câmera fica dentro do vão (nunca do lado de fora da parede de tábuas
     // ou do arco), e a criança segue no lugar dela

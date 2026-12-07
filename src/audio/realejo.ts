@@ -274,7 +274,8 @@ function somarNota(
 
 // ------------------------------------------------------------------ a partitura
 
-type Acorde = 'C' | 'G7' | 'G' | 'F' | 'Am';
+/** Os acordes (os de Fá maior, do realejo da festa da 027, também: `passeiosFesta.ts`). */
+export type Acorde = 'C' | 'G7' | 'G' | 'F' | 'Am' | 'C7' | 'Bb' | 'Dm' | 'Gm';
 /** O baixo (no 1) e o acorde (no 2 e no 3) de cada harmonia. */
 const ACORDES: Record<Acorde, { baixo: number; notas: number[] }> = {
   C: { baixo: 48, notas: [60, 64, 67] },
@@ -282,6 +283,10 @@ const ACORDES: Record<Acorde, { baixo: number; notas: number[] }> = {
   G: { baixo: 43, notas: [59, 62, 67] },
   F: { baixo: 41, notas: [60, 65, 69] },
   Am: { baixo: 45, notas: [60, 64, 69] },
+  C7: { baixo: 36, notas: [58, 64, 67] },
+  Bb: { baixo: 46, notas: [58, 62, 65] },
+  Dm: { baixo: 38, notas: [57, 62, 65] },
+  Gm: { baixo: 43, notas: [58, 62, 67] },
 };
 
 /** A harmonia dos 16 compassos: frase A (1 a 8) e frase B (9 a 16), que volta no Dó do começo. */
@@ -368,7 +373,17 @@ const MELODIA: [number, number][][] = [
   ],
 ];
 
-function montarPartitura(mel: [number, number][][], harm: Acorde[]): NotaRealejo[] {
+/** Uma valsinha de realejo pronta para tocar (a da Vila, `REALEJO`, ou a da festa da 027). */
+export interface MusicaRealejo {
+  readonly bpm: number;
+  readonly compassos: number;
+  /** s */
+  readonly duracao: number;
+  readonly notas: readonly NotaRealejo[];
+}
+
+/** A melodia ([altura MIDI, batidas] por compasso de 3/4) e o pum-pá-pá da harmonia. */
+export function montarPartitura(mel: [number, number][][], harm: Acorde[]): NotaRealejo[] {
   const notas: NotaRealejo[] = [];
   mel.forEach((comp, c) => {
     let t = c * 3;
@@ -419,17 +434,19 @@ export const FLOREIO = {
 
 /**
  * O realejo aos poucos: cada `next()` soma umas notas (ou faz uma passada do acabamento), para a
- * tela nunca engasgar; o valor final é o laço pronto (`REALEJO.duracao` s).
+ * tela nunca engasgar; o valor final é o laço pronto (`musica.duracao` s). Sem `musica`, a
+ * valsinha da Vila (o sorteio do soprinho tem a semente do andamento: a da Vila é a de sempre).
  */
 export function* renderizarRealejoAosPoucos(
   taxa = TAXA_PARQUE,
   notasPorPasso = 6,
+  musica: MusicaRealejo = REALEJO,
 ): Generator<void, Float32Array, void> {
-  const out = vazio(REALEJO.duracao, taxa);
-  const batida = 60 / REALEJO.bpm;
-  const rnd = sorteio(135);
+  const out = vazio(musica.duracao, taxa);
+  const batida = 60 / musica.bpm;
+  const rnd = sorteio(musica.bpm);
   let k = 0;
-  for (const nota of REALEJO.notas) {
+  for (const nota of musica.notas) {
     somarNota(out, nota, batida, taxa, true, rnd);
     if (++k % notasPorPasso === 0) yield;
   }
@@ -437,13 +454,21 @@ export function* renderizarRealejoAosPoucos(
   return acabarLaco(out, taxa);
 }
 
-export function renderizarRealejo(taxa = TAXA_PARQUE): Float32Array {
-  const g = renderizarRealejoAosPoucos(taxa);
+export function renderizarRealejo(taxa = TAXA_PARQUE, musica: MusicaRealejo = REALEJO): Float32Array {
+  const g = renderizarRealejoAosPoucos(taxa, 6, musica);
   for (;;) {
     const r = g.next();
     if (r.done) return r.value;
   }
 }
+
+/**
+ * Para os toques feitos em código fora deste arquivo (os da festa da 027, `passeiosFesta.ts`): o
+ * buffer vazio, o sorteio com semente e o acabamento na régua.
+ */
+export const somVazio = vazio;
+export const sorteioComSemente = sorteio;
+export const acabarToque = acabar;
 
 // ------------------------------------------------------------------ os toques curtos
 
