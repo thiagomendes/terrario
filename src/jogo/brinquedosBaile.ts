@@ -31,8 +31,12 @@ export const PLATAFORMA_CARROSSEL = 0.3;
 export const ASSENTO_MORCEGO = 0.75;
 /** Até onde (blocos, da beira) a criança alcança o carrossel para sentar. */
 export const ALCANCE_CARROSSEL = 3;
-/** O alto do toldo, do chão (o mastro do meio vai até ele). */
-export const TOLDO_CARROSSEL = 3.3;
+/**
+ * O alto do toldo, do chão (o mastro do meio vai até ele; a beirada fica 0,6 abaixo). Alto o
+ * bastante para a câmera de quem vai montada passar por baixo da beirada (a altura dos olhos de
+ * quem está em pé, com o morceguinho lá em cima, chega a 2,9).
+ */
+export const TOLDO_CARROSSEL = 3.9;
 
 /** O ângulo do morceguinho `i` no instante `t` (rad, só cresce). */
 export function anguloDoMorcego(i: number, t: number): number {

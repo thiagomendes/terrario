@@ -17,6 +17,7 @@ import {
   MORCEGOS_CARROSSEL,
   PERIODO_BALANCO,
   SOBE_DESCE_MORCEGO,
+  TOLDO_CARROSSEL,
   VOLTA_CARROSSEL_BAILE,
   anguloDoBalanco,
   balancoComoBrinquedo,
@@ -251,7 +252,8 @@ describe('spec 027 (T35): o carrossel e o balanço no gramado da festa (3 sement
         expect((f![0] - meio[0]) * (x - meio[0]) + (f![2] - meio[1]) * (z - meio[1])).toBeGreaterThan(0);
     }
     // em cima do toldo (voando, no criativo), não: ela está fora da caixa
-    expect(foraDosBrinquedos(c, b, c.x, c.y + 3.5, c.z)).toBeNull();
+    expect(foraDosBrinquedos(c, b, c.x, c.y + TOLDO_CARROSSEL + 0.2, c.z)).toBeNull();
+    expect(foraDosBrinquedos(c, b, c.x, c.y + TOLDO_CARROSSEL - 0.2, c.z)).not.toBeNull();
     expect(foraDosBrinquedos(c, b, c.x + c.beira + 0.5, c.y, c.z)).toBeNull();
   });
 

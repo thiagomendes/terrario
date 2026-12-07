@@ -13,9 +13,20 @@
  * - **sair andando** (T35, como o carrossel da Vila): no carrossel e no balanço, empurrar o
  *   controle por meio segundo (solto depois de sentar) também desce. No trem, não: ele dá a volta.
  *
- * A câmera continua da criança (a câmera a bordo, sem raspar no túnel, é da T34).
+ * A câmera continua da criança (a câmera a bordo, sem raspar no túnel, é da T34). No carrossel ela
+ * vai junto do morceguinho, atrás e do lado de fora, olhando ao longo da volta (como o carrossel da
+ * Vila), mais baixa, para a vista passar por baixo do toldo, que aqui é baixo.
  */
-import { DURA_DESCER, DURA_SENTAR, SEGURAR_PARA_SAIR } from '../vila/passeio';
+import {
+  DURA_DESCER,
+  DURA_SENTAR,
+  ESPERA_SEGUIR,
+  INCLINA_NO_CARROSSEL,
+  SEGUE_NO_CARROSSEL,
+  SEGURAR_PARA_SAIR,
+  VIRA_NA_RODA,
+  ZOOM_NO_CARROSSEL,
+} from '../vila/passeio';
 import {
   PASSEIOS_BAILE,
   brinquedoDoBaile,
@@ -86,12 +97,32 @@ export interface DepsPasseios {
   andando?(): boolean;
   /** Pede ao núcleo para descer. */
   sair?(): void;
+  /** A câmera da criança (no carrossel ela vai junto do morceguinho). */
+  camera?: {
+    yaw(): number;
+    pitch(): number;
+    /** Aponta sem contar como a criança mexendo. */
+    apontar(yaw: number, pitch: number): void;
+    /** Quando a criança mexeu na câmera pela última vez (s, relógio da tela). */
+    mexeuEm(): number;
+    zoom(): number;
+    definirZoom(d: number): void;
+  };
 }
+
+/**
+ * No carrossel da festa o olhar fica um pouco de cima (rad), baixo o bastante para a vista passar
+ * por baixo da beirada do toldo (`TOLDO_CARROSSEL` - 0,6 do chão).
+ */
+export const PITCH_NO_CARROSSEL_BAILE = 0.1;
+/** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
+export const RAIO_DO_MASTRO_BAILE = 0.8;
 
 const suave = (k: number) => {
   const c = Math.max(0, Math.min(1, k));
   return c * c * (3 - 2 * c);
 };
+const dif = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 export function criarPasseiosNaTela(d: DepsPasseios) {
   /** O lugar desta criança (no trem, também na fila da estação). */
@@ -108,6 +139,61 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   /** Sair andando: o controle foi solto depois de sentar, e há quanto tempo está empurrado. */
   let soltou = false;
   let empurrando = 0;
+  /** No carrossel: o zoom de antes de sentar, o que a criança quer e o posto (encurtado pelo mastro). */
+  let zoomAntes: number | null = null;
+  let zoomQuer = 0;
+  let zoomPosto = 0;
+  /** Logo ao sentar no carrossel o olhar desce até passar por baixo do toldo (até a criança mexer). */
+  let viraDesde: number | null = null;
+  const devolverZoom = () => {
+    if (zoomAntes !== null) d.camera?.definirZoom(zoomAntes);
+    zoomAntes = null;
+    viraDesde = null;
+  };
+  /**
+   * No carrossel a câmera vai junto do morceguinho, do lado de fora (atrás e para fora da criança,
+   * olhando ao longo da volta e um pouco para dentro): nunca passa pelo mastro do meio. Se a
+   * criança arrasta o dedo, é dela, e volta a seguir depois.
+   */
+  const seguirNoCarrossel = (t: number, dt: number, l: Lugar) => {
+    const cam = d.camera;
+    if (!cam) return;
+    if (viraDesde !== null && (t - viraDesde > VIRA_NA_RODA || cam.mexeuEm() > viraDesde)) viraDesde = null;
+    if (t - cam.mexeuEm() > ESPERA_SEGUIR) {
+      const yaw = cam.yaw();
+      const pitch = cam.pitch();
+      const k = Math.min(1, dt * SEGUE_NO_CARROSSEL);
+      cam.apontar(
+        yaw + dif(l.yaw + INCLINA_NO_CARROSSEL, yaw) * k,
+        viraDesde !== null ? pitch + (PITCH_NO_CARROSSEL_BAILE - pitch) * Math.min(1, dt * 3) : pitch,
+      );
+    }
+    // a linha para trás da criança não entra no mastro: se chega nele, a câmera fica mais perto
+    const c = d.plano.passeios.carrossel;
+    const agoraZoom = cam.zoom();
+    if (Math.abs(agoraZoom - zoomPosto) > 1e-6) zoomQuer = agoraZoom;
+    const yaw = cam.yaw();
+    const cp = Math.cos(cam.pitch());
+    const bx = -Math.sin(yaw) * cp;
+    const bz = -Math.cos(yaw) * cp;
+    const px = l.x - c.x;
+    const pz = l.z - c.z;
+    // |p + b·s| = raio: o primeiro s positivo (onde a linha para trás entra no mastro)
+    const A = bx * bx + bz * bz;
+    const B = 2 * (px * bx + pz * bz);
+    const C = px * px + pz * pz - RAIO_DO_MASTRO_BAILE * RAIO_DO_MASTRO_BAILE;
+    const delta = B * B - 4 * A * C;
+    let cabe = Infinity;
+    if (A > 1e-6 && delta > 0) {
+      const s = (-B - Math.sqrt(delta)) / (2 * A);
+      if (s > 0) cabe = s - 0.15;
+    }
+    const zoom = Math.min(zoomQuer, cabe);
+    if (Math.abs(zoom - zoomPosto) > 1e-3) {
+      cam.definirZoom(zoom);
+      zoomPosto = cam.zoom();
+    }
+  };
 
   const lugarDaVez = (): Lugar | null => {
     if (atual && embarcou) {
@@ -150,6 +236,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         s = null;
       }
       if (s && (!atual || atual.b !== s.b || atual.i !== s.i || atual.vez !== s.vez)) {
+        devolverZoom();
         atual = s;
         embarcou = false;
         descendo = null;
@@ -171,6 +258,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
             };
           d.aoDescer?.(fim);
         }
+        devolverZoom();
         // (quem estava só na fila da estação continua onde está, em pé)
         atual = null;
         embarcou = false;
@@ -184,6 +272,15 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         sentouEm = t;
         soltou = false;
         empurrando = 0;
+        if (atual.b === 'carrossel' && d.camera) {
+          // a câmera um pouco mais longe e, por um instante, descendo o olhar até passar por baixo
+          // do toldo (depois a altura é da criança)
+          zoomAntes = d.camera.zoom();
+          zoomQuer = Math.max(zoomAntes, ZOOM_NO_CARROSSEL);
+          d.camera.definirZoom(zoomQuer);
+          zoomPosto = d.camera.zoom();
+          viraDesde = t;
+        }
         d.aoSentar?.(atual);
       }
       // sair andando (o carrossel e o balanço): o controle solto depois de sentar e empurrado de
@@ -209,6 +306,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         descendo = null;
       }
       ultimo = lugarDaVez();
+      if (atual?.b === 'carrossel' && embarcou && ultimo) seguirNoCarrossel(t, dt, ultimo);
     },
     /** Onde o boneco fica agora (null: em pé, a física vale). */
     lugar: (): Lugar | null => ultimo,
@@ -229,6 +327,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         descendo = null;
         saidaDada = null;
         ultimo = null;
+        devolverZoom();
       }
       return estava;
     },

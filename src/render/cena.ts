@@ -3017,6 +3017,15 @@ export function criarCena(
           return !!(t.frente || t.tras || t.esquerda || t.direita);
         },
         sair: () => estado.bailePasseios?.sair(),
+        // (T35: no carrossel a câmera vai junto do morceguinho, por baixo do toldo)
+        camera: {
+          yaw: () => camera.rotation.y,
+          pitch: () => camera.rotation.x,
+          apontar: (y, p) => controle.apontar(y, p, true),
+          mexeuEm: () => controle.mexeuEm,
+          zoom: () => orbita.zoom(),
+          definirZoom: (d) => void orbita.definirZoom(d),
+        },
       })
     : null;
   // T34: o Trem das Risadas na tela (o laço, o túnel, a estação e o trem andando pelo relógio do

@@ -11,8 +11,9 @@ import { escolherNaRoleta } from './roleta-palco';
  *   morceguinho (o dedo na tela, o clique no computador) senta; ela gira junto, montada; empurrar
  *   o controle desce para fora. Perto do balanço, um toque nele senta; ela vai e vem junto; o
  *   "Sair do brinquedo" desce pela frente ou por trás, fora do vai e vem.
- * - **As fotos** (só com `FOTOS_BRINQUEDOS`, com `E2E_MODO_TESTE=0`): os dois perto da estação,
- *   o carrossel e o balanço com a criança, de dia e de noite, em `capturas-027/parte3/t35/<tela>`:
+ * - **As fotos** (só com `FOTOS_BRINQUEDOS`, com `E2E_MODO_TESTE=0`): os dois juntos, o carrossel
+ *   e o balanço com a criança (de fora e pela câmera do jogo), de dia e de noite, e de perto, em
+ *   `capturas-027/parte3/t35/<tela>`:
  *
  *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_BRINQUEDOS=empe,deitado,pc" scripts/e2e-gpu.sh e2e/brinquedos-027.spec.ts --workers 1 --trace off
  *
@@ -234,11 +235,12 @@ for (const tela of FOTOS)
     };
     const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>
       page.evaluate(({ p, a, fov }) => ((window as unknown as { __cam: unknown }).__cam = p ? { p, a, fov } : null), { p, a, fov });
-    const { carrossel: c, balanco: b, trem } = await planos(page);
+    const { carrossel: c, balanco: b } = await planos(page);
     const longe = tela === 'empe' ? 1.5 : 1;
     const y = c.y;
-    // os dois brinquedos, de quem chega pela estação (de -z para +z não: eles ficam na beira de
-    // cima do gramado; a câmera fica no gramado, ao sul deles, olhando para o norte)
+    // os dois brinquedos: deitado e no computador, do alto, de quem chega pela estação (a câmera
+    // passa por cima dela, ao sul deles); em pé (a tela estreita), do lado do carrossel, com o
+    // balanço atrás dele, mais longe
     await irPara(page, [c.x + c.beira + 1.6, y, c.z + 0.3], [c.x, c.z]);
     const mx = (c.x + b.x) / 2;
     for (const [h, nome] of [
@@ -246,14 +248,17 @@ for (const tela of FOTOS)
       [NOITE, 'noite'],
     ] as const) {
       await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
-      await camera([mx, y + 6 * longe, c.z + 13 * longe], [mx, y + 1, c.z - 1], tela === 'empe' ? 1.2 : 0.95);
+      if (tela === 'empe') await camera([c.x - 12, y + 10, c.z - 3], [b.x - 6, y, b.z], 1.0);
+      else await camera([mx, y + 15, c.z + 12], [mx, y + 0.5, c.z - 1], 0.95);
       await foto(`os-dois-${nome}`, 2500);
       await camera(null);
     }
-    // montada no carrossel (pede para sentar pelo jogo: o toque de verdade é da conferência)
+    // montada no carrossel (pede para sentar pelo jogo: o toque de verdade é da conferência);
+    // primeiro a câmera do jogo, como a criança vê (ela vai junto do morceguinho, por baixo do toldo)
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
     await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
     await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+    await foto('carrossel-a-bordo-dia', 4000);
     for (const [h, nome] of [
       [DIA, 'dia'],
       [NOITE, 'noite'],
@@ -268,9 +273,7 @@ for (const tela of FOTOS)
       await foto(`carrossel-${nome}`, 800);
       await camera(null);
     }
-    // a câmera do jogo, montada (de dia)
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
-    await foto('carrossel-a-bordo-dia', 2500);
     await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
     // sentada no balanço
@@ -282,8 +285,9 @@ for (const tela of FOTOS)
       [NOITE, 'noite'],
     ] as const) {
       await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
-      // de lado e um pouco de frente: o vai e vem aparece, com o pórtico inteiro
-      await camera([b.x + 5.5 * longe, y + 2.2, b.z + 3.5 * longe], [b.x, y + 1.4, b.z], 0.95);
+      // de frente para ela, do lado da estação (o poste de luz do gramado fica fora, do lado):
+      // o pórtico inteiro e ela indo e vindo
+      await camera([b.x - 1.5 * longe, y + 2.4, b.z + 5 * longe], [b.x, y + 1.3, b.z], 0.95);
       await foto(`balanco-${nome}`, 800);
       await camera(null);
     }
@@ -291,14 +295,19 @@ for (const tela of FOTOS)
     await foto('balanco-a-bordo-dia', 2500);
     await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
-    // de perto: o morceguinho de montar e a teia do balanço, sem ninguém
-    await camera([c.x + c.beira + 2.2, y + 1.6, c.z + 1.2], [c.x + c.raio * 0.6, y + 0.9, c.z], 0.8);
-    await foto('morceguinho-de-perto-dia', 1500);
-    await camera([b.x + 1.6, y + 2.6, b.z + 1.8], [b.x, y + b.alto - b.corda, b.z], 0.8);
+    // de perto: o morceguinho de montar (o que passa agora mais perto do sul, de fora e de lado,
+    // um tico de cima) e a teia do balanço, sem ninguém. O morceguinho anda: a câmera vai para
+    // onde ele está logo antes da foto
+    await page.waitForTimeout(1500);
+    const m = await page.evaluate(() => window.__brumaluz!.baileBrinquedos!()!.carrossel.morcegos);
+    const q = m.reduce((a, p) => (p[2] > a[2] ? p : a));
+    const ux = (q[0] - c.x) / Math.hypot(q[0] - c.x, q[2] - c.z);
+    const uz = (q[2] - c.z) / Math.hypot(q[0] - c.x, q[2] - c.z);
+    // (fora, 3 blocos; e 1,6 para a frente do giro dele, para ver a carinha)
+    await camera([q[0] + ux * 3 + uz * 1.6, q[1] + 1.1, q[2] + uz * 3 - ux * 1.6], [q[0], q[1] + 0.25, q[2]], 0.8);
+    await foto('morceguinho-de-perto-dia', 120);
+    await camera([b.x + 2.4 * longe, y + 3.2, b.z + 2.6 * longe], [b.x, y + b.alto - b.corda, b.z], 0.8);
     await foto('teia-de-perto-dia', 1500);
-    // da estação: o trem parado, com os dois atrás
-    await camera([trem.saida[0], y + 3, trem.saida[2] + 9 * longe], [mx, y + 1, c.z], tela === 'empe' ? 1.2 : 0.95);
-    await foto('da-estacao-dia', 1500);
     await camera(null);
     await page.context().close();
   });

@@ -8,12 +8,28 @@ import { obterTema } from '../../src/temas';
 import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
 import { criarBrinquedosNaTela } from '../../src/render/baile/brinquedos';
-import { JUNTAS_PASSEIO, amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
-import { DURA_SENTAR, SEGURAR_PARA_SAIR } from '../../src/render/vila/passeio';
+import {
+  JUNTAS_PASSEIO,
+  PITCH_NO_CARROSSEL_BAILE,
+  RAIO_DO_MASTRO_BAILE,
+  amigoNoPasseio,
+  criarPasseiosNaTela,
+} from '../../src/render/baile/passeios';
+import {
+  DURA_DESCER,
+  DURA_SENTAR,
+  INCLINA_NO_CARROSSEL,
+  SEGUE_NO_CARROSSEL,
+  SEGURAR_PARA_SAIR,
+  ZOOM_NO_CARROSSEL,
+} from '../../src/render/vila/passeio';
+import { ALTURA_PIVO, ALTURA_PIVO_TOQUE, LADO_OMBRO, ZOOM_TOQUE_EM_PE } from '../../src/player/camera';
+import { ALTURA_OLHOS } from '../../src/player/fisica';
 import {
   LUGARES_BALANCO,
   MORCEGOS_CARROSSEL,
   PERIODO_BALANCO,
+  TOLDO_CARROSSEL,
   VOLTA_CARROSSEL_BAILE,
   lugarNoBalanco,
   lugarNoCarrossel,
@@ -169,6 +185,88 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
       andar(SEGURAR_PARA_SAIR + 0.6);
       expect(m.saiu).toBe(1);
     });
+
+  it('no carrossel a câmera vai junto do morceguinho, de fora e por baixo do toldo, e devolve o zoom ao descer', () => {
+    const cam = { yaw: 0.3, pitch: 0.55, zoom: ZOOM_TOQUE_EM_PE, mexeu: -100 };
+    const m = { vista: null as PasseiosVista | null, tn: 50, t: 10, jogador: { x: c.x + c.beira + 1, y: c.y, z: c.z } };
+    const p = criarPasseiosNaTela({
+      plano,
+      voce: 'ana',
+      vista: () => m.vista,
+      tempoNucleo: () => m.tn,
+      jogador: m.jogador,
+      camera: {
+        yaw: () => cam.yaw,
+        pitch: () => cam.pitch,
+        apontar: (y, q) => {
+          cam.yaw = y;
+          cam.pitch = q;
+        },
+        mexeuEm: () => cam.mexeu,
+        zoom: () => cam.zoom,
+        definirZoom: (z) => void (cam.zoom = z),
+      },
+    });
+    const andar = (s: number) => {
+      for (let k = 0; k < Math.round(s / 0.05); k++) {
+        m.t += 0.05;
+        m.tn += 0.05;
+        p.quadro(m.t);
+      }
+    };
+    m.vista = { s: { ana: [CARROSSEL_BAILE, 3, m.tn, 0] } };
+    andar(DURA_SENTAR + 2.5);
+    expect(p.noLugar()).toBe(true);
+    const l = lugarNoCarrossel(c, 3, m.tn);
+    const dif = (a: number, q: number) => Math.atan2(Math.sin(a - q), Math.cos(a - q));
+    // (vai atrás do morceguinho, que anda: fica para trás o giro dele dividido pela pressa de seguir)
+    const atraso = (2 * Math.PI) / VOLTA_CARROSSEL_BAILE / SEGUE_NO_CARROSSEL;
+    expect(Math.abs(dif(cam.yaw, l.yaw + INCLINA_NO_CARROSSEL - atraso))).toBeLessThan(0.03);
+    expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 2);
+    expect(cam.zoom).toBeGreaterThanOrEqual(ZOOM_NO_CARROSSEL);
+    // a criança arrasta o dedo: a câmera é dela por um tempo (não segue)
+    cam.mexeu = m.t;
+    cam.yaw += 1.5;
+    const dela = cam.yaw;
+    andar(1);
+    expect(cam.yaw).toBe(dela);
+    // desceu: o zoom de antes volta
+    m.vista = { s: {} };
+    andar(DURA_DESCER + 0.2);
+    expect(p.noLugar()).toBe(false);
+    expect(cam.zoom).toBe(ZOOM_TOQUE_EM_PE);
+  });
+
+  it('a linha da câmera montada até a criança passa por baixo da beirada do toldo e longe do mastro, no computador e no celular', () => {
+    const yBeira = c.y + TOLDO_CARROSSEL - 0.6;
+    const rBeira = c.beira + 0.15 + 0.25; // (com as bolinhas do babado)
+    for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE])
+      for (const zoom of [ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])
+        for (let t = 0; t < VOLTA_CARROSSEL_BAILE * 2; t += 0.4) {
+          const l = lugarNoCarrossel(c, 2, t);
+          // (seguindo, ela fica um tico para trás do giro: as duas pontas)
+          const atraso = t < VOLTA_CARROSSEL_BAILE ? 0 : (2 * Math.PI) / VOLTA_CARROSSEL_BAILE / SEGUE_NO_CARROSSEL;
+          const yaw = l.yaw + INCLINA_NO_CARROSSEL - atraso;
+          const pitch = PITCH_NO_CARROSSEL_BAILE;
+          // o pivô da órbita: nos olhos de quem está em pé, um tico acima, e o ombro à direita
+          const pv = [
+            l.x + Math.cos(yaw) * LADO_OMBRO,
+            l.y + ALTURA_OLHOS + alturaPivo,
+            l.z - Math.sin(yaw) * LADO_OMBRO,
+          ];
+          const f = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+          for (let k = 0; k <= 40; k++) {
+            const s = (zoom * k) / 40;
+            const x = pv[0] - f[0] * s;
+            const y = pv[1] - f[1] * s;
+            const z = pv[2] - f[2] * s;
+            const r = Math.hypot(x - c.x, z - c.z);
+            const onde = `pivô ${alturaPivo}, zoom ${zoom}, t ${t.toFixed(1)}, ${s.toFixed(2)} atrás`;
+            if (r < rBeira) expect(y, onde).toBeLessThan(yBeira - 0.12);
+            expect(r, onde).toBeGreaterThan(RAIO_DO_MASTRO_BAILE);
+          }
+        }
+  });
 
   it('no trem, empurrar o controle nunca desce (ele dá a volta)', () => {
     const { m, p, andar } = montar(0);
