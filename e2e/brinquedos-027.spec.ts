@@ -331,9 +331,11 @@ for (const tela of FOTOS)
 // ------------------------------------------------------------------------------ as mãos
 /**
  * As fotos das mãos (acerto do dono, só com `FOTOS_MAOS`, com `E2E_MODO_TESTE=0`): de perto, de
- * dia, sentada no carrossel (as mãos no guidão do morceguinho), no balanço (no colo) e no trem (na
- * beirada do vagão), em `capturas-027/parte3/maos/<tela>`. A câmera vai presa ao lugar dela (de
- * frente e de lado, um tico de cima), porque o lugar anda:
+ * dia, sentada no carrossel (as mãos no guidão do morceguinho), no balanço (nas duas cordas, com o
+ * chapéu de bruxa, a aba mais larga) e no trem (na beirada do vagão), em
+ * `capturas-027/parte3/maos/<tela>`. Ela leva um brigadeiro na barra, escolhido: sentada, ele sai
+ * da mão (e volta ao descer). A câmera vai presa ao lugar dela (de frente e de lado, um tico de
+ * cima), porque o lugar anda:
  *
  *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_MAOS=empe,pc" scripts/e2e-gpu.sh e2e/brinquedos-027.spec.ts -g maos --workers 1 --trace off
  */
@@ -400,6 +402,12 @@ for (const tela of FOTOS_MAOS)
       await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 60_000 });
     };
     const { carrossel: c, balanco: b, trem } = await planos(page);
+    // um brinquedo na mão (o brigadeiro, escolhido na barra): sentada, ele sai da mão
+    await page.evaluate(() => {
+      const e = window.__brumaluz!;
+      e.inventario!.definir(0, { item: 'brigadeiro', qtd: 1 });
+      e.selecionarSlot!(0);
+    });
 
     // montada no morceguinho: de frente e de lado, as duas mãos no guidão
     await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
@@ -409,7 +417,8 @@ for (const tela of FOTOS_MAOS)
     await foto('carrossel', 2500);
     await descer();
 
-    // sentada na teia do balanço: as mãos no colo
+    // sentada na teia do balanço, com o chapéu de bruxa: as mãos nas cordas, e a aba longe delas
+    await page.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));
     await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
     await sentar(2);
     await perto([0.5, 0.4, 0.8], [0, 0.5, 0.15]);
@@ -434,6 +443,9 @@ for (const tela of FOTOS_MAOS)
         return { c: c ? [c.x, c.z] : null, noVagao, livre: !e.baileTchau?.() && !t?.noTunel };
       });
     const [sx, , sz] = trem.saida;
+    // (no computador, a bordo, a câmera do jogo fica perto dela e o jogo a deixa meio transparente
+    // na tela dela; os amigos a veem inteira, e a foto é essa: o boneco inteiro, como eles veem)
+    await page.evaluate(() => (window.__brumaluz!.semTransparenciaDoBoneco = true));
     let andando = false;
     for (let k = 0; k < 120 && !andando; k++) {
       const a = await agora();
@@ -443,11 +455,10 @@ for (const tela of FOTOS_MAOS)
       andando = andou && b.noVagao && b.livre && Math.hypot(b.c![0] - sx, b.c![1] - sz) > 9;
     }
     expect(andando, 'o trem andando com ela num vagão').toBe(true);
-    // (no computador, a bordo, a câmera do jogo fica perto dela e o jogo a deixa meio transparente
-    // na tela dela; os amigos a veem inteira, e a foto é essa: o boneco inteiro, como eles veem)
-    await page.evaluate(() => (window.__brumaluz!.semTransparenciaDoBoneco = true));
     await page.waitForTimeout(1500);
-    await perto([0.75, 0.55, 0.45], [0, 0.55, 0.2]);
+    // (no trem, a câmera fica a uns 2,6 blocos dela também em pé: mais longe, presa ao lugar que
+    // anda, ela passava para trás do vagão da frente ou da parede do túnel)
+    await perto([0.75, 0.55, 0.45], [0, 0.55, 0.2], tela === 'empe' ? 1.2 : 2.4);
     await foto('trem', 800);
     await perto(null);
     await page.context().close();
