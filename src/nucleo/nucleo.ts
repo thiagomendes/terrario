@@ -3241,6 +3241,8 @@ export function criarNucleo(op: OpcoesNucleo) {
   function aplicarAparencia(j: Jogador, a: Record<string, unknown>): void {
     // spec 039 (T04): quem está sentado e monta no brinquedo de andar levanta (nunca os dois)
     if (j.sentado && a.montado === true) levantar(j);
+    // spec 027 (revisão de 7 dez): e quem está num passeio da festa desce dele, na saída
+    if (a.montado === true) baile?.sairDoPasseio(j.id);
     j.perfil = { ...j.perfil, aparencia: a };
     j.passoAparencia = n;
     perfisSujos = true;

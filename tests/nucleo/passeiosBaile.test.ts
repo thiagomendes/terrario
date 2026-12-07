@@ -932,4 +932,60 @@ describe('revisão (7 dez): na nuvem, descer de um passeio da festa só solta a 
     const j = n.estado.jogadores.get('ana')!;
     expect(Math.hypot(j.tel.x - pulo!.x, j.tel.z - pulo!.z)).toBeLessThan(0.01);
   });
+
+  // Revisão de 7 dez (o apontamento 5): montar no brinquedo de andar sentada num passeio desce dele
+  // (um lugar por vez), na saída, como quem pede para sair. Também a montaria que esperava a janela
+  // da aparência (`aparenciaPendente`).
+  const MONTADA = { nome: 'Ana', modelo: 'herbolaria', premium: { andar: 'motoquinha-dourada' }, montado: true };
+  for (const b of [TREM_I, CARROSSEL, BALANCO])
+    for (const pendente of [false, true])
+      it(`${PASSEIOS_BAILE[b]}: montar no brinquedo de andar desce do passeio, na saída${pendente ? ' (a montaria que esperava a janela)' : ''}`, () => {
+        const { n } = sentada(b, 'sobrevivencia');
+        const j = n.estado.jogadores.get('ana')!;
+        const evs: Ev[] = [];
+        if (pendente) {
+          // uma troca de roupa agora; a montaria logo depois espera a janela e entra quando ela fecha
+          n.comando('ana', { t: 'aparencia', aparencia: { nome: 'Ana', modelo: 'herbolaria' } } as Comando);
+          evs.push(...passo(n));
+          n.comando('ana', { t: 'aparencia', aparencia: MONTADA } as Comando);
+          evs.push(...passo(n));
+          expect(lugar(n, 'ana')).not.toBeNull();
+          expect(j.aparenciaPendente).toMatchObject({ montado: true });
+          for (let k = 0; k < segundos(1); k++) evs.push(...passo(n));
+        } else {
+          n.comando('ana', { t: 'aparencia', aparencia: MONTADA } as Comando);
+          evs.push(...passo(n));
+        }
+        expect(j.perfil.aparencia.montado).toBe(true);
+        expect(lugar(n, 'ana')).toBeNull();
+        const d = desceuDe(evs);
+        expect(d).toBeDefined();
+        // a saída do brinquedo dela (no trem, a estação), e a posição de lá vale
+        if (b === TREM_I) expect(Math.hypot(d!.x - trem().saida[0], d!.z - trem().saida[2])).toBeLessThan(3);
+        n.comando('ana', tel(d!.x, d!.y, d!.z));
+        expect(saltos(passo(n))).toEqual([]);
+        expect(Math.hypot(j.tel.x - d!.x, j.tel.z - d!.z)).toBeLessThan(0.01);
+      });
+
+  it('na fila da estação (o trem fora), montar só tira da fila: continua em pé onde está', () => {
+    const n = abrir({ confiar: false, depuracao: false, modo: 'sobrevivencia', quem: ['ana', 'bia'] });
+    naEstacao(n, 'ana', 0);
+    naEstacao(n, 'bia', 1);
+    andar(n, 2, ['ana', 'bia']);
+    n.comando('bia', cmd('sentar', { b: TREM_I }));
+    andar(n, 1, ['ana', 'bia']);
+    const sb = lugar(n, 'bia')!;
+    // o trem sai com a Bia; a Ana senta com ele fora: fica na fila
+    andar(n, segundos(sb.vez + 4 - tempo(n)), ['ana', 'bia']);
+    n.comando('ana', cmd('sentar', { b: TREM_I }));
+    andar(n, 1, ['ana', 'bia']);
+    expect(lugar(n, 'ana')).toMatchObject({ b: 'trem' });
+    expect(lugar(n, 'ana')!.vez).toBeGreaterThan(sb.vez);
+    n.comando('ana', { t: 'aparencia', aparencia: MONTADA } as Comando);
+    const evs = passo(n);
+    expect(lugar(n, 'ana')).toBeNull();
+    expect(desceuDe(evs)).toBeUndefined();
+    expect(saltos(evs)).toEqual([]);
+    expect(n.estado.jogadores.get('ana')!.perfil.aparencia.montado).toBe(true);
+  });
 });

@@ -759,6 +759,12 @@ export function criarBaile(ctx: CtxBaile) {
     },
     /** Sentou no móvel: solta o passeio (um lugar por vez). */
     largarPasseio: (id: string): void => passeios.largar(id),
+    /**
+     * Revisão de 7 dez (o apontamento 5): montou no brinquedo de andar sentada num passeio. Desce
+     * como quem pede para sair (na saída, do lado de fora da cerca); na fila da estação, só sai
+     * dela.
+     */
+    sairDoPasseio: (id: string): void => passeios.comando(id, { a: 'sair' }),
     /** Testes: as n9 e n10 (os arcos acesos e os de cada criança). */
     voltas,
     /** Testes: o trem e os lugares. */
