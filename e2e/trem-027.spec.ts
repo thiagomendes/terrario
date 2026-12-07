@@ -592,14 +592,16 @@ for (const tela of FOTOS)
  * - `volta-de-cima`: o laço inteiro de cima, de dia;
  * - `seguindo-o-vagao`: a câmera solta atrás e acima do último vagão, olhando para a frente do trem
  *   (a volta inteira, com o túnel), de noite. Não é a câmera do jogo.
+ * - `fumaca-de-lado`: 4 s da locomotiva andando, de lado e de perto, de dia (a fumacinha nasce na
+ *   boca da chaminé e fica para trás); os quadros ficam em `fumaca/`.
  */
 const FPS_VIDEO = 12;
 test.describe(() => {
   test.skip(!process.env.VIDEO_TREM, 'os vídeos só com VIDEO_TREM=1');
-  for (const nome of ['volta-de-cima', 'seguindo-o-vagao'] as const)
+  for (const nome of ['volta-de-cima', 'seguindo-o-vagao', 'fumaca-de-lado'] as const)
     test(`vídeo do trem: ${nome}`, async ({ browser }) => {
       test.setTimeout(10_800_000);
-      const dir = `${PASTA}/video-quadros/${nome}`;
+      const dir = nome === 'fumaca-de-lado' ? `${PASTA}/fumaca` : `${PASTA}/video-quadros/${nome}`;
       mkdirSync(dir, { recursive: true });
       const page = await abrir(browser, 'pc', `trem-027-video-${nome}`, undefined, true);
       await page.exposeFunction('__salvarQuadro', (i: number, dados: string) =>
@@ -607,7 +609,7 @@ test.describe(() => {
       );
       const trem = await planoTrem(page);
       await naEstacao(page, trem);
-      await page.evaluate((h) => (window.__brumaluz!.hora = h), nome === 'volta-de-cima' ? DIA : NOITE);
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), nome === 'seguindo-o-vagao' ? NOITE : DIA);
       // o trem sai com ela, e ela desce na estação: ele faz a volta vazio
       await tocarNoVagao(page, 'pc', 2);
       await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
@@ -640,7 +642,10 @@ test.describe(() => {
           const v0 = virtual;
           performance.now = () => virtual;
           const r = e.baileReplica!();
-          const t0 = tr - 0.5;
+          const deLado = nome === 'fumaca-de-lado';
+          // (de lado: com o trem já andando ligeiro, longe da estação)
+          const t0 = deLado ? tr + 4 : tr - 0.5;
+          const fim = deLado ? t0 + 4 : curto ? t0 + 2 : tr + volta + 1.5;
           r.tempo = () => t0 + (virtual - v0) / 1000;
           const motor = e.cenaBabylon!().getEngine() as unknown as {
             getRenderingCanvas(): HTMLCanvasElement;
@@ -654,6 +659,20 @@ test.describe(() => {
             }
             const cs = e.baileTrem?.()?.carros;
             if (!cs) return;
+            if (deLado) {
+              // de lado, por fora do laço, na altura da chaminé, com a locomotiva no meio da tela
+              const k = cs[0];
+              const v = cs[1];
+              const d = Math.hypot(k.x - v.x, k.z - v.z) || 1;
+              let nx = (k.z - v.z) / d;
+              let nz = -(k.x - v.x) / d;
+              if (nx * (k.x - cx) + nz * (k.z - cz) < 0) {
+                nx = -nx;
+                nz = -nz;
+              }
+              w.__camTrem = { p: [k.x + nx * 4.5, k.y + 1.9, k.z + nz * 4.5], a: [k.x, k.y + 1.5, k.z], fov: 0.95 };
+              return;
+            }
             const u = cs[cs.length - 1];
             const v = cs[cs.length - 2];
             const d = Math.hypot(v.x - u.x, v.z - u.z) || 1;
@@ -676,7 +695,7 @@ test.describe(() => {
             primeiro = false;
             virtual += 1000 / fps;
             camera();
-            if (t0 + (virtual - v0) / 1000 > (curto ? t0 + 2 : tr + volta + 1.5)) {
+            if (t0 + (virtual - v0) / 1000 > fim) {
               w.__videoFim = true;
               performance.now = real;
             }

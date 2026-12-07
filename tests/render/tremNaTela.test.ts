@@ -9,9 +9,10 @@ import { obterTema } from '../../src/temas';
 import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
 import { Bloco } from '../../src/world/blocks';
-import { criarTremNaTela } from '../../src/render/baile/trem';
+import { bocaDaChamine, criarTremNaTela } from '../../src/render/baile/trem';
 import { efeitosPremium } from '../../src/render/premiumMundo';
 import {
+  CARROS_TREM,
   CERCA_TREM,
   ESPERA_TREM,
   VOLTA_TREM,
@@ -146,6 +147,58 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
     expect(noTunel).toBeGreaterThan(3);
     expect(foraDoTunel).toBeGreaterThan(20);
     expect(fortes).toBeGreaterThan(3);
+    trem.descartar();
+    scene.dispose();
+  });
+
+  it('a fumacinha nasce na boca da chaminé e fica para trás do trem andando, em cima da locomotiva', () => {
+    const { scene } = cena();
+    const trem = criarTremNaTela(scene, plano, { temMalha: () => true });
+    const vez = 100;
+    const corpo = scene.getMeshByName('baile-trem-locomotiva-corpo')!;
+    expect(corpo).toBeTruthy();
+    let conferidos = 0;
+    for (let tn = vez + 0.6; tn < vez + VOLTA_TREM - 0.6; tn += 0.37) {
+      trem.quadro({ t: tn * 1.7, tNucleo: tn, partida: vez, noite: 0, aBordo: false });
+      const e = trem.estado();
+      // a boca da chaminé onde o desenho a põe: o alto do cano, nos vértices da locomotiva no mundo
+      corpo.computeWorldMatrix(true);
+      const pos = corpo.getVerticesData('position')!;
+      const m = corpo.getWorldMatrix();
+      const mundo: Vector3[] = [];
+      for (let k = 0; k < pos.length; k += 3) mundo.push(Vector3.TransformCoordinates(new Vector3(pos[k], pos[k + 1], pos[k + 2]), m));
+      const topo = Math.max(...mundo.map((v) => v.y));
+      const boca = mundo.filter((v) => v.y > topo - 0.01);
+      const bx = boca.reduce((a, v) => a + v.x, 0) / boca.length;
+      const bz = boca.reduce((a, v) => a + v.z, 0) / boca.length;
+      expect(Math.hypot(bx - bocaDaChamine(p, tn, vez)[0], bz - bocaDaChamine(p, tn, vez)[2])).toBeLessThan(0.05);
+      expect(Math.abs(topo - bocaDaChamine(p, tn, vez)[1])).toBeLessThan(0.05);
+      if (e.noTunel || !e.puxoes.length) continue;
+      // a frente do trem (para onde ele anda): da locomotiva um tico antes até a de agora
+      const a = carroDoTrem(p, 0, tn - 0.05, vez);
+      const l = carroDoTrem(p, 0, tn, vez);
+      const d = Math.hypot(l.x - a.x, l.z - a.z);
+      const fx = (l.x - a.x) / d;
+      const fz = (l.z - a.z) / d;
+      const ordem = [...e.puxoes].sort((u, v) => u.idade - v.idade);
+      // o mais novo nasce a até meio bloco da boca, por cima dela
+      const novo = ordem[0];
+      expect(Math.hypot(novo.x - bx, novo.y - topo, novo.z - bz)).toBeLessThan(0.5);
+      expect(novo.y).toBeGreaterThan(topo);
+      for (const q of ordem) {
+        const frente = (q.x - bx) * fx + (q.z - bz) * fz;
+        // nunca na frente da boca; para trás, nunca além do fim da locomotiva (os vagões)
+        expect(frente).toBeLessThan(0.15);
+        expect(frente).toBeGreaterThan(-(CARROS_TREM.comprimentoLocomotiva / 2 + 0.56));
+      }
+      // e quanto mais velho, mais para trás em relação ao trem (o ar que ele arrasta; saindo e
+      // chegando, o trem vai devagar)
+      const velho = ordem[ordem.length - 1];
+      const v = d / 0.05;
+      if (velho.idade > 0.6 && v > 1.5) expect((velho.x - bx) * fx + (velho.z - bz) * fz).toBeLessThan(-0.25 * velho.idade * v);
+      conferidos++;
+    }
+    expect(conferidos).toBeGreaterThan(30);
     trem.descartar();
     scene.dispose();
   });

@@ -44,7 +44,7 @@ import { bicho } from '../../temas/rancho-alegre/criaturas';
 import { COR_BAILE } from '../../temas/noite-das-fantasias/criaturas';
 import type { PecaCriatura } from '../../temas/tipos';
 import { Bloco } from '../../world/blocks';
-import type { PlanoBaile } from '../../world/noiteFantasias';
+import type { PlanoBaile, PlanoTrem } from '../../world/noiteFantasias';
 import {
   CARROS_TREM,
   CERCA_TREM,
@@ -108,6 +108,8 @@ export interface TremNaTela {
     visivel: boolean;
     carros: { x: number; y: number; z: number; yaw: number }[];
     fumaca: number;
+    /** Os puxões de fumaça que aparecem: onde estão e a idade de cada um (s). */
+    puxoes: { x: number; y: number; z: number; idade: number }[];
     noTunel: boolean;
     acenoForte: boolean;
     malhas: number;
@@ -198,6 +200,28 @@ const RODA = 0.2;
 /** A chaminé na locomotiva (local): um tico para o lado (a câmera de bordo vê o trilho) e na frente. */
 const XCH = 0.2;
 const ZCH = 0.56;
+/** A boca da chaminé (do chão do trilho): o alto do cano creme. */
+const YCH = RT + 0.46 + 0.5 + 0.6 + 0.085;
+/**
+ * O ar que o trem arrasta: o puxão nasce na boca e fica para trás devagar, mais devagar que o
+ * trem anda (parado, só sobe). Ele sai da boca de onde a chaminé estava `ARRASTO_FUMACA × idade`
+ * s antes, seguindo o trilho: na vida dele, fica em cima da locomotiva e nunca chega nos vagões.
+ */
+const ARRASTO_FUMACA = 0.45;
+/** O quanto o puxão sobe na vida dele (blocos). */
+const SOBE_FUMACA = 0.95;
+
+/**
+ * A boca da chaminé no mundo no instante `t` (o relógio do núcleo), na volta que saiu em `vez`: o
+ * mesmo lugar e o mesmo giro da locomotiva na tela (o nó gira em y: o +z dela vai para a frente
+ * do trilho e o +x, para o lado).
+ */
+export function bocaDaChamine(p: PlanoTrem, t: number, vez: number): V3 {
+  const l = carroDoTrem(p, 0, t, vez);
+  const s = Math.sin(l.yaw);
+  const c = Math.cos(l.yaw);
+  return [l.x + XCH * c + ZCH * s, p.trilho.y + YCH, l.z - XCH * s + ZCH * c];
+}
 /** As janelinhas do túnel (do meio dele, em x), o raio e a altura do meio delas. */
 const JANELAS = [-1.7, 1.7] as const;
 const JR = 0.46;
@@ -681,6 +705,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
   let visivel = false;
   let luzAtual = -1;
   let fumacaVisivel = 0;
+  const puxoes: { x: number; y: number; z: number; idade: number }[] = [];
   let noTunel = false;
   let acenoForte = false;
   const ligar = (sim: boolean) => {
@@ -718,25 +743,32 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         no.position.set(l.x, l.y, l.z);
         no.rotation.y = l.yaw;
       });
-      // a fumacinha: bolinhas que saem da boca da chaminé, sobem um tico para trás, crescem e somem
-      // ali perto; só andando, nunca no túnel (nada atravessando o teto) nem com a câmera a bordo
+      // a fumacinha: bolinhas que nascem na boca da chaminé, sobem, crescem e ficam para trás (o
+      // ar que o trem arrasta) e somem ali perto; só andando, nunca no túnel (nada atravessando o
+      // teto) nem com a câmera a bordo. Cada uma sai de onde a boca estava um tico antes, pelo
+      // relógio (a mesma conta dos carros): parado, só sobe
       const s = frenteDoTrem(p, tn, vez);
       const q0 = pontoDoTrilho(p, s);
       noTunel = Math.abs(q0.z - tun.z) < 0.5 && q0.x > tun.x0 - 1.2 && q0.x < tun.x1 + 0.6;
       const andando = tremAndando(tn, vez);
       const VIDA = 1.3;
-      const bx = q0.x + q0.dx * ZCH + q0.dz * XCH;
-      const bz = q0.z + q0.dz * ZCH - q0.dx * XCH;
       fumacaVisivel = 0;
+      puxoes.length = 0;
       for (let i = 0; i < fumacas.length; i++) {
         const idade = (((t + (i * VIDA) / fumacas.length) % VIDA) + VIDA) % VIDA;
         const f = idade / VIDA;
-        const atras = idade * 0.55;
+        const [bx, by, bz] = bocaDaChamine(p, tn - ARRASTO_FUMACA * idade, vez);
         const r = 0.1 + f * 0.2;
-        fumacas[i].position.set(bx - q0.dx * atras + Math.sin(i * 2.1) * 0.08 * f, Y + RT + 1.72 + f * 0.95, bz - q0.dz * atras + Math.cos(i * 1.7) * 0.08 * f);
+        const x = bx + Math.sin(i * 2.1) * 0.08 * f;
+        const y = by + 0.05 + f * SOBE_FUMACA;
+        const z = bz + Math.cos(i * 1.7) * 0.08 * f;
+        fumacas[i].position.set(x, y, z);
         fumacas[i].rotation.y = i * 1.3 + f;
         const some = !andando || noTunel || aBordo ? 0 : f > 0.7 ? 1 - (f - 0.7) / 0.3 : Math.min(1, f * 7);
-        if (some > 0) fumacaVisivel++;
+        if (some > 0) {
+          fumacaVisivel++;
+          puxoes.push({ x, y, z, idade });
+        }
         fumacas[i].scaling.setAll(Math.max(0.001, r * 1.6 * some));
       }
       // os fantasminhas flutuam e acenam (o bracinho de fora para cima e para baixo); com o trem
@@ -758,6 +790,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         visivel,
         carros: carros.map((c) => ({ x: c.position.x, y: c.position.y, z: c.position.z, yaw: c.rotation.y })),
         fumaca: fumacaVisivel,
+        puxoes: puxoes.map((q) => ({ ...q })),
         noTunel,
         acenoForte,
         malhas: todas.length,
