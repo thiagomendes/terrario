@@ -366,7 +366,8 @@ test.describe(() => {
           w.__cam =
             nome === 'carrossel'
               ? { p: [c.x + 1.5, c.y + 3.4, c.z + 8.5], a: [c.x, c.y + 1.2, c.z], fov: 0.9 }
-              : { p: [b.x + 6, b.y + 2.3, b.z + 3.5], a: [b.x, b.y + 1.4, b.z], fov: 0.9 };
+              : // (de frente e de lado, perto: o poste de luz do gramado fica fora, ao lado da câmera)
+                { p: [b.x + 3, b.y + 2.3, b.z + 3.6], a: [b.x, b.y + 1.4, b.z], fov: 0.9 };
           w.__videoFim = false;
           w.__videoQuadros = 0;
           let primeiro = true;
@@ -469,11 +470,11 @@ test.describe(() => {
           for (const [nome, f] of originais) gl[nome] = f;
           w.__cam = null;
           const deles = cena.meshes.filter((m) => m.name.startsWith('baile-carrossel') || m.name.startsWith('baile-balanco'));
+          // (as cópias dos morceguinhos estão na lista, cada uma com os triângulos dela; o molde,
+          // escondido, não conta)
           const brinquedos = {
             malhas: deles.length,
-            triangulos: Math.round(
-              deles.reduce((s, m) => s + (m.getTotalIndices() / 3) * (m.isVisible ? 1 : 0) + (m.getTotalIndices() / 3) * (m.instances?.length ?? 0), 0),
-            ),
+            triangulos: Math.round(deles.reduce((s, m) => s + (m.getTotalIndices() / 3) * (m.isVisible ? 1 : 0), 0)),
           };
           return { brinquedos, desenhos: Math.round(soma / n), maisDesenhos: maior, triangulos: Math.round(somaTri / n), maisTriangulos: maiorTri, quadros: n };
         },

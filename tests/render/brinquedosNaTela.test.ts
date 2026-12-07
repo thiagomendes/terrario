@@ -235,6 +235,17 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     andar(DURA_DESCER + 0.2);
     expect(p.noLugar()).toBe(false);
     expect(cam.zoom).toBe(ZOOM_TOQUE_EM_PE);
+    // num aparelho lento (2 quadros por segundo) o olhar também desce até passar por baixo do toldo
+    cam.pitch = 0.55;
+    cam.mexeu = -100;
+    m.vista = { s: { ana: [CARROSSEL_BAILE, 4, m.tn, 0] } };
+    for (let k = 0; k < 2 * (DURA_SENTAR + 2); k++) {
+      m.t += 0.5;
+      m.tn += 0.5;
+      p.quadro(m.t);
+    }
+    expect(p.noLugar()).toBe(true);
+    expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 6);
   });
 
   it('a linha da câmera montada até a criança passa por baixo da beirada do toldo e longe do mastro, no computador e no celular', () => {

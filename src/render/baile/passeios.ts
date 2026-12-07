@@ -144,7 +144,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   let zoomQuer = 0;
   let zoomPosto = 0;
   /** Logo ao sentar no carrossel o olhar desce até passar por baixo do toldo (até a criança mexer). */
-  let viraDesde: number | null = null;
+  let viraDesde: { em: number; pitch: number } | null = null;
   const devolverZoom = () => {
     if (zoomAntes !== null) d.camera?.definirZoom(zoomAntes);
     zoomAntes = null;
@@ -158,15 +158,18 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   const seguirNoCarrossel = (t: number, dt: number, l: Lugar) => {
     const cam = d.camera;
     if (!cam) return;
-    if (viraDesde !== null && (t - viraDesde > VIRA_NA_RODA || cam.mexeuEm() > viraDesde)) viraDesde = null;
+    if (viraDesde && cam.mexeuEm() > viraDesde.em) viraDesde = null;
     if (t - cam.mexeuEm() > ESPERA_SEGUIR) {
       const yaw = cam.yaw();
-      const pitch = cam.pitch();
+      let pitch = cam.pitch();
+      // (o olhar desce pelo relógio, e não por quadro: num aparelho lento ele chega lá do mesmo jeito)
+      if (viraDesde) {
+        const kv = suave((t - viraDesde.em) / VIRA_NA_RODA);
+        pitch = viraDesde.pitch + (PITCH_NO_CARROSSEL_BAILE - viraDesde.pitch) * kv;
+        if (kv >= 1) viraDesde = null;
+      }
       const k = Math.min(1, dt * SEGUE_NO_CARROSSEL);
-      cam.apontar(
-        yaw + dif(l.yaw + INCLINA_NO_CARROSSEL, yaw) * k,
-        viraDesde !== null ? pitch + (PITCH_NO_CARROSSEL_BAILE - pitch) * Math.min(1, dt * 3) : pitch,
-      );
+      cam.apontar(yaw + dif(l.yaw + INCLINA_NO_CARROSSEL, yaw) * k, pitch);
     }
     // a linha para trás da criança não entra no mastro: se chega nele, a câmera fica mais perto
     const c = d.plano.passeios.carrossel;
@@ -279,7 +282,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
           zoomQuer = Math.max(zoomAntes, ZOOM_NO_CARROSSEL);
           d.camera.definirZoom(zoomQuer);
           zoomPosto = d.camera.zoom();
-          viraDesde = t;
+          // (se ela acabou de mexer na câmera, a câmera é dela: o olhar não desce sozinho)
+          viraDesde = t - d.camera.mexeuEm() > ESPERA_SEGUIR ? { em: t, pitch: d.camera.pitch() } : null;
         }
         d.aoSentar?.(atual);
       }

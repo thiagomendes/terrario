@@ -1,0 +1,35 @@
+{
+  "parado": {
+    "brinquedos": {
+      "malhas": 14,
+      "triangulos": 61500
+    },
+    "desenhos": 95,
+    "maisDesenhos": 96,
+    "triangulos": 322785,
+    "maisTriangulos": 323860,
+    "quadros": 3
+  },
+  "passandoLaco": {
+    "brinquedos": {
+      "malhas": 14,
+      "triangulos": 61500
+    },
+    "desenhos": 77,
+    "maisDesenhos": 78,
+    "triangulos": 311458,
+    "maisTriangulos": 318066,
+    "quadros": 3
+  },
+  "passandoTodos": {
+    "brinquedos": {
+      "malhas": 14,
+      "triangulos": 61500
+    },
+    "desenhos": 83,
+    "maisDesenhos": 84,
+    "triangulos": 328656,
+    "maisTriangulos": 335264,
+    "quadros": 3
+  }
+}
