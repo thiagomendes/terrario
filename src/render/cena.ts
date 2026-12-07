@@ -129,8 +129,16 @@ import { criarBrinquedosVila } from './vila/brinquedos';
 import { criarParqueVila, type ToqueParque } from './vila/parque';
 import { criarPasseio, lugarDoAmigo, JUNTAS_SENTADO } from './vila/passeio';
 import { amigoNoPasseio, criarPasseiosNaTela } from './baile/passeios';
+import { noPasseioDaVista } from '../jogo/passeiosBaile';
+import { lugarNaJanela } from '../jogo/arcosBaile';
+/**
+ * T36: o tempo (s) mínimo entre dois tchaus desta tela (a criança que toca sem parar não gasta os
+ * 6 toques por segundo da festa no núcleo, que o "sair" também usa).
+ */
+const ESPERA_TCHAU = 0.7;
 import { criarTremNaTela } from './baile/trem';
 import { criarBrinquedosNaTela } from './baile/brinquedos';
+import { criarArcosNaTela } from './baile/arcos';
 import { bichoForaDoLaco, seguraCameraNoTunel } from '../jogo/tremBaile';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
@@ -790,6 +798,16 @@ export interface EstadoDepuracao {
   baileTrem?: () => ReturnType<import('./baile/trem').TremNaTela['estado']> | null;
   /** O toque, os testes e as fotos (T35): o carrossel de morcegos e o balanço de teia na tela. */
   baileBrinquedos?: () => import('./baile/brinquedos').EstadoBrinquedos | null;
+  /** Testes e fotos (T36): os três arcos de lanternas da n9 na tela. */
+  baileArcos?: () => import('./baile/arcos').EstadoArcos | null;
+  /**
+   * T36 (n10): sentada no trem, na janela do túnel: a volta (`vez`) e onde está o fantasminha mais
+   * perto (a mãozinha da dica toca nele); null fora dela. `contou`: o tchau desta volta já contou.
+   */
+  baileTchau?: () => { vez: number; ponto: [number, number, number]; contou: boolean } | null;
+  /** Testes: os tchaus mandados desta tela e os eventos `baileArco` e `baileTchau` que chegaram. */
+  tchausMandados?: number;
+  eventosVoltas?: (import('../nucleo/baileVoltas').EventoVoltas & { recebido: number })[];
   /** Testes: quantas vezes a criança entrou num passeio da festa. */
   baileSentou?: number;
   /** Testes: os eventos dos passeios (sentou, desceu) que chegaram do núcleo. */
@@ -3048,6 +3066,15 @@ export function criarCena(
       })
     : null;
   estado.baileBrinquedos = () => brinquedosNaTela?.estado() ?? null;
+  // T36: os três arcos de lanternas da n9 (acesos pela vista `ar` da festa)
+  const arcosNaTela = planoBaile
+    ? criarArcosNaTela(scene, planoBaile, {
+        temMalha: (cx, cz) => malhas.has(chave(cx, cz)),
+        tapaOGlow,
+        brilha: brilhaNaVila,
+      })
+    : null;
+  estado.baileArcos = () => arcosNaTela?.estado() ?? null;
   // (e o bichinho premium que segue a criança não entra no laço: com ela no trem, espera na
   // plataforma)
   if (planoBaile) efeitosPremium(scene).definirFora(bichoForaDoLaco(planoBaile.passeios.trem));
@@ -3445,11 +3472,56 @@ export function criarCena(
   const levadaPorBrinquedo = (): boolean => !!passeio?.lugar() || !!passeiosBaile?.lugar();
   /**
    * O toque de quem está sentada num brinquedo de tema é do brinquedo (true: já foi usado). No
-   * parque da Vila, o "tum", o empurrãozinho ou o realejo; no trem, por ora, nada (o tchau aos
-   * fantasminhas é da n10, T36).
+   * parque da Vila, o "tum", o empurrãozinho ou o realejo; no trem, o tchau aos fantasminhas na
+   * passagem do túnel (a n10, T36; fora dela, nada).
    */
-  const toqueNoBrinquedo = (): boolean =>
-    !!estado.vilaParque?.toqueSentado() || !!passeiosBaile?.noLugar();
+  const toqueNoBrinquedo = (): boolean => {
+    if (estado.vilaParque?.toqueSentado()) return true;
+    if (!passeiosBaile?.noLugar()) return false;
+    tchauNoTunel();
+    return true;
+  };
+  /** T36: no trem, a volta e o lugar desta criança se ela está na janela do túnel agora. */
+  const naJanelaAgora = (): { vez: number; i: number } | null => {
+    if (!planoBaile || !passeiosBaile?.noLugar()) return null;
+    const s = noPasseioDaVista(cliente.baile.estado?.pa, voce);
+    const tn = cliente.baile.tempo(performance.now() / 1000);
+    if (!s || s.b !== 'trem' || tn === null) return null;
+    return lugarNaJanela(planoBaile.passeios.trem, s.i, s.vez, tn) ? { vez: s.vez, i: s.i } : null;
+  };
+  /** O último tchau mandado (s da tela): um por vez, para o "sair" nunca esperar por ele. */
+  let tchauEm = -Infinity;
+  /**
+   * T36 (n10, dono, 7 dez, D3): qualquer toque na passagem do túnel é o tchau. O fantasminha mais
+   * perto acena de volta já na tela (com a risadinha); o núcleo confere pelo relógio e conta.
+   */
+  function tchauNoTunel(): void {
+    const agora = performance.now() / 1000;
+    if (!naJanelaAgora() || agora - tchauEm < ESPERA_TCHAU) return;
+    tchauEm = agora;
+    fantasminhaResponde(controle.jogador.x, controle.jogador.z);
+    estado.tchausMandados = (estado.tchausMandados ?? 0) + 1;
+    enviar({ t: 'baile', a: 'tchau' } as Comando);
+  }
+  /** O fantasminha mais perto de (x, z) acena de volta, com a risadinha. */
+  function fantasminhaResponde(x: number, z: number): void {
+    tremNaTela?.responder(x, z, performance.now() / 1000);
+    const g = tremNaTela?.fantasminhaPerto(x, z);
+    if (g) somBaile?.tocar('risadinha', { x: g[0], z: g[2] }, ouvinteFesta());
+  }
+  // (o "acenar" da roda vale o mesmo: o núcleo conta pelo gesto; aqui, a resposta na hora)
+  if (planoBaile)
+    window.addEventListener('brumaluz:gesto', (ev) => {
+      if ((ev as CustomEvent<unknown>).detail !== 'acenar' || !naJanelaAgora()) return;
+      fantasminhaResponde(controle.jogador.x, controle.jogador.z);
+    });
+  estado.baileTchau = () => {
+    const w = naJanelaAgora();
+    if (!w) return null;
+    const j = controle.jogador;
+    const ponto = tremNaTela?.fantasminhaPerto(j.x, j.z);
+    return ponto ? { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez } : null;
+  };
   estado.noBrinquedo = () => !!passeio?.sentado() || !!passeiosBaile?.sentado();
   estado.sairDoBrinquedo = () => {
     if (passeio?.sentado()) estado.vilaParque?.sair();
@@ -7570,6 +7642,7 @@ export function criarCena(
       aBordo: !!passeiosBaile?.noLugar(),
     });
     brinquedosNaTela?.quadro({ tNucleo: cliente.baile.tempo(performance.now() / 1000), noite: noiteVila });
+    arcosNaTela?.quadro({ t: tempo, acesos: cliente.baile.estado?.ar, noite: noiteVila });
     // spec 027 (parte 2, portão visual): na festa do palco desta criança, perto do palco, a câmera
     // olha o palco de frente (da praça para o fundo, a -z)
     if (salaBaile && planoBaile) {
@@ -8815,7 +8888,11 @@ export function criarCena(
     quebrar: (ativo) => {
       // spec 026 (parte 2): sentado num brinquedo do parque, o dedo é do brinquedo
       // (spec 027, parte 3: e num passeio da festa)
-      if (ativo && sentadaNoBrinquedo()) return;
+      if (ativo && sentadaNoBrinquedo()) {
+        // (T36: no trem, o clique também é o tchau aos fantasminhas, como o toque)
+        if (passeiosBaile?.noLugar()) tchauNoTunel();
+        return;
+      }
       if (ativo) {
         if (amigoNaMira()) return;
         // no toque, segurar com comida na mão come em vez de quebrar (spec 032: em todo modo)
@@ -9658,6 +9735,26 @@ export function criarCena(
         if (e.quem === voce) passeiosBaile?.desceu(e.x, e.y, e.z);
         estado.eventosPasseios = [...(estado.eventosPasseios ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
         break;
+      // T36: a n9 (o arco aceso ou que pisca, com o tilim da lanterna) e a n10 (o fantasminha que
+      // acena de volta para o amigo; o desta criança já acenou no toque)
+      case 'baileArco': {
+        const a = planoBaile?.passeios.arcos[e.i];
+        if (a) {
+          arcosNaTela?.piscar(e.i, performance.now() / 1000);
+          somBaile?.tocar('lanterna', { x: a.x, z: a.z }, ouvinteFesta(), e.acendeu ? 1 : 0.6);
+        }
+        estado.eventosVoltas = [...(estado.eventosVoltas ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      }
+      case 'baileTchau': {
+        if (e.quem !== voce && planoBaile) {
+          const tn = cliente.baile.tempo(performance.now() / 1000);
+          const l = tn === null ? null : amigoNoPasseio(planoBaile, cliente.baile.estado?.pa, e.quem, tn);
+          if (l) fantasminhaResponde(l.x, l.z);
+        }
+        estado.eventosVoltas = [...(estado.eventosVoltas ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      }
       case 'veiculo':
         renderVeiculos?.evento(e.id, e.o);
         somDoVeiculo(e);

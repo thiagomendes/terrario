@@ -8,6 +8,10 @@ import { alvoDaMissao, chegouAoAlvo, type MundoDoGuia } from '../../src/jogo/gui
 import { missaoPorId } from '../../src/jogo/alma';
 import { MISSOES_BAILE, USOS_ABOBORA, USOS_LULU, USOS_TUFINHO, type BaileVista } from '../../src/jogo/baile';
 import { ARTE } from '../../src/ui/alma/arte';
+import { caixasDaPecaBaile } from '../../src/world/baileSolidos';
+import { ALCANCE_PORTA_VASSOURAS } from '../../src/jogo/vassoura';
+import { ALCANCE_ESTACAO, distanciaDaEstacao } from '../../src/jogo/tremBaile';
+import { dentroDoArco } from '../../src/jogo/rinque';
 
 /**
  * Spec 027 (T19): o guia nas missões da Noite das Fantasias. Cada missão leva ao alvo de agora (a
@@ -170,8 +174,44 @@ describe('spec 027 (T19): o guia das missões da festa', () => {
     expect(alvoDaMissao(m('n8'), mundo(v), banda, de)!.chave).toBe('palco');
   });
 
+  it('parte 3 (T36): n9 o porta-vassouras a pé e os arcos de vassoura; n10 a estação, e no trem nada', () => {
+    const p = plano();
+    const v = vazia();
+    const de = { x: p.nascimento.x, z: p.nascimento.z };
+    // n9 a pé: na frente do porta-vassouras, ao alcance do toque, numa célula livre da varanda
+    let a = alvoDaMissao(m('n9'), mundo(v), new Set(), de)!;
+    expect(a.chave).toBe('portaVassouras');
+    const [vx, , vz] = p.pontos.portaVassouras;
+    expect(Math.hypot(a.x - vx, a.z - vz) + (a.raio ?? 0)).toBeLessThan(ALCANCE_PORTA_VASSOURAS - 0.3);
+    for (const c of p.pecas.flatMap((q) => caixasDaPecaBaile(q)))
+      expect(a.x > c[0] - 0.3 && a.x < c[3] + 0.3 && a.z > c[2] - 0.3 && a.z < c[5] + 0.3, `${c}`).toBe(false);
+    expect(ARTE[a.figura]).toBeDefined();
+    // de vassoura: o arco mais perto que ainda não contou para ela; a trilha acaba dentro do vão
+    const comVassoura = (w: BaileVista): MundoDoGuia => ({ ...mundo(w), comVassoura: () => true });
+    const am: number[] = [];
+    for (let k = 0; k < 3; k++) {
+      a = alvoDaMissao(m('n9'), comVassoura({ ...v, am: [...am] }), new Set(), de)!;
+      const i = Number(a.chave.split(':')[1]);
+      expect(a.chave).toBe(`arcoBaile:${i}`);
+      expect(am).not.toContain(i);
+      const q = p.passeios.arcos[i];
+      expect(dentroDoArco(q, a.x, q.y, a.z)).toBe(true);
+      expect(ARTE[a.figura]).toBeDefined();
+      am.push(i);
+    }
+    expect(alvoDaMissao(m('n9'), comVassoura({ ...v, am }), new Set(), de)).toBeNull();
+    // n10 em pé: na plataforma da estação (dali o toque no trem senta); no trem, nada
+    a = alvoDaMissao(m('n10'), mundo(v), new Set(), de)!;
+    expect(a.chave).toBe('estacao');
+    const tr = p.passeios.trem;
+    expect(a.y).toBe(tr.estacao.y);
+    expect(distanciaDaEstacao(tr, a.x, a.z) + (a.raio ?? 0)).toBeLessThan(ALCANCE_ESTACAO);
+    expect(ARTE[a.figura]).toBeDefined();
+    expect(alvoDaMissao(m('n10'), { ...mundo(v), noTrem: () => true }, new Set(), de)).toBeNull();
+  });
+
   it('o desenho de cada placa e de cada missão existe (o Dudu no cartão da n2)', () => {
-    for (const id of ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8']) {
+    for (const id of ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'n10']) {
       const d = m(id).desenho;
       if (d.tipo !== 'arte') continue;
       for (const nome of [d.principal, d.selo, d.resultado, d.placa, ...(d.bolinhas ?? [])])

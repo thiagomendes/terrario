@@ -33,6 +33,7 @@ import {
 } from '../../jogo/baile';
 import { caminhoDaTorre, lugarNaTorre, pertoDoPeDaTorre, SUBIDA_TORRE } from '../../jogo/torreBaile';
 import { ALCANCE_PORTA_VASSOURAS } from '../../jogo/vassoura';
+import { M_TCHAU } from '../../jogo/arcosBaile';
 import { ALCANCE_ESTACAO, PORTAL_TREM, distanciaDaEstacao } from '../../jogo/tremBaile';
 import { BALANCO_BAILE, CARROSSEL_BAILE, PASSEIOS_BAILE, brinquedoDoBaile } from '../../jogo/passeiosBaile';
 
@@ -196,6 +197,14 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   let usada: { i: number } | null = null;
   let pertoDe: { i: number; desde: number } | null = null;
   const dicaDeComprar = () => {
+    // T36 (n10): sentada no trem, na passagem do túnel, com a n10 aberta e o tchau desta volta
+    // ainda por dar: a mãozinha toca no fantasminha (sem palavras; qualquer toque na tela vale)
+    const tchau = aberta(M_TCHAU) && noJogo() ? e.baileTchau?.() : null;
+    if (tchau && !tchau.contou) {
+      const t = tela(tchau.ponto[0], tchau.ponto[1], tchau.ponto[2]);
+      if (t && t.x > 40 && t.x < innerWidth - 40 && t.y > 60 && t.y < innerHeight - 60)
+        return dica.mostrar({ chave: 'tchau', t, figura: '', texto: '', semBalao: true });
+    }
     const pes = e.jogadorPes?.();
     if (!pes || !noJogo() || comprando()) {
       pertoDe = null;

@@ -122,6 +122,9 @@ export function ligarGuiaMissao(e: EstadoDepuracao, ui: AlmaUi): GuiaMissao | nu
     // spec 027 (T19): a vila da festa e o estado das missões desta criança
     baile: e.baile?.() ?? null,
     estadoBaile: () => e.baileEstado?.() ?? null,
+    // parte 3 (T36): a n9 começa no porta-vassouras; a n10 acaba no trem (na fila também)
+    comVassoura: () => !!e.personagem?.aparencia().vassoura,
+    noTrem: () => e.bailePasseios?.sentado()?.b === 'trem',
     // spec 026 (f4): de patins, o guia leva aos arcos do rinque; sem eles, ao suporte
     comPatins: () => !!e.personagem?.aparencia().patins,
     // parte 3B: o skate da f11, a fita da f9 e a vitamina da f12, o filme e o sofá

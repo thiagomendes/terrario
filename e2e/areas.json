@@ -363,7 +363,8 @@
         "passeios-027.spec.ts",
         "trem-027.spec.ts",
         "varinha-027.spec.ts",
-        "vassoura-027.spec.ts"
+        "vassoura-027.spec.ts",
+        "voltas-027.spec.ts"
       ]
     },
     "missoes-guia": {

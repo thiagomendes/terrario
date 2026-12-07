@@ -36,6 +36,11 @@ export interface Dica {
   /** Só o balãozinho, sem a mãozinha que toca (a dica não é de tocar: guiar, parar no tapete). */
   semMao?: boolean;
   /**
+   * Spec 027, parte 3 (T36): só a mãozinha tocando na coisa, sem balãozinho nem palavras (o tchau
+   * aos fantasminhas: a mãozinha toca no fantasminha, e isso já diz tudo).
+   */
+  semBalao?: boolean;
+  /**
    * Spec 027, parte 2: onde fica o pé do balão (o y da tela), quando ele não pode ficar logo acima
    * do dedo: o do caldeirão sobe acima da beira dele, para não tapar o caldeirão.
    */
@@ -119,6 +124,11 @@ export function criarDicaToque(): DicaToque {
         el.style.setProperty('--x', `${d.t.x.toFixed(1)}px`);
         el.style.setProperty('--y', `${d.t.y.toFixed(1)}px`);
         el.classList.toggle('mostra', !d.semMao);
+      }
+      if (d.semBalao) {
+        balao.classList.remove('mostra');
+        atual = d;
+        return;
       }
       // o balãozinho fica em cima da coisa (a mãozinha vem por baixo), inteiro na tela (parte 3B:
       // a TV no canto da sala cortava o "Toque para pôr a fita" na beira)

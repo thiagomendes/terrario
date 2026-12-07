@@ -103,6 +103,13 @@ export interface QuadroTrem {
 
 export interface TremNaTela {
   quadro(q: QuadroTrem): void;
+  /**
+   * T36 (n10): o tchau de uma criança no túnel. O fantasminha mais perto de (x, z) acena de volta,
+   * com os dois bracinhos lá em cima e um pulinho, por `RESPOSTA_TCHAU` s (`t`: o relógio da tela).
+   */
+  responder(x: number, z: number, t: number): void;
+  /** T36: onde está (no mundo) o fantasminha mais perto de (x, z): a mãozinha da dica toca nele. */
+  fantasminhaPerto(x: number, z: number): V3 | null;
   /** Testes e fotos: o que está desenhado e onde. */
   estado(): {
     visivel: boolean;
@@ -112,6 +119,8 @@ export interface TremNaTela {
     puxoes: { x: number; y: number; z: number; idade: number }[];
     noTunel: boolean;
     acenoForte: boolean;
+    /** T36: os fantasminhas que estão acenando de volta agora (o tchau). */
+    respondendo: number[];
     malhas: number;
   };
   descartar(): void;
@@ -229,6 +238,8 @@ export function bocaDaChamine(p: PlanoTrem, t: number, vez: number): V3 {
 const JANELAS = [-1.7, 1.7] as const;
 const JR = 0.46;
 const JY = 1.25;
+/** T36: quanto tempo (s) o fantasminha acena de volta o tchau. */
+export const RESPOSTA_TCHAU = 1.6;
 
 export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesTremNaTela): TremNaTela {
   const p = plano.passeios.trem;
@@ -445,7 +456,18 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     topo.rotation.y = Math.PI;
   }
   // ---------------------------------------------------------------- o túnel curto e claro
-  const fantasminhas: { m: Montado; x: number; y: number; z: number; giro: number; f: number; base: number; ombros: TransformNode[] }[] = [];
+  const fantasminhas: {
+    m: Montado;
+    x: number;
+    y: number;
+    z: number;
+    giro: number;
+    f: number;
+    base: number;
+    ombros: TransformNode[];
+    /** T36: até quando (o relógio da tela) acena de volta o tchau. */
+    resp: number;
+  }[] = [];
   {
     const zc = tun.z;
     const { x0, x1 } = tun;
@@ -569,7 +591,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         todas.push(b);
         return ombro;
       });
-      fantasminhas.push({ m, x, y: Y + y, z, giro, f: i * 1.3, base: base * esc, ombros });
+      fantasminhas.push({ m, x, y: Y + y, z, giro, f: i * 1.3, base: base * esc, ombros, resp: -Infinity });
     });
   }
   corpo(kLaco, 'baile-trem-laco-corpo', laco);
@@ -711,6 +733,17 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
   const puxoes: { x: number; y: number; z: number; idade: number }[] = [];
   let noTunel = false;
   let acenoForte = false;
+  const respondendo: number[] = [];
+  /** O fantasminha mais perto de (x, z), no chão (-1: nenhum). */
+  const maisPerto = (x: number, z: number): number => {
+    let k = -1;
+    let d = Infinity;
+    fantasminhas.forEach((q, i) => {
+      const dd = Math.hypot(q.x - x, q.z - z);
+      if (dd < d) [k, d] = [i, dd];
+    });
+    return k;
+  };
   const ligar = (sim: boolean) => {
     for (const r of raizes) if (r.isEnabled() !== sim) r.setEnabled(sim);
     for (const h of halos) if (h.isEnabled() !== sim) h.setEnabled(sim);
@@ -779,14 +812,36 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       const cabeca = carroDoTrem(p, 1, tn, vez);
       acenoForte = andando && naJanelaDoTunel(p, cabeca.x, cabeca.z);
       const ritmo = acenoForte ? 11 : 6;
-      for (const q of fantasminhas) {
+      respondendo.length = 0;
+      fantasminhas.forEach((q, k) => {
         const r = q.m.raiz;
-        r.position.set(q.x, q.y + Math.sin(t * 1.8 + q.f) * 0.06 - q.base, q.z);
+        // T36: o tchau respondido: os dois bracinhos lá em cima, depressa, e um pulinho manso
+        const falta = q.resp - t;
+        const resp = falta > 0 && falta <= RESPOSTA_TCHAU ? 1 - falta / RESPOSTA_TCHAU : -1;
+        const pulo = resp >= 0 ? Math.sin(resp * Math.PI) * 0.14 : 0;
+        r.position.set(q.x, q.y + Math.sin(t * 1.8 + q.f) * 0.06 + pulo - q.base, q.z);
         r.rotation.y = q.giro + Math.sin(t * 0.9 + q.f) * 0.12;
+        if (resp >= 0) {
+          respondendo.push(k);
+          const vai = Math.sin(t * 13 + q.f);
+          q.ombros[0].rotation.z = -0.6 + vai * 0.5;
+          q.ombros[1].rotation.z = 0.6 - vai * 0.5;
+          return;
+        }
         const acena = Math.sin(t * ritmo + q.f);
         q.ombros[0].rotation.z = -0.45 + acena * (acenoForte ? 0.5 : 0.38);
         q.ombros[1].rotation.z = 2.45 + Math.sin(t * 2 + q.f) * 0.08;
-      }
+      });
+    },
+    responder(x, z, t) {
+      const k = maisPerto(x, z);
+      if (k >= 0) fantasminhas[k].resp = t + RESPOSTA_TCHAU;
+    },
+    fantasminhaPerto(x, z) {
+      const k = maisPerto(x, z);
+      if (k < 0) return null;
+      const r = fantasminhas[k].m.raiz;
+      return [r.position.x, r.position.y + fantasminhas[k].base + 0.5, r.position.z];
     },
     estado() {
       return {
@@ -796,6 +851,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         puxoes: puxoes.map((q) => ({ ...q })),
         noTunel,
         acenoForte,
+        respondendo: [...respondendo],
         malhas: todas.length,
       };
     },

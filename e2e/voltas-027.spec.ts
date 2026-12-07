@@ -1,0 +1,318 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+import { escolherNaRoleta } from './roleta-palco';
+
+/**
+ * Spec 027, parte 3 (T36): as missões n9 (Volta de vassoura) e n10 (Tchau, fantasminhas!) no jogo
+ * de verdade (Noite das Fantasias, semente 1337, com a n1 a n8 feitas: as duas abertas).
+ *
+ * - **A conferência** (sempre; em pé e deitado):
+ *   - n9: de vassoura, passando pelos três arcos (a rua e a praça), cada um acende, pisca e conta,
+ *     e a missão fecha; a pé, o arco não acende.
+ *   - n10: sentada no trem, na passagem do túnel, a mãozinha da dica toca no fantasminha (sem
+ *     palavras); um toque de verdade na tela é o tchau: o fantasminha acena de volta na hora e o
+ *     núcleo conta o embarque (a dica some). Fora da passagem, o toque não manda nada.
+ * - **As fotos** (só com `FOTOS_VOLTAS`, com `E2E_MODO_TESTE=0`): o quadro de missões com a n9 e
+ *   a n10, o arco que pisca com a criança de vassoura dentro (de dia e de noite), a mãozinha no
+ *   fantasminha e o fantasminha acenando de volta, em `capturas-027/parte3/t36/<tela>`:
+ *
+ *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_VOLTAS=empe,deitado,pc" scripts/e2e-gpu.sh e2e/voltas-027.spec.ts --workers 1 --trace off
+ */
+declare const process: { env: Record<string, string | undefined> };
+const FOTOS = (process.env.FOTOS_VOLTAS ?? '').split(',').filter(Boolean) as Tamanho[];
+const PASTA = process.env.VOLTAS_PASTA ?? 'capturas-027/parte3/t36';
+const DIA = 0.42;
+const NOITE = 0.96;
+const ATE_N8 = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8'];
+type V3 = [number, number, number];
+interface Arco {
+  x: number;
+  y: number;
+  z: number;
+  eixo: 'x' | 'z';
+  meia: number;
+}
+interface Trem {
+  saida: V3;
+  estacao: { x0: number; x1: number; z0: number; z1: number; y: number };
+}
+
+async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = false): Promise<Page> {
+  const page = await (await browser.newContext(TAMANHOS[tamanho])).newPage();
+  page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('terrario:config', JSON.stringify({ distancia: 4, mostrarFps: false, mostrarAtalhos: false, qualidade: 'alta' }));
+    } catch {
+      // sem armazenamento
+    }
+  });
+  await criarMundo(page, id, 'noite-das-fantasias', { alma: { local: { feitas: ATE_N8 } } }, 1337);
+  await page.goto(`/?mundo=${id}${tamanho === 'pc' && nitido ? '&escala=1' : ''}`);
+  await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+  await page.evaluate((h) => {
+    document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
+    const e = window.__brumaluz!;
+    e.pausarDia = true;
+    e.hora = h;
+    e.definirClima?.('limpo');
+    (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar();
+    // a câmera das fotos: solta, num lugar e olhando um ponto
+    const w = window as unknown as { __camVoltas: { p: number[]; a: number[]; fov: number } | null };
+    w.__camVoltas = null;
+    const scene = e.cenaBabylon!();
+    scene.onBeforeCameraRenderObservable.add((cam) => {
+      const f = w.__camVoltas;
+      if (!f) return;
+      const c = cam as unknown as {
+        fov: number;
+        position: { set(x: number, y: number, z: number): void; clone(): { set(x: number, y: number, z: number): unknown } };
+        setTarget(v: unknown): void;
+        getViewMatrix(f: boolean): unknown;
+      };
+      c.fov = f.fov;
+      c.position.set(f.p[0], f.p[1], f.p[2]);
+      const alvo = c.position.clone();
+      alvo.set(f.a[0], f.a[1], f.a[2]);
+      c.setTarget(alvo);
+      c.getViewMatrix(true);
+      scene.updateTransformMatrix(true);
+    });
+    // a foto no quadro certo (desenhando por software, um quadro leva segundos): com `__congelar`
+    // armado, o primeiro quadro desenhado com o arco pulsando (ou o fantasminha acenando de volta)
+    // é copiado para uma tela por cima da do jogo até `__retomar()` (o jogo segue por baixo)
+    const g = window as unknown as { __congelar: 'arco' | 'tchau' | null; __congelado: boolean; __retomar: (() => void) | null };
+    g.__congelar = null;
+    g.__congelado = false;
+    g.__retomar = null;
+    const motor = scene.getEngine() as unknown as {
+      getRenderingCanvas(): HTMLCanvasElement;
+      onEndFrameObservable: { add(f: () => void): void };
+    };
+    motor.onEndFrameObservable.add(() => {
+      const c = g.__congelar;
+      if (!c) return;
+      const ok =
+        c === 'arco' ? !!e.baileArcos?.()?.arcos.some((a) => a.pulsando) : (e.baileTrem?.()?.respondendo.length ?? 0) > 0;
+      if (!ok) return;
+      g.__congelar = null;
+      g.__congelado = true;
+      const cv = motor.getRenderingCanvas();
+      const copia = document.createElement('canvas');
+      copia.width = cv.width;
+      copia.height = cv.height;
+      copia.getContext('2d')!.drawImage(cv, 0, 0);
+      const r = cv.getBoundingClientRect();
+      Object.assign(copia.style, {
+        position: 'fixed',
+        left: `${r.left}px`,
+        top: `${r.top}px`,
+        width: `${r.width}px`,
+        height: `${r.height}px`,
+        pointerEvents: 'none',
+      });
+      cv.after(copia);
+      g.__retomar = () => {
+        g.__retomar = null;
+        copia.remove();
+      };
+    });
+  }, DIA);
+  await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
+  await page.waitForFunction(() => !!window.__brumaluz!.baileEstado?.(), undefined, { timeout: 60_000 });
+  return page;
+}
+
+const arcos = (page: Page) => page.evaluate(() => window.__brumaluz!.baile!()!.passeios.arcos as unknown as Arco[]);
+const feitas = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __almaUi: { vista(): { feitas: string[] } | null } }).__almaUi.vista()?.feitas ?? []);
+const eventos = (page: Page) => page.evaluate(() => window.__brumaluz!.eventosVoltas ?? []);
+
+/** Anda (de passinho em passinho) de um lado do arco ao outro, por dentro do vão. */
+async function passarNoArco(page: Page, a: Arco, dx = 0) {
+  await page.evaluate(
+    async ({ a, dx }) => {
+      const e = window.__brumaluz!;
+      const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      for (let dz = -2.6; dz <= 2.6 + 1e-9; dz += 0.4) {
+        e.teleportar!(a.x + dx, a.z + dz, a.y + 0.05);
+        await espera(160);
+      }
+    },
+    { a, dx },
+  );
+  await page.waitForTimeout(800);
+}
+
+for (const tela of ['empe', 'deitado'] as const)
+  test(`n9 (${tela}): de vassoura, os três arcos acendem, piscam e contam; a pé, nada`, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const page = await abrir(browser, tela, `voltas-027-n9-${tela}`);
+    const as = await arcos(page);
+    expect(as).toHaveLength(3);
+    // a pé, o arco não acende
+    await passarNoArco(page, as[0]);
+    expect((await eventos(page)).filter((e) => e.e === 'baileArco')).toEqual([]);
+    expect((await page.evaluate(() => window.__brumaluz!.baileArcos!()!)).arcos.every((a) => !a.aceso)).toBe(true);
+    // de vassoura: cada arco acende para todos, pisca e conta (uma vez)
+    await page.evaluate(() => window.__brumaluz!.baileVassoura!(true));
+    await page.waitForTimeout(1200);
+    for (const [i, a] of as.entries()) {
+      await passarNoArco(page, a);
+      await expect
+        .poll(async () => (await eventos(page)).filter((e) => e.e === 'baileArco' && e.i === i && e.conta).length, { timeout: 10_000 })
+        .toBe(1);
+      const vistos = await page.evaluate((i) => window.__brumaluz!.baileArcos!()!.arcos[i], i);
+      expect(vistos).toMatchObject({ visivel: true, aceso: true });
+    }
+    // passar de novo num arco aceso: ele pisca na tela (os quadros com o arco pulsando) e não conta
+    const pulsou = await page.evaluate(async (a) => {
+      const e = window.__brumaluz!;
+      let n = 0;
+      const olhar = async (ms: number) => {
+        const ini = performance.now();
+        while (performance.now() - ini < ms) {
+          await new Promise((r) => requestAnimationFrame(r));
+          if (e.baileArcos!()!.arcos.some((q) => q.pulsando)) n++;
+        }
+      };
+      for (let dz = -2.6; dz <= 2.6 + 1e-9; dz += 0.4) {
+        e.teleportar!(a.x - 1, a.z + dz, a.y + 0.05);
+        await olhar(160);
+      }
+      await olhar(1500);
+      return n;
+    }, as[2]);
+    expect(pulsou).toBeGreaterThan(0);
+    expect((await eventos(page)).filter((e) => e.e === 'baileArco' && e.conta).length).toBe(3);
+    await expect.poll(() => feitas(page), { timeout: 20_000 }).toContain('n9');
+    await page.context().close();
+  });
+
+/** A criança no trem: na plataforma, senta, e espera a passagem do túnel (a tela diz). */
+async function noTunel(page: Page): Promise<number> {
+  const trem = await page.evaluate(() => window.__brumaluz!.baile!()!.passeios.trem as unknown as Trem);
+  await page.evaluate(([x, y, z]) => window.__brumaluz!.teleportar!(x, z, y), trem.saida);
+  await page.waitForFunction(() => window.__brumaluz!.baileTrem?.()?.visivel === true, undefined, { timeout: 120_000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentar(0));
+  await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 20_000 });
+  // fora da passagem, um toque não manda nada
+  const antes = await page.evaluate(() => window.__brumaluz!.tchausMandados ?? 0);
+  await tocarNaTela(page);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__brumaluz!.tchausMandados ?? 0)).toBe(antes);
+  await page.waitForFunction(() => !!window.__brumaluz!.baileTchau?.(), undefined, { timeout: 60_000, polling: 50 });
+  return (await page.evaluate(() => window.__brumaluz!.baileTchau!()!.vez)) as number;
+}
+/** Um toque de verdade no meio da tela (o dedo no celular, o clique no computador). */
+async function tocarNaTela(page: Page) {
+  const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
+  const toque = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  if (toque) await page.touchscreen.tap(w / 2, h * 0.42);
+  else await page.mouse.click(w / 2, h * 0.42);
+}
+
+for (const tela of ['empe', 'deitado'] as const)
+  test(`n10 (${tela}): no túnel, a mãozinha toca no fantasminha; o toque é o tchau, ele acena de volta e conta`, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const page = await abrir(browser, tela, `voltas-027-n10-${tela}`);
+    const vez = await noTunel(page);
+    // a dica: só a mãozinha, no fantasminha (sem palavras)
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.dicaBaile?.()?.chave ?? null), { timeout: 5_000, intervals: [50] }).toBe('tchau');
+    expect(await page.evaluate(() => window.__brumaluz!.dicaBaile!()!.texto)).toBe('');
+    expect(await page.locator('.dica-toque.mostra').count()).toBe(0);
+    await tocarNaTela(page);
+    // na hora, na tela: o fantasminha acena de volta; o núcleo conta o embarque
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileTrem!()!.respondendo.length), { timeout: 3_000, intervals: [30] }).toBeGreaterThan(0);
+    await expect
+      .poll(async () => (await eventos(page)).filter((e) => e.e === 'baileTchau' && e.conta).length, { timeout: 10_000 })
+      .toBe(1);
+    expect(await page.evaluate(() => window.__brumaluz!.baileEstado!()!.tv)).toBe(vez);
+    // contou: a dica some (o tchau desta volta já foi)
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.dicaBaile?.()?.chave ?? null), { timeout: 5_000 }).not.toBe('tchau');
+    await page.context().close();
+  });
+
+// ------------------------------------------------------------------------------ as fotos
+for (const tela of FOTOS)
+  test(`fotos da n9 e da n10 (${tela})`, async ({ browser }) => {
+    test.setTimeout(1_200_000);
+    const page = await abrir(browser, tela, `voltas-027-fotos-${tela}`, true);
+    const pasta = `${PASTA}/${tela === 'pc' ? 'computador' : tela}`;
+    mkdirSync(pasta, { recursive: true });
+    const foto = async (nome: string, espera = 1500) => {
+      await page.waitForTimeout(espera);
+      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      console.log(`FOTO ${pasta}/${nome}`);
+    };
+    const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>
+      page.evaluate(({ p, a, fov }) => ((window as unknown as { __camVoltas: unknown }).__camVoltas = p ? { p, a, fov } : null), { p, a, fov });
+    const congelar = async (o: 'arco' | 'tchau') => {
+      await page.evaluate((o) => {
+        const g = window as unknown as { __congelar: string | null; __congelado: boolean };
+        g.__congelado = false;
+        g.__congelar = o;
+      }, o);
+    };
+    const congelado = () =>
+      page.waitForFunction(() => (window as unknown as { __congelado: boolean }).__congelado, undefined, { timeout: 120_000, polling: 50 });
+    const retomar = () => page.evaluate(() => (window as unknown as { __retomar: (() => void) | null }).__retomar?.());
+
+    // o quadro de missões, com a n9 e a n10 abertas (pela roda: ele nunca abre sozinho)
+    const toque = tela !== 'pc';
+    if (toque) await page.locator('[data-botao-roda]').first().tap();
+    else await page.keyboard.press('KeyO');
+    await escolherNaRoleta(page, 'missoes');
+    await page.waitForSelector('[data-alma-quadro]', { timeout: 15_000 });
+    await foto('quadro', 2500);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar());
+    await page.waitForTimeout(800);
+
+    // n9: a criança de vassoura passando no arco da praça, que acende e pisca (de 3/4, de fora)
+    const as = await arcos(page);
+    const a = as[1];
+    const longe = tela === 'empe' ? 1.5 : 1;
+    await page.evaluate(() => window.__brumaluz!.baileVassoura!(true));
+    for (const [h, nome] of [
+      [DIA, 'dia'],
+      [NOITE, 'noite'],
+    ] as const) {
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
+      await page.evaluate((a) => window.__brumaluz!.teleportar!(a.x - 0.6, a.z - 3, a.y + 0.05), a);
+      await camera([a.x + 4.5 * longe, a.y + 2.4, a.z - 6.5 * longe], [a.x - 0.4, a.y + 2, a.z]);
+      await page.waitForTimeout(4000);
+      await congelar('arco');
+      await page.evaluate(async (a) => {
+        const e = window.__brumaluz!;
+        for (let dz = -3; dz <= 0.01; dz += 0.5) {
+          e.teleportar!(a.x - 0.6, a.z + dz, a.y + 0.05);
+          await new Promise((r) => setTimeout(r, 120));
+        }
+      }, a);
+      await congelado();
+      await foto(`n9-arco-${nome}`, 300);
+      await retomar();
+      // (de novo do lado de fora: a próxima passada conta como entrada)
+      await page.evaluate((a) => window.__brumaluz!.teleportar!(a.x - 0.6, a.z - 3, a.y + 0.05), a);
+      await page.waitForTimeout(1500);
+    }
+    await page.evaluate(() => window.__brumaluz!.baileVassoura!(false));
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
+    await camera(null);
+    await page.waitForTimeout(1500);
+
+    // n10: no trem, na passagem do túnel: a mãozinha no fantasminha, e o fantasminha acenando de
+    // volta depois do toque (a câmera a bordo, a do jogo)
+    await noTunel(page);
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.dicaBaile?.()?.chave ?? null), { timeout: 5_000, intervals: [50] }).toBe('tchau');
+    await foto('n10-dica', 200);
+    await congelar('tchau');
+    await tocarNaTela(page);
+    await congelado();
+    await foto('n10-tchau', 200);
+    await retomar();
+    await page.context().close();
+  });
