@@ -121,6 +121,14 @@ export interface TremNaTela {
 const mat = (c: V3, rot: V3 = [0, 0, 0], esc: V3 = [1, 1, 1]) =>
   Matrix.Compose(new Vector3(...esc), Quaternion.RotationYawPitchRoll(rot[1], rot[0], rot[2]), new Vector3(...c));
 
+/**
+ * Os gomos de uma bolinha pelo tamanho (o raio, blocos): as miúdas com menos, como nos bichos de
+ * longe (T22). As contagens da T34 contra a `main`: as 142 bolinhas da cerquinha, as do sorriso
+ * das abóboras, os enfeites dos vagões e os fantasminhas, com 10 a 12 gomos cada, eram mais da
+ * metade dos triângulos do trem.
+ */
+export const gomos = (r: number): number => (r >= 0.2 ? 10 : r >= 0.1 ? 7 : r >= 0.05 ? 5 : 4);
+
 /** Um punhado de peças de brinquedo (caixas de quina redonda, cilindros e bolas) numa malha. */
 class Kit {
   readonly p = new Pecas();
@@ -135,7 +143,7 @@ class Kit {
     vd.transform(mat(c, rot));
     this.p.add(vd, cor);
   }
-  bola(r: number, c: V3, cor: string, esc: V3 = [1, 1, 1], rot?: V3, seg = 10): void {
+  bola(r: number, c: V3, cor: string, esc: V3 = [1, 1, 1], rot?: V3, seg = gomos(r * Math.max(...esc))): void {
     const vd = CreateSphereVertexData({ diameter: r * 2, segments: seg });
     vd.transform(mat(c, rot, esc));
     this.p.add(vd, cor);
@@ -204,6 +212,10 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
   const HP = TUNEL_TREM.parede;
   const pl = criarPlasticos(scene, 'baile-trem');
   const matCorpo = pl.corVertice(0.3) ?? pl.cor('#ffffff', 0.3);
+  // os fantasminhas no plástico deles: de noite não escurecem com o resto (no esboço aprovado eles
+  // têm luz própria e ficam clarinhos nas janelas; no plástico do trem saíam cinza)
+  const plFantasma = criarPlasticos(scene, 'baile-trem-fantasma');
+  const matFantasma = plFantasma.corVertice(0.3) ?? plFantasma.cor('#ffffff', 0.3);
   const paleta = criarPaletaLuz(scene, 'baile-trem-luz');
   const todas: Mesh[] = [];
   const raizes: TransformNode[] = [];
@@ -331,7 +343,9 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
           const bx = b.x + b.dz * lado;
           const bz = b.z - b.dx * lado;
           const comp = Math.hypot(bx - ax, bz - az) + 0.03;
-          kLaco.caixa([0.085, 0.075, comp], [(ax + bx) / 2, Y + 0.07 + 0.0375, (az + bz) / 2], COR.metal, 0.03, [
+          // (sem a quina redonda: 12 triângulos em vez de 60 em cada um dos 188 pedacinhos; no
+          // metal escuro e fininho ela não aparece)
+          kLaco.caixa([0.085, 0.075, comp], [(ax + bx) / 2, Y + 0.07 + 0.0375, (az + bz) / 2], COR.metal, 0, [
             0,
             Math.atan2(bx - ax, bz - az),
             0,
@@ -348,7 +362,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       if (postes.has(k)) return;
       postes.add(k);
       kLaco.caixa([0.13, H - 0.06, 0.13], [x, Y + (H - 0.06) / 2, z], COR.roxo, 0.04);
-      kLaco.bola(0.075, [x, Y + H - 0.02, z], COR.laranja, [1, 0.85, 1], undefined, 8);
+      kLaco.bola(0.075, [x, Y + H - 0.02, z], COR.laranja, [1, 0.85, 1]);
     };
     for (const { a, b } of cercaDoTrem(p)) {
       poste(a[0], a[1]);
@@ -498,7 +512,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       [xm0 - 1.7, JY - 0.42, zc - RA + 0.02, 0, 0.82],
     ];
     lugares.forEach(([x, y, z, giro, esc], i) => {
-      const m = montar(scene, `trem-fantasminha${i}`, desenho, matCorpo);
+      // (o lençol redondinho como sempre; o rosto e a barra com menos gomos)
+      const m = montar(scene, `trem-fantasminha${i}`, desenho, matFantasma, (r) => (r >= 0.2 ? 12 : gomos(r)));
       m.raiz.parent = laco;
       m.raiz.scaling.setAll(esc);
       for (const mm of m.malhas) {
@@ -521,7 +536,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         const cores = new Float32Array(nv * 4);
         for (let k = 0; k < nv; k++) cores.set([cor.r, cor.g, cor.b, 1], k * 4);
         b.setVerticesData(VertexBuffer.ColorKind, cores);
-        b.material = matCorpo;
+        b.material = matFantasma;
         b.isPickable = false;
         opcoes.tapaOGlow?.(b);
         todas.push(b);
@@ -688,6 +703,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       if (Math.abs(luzPecas - luzAtual) > 0.01) {
         luzAtual = luzPecas;
         pl.definirLuz(luzPecas);
+        // (os fantasminhas, ao contrário, clareiam um pouco: luz própria de lençol)
+        plFantasma.definirLuz(1 + 0.3 * noite);
       }
       for (const h of halos) {
         const acesa = noite > 0.3;
@@ -755,6 +772,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       texHalo.dispose();
       matFumaca.dispose();
       paleta.descartar();
+      pl.descartar();
+      plFantasma.descartar();
     },
   };
 }

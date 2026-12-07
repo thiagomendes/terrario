@@ -170,8 +170,16 @@ export interface Montado {
 /**
  * Monta o desenho como os bichos do jogo: uma malha por junta, a cor nos vértices. (Exportado
  * para o esboço da parte 2, `?esboco=027b`: o Tufinho no sofá da Vovó é o mesmo da varanda.)
+ * `gomos`: os gomos de cada bola pelo raio dela (sem nada, os 12 de sempre; T34: os fantasminhas
+ * do trem, com as bolinhas miúdas do rosto mais simples).
  */
-export function montar(scene: Scene, nome: string, desenho: PecaCriatura[], mat: StandardMaterial): Montado {
+export function montar(
+  scene: Scene,
+  nome: string,
+  desenho: PecaCriatura[],
+  mat: StandardMaterial,
+  gomos?: (raio: number) => number,
+): Montado {
   const pecas = bichoDeBrinquedo(desenho);
   const raiz = new TransformNode(`baile-${nome}`, scene);
   const malhas: Mesh[] = [];
@@ -194,7 +202,7 @@ export function montar(scene: Scene, nome: string, desenho: PecaCriatura[], mat:
       const nm = `baile-${nome}-p${n++}`;
       const m =
         peca.forma === 'bola'
-          ? esfera(nm, scene, maior / 2, mat, [w / maior, h / maior, d / maior])
+          ? esfera(nm, scene, maior / 2, mat, [w / maior, h / maior, d / maior], gomos?.(maior / 2))
           : caixaArredondada(nm, scene, w, h, d, peca.raio ?? Math.min(w, h, d) * 0.4, mat, 3);
       m.position.set(peca.p[0] - g.pivo[0], peca.p[1] - g.pivo[1], peca.p[2] - g.pivo[2]);
       if (peca.rot) m.rotation.set(peca.rot[0], peca.rot[1], peca.rot[2]);
