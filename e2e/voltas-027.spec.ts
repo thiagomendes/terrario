@@ -93,17 +93,69 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
     const motor = scene.getEngine() as unknown as {
       getRenderingCanvas(): HTMLCanvasElement;
       onEndFrameObservable: { add(f: () => void): void };
+      getHardwareScalingLevel(): number;
+      setHardwareScalingLevel(n: number): void;
     };
-    motor.onEndFrameObservable.add(() => {
+    // (na n10, em pé, fora da passagem a tela desenha em resolução baixa, com quadros curtos, para
+    // chegar nela logo; na passagem, na resolução cheia, e só um quadro cheio vira a foto. Deitado
+    // e no computador, o quadro não fica mais curto em resolução baixa: `__rapida` fica desligado)
+    let escalaCheia: number | null = null;
+    const escala = (rapida: boolean) => {
+      if (!(window as unknown as { __rapida?: boolean }).__rapida) rapida = false;
+      escalaCheia ??= motor.getHardwareScalingLevel();
+      const n = rapida ? escalaCheia * 3 : escalaCheia;
+      if (motor.getHardwareScalingLevel() !== n) motor.setHardwareScalingLevel(n);
+    };
+    // (o que o quadro mostra é conferido logo antes de desenhar, com a câmera do jogo: desenhando
+    // por software, no fim do quadro já se passaram segundos e a passagem pode ter acabado)
+    let noQuadro: string | null = null;
+    scene.onBeforeCameraRenderObservable.add(() => {
       const c = g.__congelar;
       if (!c) return;
+      const cheia = escalaCheia === null || motor.getHardwareScalingLevel() === escalaCheia;
+      // (na n10, o fantasminha tem que aparecer: na tela, acima da barra de baixo)
+      // (e nada na frente dele: o primeiro que a linha da câmera até ele acerta está no fantasminha)
+      const naVista = () => {
+        const q = e.baileTchau?.()?.ponto;
+        const t = q && e.telaDoPonto?.(q[0], q[1], q[2]);
+        if (!t || t.x < innerWidth * 0.08 || t.x > innerWidth * 0.92 || t.y < innerHeight * 0.1 || t.y > innerHeight * 0.8) return false;
+        const r = motor.getRenderingCanvas().getBoundingClientRect();
+        const m = motor as unknown as { getRenderWidth(): number; getRenderHeight(): number };
+        const s = scene as unknown as {
+          activeCamera: { globalPosition: { x: number; y: number; z: number } } | null;
+          pick(x: number, y: number, f: (n: { isVisible: boolean; isEnabled(): boolean; visibility: number }) => boolean): { hit: boolean; distance: number } | null;
+        };
+        const c = s.activeCamera?.globalPosition;
+        if (!c) return false;
+        const d = Math.hypot(q[0] - c.x, q[1] - c.y, q[2] - c.z);
+        const p = s.pick(((t.x - r.left) / r.width) * m.getRenderWidth(), ((t.y - r.top) / r.height) * m.getRenderHeight(), (n) => n.isVisible && n.isEnabled() && n.visibility > 0);
+        return !p?.hit || p.distance > d - 0.45;
+      };
       const ok =
         c === 'arco'
           ? !!e.baileArcos?.()?.arcos.some((a) => a.pulsando)
           : c === 'dica'
-            ? !!e.baileTchau?.() && e.dicaBaile?.()?.chave === 'tchau'
-            : (e.baileTrem?.()?.respondendo.length ?? 0) > 0;
-      if (!ok) return;
+            ? !!e.baileTchau?.() && e.dicaBaile?.()?.chave === 'tchau' && naVista()
+            : (e.baileTrem?.()?.respondendo.length ?? 0) > 0 && (!!w.__camVoltas || naVista());
+      noQuadro = ok && (c === 'arco' || cheia) ? c : null;
+      // (para o relatório, se nenhum quadro pegar: os quadros desenhados na passagem)
+      const tc = e.baileTchau?.();
+      if (c !== 'arco' && tc) {
+        const q = tc.ponto;
+        const t = e.telaDoPonto?.(q[0], q[1], q[2]);
+        const w = window as unknown as { __naPassagem?: string[] };
+        (w.__naPassagem ??= []).push(
+          `${(performance.now() / 1000).toFixed(1)}s ${c} dica=${e.dicaBaile?.()?.chave ?? '-'} resp=${e.baileTrem?.()?.respondendo.length ?? 0} tela=${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'fora'} vista=${naVista()} escala=${motor.getHardwareScalingLevel()}`,
+        );
+      }
+    });
+    motor.onEndFrameObservable.add(() => {
+      const c = g.__congelar;
+      const pegou = !!c && noQuadro === c;
+      noQuadro = null;
+      if (c === 'dica' || c === 'tchau') escala(!pegou && !e.baileTchau?.());
+      else if (escalaCheia !== null) escala(false);
+      if (!pegou) return;
       g.__congelar = null;
       g.__congelado = true;
       const cv = motor.getRenderingCanvas();
@@ -267,7 +319,7 @@ for (const tela of ['empe', 'deitado'] as const)
 // ------------------------------------------------------------------------------ as fotos
 for (const tela of FOTOS)
   test(`fotos da n9 e da n10 (${tela})`, async ({ browser }) => {
-    test.setTimeout(1_200_000);
+    test.setTimeout(1_800_000);
     const page = await abrir(browser, tela, `voltas-027-fotos-${tela}`, true);
     const pasta = `${PASTA}/${tela === 'pc' ? 'computador' : tela}`;
     mkdirSync(pasta, { recursive: true });
@@ -363,6 +415,14 @@ for (const tela of FOTOS)
     // passagem, com a dica, e a do aceno, o quadro desenhado logo depois de um toque; o toque se
     // repete na passagem. Se nenhum quadro pegar, outra volta: o trem dá uma volta por embarque,
     // então ela desce na estação e embarca de novo)
+    // (no computador, desenhando por software na resolução cheia, um quadro leva uns 4 s, mais que
+    // a passagem inteira, e nem a espera por ela pega a janela: a n10 sai em pé e deitado)
+    if (tela === 'pc') {
+      await page.context().close();
+      return;
+    }
+    // (a festa da missão feita, depois da terceira volta, cobriria o aceno: fica fora das fotos)
+    await page.addStyleTag({ content: '[data-alma-festa] { display: none !important; }' });
     const naPassagem = () => page.evaluate(() => !!window.__brumaluz!.baileTchau?.());
     const trem = await page.evaluate(() => window.__brumaluz!.baile!()!.passeios.trem as unknown as Trem);
     const embarcar = async () => {
@@ -373,18 +433,39 @@ for (const tela of FOTOS)
       await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 120_000, polling: 200 });
       await page.waitForFunction(() => !!window.__brumaluz!.baileTchau?.(), undefined, { timeout: 90_000, polling: 50 });
     };
+    await page.evaluate((r) => ((window as unknown as { __rapida: boolean }).__rapida = r), tela === 'empe');
     await congelar('dica');
     let dica = false;
-    for (let volta = 0; volta < 4 && !dica; volta++) {
+    for (let volta = 0; volta < 6 && !dica; volta++) {
       await embarcar();
       dica = await congelado(30_000);
     }
+    const naPassagemLog = () => page.evaluate(() => ((window as unknown as { __naPassagem?: string[] }).__naPassagem ?? []).join('\n'));
+    if (!dica) console.log(`QUADROS NA PASSAGEM (${tela}):\n${await naPassagemLog()}`);
     expect(dica, 'n10-dica').toBe(true);
     await foto('n10-dica', 200);
     await retomar();
+    // (o aceno: pela câmera a bordo; se em 2 voltas nenhum quadro pegar o fantasminha acenando à
+    // vista, de fora, do lado das janelas do túnel, com o trem passando)
+    const { tunel, trilho } = await page.evaluate(
+      () =>
+        window.__brumaluz!.baile!()!.passeios.trem as unknown as {
+          tunel: { x0: number; x1: number };
+          trilho: { cz: number; raio: number; y: number };
+        },
+    );
+    const zt = trilho.cz + trilho.raio;
+    let deFora = false;
     let aceno = false;
-    for (let volta = 0; volta < 4 && !aceno; volta++) {
+    for (let volta = 0; volta < 6 && !aceno; volta++) {
       if (!(await naPassagem())) await embarcar();
+      if (volta === 2) {
+        const q = await page.evaluate(() => window.__brumaluz!.baileTchau?.()?.ponto ?? null);
+        const lado = q && q[2] < zt ? -1 : 1;
+        const xm = (tunel.x0 + tunel.x1) / 2;
+        await camera([xm + 2, trilho.y + 3, zt + lado * 7 * (tela === 'empe' ? 1.6 : 1)], [xm, trilho.y + 1.2, zt]);
+        deFora = true;
+      }
       await congelar('tchau');
       while (!aceno && (await naPassagem())) {
         await tocarNaTela(page);
@@ -392,8 +473,10 @@ for (const tela of FOTOS)
       }
       aceno ||= await congelado(5_000);
     }
+    if (!aceno) console.log(`QUADROS NA PASSAGEM (${tela}):\n${await naPassagemLog()}`);
     expect(aceno, 'n10-tchau').toBe(true);
-    await foto('n10-tchau', 200);
+    await foto(deFora ? 'n10-tchau-de-fora' : 'n10-tchau', 200);
     await retomar();
+    await camera(null);
     await page.context().close();
   });

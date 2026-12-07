@@ -312,6 +312,131 @@ for (const tela of FOTOS)
     await page.context().close();
   });
 
+// ------------------------------------------------------------------------------ as mãos
+/**
+ * As fotos das mãos (acerto do dono, só com `FOTOS_MAOS`, com `E2E_MODO_TESTE=0`): de perto, de
+ * dia, sentada no carrossel (as mãos no guidão do morceguinho), no balanço (no colo) e no trem (na
+ * beirada do vagão), em `capturas-027/parte3/maos/<tela>`. A câmera vai presa ao lugar dela (de
+ * frente e de lado, um tico de cima), porque o lugar anda:
+ *
+ *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_MAOS=empe,pc" scripts/e2e-gpu.sh e2e/brinquedos-027.spec.ts -g maos --workers 1 --trace off
+ */
+const FOTOS_MAOS = (process.env.FOTOS_MAOS ?? '').split(',').filter(Boolean) as Tamanho[];
+for (const tela of FOTOS_MAOS)
+  test(`fotos das maos nos passeios (${tela})`, async ({ browser }) => {
+    test.setTimeout(900_000);
+    const page = await abrir(browser, tela, `brinquedos-027-maos-${tela}`, true);
+    const pasta = `capturas-027/parte3/maos/${tela === 'pc' ? 'computador' : tela}`;
+    mkdirSync(pasta, { recursive: true });
+    // a câmera presa ao lugar: `p` e `a` no espaço do lugar (x para o lado, y para cima, z para a frente)
+    await page.evaluate(() => {
+      const e = window.__brumaluz!;
+      const w = window as unknown as { __perto: { p: number[]; a: number[] } | null };
+      w.__perto = null;
+      const scene = e.cenaBabylon!();
+      const noMundo = (l: { x: number; y: number; z: number; yaw: number }, p: number[]) => {
+        const c = Math.cos(l.yaw);
+        const s = Math.sin(l.yaw);
+        return [l.x + p[0] * c + p[2] * s, l.y + p[1], l.z - p[0] * s + p[2] * c];
+      };
+      scene.onBeforeCameraRenderObservable.add((cam) => {
+        const f = w.__perto;
+        const l = f && e.bailePasseios!.lugar();
+        if (!f || !l) return;
+        const c = cam as unknown as {
+          fov: number;
+          position: { set(x: number, y: number, z: number): void; clone(): { set(x: number, y: number, z: number): unknown } };
+          setTarget(v: unknown): void;
+          getViewMatrix(f: boolean): unknown;
+        };
+        const p = noMundo(l, f.p);
+        const a = noMundo(l, f.a);
+        c.fov = 0.75;
+        c.position.set(p[0], p[1], p[2]);
+        const alvo = c.position.clone();
+        alvo.set(a[0], a[1], a[2]);
+        c.setTarget(alvo);
+        c.getViewMatrix(true);
+        scene.updateTransformMatrix(true);
+      });
+    });
+    // (de `rumo`, a `d` blocos do ponto `a`; em pé a tela é estreita: mais longe, para caber ela inteira)
+    const longe = tela === 'empe' ? 2.2 : 1;
+    const perto = (rumo: V3 | null, a: V3 = [0, 0, 0], d = 2.4) => {
+      const n = rumo ? Math.hypot(...rumo) : 1;
+      const p = rumo ? (rumo.map((v, k) => a[k] + (v / n) * d * longe) as V3) : null;
+      return page.evaluate(({ p, a }) => ((window as unknown as { __perto: unknown }).__perto = p ? { p, a } : null), { p, a });
+    };
+    const foto = async (nome: string, espera = 1500) => {
+      await page.waitForTimeout(espera);
+      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      console.log(`FOTO ${pasta}/${nome}`);
+    };
+    const sentar = async (b: number) => {
+      await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), b);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 120_000 });
+      // (o sentar dura um instante: as mãos fecham depois dele)
+      await page.waitForTimeout(2500);
+    };
+    const descer = async () => {
+      await perto(null);
+      await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 60_000 });
+    };
+    const { carrossel: c, balanco: b, trem } = await planos(page);
+
+    // montada no morceguinho: de frente e de lado, as duas mãos no guidão
+    await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
+    await sentar(1);
+    // (bem de lado, um tico de cima: o mastro do morceguinho não passa na frente do guidão)
+    await perto([0.9, 0.55, 0.35], [0, 0.45, 0.3], 1.7);
+    await foto('carrossel', 2500);
+    await descer();
+
+    // sentada na teia do balanço: as mãos no colo
+    await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+    await sentar(2);
+    await perto([0.5, 0.4, 0.8], [0, 0.5, 0.15]);
+    await foto('balanco');
+    await descer();
+
+    // no vagão do trem: as mãos na beirada (espera a volta começar, fora do túnel)
+    await page.evaluate(([x, y, z]) => window.__brumaluz!.teleportar!(x, z, y), trem.saida);
+    await page.waitForFunction(() => !!window.__brumaluz!.baileTrem?.()?.visivel, undefined, { timeout: 120_000 });
+    await page.waitForFunction(() => !window.__brumaluz!.bailePasseios!.sentado(), undefined, { timeout: 120_000 });
+    await sentar(0);
+    // (com o trem andando, ela num vagão, longe da estação e fora do túnel: a câmera de perto não
+    // entra em parede. Quem chega com o trem fora espera na estação e embarca na volta seguinte, e
+    // o trem espera um pouco na estação antes de sair)
+    const agora = () =>
+      page.evaluate(() => {
+        const e = window.__brumaluz!;
+        const l = e.bailePasseios!.lugar();
+        const t = e.baileTrem?.();
+        const c = t?.carros[0];
+        const noVagao = !!l && !!t && t.carros.some((k) => Math.hypot(k.x - l.x, k.z - l.z) < 1.6);
+        return { c: c ? [c.x, c.z] : null, noVagao, livre: !e.baileTchau?.() && !t?.noTunel };
+      });
+    const [sx, , sz] = trem.saida;
+    let andando = false;
+    for (let k = 0; k < 120 && !andando; k++) {
+      const a = await agora();
+      await page.waitForTimeout(1200);
+      const b = await agora();
+      const andou = !!a.c && !!b.c && Math.hypot(b.c[0] - a.c[0], b.c[1] - a.c[1]) > 1;
+      andando = andou && b.noVagao && b.livre && Math.hypot(b.c![0] - sx, b.c![1] - sz) > 9;
+    }
+    expect(andando, 'o trem andando com ela num vagão').toBe(true);
+    // (no computador o passeio vai em primeira pessoa e o boneco dela some; para a foto, a câmera
+    // de fora: a de terceira pessoa, como os amigos a veem)
+    await page.evaluate(() => window.__brumaluz!.primeiraPessoa?.ligar(false));
+    await page.waitForTimeout(1500);
+    await perto([0.75, 0.55, 0.45], [0, 0.55, 0.2]);
+    await foto('trem', 800);
+    await perto(null);
+    await page.context().close();
+  });
+
 // ------------------------------------------------------------------------------ os vídeos
 /**
  * Os vídeos (só com `VIDEO_BRINQUEDOS=1`, no computador, na resolução cheia): o relógio da página
