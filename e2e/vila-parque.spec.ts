@@ -120,7 +120,9 @@ for (const tamanho of telasDoFluxo(['deitado', 'empe'] as const)) {
     expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeGreaterThan(1);
     expect(b[1]).toBeGreaterThanOrEqual(pq.carrossel.y - 0.01);
     // (spec 027, parte 3: nos passeios da festa o item da barra sai da mão; na Vila, nada muda:
-    // sentada no cavalinho, com o primeiro da barra, ele continua na mão)
+    // sentada no cavalinho, com o primeiro da barra, ele continua na mão; uma maçã no primeiro,
+    // para ela ter o que segurar)
+    await page.evaluate(() => window.__brumaluz!.inventario!.definir(0, { item: 'maca', qtd: 1 }));
     await page.keyboard.press('Digit1');
     await expect
       .poll(() =>
