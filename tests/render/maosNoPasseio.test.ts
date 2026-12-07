@@ -14,7 +14,14 @@ import { criarBoneco, pontoNoAlcance } from '../../src/render/boneco';
 import { normalizarAparencia, type ModeloId } from '../../src/personagem/aparencia';
 import { aplicarJuntas } from '../../src/personagem/gestos';
 import type { Pose } from '../../src/personagem/poses';
-import { CORDAS_BALANCO, criarBrinquedosNaTela, GUIDAO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
+import {
+  CORDAS_BALANCO,
+  PE_DA_CORDA,
+  criarBrinquedosNaTela,
+  GUIDAO_MORCEGO,
+  ladoDaCorda,
+  VARAO_MORCEGO,
+} from '../../src/render/baile/brinquedos';
 import { BEIRADA_VAGAO, criarTremNaTela } from '../../src/render/baile/trem';
 import {
   JUNTAS_PASSEIO,
@@ -151,15 +158,14 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
       const cb = CORDAS_BALANCO;
       const yA = -plano.passeios.balanco.corda;
       const rb = plano.passeios.balanco.raio * NA_BEIRADA;
-      /** As seis cordas, no espaço do pêndulo (do assento ao aro), de cada lugar e lado. */
+      /**
+       * As seis cordas, no espaço do pêndulo (do assento ao aro, abrindo para fora subindo), de
+       * cada lugar e lado.
+       */
       const cordas = (i: number, s: number): [number[], number[]] => {
         const a = (i * Math.PI * 2) / LUGARES_BALANCO;
-        const x = Math.sin(a) * rb + s * cb.lado * Math.cos(a);
-        const z = Math.cos(a) * rb - s * cb.lado * Math.sin(a);
-        return [
-          [x, yA + 0.04, z],
-          [x, yA + cb.aro, z],
-        ];
+        const em = (lado: number, y: number): number[] => [Math.sin(a) * rb + s * lado * Math.cos(a), y, Math.cos(a) * rb - s * lado * Math.sin(a)];
+        return [em(ladoDaCorda(PE_DA_CORDA), yA + PE_DA_CORDA), em(ladoDaCorda(cb.aro), yA + cb.aro)];
       };
       const pendulo = no('baile-balanco-pendulo');
       const cabeca = [no(`crianca-${modelo}-junta-cabeca`), no(`crianca-${modelo}-junta-topete`)].flatMap(

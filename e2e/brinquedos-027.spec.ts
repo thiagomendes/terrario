@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 import { escolherNaRoleta } from './roleta-palco';
+import { aparenciaPadrao, aplicarCorpo } from '../src/personagem/aparencia';
 
 /**
  * Spec 027, parte 3 (T35): o carrossel de morcegos e o balanço de teia no jogo de verdade (Noite
@@ -332,7 +333,8 @@ for (const tela of FOTOS)
 /**
  * As fotos das mãos (acerto do dono, só com `FOTOS_MAOS`, com `E2E_MODO_TESTE=0`): de perto, de
  * dia, sentada no carrossel (as mãos no guidão do morceguinho), no balanço (nas duas cordas, com o
- * chapéu de bruxa, a aba mais larga) e no trem (na beirada do vagão), em
+ * chapéu de bruxa, a aba mais larga; com o capacete de astronauta; e com o cabelo cacheado da
+ * exploradora, o mais largo) e no trem (na beirada do vagão), em
  * `capturas-027/parte3/maos/<tela>`. Ela leva um brigadeiro na barra, escolhido: sentada, ele sai
  * da mão (e volta ao descer). A câmera vai presa ao lugar dela (de frente e de lado, um tico de
  * cima), porque o lugar anda:
@@ -417,13 +419,23 @@ for (const tela of FOTOS_MAOS)
     await foto('carrossel', 2500);
     await descer();
 
-    // sentada na teia do balanço, com o chapéu de bruxa: as mãos nas cordas, e a aba longe delas
-    await page.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));
-    await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
-    await sentar(2);
-    await perto([0.5, 0.4, 0.8], [0, 0.5, 0.15]);
-    await foto('balanco');
-    await descer();
+    // sentada na teia do balanço: as mãos nas cordas, e as cordas por fora da aba do chapéu de
+    // bruxa, do capacete de astronauta e do cabelo cacheado da exploradora
+    const antes = await page.evaluate(() => window.__brumaluz!.personagem!.aparencia());
+    const exploradora = { ...aplicarCorpo(aparenciaPadrao('exploradora'), 'feminino'), cabeloEstilo: 4 };
+    for (const [nome, a] of [
+      ['balanco', { ...antes, fantasia: { id: 'bruxinha-festa', cor: 0 } }],
+      ['balanco-astronauta', { ...antes, fantasia: { id: 'astronauta', cor: 0 } }],
+      ['balanco-exploradora', exploradora],
+    ] as const) {
+      await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ fantasia: undefined, ...a } as never), a);
+      await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+      await sentar(2);
+      await perto([0.5, 0.4, 0.8], [0, 0.5, 0.15]);
+      await foto(nome);
+      await descer();
+    }
+    await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ fantasia: undefined, ...a } as never), antes);
 
     // no vagão do trem: as mãos na beirada (espera a volta começar, fora do túnel)
     await page.evaluate(([x, y, z]) => window.__brumaluz!.teleportar!(x, z, y), trem.saida);

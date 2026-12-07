@@ -4,25 +4,32 @@ import { obterTema } from '../../src/temas';
 import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
 import { CORPOS, ESTILOS_CABELO, IDS_MODELOS, aparenciaPadrao, aplicarCorpo } from '../../src/personagem/aparencia';
+import { FANTASIAS_DE_MORADOR } from '../../src/personagem/fantasias';
 import { GESTOS, TEMA_DO_GESTO, aplicarGesto, aplicarJuntas } from '../../src/personagem/gestos';
 import { calcularPose, type Pose } from '../../src/personagem/poses';
 import { FRACAO_CABECA, LIMITE_CABECA } from '../../src/personagem/vida';
-import { CORDAS_BALANCO } from '../../src/render/baile/brinquedos';
+import { CORDAS_BALANCO, PE_DA_CORDA, aroDoBalanco, ladoDaCorda } from '../../src/render/baile/brinquedos';
 import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
 import { LUGARES_BALANCO, NA_BEIRADA } from '../../src/jogo/brinquedosBaile';
-import { cabecas, medirSentado } from '../jogo/passageiroTrem';
+import { cabecas, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 
 /**
  * Spec 027, parte 3 (acerto do dono): as cordas do balanço de teia (duas por criança, do assento
- * ao aro acima das cabeças, e as quatro do aro aos ganchos da viga) contra o boneco sentado na
- * beirada. Quem senta inclina junto com o balanço, então tudo fica parado em volta dela: a medida
- * é no espaço do lugar, uma vez por lugar.
+ * ao aro acima das cabeças, abrindo para fora subindo, e as quatro do aro aos ganchos da viga)
+ * contra o boneco sentado na beirada. Quem senta inclina junto com o balanço, então tudo fica
+ * parado em volta dela: a medida é no espaço do lugar, uma vez por lugar, contra as cordas e o aro
+ * de todos os lugares (o vizinho conta).
+ *
+ * A medida (revisão de 7 dez): os pontos da superfície de cada peça até as cordas, e o eixo de
+ * cada corda e do aro até cada peça, com a distância de verdade (negativa dentro dela). Só os
+ * pontos não viam a corda fina atravessando a aba larga de um chapéu.
  *
  * - **O rosto nunca:** cada modelo, corpo e cabelo, sem enfeite, parado e em cada gesto da roda
  *   (os braços ficam de fora: as mãos seguram nas cordas), longe de todas as cordas e do aro.
  * - **O chapéu mais largo:** o catálogo inteiro de cabeças (enfeites, fantasias e chapéus premium),
- *   parado. Encostar de leve na aba vale (decisão do orquestrador, 7 dez); o resultado fica no
- *   console, `CORDAS chapéu`, e o quanto a aba entra na corda tem um teto.
+ *   parado, e os 12 enfeites que mais chegam perto em cada gesto. Encostar de leve vale (decisão
+ *   do orquestrador, 7 dez); o resultado fica no console, `CORDAS chapéu`, e o quanto a peça entra
+ *   na corda tem um teto.
  */
 type V3 = [number, number, number];
 
@@ -70,26 +77,21 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
   const cb = CORDAS_BALANCO;
   const rb = b.raio * NA_BEIRADA;
   const yA = -b.corda;
-  const rAro = Math.hypot(rb, cb.lado);
+  const pe = ladoDaCorda(PE_DA_CORDA);
+  const topo = ladoDaCorda(cb.aro);
+  const aro = aroDoBalanco(b);
+  const rAro = aro.r;
   // (no espaço do pêndulo, como o desenho: o pivô na viga)
   const trechos: [V3, V3][] = [];
   for (let i = 0; i < LUGARES_BALANCO; i++) {
     const a = (i * Math.PI * 2) / LUGARES_BALANCO;
     for (const s of [-1, 1]) {
-      const x = Math.sin(a) * rb + s * cb.lado * Math.cos(a);
-      const z = Math.cos(a) * rb - s * cb.lado * Math.sin(a);
-      trechos.push([
-        [x, yA + 0.04, z],
-        [x, yA + cb.aro, z],
-      ]);
+      const em = (lado: number, y: number): V3 => [Math.sin(a) * rb + s * lado * Math.cos(a), y, Math.cos(a) * rb - s * lado * Math.sin(a)];
+      trechos.push([em(pe, yA + PE_DA_CORDA), em(topo, yA + cb.aro)]);
     }
   }
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1])
-      trechos.push([
-        [sx * 0.45, -0.1, 0],
-        [sx * rAro * Math.SQRT1_2, yA + cb.aro, sz * rAro * Math.SQRT1_2],
-      ]);
+  // (as quatro alças do aro, até os ganchos da viga)
+  trechos.push(...aro.alcas);
 
   /** Do pêndulo para o espaço do lugar `i` (os pés de quem senta, olhando para +z). */
   const noLugar = (i: number, p: V3): V3 => {
@@ -105,8 +107,24 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
     const u = Math.max(0, Math.min(1, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
     return Math.hypot(ap[0] - ab[0] * u, ap[1] - ab[1] * u, ap[2] - ab[2] * u);
   };
-  /** A menor folga (blocos, já sem a grossura da corda) dos pontos do boneco até as cordas e o aro. */
-  const folga = (pontos: V3[]): number => {
+  /**
+   * Revisão de 7 dez: o eixo das cordas e do aro (o aro em trechos de 5 cm), no espaço de cada
+   * lugar, com a grossura de cada um. A corda fina que atravessa uma peça larga (a aba do chapéu)
+   * fica longe de todos os pontos da superfície dela: só a distância até a peça, medida do eixo,
+   * mostra que ela entrou.
+   */
+  const eixos: { a: V3; c: V3; raio: number }[][] = [];
+  for (let i = 0; i < LUGARES_BALANCO; i++) {
+    const l: { a: V3; c: V3; raio: number }[] = [];
+    for (const [a0, c0] of trechos) l.push({ a: noLugar(i, a0), c: noLugar(i, c0), raio: cb.raio });
+    const n = Math.ceil((2 * Math.PI * rAro) / 0.05);
+    const noAro = (s: number) => noLugar(i, [Math.cos((s * 2 * Math.PI) / n) * rAro, yA + cb.aro, Math.sin((s * 2 * Math.PI) / n) * rAro]);
+    for (let s = 0; s < n; s++) l.push({ a: noAro(s), c: noAro(s + 1), raio: 0.035 });
+    eixos.push(l);
+  }
+  /** A menor folga (blocos, já sem a grossura da corda) do boneco até as cordas e o aro. */
+  const folga = (med: MedidaSentado): number => {
+    const pontos = med.pontos as V3[];
     let m = Infinity;
     for (let i = 0; i < LUGARES_BALANCO; i++) {
       const tr = trechos.map(([a, c]) => [noLugar(i, a), noLugar(i, c)] as const);
@@ -117,8 +135,95 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
         m = Math.min(m, Math.hypot(rho - rAro, p[1] - centro[1]) - 0.035);
       }
     }
+    // do eixo até as peças, a cada 1 cm perto da caixa do boneco. Longe do boneco o passo cresce:
+    // a distância não muda mais que o caminho andado, então pular até onde ela ainda não chega na
+    // menor folga já achada não perde a menor (com 20% de sobra, porque a conta de umas formas
+    // arredonda a distância para cima)
+    const min: V3 = [Infinity, Infinity, Infinity];
+    const max: V3 = [-Infinity, -Infinity, -Infinity];
+    for (const p of pontos)
+      for (let k = 0; k < 3; k++) {
+        min[k] = Math.min(min[k], p[k] - 0.1);
+        max[k] = Math.max(max[k], p[k] + 0.1);
+      }
+    for (const l of eixos)
+      for (const { a, c, raio } of l) {
+        const comp = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+        for (let s = 0; ; ) {
+          const u = comp > 0 ? s / comp : 0;
+          const q: V3 = [a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u, a[2] + (c[2] - a[2]) * u];
+          let passo = 0.01;
+          if (q[0] > min[0] && q[0] < max[0] && q[1] > min[1] && q[1] < max[1] && q[2] > min[2] && q[2] < max[2]) {
+            const d = med.distancia(q) - raio;
+            m = Math.min(m, d);
+            passo = Math.max(0.01, 0.8 * (d - m));
+          }
+          // (a ponta do trecho também conta)
+          if (s >= comp) break;
+          s = Math.min(comp, s + passo);
+        }
+      }
     return m;
   };
+
+  it('as cordas abrem para fora subindo, e o aro fica dentro do pórtico, longe das lanterninhas penduradas na viga', () => {
+    // (na altura das mãos, a corda segue a 0,58 do meio dela, no alcance do braço)
+    expect(ladoDaCorda(cb.maos)).toBeCloseTo(0.58, 6);
+    expect(cb.pegaAte).toBeLessThan(cb.maos);
+    expect(cb.pega).toBeGreaterThan(cb.maos);
+    expect(topo).toBeGreaterThan(pe);
+    // (o pé da corda fica no assento, dentro da beirada de corda grossa)
+    expect(Math.hypot(rb, pe)).toBeLessThan(b.raio - 0.1);
+    // as lanterninhas: a 0,3 para dentro dos pés em A (a `meiaViga` mais 0,15), com 0,08 de meia largura
+    const lanterna = b.meiaViga + 0.15 - 0.3 - 0.08;
+    expect(rAro + 0.035).toBeLessThan(lanterna - 0.2);
+    // (os ganchos na viga, entre as lanterninhas)
+    expect(aro.gancho).toBeLessThan(lanterna - 0.2);
+    expect(aro.y).toBeCloseTo(yA + cb.aro, 6);
+  });
+
+  it('a corda de um lugar e a do vizinho terminam num nó só no aro e não se cruzam no caminho', () => {
+    // (as cordas na ordem: lugar 0 de um lado e do outro, lugar 1, ...; o lado +1 de um lugar
+    // encontra o lado -1 do lugar seguinte)
+    const entre = (p: V3, q: V3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    for (let i = 0; i < LUGARES_BALANCO; i++) {
+      const [pe1, alto1] = trechos[2 * i + 1];
+      const [pe2, alto2] = trechos[2 * ((i + 1) % LUGARES_BALANCO)];
+      expect(entre(alto1, alto2), `nó ${i}`).toBeLessThan(0.01);
+      // em V: subindo, as duas cordas só se aproximam, e só se encontram no nó (no assento, ficam
+      // bem separadas)
+      let antes = Infinity;
+      for (let k = 0; k <= 99; k++) {
+        const u = k / 100;
+        const d = doTrecho([pe1[0] + (alto1[0] - pe1[0]) * u, pe1[1] + (alto1[1] - pe1[1]) * u, pe1[2] + (alto1[2] - pe1[2]) * u], pe2, alto2);
+        expect(d, `cordas ${i}, ${k}%`).toBeLessThan(antes);
+        expect(d, `cordas ${i}, ${k}%`).toBeGreaterThan(0);
+        if (k === 0) expect(d, `cordas ${i} no assento`).toBeGreaterThan(0.5);
+        antes = d;
+      }
+    }
+  });
+
+  it('no balanço o gesto da roda não levanta o corpo (os braços fazem o gesto); no trem e no carrossel, levanta', () => {
+    const base = (t: number) =>
+      calcularPose({ andando: false, correndo: false, noAr: false, minerando: false, colocando: false, tempo: t });
+    for (const [g, f] of [
+      ['comemorar', 1.1],
+      ['pulo-estrela', 0.4],
+      ['pulo-estrela', 1.1],
+    ] as const) {
+      const sentada = (b: keyof typeof JUNTAS_PASSEIO, gesto: boolean) =>
+        gesto
+          ? aplicarJuntas(aplicarGesto(base(f), g, f), semOsBracos(JUNTAS_PASSEIO[b]), 1)
+          : aplicarJuntas(base(f), JUNTAS_PASSEIO[b], 1);
+      const altura = (p: Pose) => p.corpoY ?? p.tronco;
+      expect(altura(sentada('balanco', true)), `${g} ${f}`).toBeCloseTo(altura(sentada('balanco', false)), 6);
+      // (os braços sobem no gesto)
+      expect(sentada('balanco', true).bracoDireitoAbre, `${g} ${f}`).not.toBeCloseTo(sentada('balanco', false).bracoDireitoAbre ?? 0, 1);
+      for (const b of ['trem', 'carrossel'] as const)
+        expect(altura(sentada(b, true)) - altura(sentada(b, false)), `${b} ${g} ${f}`).toBeGreaterThan(0.1);
+    }
+  });
 
   it(
     'nenhuma corda nem o aro chegam no rosto nem no corpo, e o cabelo encosta no máximo de leve: cada modelo, corpo e cabelo, parada e em cada gesto',
@@ -132,9 +237,9 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
             const a = { ...aplicarCorpo(aparenciaPadrao(modelo), corpo), cabeloEstilo, acessorio: 'nenhum' as const };
             for (const p of poses) {
               const quem = `${modelo} ${corpo} cabelo ${cabeloEstilo} (${p.nome})`;
-              const fr = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => semBracos(q) && !EH_CABELO.test(q.nome) }).pontos as V3[]);
+              const fr = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => semBracos(q) && !EH_CABELO.test(q.nome) }));
               if (fr < rosto.f) rosto = { f: fr, quem };
-              const fc = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => EH_CABELO.test(q.nome) }).pontos as V3[]);
+              const fc = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => EH_CABELO.test(q.nome) }));
               if (fc < cabelo.f) cabelo = { f: fc, quem };
             }
           }
@@ -152,18 +257,34 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
     () => {
       const poses = posesDoBalanco();
       const parada = poses[0];
-      // todo o catálogo parado; os 12 que mais chegam perto, com todos os gestos
-      const medidos = cabecas().map((c) => ({ c, f: folga(medirSentado(c.a, parada.pose, false, { so: semBracos }).pontos as V3[]) }));
+      // todo o catálogo parado; os 12 enfeites que mais chegam perto, com todos os gestos
+      const medidos = cabecas().map((c) => ({ c, f: folga(medirSentado(c.a, parada.pose, false, { so: semBracos })) }));
       medidos.sort((x, y) => x.f - y.f);
       console.log(
         `CORDAS chapéu (parada): ${medidos.length} cabeças, ${medidos.filter((m) => m.f < 0).length} encostam; a que mais entra ${medidos[0].f.toFixed(3)} (${medidos[0].c.rotulo})`,
       );
+      // (a bruxinha da festa, a da foto do dono, e o pior do que a criança pode vestir: as
+      // fantasias de morador ficam só com os moradores)
+      const doMorador = new RegExp(`fantasia (${FANTASIAS_DE_MORADOR.map((f) => f.id).join('|')})$`);
+      const bruxinhas = medidos.filter((m) => / fantasia bruxinha-festa$/.test(m.c.rotulo));
+      const vestivel = medidos.find((m) => !doMorador.test(m.c.rotulo))!;
+      console.log(
+        `CORDAS chapéu (parada): a bruxinha da festa, de ${bruxinhas[bruxinhas.length - 1].f.toFixed(3)} a ${bruxinhas[0].f.toFixed(3)} (${bruxinhas.filter((m) => m.f < 0).length} de ${bruxinhas.length} encostam; a pior, ${bruxinhas[0].c.rotulo}); o que a criança veste, ${vestivel.f.toFixed(3)} (${vestivel.c.rotulo})`,
+      );
       let pior = { f: Infinity, quem: '' };
-      for (const m of medidos.slice(0, 12)) {
+      // (os 12 enfeites diferentes que mais chegam perto, cada um no boneco em que chega mais)
+      const vistos = new Set<string>();
+      const piores = medidos.filter((m) => {
+        const enfeite = m.c.rotulo.replace(/^.* cabelo \d+ /, '');
+        if (vistos.has(enfeite)) return false;
+        vistos.add(enfeite);
+        return true;
+      });
+      for (const m of piores.slice(0, 12)) {
         let f = m.f;
         let quem = `${m.c.rotulo} (parada)`;
         for (const p of poses) {
-          const g = folga(medirSentado(m.c.a, p.pose, p.gesto, { so: semBracos }).pontos as V3[]);
+          const g = folga(medirSentado(m.c.a, p.pose, p.gesto, { so: semBracos }));
           if (g < f) {
             f = g;
             quem = `${m.c.rotulo} (${p.nome})`;

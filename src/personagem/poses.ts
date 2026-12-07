@@ -100,6 +100,11 @@ export interface Pose {
   corpoX?: number;
   corpoZ?: number;
   /**
+   * Spec 027 (revisão de 7 dez): quanto o gesto da roda somou na altura do corpo agora (o
+   * pulinho do comemorar e do pulo-estrela), para quem senta no balanço tirar (`Juntas.semPulo`).
+   */
+  puloDoGesto?: number;
+  /**
    * Peso do gesto em curso (0..1, spec 015): o braço e a cabeça deixam de seguir o sobe e
    * desce da câmera (apontar e chamar não caem quando a criança olha para baixo).
    */

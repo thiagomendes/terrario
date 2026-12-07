@@ -145,6 +145,12 @@ export interface Juntas {
   troncoZ?: number;
   /** Soma na altura do corpo. */
   corpoY?: number;
+  /**
+   * Spec 027 (revisão de 7 dez): o corpo não sobe com o pulinho do gesto da roda (tira o
+   * `puloDoGesto` da pose). Sentada no balanço, a saia larga e o chapéu alto subiam até as
+   * cordas; os braços continuam fazendo o gesto.
+   */
+  semPulo?: boolean;
   pernaD?: number;
   pernaE?: number;
   cabX?: number;
@@ -274,7 +280,10 @@ const mistura = (base: number, alvo: number, p: number) => base + (alvo - base) 
 export function aplicarGesto(pose: Pose, id: IdGesto, f: number): Pose {
   const p = pesoDoGesto(id, f);
   if (p <= 0) return pose;
-  return aplicarJuntas(pose, juntasDoGesto(id, f), p);
+  const j = juntasDoGesto(id, f);
+  aplicarJuntas(pose, j, p);
+  if (j.corpoY !== undefined) pose.puloDoGesto = j.corpoY * p;
+  return pose;
 }
 
 /** As juntas de um gesto num instante (spec 026: a banda mistura gestos e poses próprias). */
@@ -302,6 +311,7 @@ export function aplicarJuntas(pose: Pose, j: Juntas, p: number): Pose {
   if (j.pernaD !== undefined) pose.pernaDireita = mistura(pose.pernaDireita, j.pernaD, p);
   if (j.pernaE !== undefined) pose.pernaEsquerda = mistura(pose.pernaEsquerda, j.pernaE, p);
   if (j.corpoY !== undefined) pose.corpoY = (pose.corpoY ?? pose.tronco) + j.corpoY * p;
+  if (j.semPulo && pose.puloDoGesto) pose.corpoY = (pose.corpoY ?? pose.tronco) - pose.puloDoGesto * p;
   // a cabeça vai junto com o tronco (o boneco compensa a inclinação do tronco na cabeça)
   if (j.cabX !== undefined || j.troncoX !== undefined)
     pose.cabeca = mistura(pose.cabeca, (j.cabX ?? 0) + (j.troncoX ?? 0), p);

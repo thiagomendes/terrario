@@ -44,7 +44,7 @@ import type { Pose } from '../../personagem/poses';
 import { CARROS_TREM, LUGARES_POR_VAGAO, carroDoTrem, vagaoDoLugar } from '../../jogo/tremBaile';
 import type { Pegada, PegadasDasMaos } from '../personagem';
 import { BEIRADA_VAGAO } from './trem';
-import { CORDAS_BALANCO, GUIDAO_MORCEGO } from './brinquedos';
+import { CORDAS_BALANCO, GUIDAO_MORCEGO, ladoDaCorda } from './brinquedos';
 import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -75,11 +75,13 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
   // sentada na beirada do balanço, olhando para fora (T35): as pernas penduradas para a frente,
   // os braços para baixo, do lado (sentada, as mãos fecham nas cordas, `maosNoPasseio`); o tronco
   // fica firme, também num gesto da roda (a cabeça girando com o tronco no "dançar" chegava na
-  // corda, que passa do lado dela)
+  // corda, que passa do lado dela), e o corpo não dá o pulinho do comemorar e do pulo-estrela (a
+  // barra da saia de princesa subia até as mãos, nas cordas; revisão de 7 dez)
   balanco: {
     pernaD: -1.2,
     pernaE: -1.2,
     corpoY: -0.24,
+    semPulo: true,
     bdX: -0.6,
     beX: -0.6,
     bdZ: 0.3,
@@ -140,11 +142,12 @@ export function maosNoPasseio(plano: PlanoBaile, s: NoPasseio, t: number): Pegad
     const lado = (sx: number): Pegada => [noLugar(l, doLugar(carro, [sx * x, y, zb - 0.4])), noLugar(l, doLugar(carro, [sx * x, y, zb + 0.7]))];
     return { E: lado(-1), D: lado(1) };
   }
-  // no balanço, nas cordas dela (retas, do assento ao aro, no espaço do lugar inclinado junto)
+  // no balanço, nas cordas dela (retas, do assento ao aro, abrindo para fora subindo, no espaço
+  // do lugar inclinado junto)
   const c = CORDAS_BALANCO;
   const lado = (x: number): Pegada => [
-    [x * c.lado, c.pega, 0],
-    [x * c.lado, c.pegaAte, 0],
+    [x * ladoDaCorda(c.pega), c.pega, 0],
+    [x * ladoDaCorda(c.pegaAte), c.pegaAte, 0],
   ];
   return { E: lado(-1), D: lado(1) };
 }
@@ -168,8 +171,15 @@ export function inclinarBoneco(raiz: TransformNode, yaw: number, th: number): vo
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */
 export function semOsBracos(j: Juntas): Juntas {
-  const { pernaD, pernaE, corpoY, troncoY, troncoZ } = j;
-  return { pernaD, pernaE, corpoY, ...(troncoY !== undefined ? { troncoY } : {}), ...(troncoZ !== undefined ? { troncoZ } : {}) };
+  const { pernaD, pernaE, corpoY, troncoY, troncoZ, semPulo } = j;
+  return {
+    pernaD,
+    pernaE,
+    corpoY,
+    ...(troncoY !== undefined ? { troncoY } : {}),
+    ...(troncoZ !== undefined ? { troncoZ } : {}),
+    ...(semPulo ? { semPulo } : {}),
+  };
 }
 
 export interface DepsPasseios {

@@ -216,7 +216,19 @@ export interface MedidaSentado {
    * com as bolas das peças de nó próprio como seis pontos cada.
    */
   pontos: V3[];
+  /**
+   * Revisão de 7 dez: a distância (blocos, no mesmo espaço dos pontos) de `q` até o boneco,
+   * negativa dentro de uma peça. Para uma coisa fina que atravessa uma peça larga (a corda pela
+   * aba do chapéu), os pontos da superfície podem ficar todos longe dela: esta conta não.
+   */
+  distancia(q: V3): number;
 }
+
+/**
+ * A folga (no espaço do boneco) entre a caixa dos pontos de uma peça e a peça de verdade: a
+ * curva entre um ponto e outro sai um pouco da caixa. Só serve para pular as peças longe.
+ */
+const FOLGA_DA_CAIXA = 0.05;
 
 /**
  * O boneco sentado numa pose (blocos, a partir dos pés), com a vassoura na mão se `vassoura`. No
@@ -269,13 +281,26 @@ export function medirSentado(
   const no = (q: V3): V3 => [q[0] * k, (q[1] + r.corpoY) * k, q[2] * k];
   const pontos: V3[] = [];
   const nos = new Map<string, ((q: V3) => V3)[]>();
+  // (a distância: cada peça na conta dela, no espaço do boneco, com a caixa dela para pular as
+  // que estão longe; as asas, pelos pontos delas)
+  const deVolta = (q: V3): V3 => [q[0] / k, q[1] / k - r.corpoY, q[2] / k];
+  const distancias: { min: V3; max: V3; f: (b: V3) => number }[] = [];
+  const daAsa: V3[] = [];
   for (const p of pecas) {
     if (p.subjunta && NOS_GIRADOS[p.subjunta.nome] !== undefined && !p.subjunta.pai) {
-      for (const q of pontosDaAsa(plano, p, giros, escalas, nos, asas)) pontos.push(no(q));
+      for (const q of pontosDaAsa(plano, p, giros, escalas, nos, asas)) {
+        pontos.push(no(q));
+        daAsa.push(no(q));
+      }
       continue;
     }
     if (p.subjunta) {
       const { c, r: raio } = bolaDaSubjunta(plano, p, giros, escalas);
+      distancias.push({
+        min: [c[0] - raio, c[1] - raio, c[2] - raio],
+        max: [c[0] + raio, c[1] + raio, c[2] + raio],
+        f: (b) => Math.hypot(b[0] - c[0], b[1] - c[1], b[2] - c[2]) - raio,
+      });
       for (const [dx, dy, dz] of [
         [raio, 0, 0],
         [-raio, 0, 0],
@@ -287,9 +312,34 @@ export function medirSentado(
         pontos.push(no([c[0] + dx, c[1] + dy, c[2] + dz]));
       continue;
     }
-    for (const q of medirPeca(plano, p, giros, 3, escalas).pontos) pontos.push(no(q));
+    const m = medirPeca(plano, p, giros, 3, escalas);
+    for (const q of m.pontos) pontos.push(no(q));
+    distancias.push({ min: m.min, max: m.max, f: m.distancia });
   }
   let alto = -Infinity;
   for (const q of pontos) alto = Math.max(alto, q[1]);
-  return { alto, pontos };
+  const distancia = (q: V3): number => {
+    const b = deVolta(q);
+    // (a caixa é a dos pontos da superfície: a folga cobre a curva entre um ponto e outro. Das
+    // mais perto para as mais longe: a primeira peça medida já pula quase todas as outras)
+    const ordem = distancias.map((p) => {
+      let fora = 0;
+      for (let e = 0; e < 3; e++) {
+        const v = Math.max(p.min[e] - b[e], b[e] - p.max[e], 0);
+        fora += v * v;
+      }
+      // (dentro da caixa, a peça pode estar mais funda que qualquer outra: mede sempre)
+      return { p, longe: fora > 0 ? Math.sqrt(fora) - FOLGA_DA_CAIXA : -Infinity };
+    });
+    ordem.sort((x, y) => x.longe - y.longe);
+    let d = Infinity;
+    for (const { p, longe } of ordem) {
+      if (longe >= d) break;
+      d = Math.min(d, p.f(b));
+    }
+    d *= k;
+    for (const a of daAsa) d = Math.min(d, Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]));
+    return d;
+  };
+  return { alto, pontos, distancia };
 }
