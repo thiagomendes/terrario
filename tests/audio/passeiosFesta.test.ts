@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DURA_RANGIDO, ESCALA_FESTA, REALEJO_FESTA, rangido } from '../../src/audio/passeiosFesta';
 import {
@@ -97,8 +98,14 @@ describe('o realejo do carrossel de morcegos', () => {
     }
     expect(passos).toBeGreaterThan(20);
     expect(r.value).toEqual(FESTA);
-    // (a Vila: a semente do soprinho é o andamento, 135, a de sempre)
-    expect(renderizarRealejo(TAXA)).toEqual(renderizarRealejo(TAXA, REALEJO));
+    // (a Vila: a semente do soprinho é o andamento, 135, a de sempre; o resumo é o do realejo da
+    // `main`, 7367327d, conferido amostra por amostra a 22050 Hz)
+    const vila = renderizarRealejo(TAXA);
+    expect(renderizarRealejo(TAXA, REALEJO)).toEqual(vila);
+    expect(vila.length).toBe(470400);
+    expect(createHash('sha256').update(new Uint8Array(vila.buffer, vila.byteOffset, vila.byteLength)).digest('hex')).toBe(
+      '862d95de1f66d521203b5b513d114c7d34358e726fddfb77b70357221888e438',
+    );
   });
 });
 
