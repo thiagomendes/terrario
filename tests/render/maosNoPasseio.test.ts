@@ -307,6 +307,27 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
     expect(amigoNoPasseio(plano, m.vista, 'caio', m.tn)!.maos).toEqual(maosNoPasseio(plano, lugar('carrossel', 5), m.tn));
   });
 
+  it('sentada num passeio da festa, o item da barra sai da mão (e volta ao descer); o amigo também', () => {
+    const { scene, b, no } = montar('andarilho');
+    const naMao = () => no('crianca-andarilho-pega').getChildMeshes(false).filter((m) => m.isEnabled()).length;
+    b.definirNaMao(1, null);
+    expect(naMao()).toBeGreaterThan(0);
+    b.definirGuardado?.(true);
+    expect(naMao()).toBe(0);
+    // (trocar de item, aparecer de novo na tela ou soltar a mão ocupada não traz o item de volta)
+    b.definirNaMao(2, null);
+    b.definirVisivel(true);
+    b.ocuparMao?.(false);
+    expect(naMao()).toBe(0);
+    b.definirGuardado?.(false);
+    expect(naMao()).toBeGreaterThan(0);
+    // o amigo sentado em qualquer passeio da festa: guardado também
+    const tn = 50;
+    const vista: PasseiosVista = { s: { a: [0, 1, tn, 0], c: [CARROSSEL_BAILE, 2, tn, 0], d: [BALANCO_BAILE, 0, tn, 0] } };
+    for (const id of ['a', 'c', 'd']) expect(amigoNoPasseio(plano, vista, id, tn)?.guardar, id).toBe(true);
+    scene.dispose();
+  });
+
   it('no balanço, ela e o amigo inclinam junto com ele (na tela, depois do pulinho); nos outros passeios, não', () => {
     const m = { vista: null as PasseiosVista | null, tn: 31.1, t: 10, jogador: { x: 0, y: 0, z: 0 } };
     const p = criarPasseiosNaTela({ plano, voce: 'ana', vista: () => m.vista, tempoNucleo: () => m.tn, jogador: m.jogador });

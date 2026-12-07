@@ -90,6 +90,14 @@ const planos = (page: Page) => page.evaluate(() => window.__brumaluz!.baile!()!.
 const naTela = (page: Page) => page.evaluate(() => window.__brumaluz!.baileBrinquedos?.() ?? null) as Promise<NaTela | null>;
 const pes = (page: Page) => page.evaluate(() => window.__brumaluz!.jogadorPes!() as V3);
 const sentado = (page: Page) => page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado());
+/** O item da barra aparece na mão do boneco dela agora? */
+const itemNaMao = (page: Page) =>
+  page.evaluate(() => {
+    const scene = window.__brumaluz!.cenaBabylon!() as unknown as {
+      getTransformNodeByName(n: string): { getChildMeshes(d: boolean): { isEnabled(): boolean }[] } | null;
+    };
+    return !!scene.getTransformNodeByName('personagem-pega')?.getChildMeshes(false).some((m) => m.isEnabled());
+  });
 
 /** Vai para (x, z), no chão dos brinquedos, olhando para (ax, az), até os dois estarem desenhados. */
 async function irPara(page: Page, [x, y, z]: V3, [ax, az]: [number, number]) {
@@ -142,6 +150,10 @@ for (const tela of ['empe', 'pc'] as const)
     // ---------------------------------------------------------------- o carrossel
     await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
     expect(await sentado(page)).toBeNull();
+    // (decisão do orquestrador, 7 dez: sentada num passeio da festa o item da barra sai da mão, e
+    // volta ao descer; em pé, com o primeiro da barra, ele está na mão)
+    await page.keyboard.press('Digit1');
+    await expect.poll(() => itemNaMao(page)).toBe(true);
     // o morceguinho que passa mais perto do meio da tela
     const maisPerto = async (): Promise<V3> => {
       const e = (await naTela(page))!;
@@ -157,6 +169,7 @@ for (const tela of ['empe', 'pc'] as const)
     expect(await sentado(page)).toMatchObject({ b: 'carrossel', vez: 0 });
     expect(await page.evaluate(() => window.__brumaluz!.noBrinquedo!())).toBe(true);
     await page.waitForTimeout(1000);
+    expect(await itemNaMao(page)).toBe(false);
     // montada na sela do morceguinho dela, e girando junto
     const giro = async () =>
       page.evaluate(() => {
@@ -183,6 +196,7 @@ for (const tela of ['empe', 'pc'] as const)
     expect(dc).toBeLessThan(c.beira + 4);
     expect(Math.abs(fora[1] - c.y)).toBeLessThan(0.5);
     expect(await sentado(page)).toBeNull();
+    expect(await itemNaMao(page)).toBe(true);
 
     // ---------------------------------------------------------------- o balanço
     await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
@@ -190,6 +204,7 @@ for (const tela of ['empe', 'pc'] as const)
     await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 20_000 });
     expect(await sentado(page)).toMatchObject({ b: 'balanco', vez: 0 });
     await page.waitForTimeout(1000);
+    expect(await itemNaMao(page)).toBe(false);
     // sentada na beirada, indo e vindo junto com o balanço
     const vai = async () =>
       page.evaluate(() => {
@@ -218,6 +233,7 @@ for (const tela of ['empe', 'pc'] as const)
     expect(Math.sign(fb[2] - b.z)).toBe(lado);
     expect(Math.abs(fb[2] - b.z)).toBeGreaterThan(b.raio + 1.2);
     expect(Math.abs(fb[1] - b.y)).toBeLessThan(0.5);
+    expect(await itemNaMao(page)).toBe(true);
     await page.context().close();
   });
 

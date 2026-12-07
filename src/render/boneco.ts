@@ -597,18 +597,18 @@ export function criarBoneco(
         modelo.no.position.set(0, -0.02, 0.1);
         modelo.no.scaling.setAll(1.6);
       } else modelo.no.position.set(0, -0.05, 0.09);
-      for (const m of modelo.malhas) m.setEnabled(visivel && !maoOcupada);
+      for (const m of modelo.malhas) m.setEnabled(visivel && !maoOcupada && !guardado);
     },
     segurando: () => modelo !== null || maoOcupada,
     definirLuz(_f: number) {
       // os materiais são os mesmos do boneco (seguem a mesma luz)
     },
     definirVisivel(v: boolean) {
-      if (modelo) for (const m of modelo.malhas) m.setEnabled(v && !maoOcupada);
+      if (modelo) for (const m of modelo.malhas) m.setEnabled(v && !maoOcupada && !guardado);
     },
     ocupar(o: boolean) {
       maoOcupada = o;
-      if (modelo) for (const m of modelo.malhas) m.setEnabled(visivel && !o);
+      if (modelo) for (const m of modelo.malhas) m.setEnabled(visivel && !o && !guardado);
     },
     descartar() {
       if (modelo) {
@@ -698,13 +698,16 @@ export function criarBoneco(
   }
 
   /**
-   * Spec 027 (T34): sentada no trem (true), o tesouro da mão se guarda e as asas do dragão se
-   * recolhem; ao descer (false), voltam.
+   * Spec 027 (T34): sentada num passeio da festa (true), o tesouro da mão se guarda e as asas do
+   * dragão se recolhem; ao descer (false), voltam. Decisão do orquestrador (7 dez): o item da
+   * barra também sai da mão (como a varinha na vassoura: as mãos seguram no brinquedo); ele
+   * continua na barra e volta à mão ao descer.
    */
   function definirGuardado(sim: boolean): void {
     if (sim === guardado) return;
     guardado = sim;
     colocarVassoura();
+    naMao.definirVisivel(visivel);
   }
 
   function limpar(): void {

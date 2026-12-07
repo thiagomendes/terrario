@@ -119,6 +119,19 @@ for (const tamanho of telasDoFluxo(['deitado', 'empe'] as const)) {
     );
     expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeGreaterThan(1);
     expect(b[1]).toBeGreaterThanOrEqual(pq.carrossel.y - 0.01);
+    // (spec 027, parte 3: nos passeios da festa o item da barra sai da mão; na Vila, nada muda:
+    // sentada no cavalinho, com o primeiro da barra, ele continua na mão)
+    await page.keyboard.press('Digit1');
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const scene = window.__brumaluz!.cenaBabylon!() as unknown as {
+            getTransformNodeByName(n: string): { getChildMeshes(d: boolean): { isEnabled(): boolean }[] } | null;
+          };
+          return !!scene.getTransformNodeByName('personagem-pega')?.getChildMeshes(false).some((m) => m.isEnabled());
+        }),
+      )
+      .toBe(true);
     await page.screenshot({ path: `${PASTA}/${tamanho}-carrossel-sentada.png` });
     // a câmera continua da criança: arrastar gira
     const yaw0 = await page.evaluate(() => window.__brumaluz!.rotacao![1]);
