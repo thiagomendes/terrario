@@ -128,6 +128,7 @@ import { celulaTomadaPelaVila, indiceDoMundo } from '../world/vilaSolidos';
 import { criarBrinquedosVila } from './vila/brinquedos';
 import { criarParqueVila, type ToqueParque } from './vila/parque';
 import { criarPasseio, lugarDoAmigo, JUNTAS_SENTADO } from './vila/passeio';
+import { amigoNoPasseio, criarPasseiosNaTela } from './baile/passeios';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
 import { criarReplicaBate } from '../cliente/bate';
@@ -771,6 +772,27 @@ export interface EstadoDepuracao {
     /** Testes e medidas: a previsão do carrinho da criança e as batidas que ela já viu. */
     bate(): { pendentes: number; refeitos: number; maiorErro: number; seq: number; batidas: number };
   };
+  /**
+   * Spec 027 (parte 3, T33): os passeios de sentar da festa (o trem): sentar, sair, em qual lugar
+   * está (também na fila da estação) e onde o boneco fica.
+   */
+  bailePasseios?: {
+    sentado(): import('../jogo/passeiosBaile').NoPasseio | null;
+    noLugar(): boolean;
+    lugar(): import('../jogo/cadeiras').Lugar | null;
+    sentar(b: number): void;
+    sair(): void;
+  };
+  /** Testes: quantas vezes a criança entrou num passeio da festa. */
+  baileSentou?: number;
+  /** Testes: os eventos dos passeios (sentou, desceu) que chegaram do núcleo. */
+  eventosPasseios?: (import('../nucleo/passeiosBaile').EventoPasseio & { recebido: number })[];
+  /**
+   * Spec 027 (parte 3, T33): sentada num brinquedo de tema, em qualquer mundo (o parque da Vila,
+   * os passeios da festa), e o "Sair do brinquedo" da roda.
+   */
+  noBrinquedo?: () => boolean;
+  sairDoBrinquedo?: () => void;
   /** Testes: quantas vezes a criança sentou e quantos toques de brinquedo do parque. */
   parqueSentou?: number;
   parqueToques?: number;
@@ -2968,11 +2990,30 @@ export function criarCena(
   }
   /** A fase da torre no quadro de antes (o "uiii" sai na virada para a descida). */
   let faseDaTorreAntes: LugarTorre['fase'] | null = null;
+  // ---- spec 027, parte 3 (T33): os passeios de sentar (o trem), na tela. O núcleo é dono do
+  // lugar; aqui o boneco fica onde ele está, com a pose de sentado
+  const passeiosBaile = planoBaile
+    ? criarPasseiosNaTela({
+        plano: planoBaile,
+        voce,
+        vista: () => cliente.baile.estado?.pa,
+        tempoNucleo: () => cliente.baile.tempo(performance.now() / 1000),
+        jogador: controle.jogador,
+        aoSentar: () => {
+          somEfeito('sentar');
+          estado.baileSentou = (estado.baileSentou ?? 0) + 1;
+        },
+        aoDescer: () => somEfeito('sentar'),
+      })
+    : null;
   if (planoBaile)
-    // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha)
+    // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha);
+    // (parte 3: e nos passeios de sentar, no lugar deles)
     outrosJogadores.definirAssento((id) => {
       const l = naTorreDe(id);
-      return l ? { x: l.x, y: l.y, z: l.z, yaw: l.yaw, juntas: l.fase === 'desce' ? JUNTAS_SOFA : {} } : null;
+      if (l) return { x: l.x, y: l.y, z: l.z, yaw: l.yaw, juntas: l.fase === 'desce' ? JUNTAS_SOFA : {} };
+      const tn = cliente.baile.tempo(performance.now() / 1000);
+      return tn === null ? null : amigoNoPasseio(planoBaile, cliente.baile.estado?.pa, id, tn);
     });
   estado.baileDentro = {
     cabide: (i) => {
@@ -3345,7 +3386,46 @@ export function criarCena(
     : undefined;
   // (spec 039, T06: e o assento do móvel, em todos os mundos)
   // (spec 027, parte 2: e o passeio da torre do Castelinho, o trilho do núcleo)
-  controle.definirAssento(() => passeio?.lugar() ?? casaCena?.lugar() ?? naTorreAgora() ?? lugarNoMovel());
+  // (spec 027, parte 3: e os passeios de sentar da festa, o trem)
+  controle.definirAssento(
+    () => passeio?.lugar() ?? passeiosBaile?.lugar() ?? casaCena?.lugar() ?? naTorreAgora() ?? lugarNoMovel(),
+  );
+  /**
+   * Spec 027 (parte 3): sentada num brinquedo de tema, de qualquer mundo (o parque da Vila, os
+   * passeios da festa): o dedo é do brinquedo, a 1ª pessoa sai. (Na fila da estação do trem ela
+   * ainda está em pé.)
+   */
+  const sentadaNoBrinquedo = (): boolean => !!passeio?.sentado() || !!passeiosBaile?.noLugar();
+  /** Levada por um brinquedo de tema agora (o boneco vai com o lugar, sem passos nem abrigo). */
+  const levadaPorBrinquedo = (): boolean => !!passeio?.lugar() || !!passeiosBaile?.lugar();
+  /**
+   * O toque de quem está sentada num brinquedo de tema é do brinquedo (true: já foi usado). No
+   * parque da Vila, o "tum", o empurrãozinho ou o realejo; no trem, por ora, nada (o tchau aos
+   * fantasminhas é da n10, T36).
+   */
+  const toqueNoBrinquedo = (): boolean =>
+    !!estado.vilaParque?.toqueSentado() || !!passeiosBaile?.noLugar();
+  estado.noBrinquedo = () => !!passeio?.sentado() || !!passeiosBaile?.sentado();
+  estado.sairDoBrinquedo = () => {
+    if (passeio?.sentado()) estado.vilaParque?.sair();
+    else if (passeiosBaile?.sentado()) estado.bailePasseios?.sair();
+  };
+  if (passeiosBaile)
+    estado.bailePasseios = {
+      sentado: () => passeiosBaile.sentado(),
+      noLugar: () => passeiosBaile.noLugar(),
+      lugar: () => passeiosBaile.lugar(),
+      sentar: (b) => {
+        if (passeiosBaile.sentado()) return;
+        // (um lugar por vez: montada, desce antes; o núcleo confere de novo)
+        descerDoBrinquedo();
+        enviarTelemetria(true);
+        enviar({ t: 'baile', a: 'sentar', b } as Comando);
+      },
+      sair: () => {
+        if (passeiosBaile.sentado()) enviar({ t: 'baile', a: 'sair' } as Comando);
+      },
+    };
   if (casaCena)
     estado.vilaCasa = {
       tocar: (qual) => casaCena.tocar(qual),
@@ -5280,7 +5360,8 @@ export function criarCena(
     situacao: () => ({
       modoFoto: !!estado.modoFoto?.ativo(),
       casa: !!casaCena && (casaCena.dentro() || !!casaCena.lugar() || !!casaCena.noTrilho()),
-      sentadaNoParque: !!passeio?.sentado(),
+      // (spec 027, parte 3: e os passeios da festa, o mesmo "sentada num brinquedo de tema")
+      sentadaNoParque: sentadaNoBrinquedo(),
       // (spec 027, T32: a vassoura conta como montada: a câmera passa para a de fora)
       montada: !!aparencia.montado || !!aparencia.skate || !!aparencia.vassoura,
       dormindo,
@@ -5556,7 +5637,9 @@ export function criarCena(
     // spec 026 (parte 2): sentado num brinquedo do parque, o corpo olha para onde a cadeira vai
     // (parte 3: no trilho da rampa de skate, o corpo olha para onde o skate vai)
     // (parte 3B: sentada no sofá da casa, o corpo olha para a TV)
-    const cadeira = passeio?.lugar() ?? casaCena?.noTrilho() ?? casaCena?.noSofa() ?? null;
+    // (spec 027, parte 3: no trem, o corpo olha para onde o vagão vai)
+    const cadeira =
+      passeio?.lugar() ?? passeiosBaile?.lugar() ?? casaCena?.noTrilho() ?? casaCena?.noSofa() ?? null;
     if (cadeira) animador.definirYaw(cadeira.yaw);
     // (spec 027, parte 2: no passeio da torre, o corpo olha para onde o caminho vai)
     const torre = naTorreAgora();
@@ -5592,6 +5675,8 @@ export function criarCena(
       olharYaw: yawAbraco ?? camera.rotation.y,
     });
     if (passeio) pose = passeio.pose(pose);
+    // (spec 027, parte 3: no banco do trem; com um gesto da roda tocando, os braços são dele)
+    if (passeiosBaile) pose = passeiosBaile.pose(pose, gestoDoAnimador(animador) !== null);
     if (casaCena) pose = casaCena.pose(pose);
     // (spec 027, parte 2: no escorregador da torre, sentada na calha)
     if (torre?.fase === 'desce') pose = aplicarJuntas(pose, JUNTAS_SOFA, 1);
@@ -5849,11 +5934,14 @@ export function criarCena(
   /**
    * Os brinquedos de tema em que a criança pode estar (o "pode montar" olha todos): o parque da
    * Vila Neon (carrossel, roda-gigante, bate-bate, com o pulinho de sentar e de descer) e a casa
-   * (o sofá e o trilho da rampa). Os da 027 parte 3 se registram aqui também.
+   * (o sofá e o trilho da rampa); os passeios da Noite das Fantasias (o trem, também na fila da
+   * estação). Estar num deles também leva a vassoura para a mão (T32).
    */
   const brinquedosDeTema = criarBrinquedosDeTema();
   if (passeio) brinquedosDeTema.registrar('parque', () => !!passeio.sentado() || !!passeio.lugar());
   if (casaCena) brinquedosDeTema.registrar('casa', () => !!casaCena.lugar());
+  if (passeiosBaile)
+    brinquedosDeTema.registrar('passeios', () => !!passeiosBaile.sentado() || !!passeiosBaile.lugar());
   /** O que a cena sabe da criança agora, para o "pode montar". */
   function situacaoMontar(a: Aparencia = aparencia): SituacaoMontar {
     const j = controle.jogador;
@@ -6789,7 +6877,7 @@ export function criarCena(
   function atualizarAbrigoSom(): void {
     const j = controle.jogador;
     // levado por um brinquedo, montado ou de skate: o abrigo esquece (de fora, transparente)
-    const levado = !!passeio?.lugar() || !!aparencia.montado || !!aparencia.skate;
+    const levado = levadaPorBrinquedo() || !!aparencia.montado || !!aparencia.skate;
     if (levado) {
       if (abrigoSom.ultima || abrigoSom.estado !== 'fora') abrigoSom.zerar();
     } else abrigoSom.quadro(j, j.noChao || !!j.naAgua || noAssento?.fase === 'sentado');
@@ -7278,7 +7366,7 @@ export function criarCena(
     // spec 026 (parte 2): levado pela cadeira de um brinquedo do parque não é andar (sem passos,
     // sem o corpo virar, sem a câmera voltar sozinha para trás dele)
     // (spec 027, parte 2: na torre, subindo a escada ela anda; no escorregador, vai levada)
-    const levado = !!passeio?.lugar() || !!casaCena?.lugar() || naTorreAgora()?.fase === 'desce';
+    const levado = levadaPorBrinquedo() || !!casaCena?.lugar() || naTorreAgora()?.fase === 'desce';
     const vel = !levado && dt > 0 ? Math.hypot(j.x - ultimoX, j.z - ultimoZ) / dt : 0;
     velocidadeHoriz = vel;
     velX = !levado && dt > 0 ? (j.x - ultimoX) / dt : 0;
@@ -7364,6 +7452,8 @@ export function criarCena(
     }
     // spec 026 (parte 2): sentado num brinquedo do parque, o boneco vai com a cadeira
     passeio?.quadro(performance.now() / 1000, Math.min(dtBruto, 0.1));
+    // spec 027 (parte 3): sentada num passeio da festa (o trem), o boneco vai com o lugar
+    passeiosBaile?.quadro(performance.now() / 1000);
     // parte 3: o trilho da rampa de skate e o pulinho até o sofá
     casaCena?.antesDaFisica(performance.now() / 1000, Math.min(dtBruto, 0.1));
     if (fisicaRodou) controle.atualizar(fotoAtiva ? 0 : dtBruto);
@@ -8665,7 +8755,8 @@ export function criarCena(
     },
     quebrar: (ativo) => {
       // spec 026 (parte 2): sentado num brinquedo do parque, o dedo é do brinquedo
-      if (ativo && passeio?.sentado()) return;
+      // (spec 027, parte 3: e num passeio da festa)
+      if (ativo && sentadaNoBrinquedo()) return;
       if (ativo) {
         if (amigoNaMira()) return;
         // no toque, segurar com comida na mão come em vez de quebrar (spec 032: em todo modo)
@@ -8679,7 +8770,7 @@ export function criarCena(
       }
     },
     usar: () => {
-      if (estado.vilaParque?.toqueSentado()) return;
+      if (toqueNoBrinquedo()) return;
       usarOuColocar(false);
     },
     mirar: (x, y) => {
@@ -8701,7 +8792,7 @@ export function criarCena(
     tocar: () => {
       // spec 026 (parte 2): sentado num brinquedo do parque, o toque é o "tum" (bate-bate), o
       // empurrãozinho (roda-gigante) ou o realejo (carrossel); o arrastar continua da câmera
-      if (estado.vilaParque?.toqueSentado()) return;
+      if (toqueNoBrinquedo()) return;
       // o corpo vira para o bloco tocado durante a animação (a mira do dedo solta já)
       const a = raioToque ? calcularAlvo() : null;
       const agora = performance.now();
@@ -8710,7 +8801,8 @@ export function criarCena(
     },
     dedoLonge: () =>
       // (sentado num brinquedo do parque nada está "longe": o toque é do brinquedo)
-      !passeio?.sentado() &&
+      // (spec 027, parte 3: nem num passeio da festa)
+      !sentadaNoBrinquedo() &&
       raioToque !== null &&
       !alvoComDistancia() &&
       !criaturaApontada() &&
@@ -9498,6 +9590,15 @@ export function criarCena(
         estado.eventosBaile?.push({ ...e, recebido: performance.now() / 1000 });
         if ((estado.eventosBaile?.length ?? 0) > 200) estado.eventosBaile!.splice(0, 100);
         break;
+      // spec 027 (parte 3, T33): os passeios de sentar (o "puf" e o descer são da tela; aqui, onde
+      // pisar ao descer)
+      case 'baileSentou':
+        estado.eventosPasseios = [...(estado.eventosPasseios ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      case 'baileDesceu':
+        if (e.quem === voce) passeiosBaile?.desceu(e.x, e.y, e.z);
+        estado.eventosPasseios = [...(estado.eventosPasseios ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
       case 'veiculo':
         renderVeiculos?.evento(e.id, e.o);
         somDoVeiculo(e);
@@ -9783,6 +9884,8 @@ export function criarCena(
       case 'teleporte':
         // spec 026 (parte 2): quem vai para outro lugar de uma vez larga a cadeira do parque
         if (passeio?.largar()) enviar({ t: 'vila', a: 'sair' });
+        // (spec 027, parte 3: e o lugar no passeio da festa)
+        if (passeiosBaile?.largar()) enviar({ t: 'baile', a: 'sair' } as Comando);
         // spec 021: o pulo para perto tem o puf, a câmera de lado e o aceno
         if (e.pulo && e.y !== undefined && acharAmigo) {
           acharAmigo.pulou(e.x, e.y, e.z, e.pulo);
