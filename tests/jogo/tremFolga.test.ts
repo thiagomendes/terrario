@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import '../../src/temas/todos';
+import { CORPOS, IDS_MODELOS, aparenciaPadrao, aplicarCorpo, type Aparencia } from '../../src/personagem/aparencia';
+import { CARROS_TREM, ESPERA_TREM, TUNEL_TREM, folgaNoTunel } from '../../src/jogo/tremBaile';
+import { criarAnimador } from '../../src/player/animacao';
+import { cabecas, corpos, girosDaAsa, medirSentado, posesSentado } from './passageiroTrem';
+
+/**
+ * Spec 027, parte 3 (T34): a prova "FOLGA" do Trem das Risadas. O passageiro mais alto possível,
+ * sentado no banco do vagão, passa no túnel com pelo menos 0,5 bloco até o teto em arco, e nenhum
+ * pedaço dele chega na parede (o corte do túnel é o mesmo do começo ao fim, e o trem vai reto
+ * dentro dele, no meio).
+ *
+ * - **Quem:** todo o catálogo (`passageiroTrem.ts`): cada modelo, corpo, cabelo e enfeite; as
+ *   fantasias dos temas, dos moradores e a premium (o unicórnio, o capuz), os chapéus da 036; a
+ *   roupa, as costas e o bichinho do ombro premium. O tesouro da mão fica guardado no trem (como
+ *   na vassoura): a pipa e o guarda-chuva no alto passariam do teto. As asas do dragão vão
+ *   recolhidas: abertas, as pontas passavam da parede de tábua.
+ * - **Como:** sentado parado, e com cada gesto da roda quadro a quadro (os braços para cima), com e
+ *   sem a vassoura na mão.
+ * - **A conta:** primeiro todo o catálogo parado; depois os mais altos e os mais largos com todas as
+ *   poses, e cada modelo e corpo sem enfeite com todas as poses (os braços do gesto são do corpo,
+ *   não do enfeite).
+ */
+
+type Ponto = [number, number, number];
+
+/** A folga até o teto (vertical, acima do ponto) e até a casca (a menor distância). */
+function folgas(pontos: Ponto[]): { teto: number; casca: number } {
+  const R = TUNEL_TREM.raio - TUNEL_TREM.espessura / 2;
+  let teto = Infinity;
+  let casca = Infinity;
+  for (const [x, y, z] of pontos) {
+    void z;
+    const dy = CARROS_TREM.assento + y;
+    const dz = Math.abs(x);
+    // (o teto conta o que fica embaixo do arco; o que passa da largura dele é da parede)
+    if (dz < R) teto = Math.min(teto, TUNEL_TREM.parede + Math.sqrt(R * R - dz * dz) - dy);
+    casca = Math.min(casca, folgaNoTunel(dz, dy));
+  }
+  return { teto, casca };
+}
+
+interface Caso {
+  rotulo: string;
+  a: Aparencia;
+}
+
+describe('spec 027 (T34): FOLGA, o passageiro mais alto possível no túnel do trem', () => {
+  it(
+    'pelo menos 0,5 bloco até o teto e nada encosta na parede, com todo o catálogo e todos os gestos',
+    () => {
+      const poses = posesSentado();
+      const parado = poses.filter((p) => !p.gesto);
+      // 1) todo o catálogo, sentado parado
+      const medidos: { c: Caso; teto: number; casca: number }[] = [];
+      for (const c of [...cabecas(), ...corpos()]) {
+        let teto = Infinity;
+        let casca = Infinity;
+        for (const p of parado) {
+          const f = folgas(medirSentado(c.a, p.pose, false).pontos as Ponto[]);
+          teto = Math.min(teto, f.teto);
+          casca = Math.min(casca, f.casca);
+        }
+        medidos.push({ c, teto, casca });
+      }
+      // 2) os mais altos, os mais largos e cada modelo e corpo sem enfeite, com todas as poses e
+      // com e sem a vassoura
+      const piores = new Map<string, Caso>();
+      for (const m of [...medidos].sort((a, b) => a.teto - b.teto).slice(0, 12)) piores.set(m.c.rotulo, m.c);
+      for (const m of [...medidos].sort((a, b) => a.casca - b.casca).slice(0, 12)) piores.set(m.c.rotulo, m.c);
+      for (const modelo of IDS_MODELOS)
+        for (const corpo of CORPOS)
+          piores.set(`${modelo} ${corpo} sem enfeite`, {
+            rotulo: `${modelo} ${corpo} sem enfeite`,
+            a: aplicarCorpo(aparenciaPadrao(modelo), corpo),
+          });
+      let pior = { teto: Infinity, casca: Infinity, quemTeto: '', quemCasca: '' };
+      const anota = (rotulo: string, f: { teto: number; casca: number }) => {
+        if (f.teto < pior.teto) pior = { ...pior, teto: f.teto, quemTeto: rotulo };
+        if (f.casca < pior.casca) pior = { ...pior, casca: f.casca, quemCasca: rotulo };
+      };
+      for (const m of medidos) anota(`${m.c.rotulo} (sentado)`, m);
+      for (const c of piores.values())
+        for (const p of poses)
+          for (const vassoura of [false, true])
+            anota(
+              `${c.rotulo} (${p.nome}${vassoura ? ', vassoura' : ''})`,
+              folgas(medirSentado(c.a, p.pose, p.gesto, { vassoura }).pontos as Ponto[]),
+            );
+      // as linhas "FOLGA" (a prova do esboço, agora com o catálogo inteiro)
+      console.log(
+        `FOLGA teto ${pior.teto.toFixed(3)} (${pior.quemTeto}); o teto no meio a ${(TUNEL_TREM.parede + TUNEL_TREM.raio).toFixed(2)}, o assento a ${CARROS_TREM.assento}`,
+      );
+      console.log(`FOLGA parede ${pior.casca.toFixed(3)} (${pior.quemCasca})`);
+      console.log(`FOLGA medidos ${medidos.length} aparências paradas e ${piores.size} com ${poses.length} poses`);
+      expect(pior.teto).toBeGreaterThanOrEqual(0.5);
+      expect(pior.casca).toBeGreaterThan(0.1);
+    },
+    240_000,
+  );
+
+  it('sentada no trem, a batida das asas é a de parado (a medida acima usa só ela)', () => {
+    // a criança e o amigo levados pelo brinquedo vão "parados no chão" para o animador (a tela
+    // manda velocidade 0 e no chão: `cena.ts`, `atualizarSomMovimento`, e `outrosJogadores.ts`,
+    // com a cadeira): a passada e o "no ar", que fazem a asa bater forte, vão a zero antes da
+    // partida (o trem sai 3 s depois de sentar)
+    const a = criarAnimador(0);
+    for (let k = 0; k < 60; k++) a.atualizar(1 / 60, { velocidadeHoriz: 5.6, correndo: true, noChao: false });
+    for (let t = 0; t < ESPERA_TREM; t += 1 / 60) a.atualizar(1 / 60, { velocidadeHoriz: 0, correndo: false, noChao: true });
+    const v = a.vista();
+    expect(Math.max(v.noAr, Math.min(1, v.passada / 1.5))).toBeLessThan(0.01);
+  });
+
+  it('as asas do dragão abertas passam da parede: por isso se recolhem no trem', () => {
+    const dragao = cabecas().find((c) => c.a.premium?.fantasia === 'dragao');
+    expect(dragao).toBeDefined();
+    const pose = posesSentado()[0].pose;
+    const abertas = folgas(medirSentado(dragao!.a, pose, false, { asas: (s) => girosDaAsa(s, 0) }).pontos as Ponto[]);
+    const recolhidas = folgas(medirSentado(dragao!.a, pose, false).pontos as Ponto[]);
+    expect(abertas.casca).toBeLessThan(0);
+    expect(recolhidas.casca).toBeGreaterThan(0.1);
+  });
+
+  it('o tesouro da mão no alto não cabe no túnel: por isso fica guardado no trem', () => {
+    // (a prova de que guardar é preciso: a pipa no alto, sentado parado)
+    const pipa = corpos().find((c) => c.a.premium?.mao?.startsWith('pipa'));
+    expect(pipa).toBeDefined();
+    const pose = posesSentado()[0].pose;
+    const com = folgas(medirSentado(pipa!.a, pose, false, { tesouro: true }).pontos as Ponto[]);
+    const sem = folgas(medirSentado(pipa!.a, pose, false).pontos as Ponto[]);
+    expect(com.teto).toBeLessThan(0.5);
+    expect(sem.teto).toBeGreaterThanOrEqual(0.5);
+  });
+});

@@ -411,6 +411,30 @@ export function bracoDoTesouro(id: string, t: number): [number, number, number] 
   return null;
 }
 
+/**
+ * Spec 023: o giro do nó de cada asa do dragão (`s`: -1 a esquerda, 1 a direita; x, y, z como no
+ * Babylon) na fase `fase` da batida: devagar parado (mas sempre se vê), rápido correndo e forte no
+ * ar (`forte` de 0 a 1). Parado, a batida sobe menos do que desce: de frente, as pontas não
+ * espetam acima do capuz (o vaivém continua bem maior que 15°).
+ *
+ * Spec 027 (T34): `recolhe` (0 a 1) fecha as asas para cima, rente às costas, com um balanço
+ * pequeno: sentada no trem, o túnel é estreito (abertas, as pontas passavam da parede de tábua).
+ */
+export function giroDaAsa(s: number, fase: number, forte: number, recolhe = 0): [number, number, number] {
+  const amp = 0.34 + forte * 0.5;
+  const sobe = 0.55 + forte * 0.45;
+  const bate = Math.sin(fase);
+  const y = s * (0.42 + Math.sin(fase + 0.9) * amp * 0.45);
+  const z = s * (-0.06 + forte * 0.2 + (bate > 0 ? bate * sobe : bate) * amp);
+  if (recolhe <= 0) return [-0.12, y, z];
+  const zr = s * (ASA_RECOLHIDA.z + Math.sin(fase) * ASA_RECOLHIDA.balanco);
+  const k = Math.min(1, recolhe);
+  return [-0.12, y + (s * 0.42 - y) * k, z + (zr - z) * k];
+}
+
+/** Spec 027 (T34): as asas recolhidas (o giro para cima, em z, e o balanço que sobra). */
+export const ASA_RECOLHIDA = { z: 0.9, balanco: 0.06 } as const;
+
 function naVista(m: Mesh): void {
   m.alwaysSelectAsActiveMesh = true;
   m.doNotSyncBoundingInfo = true;
@@ -467,6 +491,13 @@ export function criarBoneco(
   let noPecasVassoura: TransformNode | null = null;
   let malhasVassoura: Mesh[] = [];
   let guardaveis: Mesh[] = [];
+  /**
+   * Spec 027 (T34): sentada no trem, o tesouro da mão fica guardado (como na vassoura) e as asas
+   * do dragão se recolhem (`recolheAsa`, de 0 a 1, devagar): o túnel é estreito e baixo para a
+   * pipa no alto e para as asas abertas.
+   */
+  let guardado = false;
+  let recolheAsa = 0;
   /**
    * Spec 038 (T02): a perna com joelho (só com brinquedo de pedal ou de apoio vestido), a altura
    * do quadril do plano (para sentar no assento) e o peso dos pés no pedal (0 a pé, 1 montada,
@@ -603,7 +634,7 @@ export function criarBoneco(
 
   /** Spec 027 (T32): a vassoura no lugar do modo de agora (ou apagada) e a mão esquerda junto. */
   function colocarVassoura(): void {
-    for (const m of guardaveis) m.setEnabled(visivel && !emLonge && vassoura === null);
+    for (const m of guardaveis) m.setEnabled(visivel && !emLonge && vassoura === null && !guardado);
     if (vassoura === null || !juntas.prancha || !juntas.maoE) {
       noVassoura?.setEnabled(false);
       return;
@@ -633,6 +664,16 @@ export function criarBoneco(
   function definirVassoura(modo: ModoVassoura | null): void {
     if (modo === vassoura) return;
     vassoura = modo;
+    colocarVassoura();
+  }
+
+  /**
+   * Spec 027 (T34): sentada no trem (true), o tesouro da mão se guarda e as asas do dragão se
+   * recolhem; ao descer (false), voltam.
+   */
+  function definirGuardado(sim: boolean): void {
+    if (sim === guardado) return;
+    guardado = sim;
     colocarVassoura();
   }
 
@@ -1302,7 +1343,8 @@ export function criarBoneco(
     }
     // spec 036: o tesouro da mão esquerda (a varinha, o guarda-chuva, a pipa): o braço segura no
     // alto, menos durante um gesto (o gesto manda no braço). Na vassoura, ele fica guardado
-    const segura = maoPremium && vassoura === null ? bracoDoTesouro(maoPremium, pose.tempo ?? 0) : null;
+    const segura =
+      maoPremium && vassoura === null && !guardado ? bracoDoTesouro(maoPremium, pose.tempo ?? 0) : null;
     if (segura) {
       const w = 1 - Math.min(1, Math.max(0, pose.pesoGesto ?? 0));
       alvo.bracoE = [
@@ -1356,23 +1398,20 @@ export function criarBoneco(
     j.rabo.rotation.y = suave('raboY', alvo.rabo[1], k);
     // spec 023: as asas do dragão batem: devagar parado (mas sempre se vê), rápido correndo e
     // forte no ar; a fase anda com o tempo (mudar o ritmo não dá tranco)
+    // (spec 027, T34: guardada no trem, elas se recolhem devagar e voltam ao descer)
+    recolheAsa += ((guardado ? 1 : 0) - recolheAsa) * (1 - Math.exp(-dt * 4));
+    if (Math.abs(recolheAsa - (guardado ? 1 : 0)) < 1e-3) recolheAsa = guardado ? 1 : 0;
     if (subjuntas.asaE || subjuntas.asaD) {
       const v = extras?.vista;
       const forte = Math.max(v?.noAr ?? 0, Math.min(1, (v?.passada ?? 0) / 1.5));
       faseAsa += dt * (1.15 + forte * 2.9) * Math.PI * 2;
-      const amp = 0.34 + forte * 0.5;
-      // parado, a batida sobe menos do que desce: de frente, as pontas não espetam acima do
-      // capuz (o vaivém continua bem maior que 15°)
-      const sobe = 0.55 + forte * 0.45;
-      const bate = Math.sin(faseAsa);
       for (const [no, s] of [
         [subjuntas.asaE, -1],
         [subjuntas.asaD, 1],
       ] as const) {
         if (!no) continue;
-        no.rotation.y = s * (0.42 + Math.sin(faseAsa + 0.9) * amp * 0.45);
-        no.rotation.z = s * (-0.06 + forte * 0.2 + (bate > 0 ? bate * sobe : bate) * amp);
-        no.rotation.x = -0.12;
+        const [x, y, z] = giroDaAsa(s, faseAsa, forte, recolheAsa);
+        no.rotation.set(x, y, z);
       }
     }
     animarTesouros(dt, extras?.vista);
@@ -1395,6 +1434,8 @@ export function criarBoneco(
     montado: () => montado,
     definirVassoura,
     vassoura: () => vassoura,
+    definirGuardado,
+    guardado: () => guardado,
     aplicarPose,
     posicionar(x, y, z, yaw) {
       raiz.position.set(x, y, z);

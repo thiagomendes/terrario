@@ -288,6 +288,13 @@ export interface PlanoTrem {
   estacao: RetanguloVila & { y: number };
   /** Onde se desce (na plataforma). */
   saida: [number, number, number];
+  /** T34: as pontas do túnel (mundo, x), na reta de baixo do laço. */
+  tunel: { x0: number; x1: number };
+  /**
+   * T34: o arco da estação (a placa da locomotiva de abóbora em dois postes) por onde o caminho
+   * chega à plataforma: o meio dele (mundo) e o vão entre os postes.
+   */
+  portal: { x: number; z: number; vao: number };
 }
 
 /** Parte 3: os passeios (fora da leitura do hash: tudo cai no gramado, menos os três arcos). */
@@ -555,6 +562,18 @@ const RAIO_MONTINHO = 1.5;
 const LOJA = { u0: 90, v0: 50, u1: 104, v1: 64 } as const;
 const HORTA = { u0: 92, v0: 78, u1: 120, v1: 104 } as const;
 const GRAMADO = { u0: 48, v0: 77, u1: 86, v1: 108 } as const;
+/**
+ * T34: o laço do Trem das Risadas no gramado (u, v; a conta é de `src/jogo/tremBaile.ts`): o meio,
+ * a metade da reta e o raio das curvas, e a plataforma da estação (as células, de canto a canto),
+ * na beira de cima do laço, onde o caminho da praça chega.
+ */
+const TREM_LACO = {
+  u: 67.5,
+  v: GRAMADO.v0 + 20,
+  meio: 7.5,
+  raio: 6,
+  estacao: [62, GRAMADO.v0 + 8, 74, GRAMADO.v0 + 11],
+} as const;
 const CASTELO = { u0: 5, v0: 89, u1: 25, v1: 107 } as const;
 /** O caminho do bosque, da praça ao castelinho (pontos em u, v). */
 const TRILHA_BOSQUE: [number, number][] = [
@@ -1146,60 +1165,65 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
   }
 
   // ============================================================== o gramado da festa
+  // (T34: o que o gramado reserva agora, e a reserva de antes dele, para o arvoredo sorteado)
+  const reservaGramado = new Uint8Array(tomado.length);
+  const tomadoAntesDoGramado = tomado.slice();
   {
     const { u0, v0, u1, v1 } = GRAMADO;
-    // o caminho da praça até a estaçãozinha (a parte 3 põe o trem em volta do gramado)
+    // o caminho da praça até a estaçãozinha, e a plataforma de pedrinha lilás dela (T34: na beira
+    // de cima do laço do trem), com os bancos de frente para o trem
+    const [eu0, ev0, eu1, ev1] = TREM_LACO.estacao;
     caminho(
       [
         [68, PRACA.v1],
-        [68, v0 + 3],
+        [68, ev0],
       ],
       5,
     );
-    encher(64, v0 + 2, 72, v0 + 5, Bloco.PEDRINHA_LILAS);
-    peca('banco', 66.5, v0 + 3.5, DIR.n);
-    peca('banco', 70.5, v0 + 3.5, DIR.n);
-    // os canteiros de abóbora e de flor em roda, com as lanternas e os lampiões
-    const cu = (u0 + u1) / 2;
-    const cv = (v0 + v1) / 2 + 3;
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2;
-      const u = Math.round(cu + Math.cos(a) * 11);
-      const v = Math.round(cv + Math.sin(a) * 9);
-      if (k % 2 === 0) {
-        // o montinho de abóboras de brinquedo (redondas, nunca de cubo) com o lampião
-        for (const [du, dv, t] of [
-          [0, 0, 9],
-          [1, 0, 7],
-          [0, 1, 6],
-        ])
-          peca('abobora', u + du + 0.5, v + dv + 0.5, (k + du) & 3, t);
-        lampiao(u + 1, v + 1, 'n');
-      } else
-        for (let du = -1; du <= 1; du++)
-          for (let dv = -1; dv <= 1; dv++) {
-            chao(u + du, v + dv, Bloco.TERRA);
-            b(u + du, 1, v + dv, Bloco.FLOR);
-          }
+    encher(eu0, ev0, eu1, ev1, Bloco.PEDRINHA_LILAS);
+    peca('banco', eu0 + 1.5, ev0 + 0.8, DIR.s);
+    peca('banco', eu1 - 0.5, ev0 + 0.8, DIR.s);
+    // os canteiros de abóbora e de flor, com as lanternas e os lampiões (T34: dentro do laço,
+    // para quem passa de trem ver, e na beira de baixo do gramado, fora da cerca)
+    const montinho = (u: number, v: number, k: number) => {
+      // o montinho de abóboras de brinquedo (redondas, nunca de cubo) com o lampião
+      for (const [du, dv, t] of [
+        [0, 0, 9],
+        [1, 0, 7],
+        [0, 1, 6],
+      ])
+        peca('abobora', u + du + 0.5, v + dv + 0.5, (k + du) & 3, t);
+      lampiao(u + 1, v + 1, 'n');
       tomar(u - 1, v - 1, u + 1, v + 1);
-    }
-    // a roda de dentro: montinhos de abóbora e lampiões, e as mesinhas do piquenique
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + 0.5;
-      const u = Math.round(cu + Math.cos(a) * 5.5);
-      const v = Math.round(cv + Math.sin(a) * 4.5);
-      if (k % 2 === 0) {
-        peca('abobora', u + 0.5, v + 0.5, k & 3, 8);
-        lampiao(u + 1, v, 'n');
-      } else peca('mesinha', u + 0.5, v + 0.5, 0);
+    };
+    const canteiro = (u: number, v: number) => {
+      for (let du = -1; du <= 1; du++)
+        for (let dv = -1; dv <= 1; dv++) {
+          chao(u + du, v + dv, Bloco.TERRA);
+          b(u + du, 1, v + dv, Bloco.FLOR);
+        }
       tomar(u - 1, v - 1, u + 1, v + 1);
-    }
+    };
+    const lu = Math.floor(TREM_LACO.u);
+    const lv = TREM_LACO.v;
+    montinho(lu + 6, lv, 0);
+    canteiro(lu + 3, lv + 2);
+    montinho(lu - 2, lv + 2, 2);
+    canteiro(lu - 5, lv);
+    montinho(lu - 2, lv - 2, 4);
+    canteiro(lu + 3, lv - 2);
+    montinho(lu - 9, lv, 6);
+    canteiro(lu + 9, lv);
+    // as mesinhas do piquenique, do lado do túnel (na faixa já reservada com o laço: reservar
+    // perto da beira do gramado mudaria as árvores sorteadas de fora dele)
+    peca('mesinha', lu - 4 + 0.5, lv + 8.5, 0);
+    peca('mesinha', lu + 4 + 0.5, lv + 8.5, 0);
     for (const [u, v] of [
       [u0 + 3, v0 + 6],
       [u1 - 3, v0 + 6],
       [u0 + 4, v1 - 4],
       [u1 - 4, v1 - 4],
-      [Math.round(cu), Math.round(cv)],
+      [lu, lv],
     ])
       posteLanterna(u, v);
     // as árvores da beira do gramado (fora da volta do trem da parte 3)
@@ -1212,6 +1236,63 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     ])
       arvore(u, v, folhaDoBosque(u, v));
     tomar(u0, v0, u1, v0 + 5);
+    // T34: o laço do trem até a cerca (as células que encostam nela) e a plataforma ficam
+    // reservados para o trem
+    {
+      const R = TREM_LACO.raio + 1.7 + Math.SQRT1_2;
+      for (let u = u0; u <= u1; u++)
+        for (let v = v0; v <= v1; v++) {
+          const ax = Math.max(0, Math.abs(u + 0.5 - TREM_LACO.u) - TREM_LACO.meio);
+          if (Math.hypot(ax, v + 0.5 - TREM_LACO.v) <= R) tomar(u, v, u, v);
+        }
+      tomar(eu0, ev0, eu1, ev1);
+    }
+    // T34: o arvoredo sorteado (mais abaixo) continua lendo o gramado como a parte 1 o deixou: as
+    // árvores de fora dele, com a copa que passa da beira, nascem iguais em qualquer semente (o
+    // hash da festa). O que o gramado reserva agora fica guardado à parte, e a árvore sorteada
+    // cuja copa cairia nele não nasce (a reserva dela fica, como antes).
+    for (let u = u0; u <= u1; u++)
+      for (let v = v0; v <= v1; v++) {
+        const i = idx(u, v);
+        if (i < 0) continue;
+        reservaGramado[i] = tomado[i];
+        tomado[i] = tomadoAntesDoGramado[i];
+      }
+    {
+      // a reserva da parte 1 (os canteiros em roda, a roda de dentro, os postes, as árvores da
+      // beira e a faixa da estação), só a conta, sem bloco nem peça
+      const cu = (u0 + u1) / 2;
+      const cv = (v0 + v1) / 2 + 3;
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const u = Math.round(cu + Math.cos(a) * 11);
+        const v = Math.round(cv + Math.sin(a) * 9);
+        tomar(u - 1, v - 1, u + 1, v + 1);
+      }
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.5;
+        const u = Math.round(cu + Math.cos(a) * 5.5);
+        const v = Math.round(cv + Math.sin(a) * 4.5);
+        tomar(u - 1, v - 1, u + 1, v + 1);
+      }
+      for (const [u, v] of [
+        [u0 + 3, v0 + 6],
+        [u1 - 3, v0 + 6],
+        [u0 + 4, v1 - 4],
+        [u1 - 4, v1 - 4],
+        [Math.round(cu), Math.round(cv)],
+      ])
+        tomar(u, v, u, v);
+      for (const [u, v] of [
+        [u0 + 1, v0 + 14],
+        [u1 - 1, v0 + 16],
+        [u0 + 2, v1 - 1],
+        [u1 - 2, v1 - 1],
+        [(u0 + u1) >> 1, v1],
+      ])
+        tomar(u - 1, v - 1, u + 1, v + 1);
+      tomar(u0, v0, u1, v0 + 5);
+    }
   }
 
   // ============================================================== o bosque das lanternas
@@ -1404,6 +1485,15 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
   // ============================================================== a moldura e as árvores
   // a macieira do quintal da Vovó (n6) e as árvores do arvoredo (laranja, douradas, oliva)
   arvore(42, 4, Bloco.FOLHAGEM, 1);
+  /** A copa (5 × 5) da árvore em (u, v) cai no que o gramado reserva agora (T34)? */
+  const naReservaDoGramado = (u: number, v: number) => {
+    for (let du = -2; du <= 2; du++)
+      for (let dv = -2; dv <= 2; dv++) {
+        const i = idx(u + du, v + dv);
+        if (i >= 0 && reservaGramado[i]) return true;
+      }
+    return false;
+  };
   for (let v = 2; v < PROFUNDIDADE_BAILE + 2 * MARGEM_BAILE; v += 4)
     for (let u = 2; u < LARGURA_BAILE + 2 * MARGEM_BAILE; u += 4) {
       const lu = u - MARGEM_BAILE + Math.floor(s(u, v, 3) * 3) - 1;
@@ -1416,8 +1506,16 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
       if (!livre(lu, lv, 2)) continue;
       // nada colado nos caminhos (a copa não tapa quem anda)
       if (!livre(lu, lv, 3) && !naBeira) continue;
+      // (T34: a copa cairia no que o gramado reserva agora, o laço do trem e a estação: a árvore
+      // não nasce, e a reserva dela fica, como antes)
+      if (naReservaDoGramado(lu, lv)) {
+        tomar(lu - 1, lv - 1, lu + 1, lv + 1);
+        continue;
+      }
       arvore(lu, lv, naBeira && s(u, v, 6) < 0.35 ? Bloco.FOLHAGEM : folhaDoBosque(lu, lv));
     }
+  // (T34: depois do arvoredo, o gramado fica com a reserva de agora)
+  for (let i = 0; i < tomado.length; i++) tomado[i] |= reservaGramado[i];
 
   // ============================================================== o lado de dentro (parte 2)
   // Spec 027, T26 a T28 (a versão A da folha da T25, aprovada em 28 nov). Vem depois da moldura
@@ -1674,7 +1772,7 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     parreira,
     hortela,
     canteiro,
-    estacao: p3(68.5, 0, GRAMADO.v0 + 3.5),
+    estacao: p3(68.5, 0, TREM_LACO.estacao[1] + 1.5),
     esconderijos,
     // (no caminho de terra entre as leiras, perto do portão: as abóboras saltitantes da horta)
     tufinhoHorta: p3(HORTA.u0 + 9.5, 0, HORTA.v0 + 7.5),
@@ -1722,16 +1820,24 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
     pecas,
     lago: ret(LAGO.u0, LAGO.v0, LAGO.u1, LAGO.v1),
     dentro: dentroPlano,
-    // parte 3 (T33): o trem, com o laço do esboço aprovado no gramado da festa; a reta de cima
-    // passa ao lado da plataforma de pedrinha lilás da estação (o desenho, a cerca e o túnel são
-    // da T34, que pode acertar o lugar aqui)
+    // parte 3: o trem, com o laço do esboço aprovado no gramado da festa; a reta de cima passa ao
+    // lado da plataforma de pedrinha lilás da estação. T34: o laço desce para o sul do gramado (a
+    // beira de cima fica para o carrossel e o balanço da T35, do lado da estação), entre as
+    // árvores da beira (as copas não passam por cima de quem vai sentado), com o meio da reta do
+    // túnel numa linha inteira de células (o vão de dentro dele tem duas de largura).
     passeios: {
       trem: {
-        trilho: { cx: X(67), cz: Z(GRAMADO.v0 + 14.5), y: Y, meio: 10, raio: 7 },
-        // (os vagões param do lado da plataforma, a locomotiva um pouco depois dela)
-        s0: 17.5,
-        estacao: { ...ret(64, GRAMADO.v0 + 2, 73, GRAMADO.v0 + 6), y: Y },
-        saida: p3(68.5, 0, GRAMADO.v0 + 4.5),
+        trilho: { cx: X(TREM_LACO.u), cz: Z(TREM_LACO.v), y: Y, meio: TREM_LACO.meio, raio: TREM_LACO.raio },
+        // (o trem inteiro parado na reta de cima, do lado da plataforma)
+        s0: 14.5,
+        estacao: {
+          ...ret(TREM_LACO.estacao[0], TREM_LACO.estacao[1], TREM_LACO.estacao[2] + 1, TREM_LACO.estacao[3] + 1),
+          y: Y,
+        },
+        saida: p3(68.5, 0, TREM_LACO.estacao[3] + 0.5),
+        tunel: { x0: X(TREM_LACO.u - 4), x1: X(TREM_LACO.u + 4) },
+        // (o arco na beira de cima da plataforma, por cima do caminho de 5 de largura)
+        portal: { x: X(68.5), z: Z(TREM_LACO.estacao[1]) + 0.3, vao: 5.8 },
       },
     },
   };

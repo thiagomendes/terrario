@@ -16,6 +16,7 @@
  * - **Descer** é sempre na estação (ninguém fica preso dentro da cerca do laço).
  */
 import type { PlanoTrem } from '../world/noiteFantasias';
+import type { CaixaSolida } from '../player/fisica';
 import type { BrinquedoDeCadeiras, Lugar, P3 } from './cadeiras';
 
 export type { PlanoTrem } from '../world/noiteFantasias';
@@ -35,16 +36,59 @@ export const LUGARES_TREM = VAGOES_TREM * LUGARES_POR_VAGAO;
 /**
  * A geometria dos carros, em blocos de trilho atrás da frente da locomotiva (o meio de cada um) e
  * a altura do assento (dos pés de quem senta, acima do chão do trilho). Só conta de desenho e de
- * onde a criança fica: o desenho do trem (T34) acerta os números aqui, sem mexer na rede.
+ * onde a criança fica (a rede leva só o lugar e a partida).
+ *
+ * T34: a locomotiva do esboço (2,3 de comprido) e os vagões abertos esticados para três bancos em
+ * fila (o esboço tinha um banco por vagão): um banco a cada 1,05, a medida do boneco sentado (as
+ * costas a 0,41 atrás dos pés e os joelhos a 0,42 na frente, mais o encosto do banco). O assento
+ * do banco fica a 0,805 do chão (o do esboço); os pés do boneco sentado, um tico acima.
  */
 export const CARROS_TREM = {
+  /** O comprimento da locomotiva e o de cada vagão, e o vão do engate entre os carros. */
+  comprimentoLocomotiva: 2.3,
+  comprimentoVagao: 3.3,
+  engate: 0.3,
   /** O meio da locomotiva e o de cada vagão. */
   locomotiva: 1.15,
-  vagoes: [3.75, 6.65, 9.55] as readonly number[],
+  vagoes: [4.25, 7.85, 11.45] as readonly number[],
   /** Os lugares de um vagão, do meio dele: o da frente, o do meio e o de trás. */
-  lugares: [-0.8, 0, 0.8] as readonly number[],
-  assento: 0.5,
+  lugares: [-1.05, 0, 1.05] as readonly number[],
+  /** O alto do banco (do chão do trilho) e os pés de quem senta nele. */
+  banco: 0.805,
+  assento: 0.82,
+  /** A meia largura dos carros. */
+  meiaLargura: 0.51,
 } as const;
+
+/** O comprimento do trem inteiro (da frente da locomotiva ao fim do último vagão). */
+export const COMPRIMENTO_TREM =
+  CARROS_TREM.vagoes[CARROS_TREM.vagoes.length - 1] + CARROS_TREM.comprimentoVagao / 2;
+
+/**
+ * O túnel curto e claro (o do esboço aprovado, dono, 20 nov: "agora ficou ótimo o trem"): paredes
+ * de tábua em pé até `parede`, o teto em arco de raio `raio` por cima (o alto no meio: 4,25), na
+ * reta de baixo do laço, com `comprimento` de ponta a ponta. A folga sobre o passageiro mais alto
+ * possível é medida no teste (`tests/jogo/tremFolga.test.ts`).
+ */
+export const TUNEL_TREM = { comprimento: 8, raio: 1.45, parede: 2.8, espessura: 0.12 } as const;
+
+/**
+ * A cerquinha baixa do laço (spec: "o trilho é cercado por uma cerquinha baixa, e só se entra
+ * pela estação"): por fora e por dentro, a `afastada` do meio do trilho (o vagão e os braços de
+ * quem vai sentado passam livres), com `altura`. No túnel as paredes dele fazem a cerca; na
+ * estação a de fora abre para a plataforma.
+ */
+export const CERCA_TREM = { afastada: 1.6, altura: 0.85, espessura: 0.12 } as const;
+
+/** O arco da estação: a grossura dos postes e o alto da placa (do chão). */
+export const PORTAL_TREM = { poste: 0.26, alto: 3.2 } as const;
+
+/**
+ * A janela do túnel (a n10, T36): o trecho da reta de baixo do túnel e `JANELA_TUNEL` blocos antes
+ * e depois dele, onde o tchau aos fantasminhas conta. Na velocidade do meio da volta, cada lugar
+ * passa nela pelo menos 4 s (o teste confere).
+ */
+export const JANELA_TUNEL = 3;
 
 /** Até onde (blocos, no chão) da plataforma da estação a criança alcança o trem para sentar. */
 export const ALCANCE_ESTACAO = 3;
@@ -132,11 +176,26 @@ export function lugarNoTrem(p: PlanoTrem, i: number, t: number, vez: number): Lu
   return noTrem(p, t, vez, atras, CARROS_TREM.assento);
 }
 
-/** Onde quem estava no lugar `i` desce: na estação, um do lado do outro (nunca dentro do laço). */
+/**
+ * Onde quem estava no lugar `i` desce: na plataforma da estação, do lado do banco dele com o trem
+ * parado (um do lado do outro, como desceram), fora da cerca e nunca dentro do laço.
+ */
 export function saidaDoTrem(p: PlanoTrem, i: number): P3 {
   const k = Number.isInteger(i) && i >= 0 && i < LUGARES_TREM ? i : 0;
-  const [x, y, z] = p.saida;
-  return [x + (k - (LUGARES_TREM - 1) / 2) * 0.5, y, z];
+  const atras = CARROS_TREM.vagoes[vagaoDoLugar(k)] + CARROS_TREM.lugares[k % LUGARES_POR_VAGAO];
+  const q = pontoDoTrilho(p, p.s0 - atras);
+  const e = p.estacao;
+  // (do trilho para o lado da plataforma, a um passo da beira dela)
+  const meioZ = (e.z0 + e.z1) / 2;
+  const meioX = (e.x0 + e.x1) / 2;
+  const nx = q.dz;
+  const nz = -q.dx;
+  const lado = nx * (meioX - q.x) + nz * (meioZ - q.z) >= 0 ? 1 : -1;
+  const d = CERCA_TREM.afastada + 0.15;
+  const M = 0.4;
+  const x = Math.min(e.x1 - M, Math.max(e.x0 + M, q.x + nx * lado * d));
+  const z = Math.min(e.z1 - M, Math.max(e.z0 + M, q.z + nz * lado * d));
+  return [Math.round(x * 1000) / 1000, e.y, Math.round(z * 1000) / 1000];
 }
 
 /** A distância (no chão) da criança até a plataforma da estação (0 em cima dela). */
@@ -200,4 +259,175 @@ export function tremComoBrinquedo(p: PlanoTrem): BrinquedoDeCadeiras {
     distancia: (x, z) => distanciaDaEstacao(p, x, z),
     escolher: (_x, _z, _t, ocupada) => escolherNoTrem(ocupada),
   };
+}
+
+// ------------------------------------------------------------------ o túnel, a cerca e o laço
+
+/** O túnel no mundo: as pontas (x), a linha do trilho dentro dele (z) e o chão (y). */
+export function tunelDoTrem(p: PlanoTrem): { x0: number; x1: number; z: number; y: number } {
+  return { x0: p.tunel.x0, x1: p.tunel.x1, z: p.trilho.cz + p.trilho.raio, y: p.trilho.y };
+}
+
+/** O vão de dentro do túnel: até a face de dentro das paredes e do arco. */
+const VAO_TUNEL = TUNEL_TREM.raio - TUNEL_TREM.espessura / 2;
+
+/**
+ * A folga de um ponto do corte do túnel (`dz` do meio do trilho para o lado, `dy` acima do chão)
+ * até a face de dentro: até a parede embaixo do arco, até o arco em cima. Negativa: atravessa.
+ */
+export function folgaNoTunel(dz: number, dy: number): number {
+  const h = TUNEL_TREM.parede;
+  return dy <= h ? VAO_TUNEL - Math.abs(dz) : VAO_TUNEL - Math.hypot(dz, dy - h);
+}
+
+/**
+ * A célula (inteira) segura a câmera por causa do túnel? A casca dele (as paredes, o arco e a
+ * moldura das bocas) segura; o vão de dentro não (a câmera a bordo fica dentro dele, chegando
+ * perto da criança, e nunca atravessa a parede).
+ */
+export function seguraCameraNoTunel(p: PlanoTrem, x: number, y: number, z: number): boolean {
+  const t = tunelDoTrem(p);
+  const R = TUNEL_TREM.raio + TUNEL_TREM.espessura / 2;
+  const BOCA = 0.35;
+  if (x + 1 <= t.x0 - BOCA || x >= t.x1 + BOCA) return false;
+  if (z + 1 <= t.z - R - 0.2 || z >= t.z + R + 0.2) return false;
+  if (y + 1 <= t.y || y >= t.y + TUNEL_TREM.parede + R + 0.4) return false;
+  for (const dz of [z - t.z, z + 1 - t.z])
+    for (const dy of [y - t.y, y + 1 - t.y]) if (dy < 0 || folgaNoTunel(dz, dy) < 0) return true;
+  return false;
+}
+
+/** O lugar está na janela do túnel (o trecho dele e `JANELA_TUNEL` antes e depois)? */
+export function naJanelaDoTunel(p: PlanoTrem, x: number, z: number): boolean {
+  const t = tunelDoTrem(p);
+  return x >= t.x0 - JANELA_TUNEL && x <= t.x1 + JANELA_TUNEL && Math.abs(z - t.z) <= 1;
+}
+
+/**
+ * Dentro da cerca de fora do laço (o trilho, o túnel e o miolo do laço)? `folga` alarga a conta
+ * (para fora). A plataforma da estação fica do lado de fora da cerca.
+ */
+export function noLaco(p: PlanoTrem, x: number, z: number, folga = 0): boolean {
+  const { cx, cz, meio, raio } = p.trilho;
+  const R = raio + CERCA_TREM.afastada + folga;
+  const ax = Math.max(0, Math.abs(x - cx) - meio);
+  return Math.hypot(ax, z - cz) <= R;
+}
+
+/** Um pedaço reto da cerquinha (no chão, mundo). */
+export interface PedacoCerca {
+  a: [number, number];
+  b: [number, number];
+  /** A de fora do laço (true) ou a de dentro (false). */
+  fora: boolean;
+}
+
+/**
+ * A cerquinha do laço em pedaços de até um bloco: por fora e por dentro, a `CERCA_TREM.afastada`
+ * do meio do trilho, fechada (ninguém anda no trilho: da plataforma, um toque no trem senta). No
+ * túnel as paredes dele fazem a cerca: ela vai até a boca, onde o poste da moldura fecha o vão.
+ */
+export function cercaDoTrem(p: PlanoTrem): PedacoCerca[] {
+  const { cx, cz, meio, raio } = p.trilho;
+  const t = tunelDoTrem(p);
+  const out: PedacoCerca[] = [];
+  const reta = (x0: number, x1: number, z: number, fora: boolean) => {
+    const n = Math.max(1, Math.ceil((x1 - x0) / 1));
+    for (let k = 0; k < n; k++)
+      out.push({ a: [x0 + ((x1 - x0) * k) / n, z], b: [x0 + ((x1 - x0) * (k + 1)) / n, z], fora });
+  };
+  const curva = (mx: number, lado: 1 | -1, r: number, fora: boolean) => {
+    const n = Math.ceil((Math.PI * r) / 0.8);
+    for (let k = 0; k < n; k++) {
+      const f0 = (k / n) * Math.PI;
+      const f1 = ((k + 1) / n) * Math.PI;
+      out.push({
+        a: [mx + lado * r * Math.sin(f0), cz - r * Math.cos(f0)],
+        b: [mx + lado * r * Math.sin(f1), cz - r * Math.cos(f1)],
+        fora,
+      });
+    }
+  };
+  for (const fora of [true, false]) {
+    const r = raio + (fora ? CERCA_TREM.afastada : -CERCA_TREM.afastada);
+    reta(cx - meio, cx + meio, cz - r, fora);
+    reta(cx - meio, t.x0, cz + r, fora);
+    reta(t.x1, cx + meio, cz + r, fora);
+    curva(cx + meio, 1, r, fora);
+    curva(cx - meio, -1, r, fora);
+  }
+  return out;
+}
+
+/**
+ * As caixas que seguram no trem (o núcleo e a tela, sem desenho): a cerquinha, as paredes do túnel
+ * e a moldura das bocas. O trem andando não segura (ninguém anda dentro da cerca).
+ */
+export function caixasDoTrem(p: PlanoTrem): CaixaSolida[] {
+  const Y = p.trilho.y;
+  const c: CaixaSolida[] = [];
+  const m = CERCA_TREM.espessura / 2;
+  for (const { a, b } of cercaDoTrem(p))
+    c.push([
+      Math.min(a[0], b[0]) - m,
+      Y,
+      Math.min(a[1], b[1]) - m,
+      Math.max(a[0], b[0]) + m,
+      Y + CERCA_TREM.altura,
+      Math.max(a[1], b[1]) + m,
+    ]);
+  const t = tunelDoTrem(p);
+  const R = TUNEL_TREM.raio;
+  const e = TUNEL_TREM.espessura / 2;
+  const H = TUNEL_TREM.parede;
+  for (const s of [-1, 1]) {
+    const z = t.z + s * R;
+    c.push([t.x0, Y, z - e, t.x1, Y + H, z + e]);
+    for (const x of [t.x0, t.x1]) c.push([x - 0.2, Y, z - 0.17, x + 0.2, Y + H, z + 0.17]);
+  }
+  // os dois postes do arco da estação
+  const m2 = PORTAL_TREM.poste / 2;
+  for (const s of [-1, 1]) {
+    const x = p.portal.x + (s * p.portal.vao) / 2;
+    c.push([x - m2, Y, p.portal.z - m2, x + m2, Y + PORTAL_TREM.alto, p.portal.z + m2]);
+  }
+  return c;
+}
+
+/** O alto do volume de quem vai sentado (do chão do trilho): o passageiro mais alto e a folga. */
+export const ALTO_DO_LACO = 4;
+
+/**
+ * As células que ficam livres por causa do trem (a `PASSAGEM` da proteção e a conversão dos mundos
+ * salvos, `VERSAO_DENTRO_BAILE` 3): o volume de quem vai sentado no laço inteiro (até a cerquinha,
+ * dos dois lados), a casca do túnel e o ar de cima da plataforma da estação. Sem repetir.
+ */
+export function celulasDoTrem(p: PlanoTrem): [number, number, number][] {
+  const Y = p.trilho.y;
+  const { cx, cz, meio, raio } = p.trilho;
+  const banda = CERCA_TREM.afastada + 0.2;
+  const vistos = new Set<string>();
+  const out: [number, number, number][] = [];
+  const por = (x: number, y: number, z: number) => {
+    const k = `${x},${y},${z}`;
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    out.push([x, y, z]);
+  };
+  const R = raio + banda + 1;
+  for (let x = Math.floor(cx - meio - R); x <= Math.ceil(cx + meio + R); x++)
+    for (let z = Math.floor(cz - R); z <= Math.ceil(cz + R); z++) {
+      if (distanciaAoTrilho(p, x + 0.5, z + 0.5) > banda) continue;
+      for (let y = Y; y < Y + ALTO_DO_LACO; y++) por(x, y, z);
+    }
+  const t = tunelDoTrem(p);
+  const RT = TUNEL_TREM.raio + 1;
+  for (let x = Math.floor(t.x0 - 1); x <= Math.ceil(t.x1 + 1); x++)
+    for (let z = Math.floor(t.z - RT); z <= Math.ceil(t.z + RT); z++)
+      for (let y = Y; y < Y + TUNEL_TREM.parede + TUNEL_TREM.raio + 1; y++)
+        if (seguraCameraNoTunel(p, x, y, z)) por(x, y, z);
+  const e = p.estacao;
+  for (let x = Math.floor(e.x0); x < Math.ceil(e.x1); x++)
+    for (let z = Math.floor(e.z0); z < Math.ceil(e.z1); z++) for (let y = Y; y < Y + 3; y++) por(x, y, z);
+  return out;
 }

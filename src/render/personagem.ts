@@ -34,6 +34,13 @@ export interface Personagem {
   definirVassoura?(modo: import('../jogo/vassoura').ModoVassoura | null): void;
   /** Spec 027 (T32): onde a vassoura está agora (no desenho), ou null. */
   vassoura?(): import('../jogo/vassoura').ModoVassoura | null;
+  /**
+   * Spec 027 (T34): sentada no trem, o tesouro da mão se guarda e as asas do dragão se recolhem
+   * (o túnel); false devolve os dois.
+   */
+  definirGuardado?(sim: boolean): void;
+  /** Spec 027 (T34): está guardado agora (no desenho)? */
+  guardado?(): boolean;
   aplicarPose(pose: Pose, extras?: ExtrasPose): void;
   posicionar(x: number, y: number, z: number, yaw: number): void;
   definirVisivel(visivel: boolean): void;
