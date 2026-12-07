@@ -316,6 +316,47 @@ for (const tela of ['empe', 'deitado'] as const)
     await page.context().close();
   });
 
+// a mãozinha fica na tela na passagem (sem tocar): quanto tempo, quadro a quadro, da janela inteira
+for (const tela of ['empe', 'deitado'] as const)
+  test(`n10 (${tela}): numa passagem sem toque, a mãozinha fica na tela, sem piscar`, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const page = await abrir(browser, tela, `voltas-027-mao-${tela}`);
+    await page.evaluate(() => {
+      const e = window.__brumaluz!;
+      const w = window as unknown as { __mao: { janela: number; mao: number; trocas: number; antes: boolean; t0: number | null; fim: boolean } };
+      w.__mao = { janela: 0, mao: 0, trocas: 0, antes: false, t0: null, fim: false };
+      let ultimo = performance.now();
+      e.cenaBabylon!().onAfterRenderObservable.add(() => {
+        const agora = performance.now();
+        const dt = (agora - ultimo) / 1000;
+        ultimo = agora;
+        const m = w.__mao;
+        if (m.fim) return;
+        const na = !!e.baileTchau?.();
+        if (!na) {
+          if (m.t0 !== null) m.fim = true;
+          return;
+        }
+        m.t0 ??= agora;
+        const com = e.dicaBaile?.()?.chave === 'tchau';
+        m.janela += dt;
+        if (com) m.mao += dt;
+        if (com !== m.antes && m.janela > dt) m.trocas++;
+        m.antes = com;
+      });
+    });
+    await noTunel(page);
+    await page.waitForFunction(() => (window as unknown as { __mao: { fim: boolean } }).__mao.fim, undefined, { timeout: 30_000, polling: 100 });
+    const m = await page.evaluate(() => (window as unknown as { __mao: { janela: number; mao: number; trocas: number } }).__mao);
+    console.log(`N10 ${tela} mãozinha na passagem: ${m.mao.toFixed(2)} s de ${m.janela.toFixed(2)} s, ${m.trocas} trocas`);
+    // (antes do conserto: 1,4 s de 5,4 em pé e 2,6 deitado, piscando 5 ou 6 vezes; depois, 5,1 de
+    // 5,4 em pé e a passagem inteira deitado: ela aparece uma vez e fica)
+    expect(m.janela).toBeGreaterThan(3);
+    expect(m.mao / m.janela).toBeGreaterThan(0.8);
+    expect(m.trocas).toBeLessThanOrEqual(1);
+    await page.context().close();
+  });
+
 // ------------------------------------------------------------------------------ as fotos
 for (const tela of FOTOS)
   test(`fotos da n9 e da n10 (${tela})`, async ({ browser }) => {

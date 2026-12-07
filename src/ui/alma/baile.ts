@@ -196,15 +196,20 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const comprando = () => !!e.baileCompras?.estado().some((q) => q.quem === e.voce);
   let usada: { i: number } | null = null;
   let pertoDe: { i: number; desde: number } | null = null;
+  /** T36 (n10): onde a mãozinha do tchau ficou nesta passagem (a volta `vez`). */
+  let maoDoTchau: { vez: number; t: { x: number; y: number } } | null = null;
   const dicaDeComprar = () => {
     // T36 (n10): sentada no trem, na passagem do túnel, com a n10 aberta e o tchau desta volta
-    // ainda por dar: a mãozinha toca no fantasminha (sem palavras; qualquer toque na tela vale)
+    // ainda por dar: a mãozinha toca no fantasminha (sem palavras; qualquer toque na tela vale).
+    // Ela aparece quando o fantasminha mais perto está na tela e fica até a passagem acabar: o
+    // fantasminha mais perto troca e sai da tela com o trem andando, e a mãozinha piscava 5 ou 6
+    // vezes numa passagem; agora ela segue o fantasminha na tela e, fora dela, espera onde estava
     const tchau = aberta(M_TCHAU) && noJogo() ? e.baileTchau?.() : null;
     if (tchau && !tchau.contou) {
       const t = tela(tchau.ponto[0], tchau.ponto[1], tchau.ponto[2]);
-      if (t && t.x > 40 && t.x < innerWidth - 40 && t.y > 60 && t.y < innerHeight - 60)
-        return dica.mostrar({ chave: 'tchau', t, figura: '', texto: '', semBalao: true });
-    }
+      if (t && t.x > 40 && t.x < innerWidth - 40 && t.y > 60 && t.y < innerHeight - 60) maoDoTchau = { vez: tchau.vez, t };
+      if (maoDoTchau?.vez === tchau.vez) return dica.mostrar({ chave: 'tchau', t: maoDoTchau.t, figura: '', texto: '', semBalao: true });
+    } else maoDoTchau = null;
     const pes = e.jogadorPes?.();
     if (!pes || !noJogo() || comprando()) {
       pertoDe = null;
