@@ -63,7 +63,7 @@ import {
 type V3 = [number, number, number];
 
 /** As cores do trem (as da festa: o roxo, o laranja, o musgo e o creme do esboço). */
-const COR = {
+export const COR = {
   roxo: COR_BAILE.roxo,
   roxoEscuro: COR_BAILE.roxoEscuro,
   laranja: COR_BAILE.laranja,
@@ -131,8 +131,11 @@ const mat = (c: V3, rot: V3 = [0, 0, 0], esc: V3 = [1, 1, 1]) =>
  */
 export const gomos = (r: number): number => (r >= 0.2 ? 10 : r >= 0.1 ? 7 : r >= 0.05 ? 5 : 4);
 
-/** Um punhado de peças de brinquedo (caixas de quina redonda, cilindros e bolas) numa malha. */
-class Kit {
+/**
+ * Um punhado de peças de brinquedo (caixas de quina redonda, cilindros e bolas) numa malha. (T35:
+ * o carrossel de morcegos e o balanço de teia, `brinquedos.ts`, usam o mesmo kit.)
+ */
+export class Kit {
   readonly p = new Pecas();
   caixa(t: V3, c: V3, cor: string, b = 0.03, rot?: V3): void {
     const [w, h, d] = t;

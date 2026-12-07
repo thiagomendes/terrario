@@ -1,0 +1,501 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+import { escolherNaRoleta } from './roleta-palco';
+
+/**
+ * Spec 027, parte 3 (T35): o carrossel de morcegos e o balanço de teia no jogo de verdade (Noite
+ * das Fantasias, semente 1337).
+ *
+ * - **A conferência** (sempre; em pé e no computador): perto do carrossel, um toque de verdade num
+ *   morceguinho (o dedo na tela, o clique no computador) senta; ela gira junto, montada; empurrar
+ *   o controle desce para fora. Perto do balanço, um toque nele senta; ela vai e vem junto; o
+ *   "Sair do brinquedo" desce pela frente ou por trás, fora do vai e vem.
+ * - **As fotos** (só com `FOTOS_BRINQUEDOS`, com `E2E_MODO_TESTE=0`): os dois perto da estação,
+ *   o carrossel e o balanço com a criança, de dia e de noite, em `capturas-027/parte3/t35/<tela>`:
+ *
+ *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_BRINQUEDOS=empe,deitado,pc" scripts/e2e-gpu.sh e2e/brinquedos-027.spec.ts --workers 1 --trace off
+ *
+ * - **Os vídeos** (só com `VIDEO_BRINQUEDOS=1`): a criança montada no carrossel e sentada no
+ *   balanço, de fora, no computador, quadro a quadro em `capturas-027/parte3/t35/video-quadros/`
+ *   (o mp4 sai pelo ffmpeg). O mundo da criança fica pausado (a aba "escondida") enquanto o relógio
+ *   do vídeo anda: desenhando por software, um quadro leva segundos.
+ * - **As contagens** (só com `CONTAGEM_BRINQUEDOS=1`): as chamadas de desenho e os triângulos
+ *   olhando da estação os dois brinquedos e o laço, com o trem passando.
+ */
+declare const process: { env: Record<string, string | undefined> };
+const FOTOS = (process.env.FOTOS_BRINQUEDOS ?? '').split(',').filter(Boolean) as Tamanho[];
+const PASTA = process.env.BRINQUEDOS_PASTA ?? 'capturas-027/parte3/t35';
+const DIA = 0.42;
+const NOITE = 0.96;
+type V3 = [number, number, number];
+interface Planos {
+  carrossel: { x: number; y: number; z: number; raio: number; beira: number };
+  balanco: { x: number; y: number; z: number; meiaViga: number; alto: number; corda: number; raio: number };
+  trem: { trilho: { cx: number; cz: number; y: number; meio: number; raio: number }; saida: V3 };
+}
+interface NaTela {
+  carrossel: { visivel: boolean; giro: number; morcegos: V3[] };
+  balanco: { visivel: boolean; angulo: number; assento: V3; lugares: V3[] };
+}
+
+async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = false): Promise<Page> {
+  const page = await (await browser.newContext(TAMANHOS[tamanho])).newPage();
+  page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('terrario:config', JSON.stringify({ distancia: 4, mostrarFps: false, mostrarAtalhos: false, qualidade: 'alta' }));
+    } catch {
+      // sem armazenamento
+    }
+  });
+  await criarMundo(page, id, 'noite-das-fantasias', {}, 1337);
+  await page.goto(`/?mundo=${id}${tamanho === 'pc' && nitido ? '&escala=1' : ''}`);
+  await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+  await page.evaluate((h) => {
+    document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
+    const e = window.__brumaluz!;
+    e.pausarDia = true;
+    e.hora = h;
+    e.definirClima?.('limpo');
+    (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar();
+    // a câmera das fotos e dos vídeos: solta, num lugar e olhando um ponto
+    const w = window as unknown as { __cam: { p: number[]; a: number[]; fov: number } | null };
+    w.__cam = null;
+    const scene = e.cenaBabylon!();
+    scene.onBeforeCameraRenderObservable.add((cam) => {
+      const f = w.__cam;
+      if (!f) return;
+      const c = cam as unknown as {
+        fov: number;
+        position: { set(x: number, y: number, z: number): void; clone(): { set(x: number, y: number, z: number): unknown } };
+        setTarget(v: unknown): void;
+        getViewMatrix(f: boolean): unknown;
+      };
+      c.fov = f.fov;
+      c.position.set(f.p[0], f.p[1], f.p[2]);
+      const alvo = c.position.clone();
+      alvo.set(f.a[0], f.a[1], f.a[2]);
+      c.setTarget(alvo);
+      c.getViewMatrix(true);
+      scene.updateTransformMatrix(true);
+    });
+  }, DIA);
+  await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
+  return page;
+}
+
+const planos = (page: Page) => page.evaluate(() => window.__brumaluz!.baile!()!.passeios as unknown as Planos);
+const naTela = (page: Page) => page.evaluate(() => window.__brumaluz!.baileBrinquedos?.() ?? null) as Promise<NaTela | null>;
+const pes = (page: Page) => page.evaluate(() => window.__brumaluz!.jogadorPes!() as V3);
+const sentado = (page: Page) => page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado());
+
+/** Vai para (x, z), no chão dos brinquedos, olhando para (ax, az), até os dois estarem desenhados. */
+async function irPara(page: Page, [x, y, z]: V3, [ax, az]: [number, number]) {
+  await page.evaluate(
+    ({ x, y, z, ax, az }) => {
+      const e = window.__brumaluz!;
+      e.teleportar!(x, z, y);
+      e.apontar!(Math.atan2(ax - x, az - z), 0.3);
+    },
+    { x, y, z, ax, az },
+  );
+  await page.waitForFunction(
+    () => {
+      const b = window.__brumaluz!.baileBrinquedos?.();
+      return !!b && b.carrossel.visivel && b.balanco.visivel;
+    },
+    undefined,
+    { timeout: 120_000 },
+  );
+  await page.waitForTimeout(1500);
+}
+
+/** Toca (de verdade) no ponto `q` do mundo: o dedo no celular, o clique no computador. */
+async function tocar(page: Page, tamanho: Tamanho, q: () => Promise<V3>) {
+  const p0 = await q();
+  await page.evaluate(([x, y, z]) => window.__brumaluz!.mirarPonto!(x, y, z), p0);
+  await page.waitForFunction(
+    ([x, y, z]) => {
+      const t = window.__brumaluz!.telaDoPonto!(x, y, z);
+      return !!t && Math.hypot(t.x - innerWidth / 2, t.y - innerHeight / 2) < Math.min(innerWidth, innerHeight) * 0.25;
+    },
+    p0,
+    { timeout: 30_000, polling: 100 },
+  );
+  // (o morceguinho anda: o ponto de agora, logo antes do toque)
+  const t = await page.evaluate(([x, y, z]) => window.__brumaluz!.telaDoPonto!(x, y, z), await q());
+  expect(t).not.toBeNull();
+  if (tamanho === 'pc') await page.mouse.click(t!.x, t!.y);
+  else await page.touchscreen.tap(t!.x, t!.y);
+}
+
+for (const tela of ['empe', 'pc'] as const)
+  test(`os brinquedos (${tela}): um toque no morceguinho monta, gira junto e empurrar desce; um toque no balanço senta, vai e vem e o "Sair" desce`, async ({
+    browser,
+  }) => {
+    test.setTimeout(600_000);
+    const page = await abrir(browser, tela, `brinquedos-027-${tela}`);
+    const { carrossel: c, balanco: b } = await planos(page);
+
+    // ---------------------------------------------------------------- o carrossel
+    await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
+    expect(await sentado(page)).toBeNull();
+    // o morceguinho que passa mais perto do meio da tela
+    const maisPerto = async (): Promise<V3> => {
+      const e = (await naTela(page))!;
+      const p = await pes(page);
+      return [...e.carrossel.morcegos].sort((m, n) => Math.hypot(m[0] - p[0], m[2] - p[2]) - Math.hypot(n[0] - p[0], n[2] - p[2]))[0];
+    };
+    const qual = async (): Promise<V3> => {
+      const m = await maisPerto();
+      return [m[0], m[1] + 0.05, m[2]];
+    };
+    await tocar(page, tela, qual);
+    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 20_000 });
+    expect(await sentado(page)).toMatchObject({ b: 'carrossel', vez: 0 });
+    expect(await page.evaluate(() => window.__brumaluz!.noBrinquedo!())).toBe(true);
+    await page.waitForTimeout(1000);
+    // montada na sela do morceguinho dela, e girando junto
+    const giro = async () =>
+      page.evaluate(() => {
+        const e = window.__brumaluz!;
+        const s = e.bailePasseios!.sentado()!;
+        const sela = e.baileBrinquedos!()!.carrossel.morcegos[s.i];
+        return { pes: e.jogadorPes!(), sela, giro: e.baileBrinquedos!()!.carrossel.giro };
+      });
+    const g0 = await giro();
+    expect(Math.hypot(g0.pes[0] - g0.sela[0], g0.pes[1] - g0.sela[1], g0.pes[2] - g0.sela[2])).toBeLessThan(0.35);
+    await page.waitForTimeout(3000);
+    const g1 = await giro();
+    expect(g1.giro - g0.giro).toBeGreaterThan(0.3);
+    expect(Math.hypot(g1.pes[0] - g0.pes[0], g1.pes[2] - g0.pes[2])).toBeGreaterThan(0.5);
+    expect(Math.hypot(g1.pes[0] - g1.sela[0], g1.pes[1] - g1.sela[1], g1.pes[2] - g1.sela[2])).toBeLessThan(0.35);
+    // empurrar o controle (solto depois de sentar) desce, para fora
+    await page.keyboard.down('w');
+    await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 15_000 });
+    await page.keyboard.up('w');
+    await page.waitForTimeout(1500);
+    const fora = await pes(page);
+    const dc = Math.hypot(fora[0] - c.x, fora[2] - c.z);
+    expect(dc).toBeGreaterThan(c.beira + 0.3);
+    expect(dc).toBeLessThan(c.beira + 4);
+    expect(Math.abs(fora[1] - c.y)).toBeLessThan(0.5);
+    expect(await sentado(page)).toBeNull();
+
+    // ---------------------------------------------------------------- o balanço
+    await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+    await tocar(page, tela, async () => (await naTela(page))!.balanco.assento);
+    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 20_000 });
+    expect(await sentado(page)).toMatchObject({ b: 'balanco', vez: 0 });
+    await page.waitForTimeout(1000);
+    // sentada na beirada, indo e vindo junto com o balanço
+    const vai = async () =>
+      page.evaluate(() => {
+        const e = window.__brumaluz!;
+        const s = e.bailePasseios!.sentado()!;
+        return { pes: e.jogadorPes!(), lugar: e.baileBrinquedos!()!.balanco.lugares[s.i] };
+      });
+    let menor = Infinity;
+    let maior = -Infinity;
+    for (let k = 0; k < 12; k++) {
+      const v = await vai();
+      expect(Math.hypot(v.pes[0] - v.lugar[0], v.pes[1] - v.lugar[1], v.pes[2] - v.lugar[2])).toBeLessThan(0.35);
+      menor = Math.min(menor, v.pes[2]);
+      maior = Math.max(maior, v.pes[2]);
+      await page.waitForTimeout(400);
+    }
+    expect(maior - menor).toBeGreaterThan(0.4);
+    const s = (await sentado(page))!;
+    if (tela === 'empe') await escolherNaRoleta(page, 'sair-brinquedo');
+    else await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+    await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 10_000 });
+    await page.waitForTimeout(1500);
+    const fb = await pes(page);
+    // pela frente (o lugar 0) ou por trás (os outros dois), fora do vai e vem
+    const lado = s.i === 0 ? 1 : -1;
+    expect(Math.sign(fb[2] - b.z)).toBe(lado);
+    expect(Math.abs(fb[2] - b.z)).toBeGreaterThan(b.raio + 1.2);
+    expect(Math.abs(fb[1] - b.y)).toBeLessThan(0.5);
+    await page.context().close();
+  });
+
+// ------------------------------------------------------------------------------ as fotos
+for (const tela of FOTOS)
+  test(`fotos dos brinquedos (${tela})`, async ({ browser }) => {
+    test.setTimeout(900_000);
+    const page = await abrir(browser, tela, `brinquedos-027-fotos-${tela}`, true);
+    const pasta = `${PASTA}/${tela === 'pc' ? 'computador' : tela}`;
+    mkdirSync(pasta, { recursive: true });
+    const foto = async (nome: string, espera = 1500) => {
+      await page.waitForTimeout(espera);
+      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      console.log(`FOTO ${pasta}/${nome}`);
+    };
+    const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>
+      page.evaluate(({ p, a, fov }) => ((window as unknown as { __cam: unknown }).__cam = p ? { p, a, fov } : null), { p, a, fov });
+    const { carrossel: c, balanco: b, trem } = await planos(page);
+    const longe = tela === 'empe' ? 1.5 : 1;
+    const y = c.y;
+    // os dois brinquedos, de quem chega pela estação (de -z para +z não: eles ficam na beira de
+    // cima do gramado; a câmera fica no gramado, ao sul deles, olhando para o norte)
+    await irPara(page, [c.x + c.beira + 1.6, y, c.z + 0.3], [c.x, c.z]);
+    const mx = (c.x + b.x) / 2;
+    for (const [h, nome] of [
+      [DIA, 'dia'],
+      [NOITE, 'noite'],
+    ] as const) {
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
+      await camera([mx, y + 6 * longe, c.z + 13 * longe], [mx, y + 1, c.z - 1], tela === 'empe' ? 1.2 : 0.95);
+      await foto(`os-dois-${nome}`, 2500);
+      await camera(null);
+    }
+    // montada no carrossel (pede para sentar pelo jogo: o toque de verdade é da conferência)
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
+    await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
+    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+    for (const [h, nome] of [
+      [DIA, 'dia'],
+      [NOITE, 'noite'],
+    ] as const) {
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
+      // de fora, um pouco de cima, com ela no meio
+      const p = await pes(page);
+      const dx = p[0] - c.x;
+      const dz = p[2] - c.z;
+      const d = Math.hypot(dx, dz) || 1;
+      await camera([c.x + (dx / d) * 7 * longe, y + 3, c.z + (dz / d) * 7 * longe], [p[0], p[1] + 0.7, p[2]], 0.9);
+      await foto(`carrossel-${nome}`, 800);
+      await camera(null);
+    }
+    // a câmera do jogo, montada (de dia)
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
+    await foto('carrossel-a-bordo-dia', 2500);
+    await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+    await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+    // sentada no balanço
+    await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+    await page.evaluate((q) => window.__brumaluz!.bailePasseios!.sentar(q), 2);
+    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+    for (const [h, nome] of [
+      [DIA, 'dia'],
+      [NOITE, 'noite'],
+    ] as const) {
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
+      // de lado e um pouco de frente: o vai e vem aparece, com o pórtico inteiro
+      await camera([b.x + 5.5 * longe, y + 2.2, b.z + 3.5 * longe], [b.x, y + 1.4, b.z], 0.95);
+      await foto(`balanco-${nome}`, 800);
+      await camera(null);
+    }
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
+    await foto('balanco-a-bordo-dia', 2500);
+    await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+    await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+    // de perto: o morceguinho de montar e a teia do balanço, sem ninguém
+    await camera([c.x + c.beira + 2.2, y + 1.6, c.z + 1.2], [c.x + c.raio * 0.6, y + 0.9, c.z], 0.8);
+    await foto('morceguinho-de-perto-dia', 1500);
+    await camera([b.x + 1.6, y + 2.6, b.z + 1.8], [b.x, y + b.alto - b.corda, b.z], 0.8);
+    await foto('teia-de-perto-dia', 1500);
+    // da estação: o trem parado, com os dois atrás
+    await camera([trem.saida[0], y + 3, trem.saida[2] + 9 * longe], [mx, y + 1, c.z], tela === 'empe' ? 1.2 : 0.95);
+    await foto('da-estacao-dia', 1500);
+    await camera(null);
+    await page.context().close();
+  });
+
+// ------------------------------------------------------------------------------ os vídeos
+/**
+ * Os vídeos (só com `VIDEO_BRINQUEDOS=1`, no computador, na resolução cheia): o relógio da página
+ * anda um quadro de vídeo (1/`FPS_VIDEO` s) por quadro desenhado, e cada quadro desenhado vira uma
+ * imagem em `video-quadros/<nome>/`. O mundo da criança fica pausado (a aba "escondida") para ela
+ * seguir no lugar com o relógio do vídeo atrasado.
+ */
+const FPS_VIDEO = 12;
+test.describe(() => {
+  test.skip(!process.env.VIDEO_BRINQUEDOS, 'os vídeos só com VIDEO_BRINQUEDOS=1');
+  for (const nome of ['carrossel', 'balanco'] as const)
+    test(`vídeo dos brinquedos: ${nome}`, async ({ browser }) => {
+      test.setTimeout(10_800_000);
+      const dir = `${PASTA}/video-quadros/${nome}`;
+      mkdirSync(dir, { recursive: true });
+      const page = await abrir(browser, 'pc', `brinquedos-027-video-${nome}`, true);
+      await page.exposeFunction('__salvarQuadro', (i: number, dados: string) =>
+        writeFileSync(`${dir}/${String(i).padStart(4, '0')}.jpg`, dados.slice(dados.indexOf(',') + 1), 'base64'),
+      );
+      const { carrossel: c, balanco: b } = await planos(page);
+      if (nome === 'carrossel') await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
+      else await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+      await page.evaluate((q) => window.__brumaluz!.bailePasseios!.sentar(q), nome === 'carrossel' ? 1 : 2);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await page.evaluate(
+        ({ nome, fps, c, b }) => {
+          const e = window.__brumaluz!;
+          const w = window as unknown as {
+            __cam: { p: number[]; a: number[]; fov: number } | null;
+            __salvarQuadro(i: number, d: string): void;
+            __videoFim: boolean;
+            __videoQuadros: number;
+          };
+          // o mundo da criança para (como com a aba escondida): ela segue no lugar dela
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+          document.dispatchEvent(new Event('visibilitychange'));
+          const real = performance.now.bind(performance);
+          let virtual = real();
+          const v0 = virtual;
+          performance.now = () => virtual;
+          const r = e.baileReplica!();
+          const t0 = r.tempo(v0 / 1000) ?? 0;
+          // (meia volta do carrossel; dois vai e vens do balanço)
+          const dura = nome === 'carrossel' ? 8 : 8.8;
+          r.tempo = () => t0 + (virtual - v0) / 1000;
+          const motor = e.cenaBabylon!().getEngine() as unknown as {
+            getRenderingCanvas(): HTMLCanvasElement;
+            onEndFrameObservable: { add(f: () => void): void };
+          };
+          const cv = motor.getRenderingCanvas();
+          w.__cam =
+            nome === 'carrossel'
+              ? { p: [c.x + 1.5, c.y + 3.4, c.z + 8.5], a: [c.x, c.y + 1.2, c.z], fov: 0.9 }
+              : { p: [b.x + 6, b.y + 2.3, b.z + 3.5], a: [b.x, b.y + 1.4, b.z], fov: 0.9 };
+          w.__videoFim = false;
+          w.__videoQuadros = 0;
+          let primeiro = true;
+          motor.onEndFrameObservable.add(() => {
+            if (w.__videoFim) return;
+            if (!primeiro) w.__salvarQuadro(w.__videoQuadros++, cv.toDataURL('image/jpeg', 0.9));
+            primeiro = false;
+            virtual += 1000 / fps;
+            if ((virtual - v0) / 1000 > dura) {
+              w.__videoFim = true;
+              performance.now = real;
+            }
+          });
+        },
+        { nome, fps: FPS_VIDEO, c, b },
+      );
+      await page.waitForFunction(() => (window as unknown as { __videoFim: boolean }).__videoFim, undefined, {
+        timeout: 10_000_000,
+        polling: 2000,
+      });
+      const n = await page.evaluate(() => (window as unknown as { __videoQuadros: number }).__videoQuadros);
+      console.log(`VIDEO ${nome} ${n} quadros a ${FPS_VIDEO} por segundo em ${dir}`);
+      await page.waitForTimeout(3000);
+      await page.context().close();
+    });
+});
+
+// ------------------------------------------------------------------------------ as contagens
+test.describe(() => {
+  test.skip(!process.env.CONTAGEM_BRINQUEDOS, 'as contagens só com CONTAGEM_BRINQUEDOS=1');
+  test('as chamadas de desenho e os triângulos olhando da estação os brinquedos e o laço, com o trem passando (em pé)', async ({
+    browser,
+  }) => {
+    test.setTimeout(900_000);
+    const page = await abrir(browser, 'empe', 'brinquedos-027-contagem');
+    const { carrossel: c, balanco: b, trem } = await planos(page);
+    // da beira de baixo da plataforma, de costas para o laço, olhando os dois brinquedos (e, com
+    // a câmera atrás dela, o trem passando)
+    const [sx, sy, sz] = trem.saida;
+    await irPara(page, [sx, sy, sz], [(c.x + b.x) / 2, c.z]);
+    let antes = -1;
+    for (let i = 0; i < 40; i++) {
+      await page.waitForTimeout(1500);
+      const n = await page.evaluate(() => window.__brumaluz!.chunksCarregados ?? 0);
+      if (n === antes && n >= 12) break;
+      antes = n;
+    }
+    const medir = (olho: V3, alvo: V3) =>
+      page.evaluate(
+        async ({ olho, alvo }) => {
+          const e = window.__brumaluz!;
+          const w = window as unknown as { __cam: { p: number[]; a: number[]; fov: number } | null };
+          w.__cam = { p: olho, a: alvo, fov: 0.8 };
+          const quadro = () => new Promise<number>((r) => requestAnimationFrame(r));
+          for (let i = 0; i < 30; i++) await quadro();
+          const motor = e.cenaBabylon!().getEngine() as unknown as {
+            _gl: Record<string, (...a: number[]) => void>;
+            onEndFrameObservable: { add(f: () => void): unknown; remove(o: unknown): void };
+          };
+          const gl = motor._gl;
+          let ch = 0;
+          let tq = 0;
+          const originais: [string, (...a: number[]) => void][] = [];
+          const contar = (nome: string, tri: (a: number[]) => number) => {
+            const f = gl[nome];
+            if (typeof f !== 'function') return;
+            originais.push([nome, f]);
+            gl[nome] = function (this: unknown, ...a: number[]) {
+              ch++;
+              if (a[0] === 4) tq += tri(a);
+              return f.apply(this, a);
+            };
+          };
+          contar('drawElements', (a) => a[1] / 3);
+          contar('drawArrays', (a) => a[2] / 3);
+          contar('drawElementsInstanced', (a) => (a[1] / 3) * a[4]);
+          contar('drawArraysInstanced', (a) => (a[2] / 3) * a[3]);
+          let n = 0;
+          let soma = 0;
+          let maior = 0;
+          let somaTri = 0;
+          let maiorTri = 0;
+          const cena = e.cenaBabylon!() as unknown as {
+            meshes: { name: string; isEnabled(): boolean; isVisible: boolean; getTotalIndices(): number; instances?: unknown[] }[];
+          };
+          const o = motor.onEndFrameObservable.add(() => {
+            if (ch > 0) {
+              soma += ch;
+              maior = Math.max(maior, ch);
+              somaTri += tq;
+              maiorTri = Math.max(maiorTri, tq);
+              n++;
+            }
+            ch = 0;
+            tq = 0;
+          });
+          const t0 = performance.now();
+          while (performance.now() - t0 < 3000) await quadro();
+          motor.onEndFrameObservable.remove(o);
+          for (const [nome, f] of originais) gl[nome] = f;
+          w.__cam = null;
+          const deles = cena.meshes.filter((m) => m.name.startsWith('baile-carrossel') || m.name.startsWith('baile-balanco'));
+          const brinquedos = {
+            malhas: deles.length,
+            triangulos: Math.round(
+              deles.reduce((s, m) => s + (m.getTotalIndices() / 3) * (m.isVisible ? 1 : 0) + (m.getTotalIndices() / 3) * (m.instances?.length ?? 0), 0),
+            ),
+          };
+          return { brinquedos, desenhos: Math.round(soma / n), maisDesenhos: maior, triangulos: Math.round(somaTri / n), maisTriangulos: maiorTri, quadros: n };
+        },
+        { olho, alvo },
+      );
+    const olho: V3 = [sx, sy + 1.7, sz + 0.5];
+    const alvo: V3 = [(c.x + b.x) / 2, sy + 0.6, c.z];
+    const parado = await medir(olho, alvo);
+    console.log(`BRINQUEDOS-027 contagem parado ${JSON.stringify(parado)}`);
+    // com o trem passando: ela senta, o trem sai, ela desce na estação e a câmera volta à medida
+    await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentar(0));
+    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+    await page.waitForFunction(
+      () => {
+        const e = window.__brumaluz!;
+        const tr = e.baileEstado?.()?.pa?.tr;
+        const t = e.baileReplica?.().tempo(performance.now() / 1000);
+        return tr !== undefined && t != null && t > tr + 0.5;
+      },
+      undefined,
+      { timeout: 30_000, polling: 100 },
+    );
+    await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+    await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+    // (olhando para o laço, de costas para os brinquedos, e de lado, os dois na mesma vista)
+    const passandoLaco = await medir(olho, [trem.trilho.cx, sy + 0.6, trem.trilho.cz]);
+    const passandoTodos = await medir([sx + 2, sy + 5, sz - 6], [trem.trilho.cx, sy, trem.trilho.cz - 2]);
+    console.log(`BRINQUEDOS-027 contagem passando-laco ${JSON.stringify(passandoLaco)}`);
+    console.log(`BRINQUEDOS-027 contagem passando-de-cima ${JSON.stringify(passandoTodos)}`);
+    mkdirSync(PASTA, { recursive: true });
+    writeFileSync(`${PASTA}/contagem.json`, JSON.stringify({ parado, passandoLaco, passandoTodos }, null, 2));
+    await page.context().close();
+  });
+});

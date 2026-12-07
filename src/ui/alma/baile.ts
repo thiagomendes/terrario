@@ -34,7 +34,7 @@ import {
 import { caminhoDaTorre, lugarNaTorre, pertoDoPeDaTorre, SUBIDA_TORRE } from '../../jogo/torreBaile';
 import { ALCANCE_PORTA_VASSOURAS } from '../../jogo/vassoura';
 import { ALCANCE_ESTACAO, PORTAL_TREM, distanciaDaEstacao } from '../../jogo/tremBaile';
-import { PASSEIOS_BAILE } from '../../jogo/passeiosBaile';
+import { BALANCO_BAILE, CARROSSEL_BAILE, PASSEIOS_BAILE, brinquedoDoBaile } from '../../jogo/passeiosBaile';
 
 /**
  * T34: o toque na estação do trem vale até este tanto antes do alcance do núcleo (a criança anda
@@ -411,6 +411,29 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
         conferir(trem.portal.x, Y + PORTAL_TREM.alto - 0.6, trem.portal.z, Infinity, sentar);
         const naTela = e.baileTrem?.();
         if (naTela?.visivel) for (const c of naTela.carros) conferir(c.x, c.y + 0.85, c.z, Infinity, sentar);
+      }
+      // T35: perto do carrossel de morcegos, um toque num morceguinho (onde ele estiver) ou no
+      // mastro senta; perto do balanço de teia, um toque no balanço ou na viga (o núcleo escolhe
+      // o lugar, do lado do amigo, e confere o alcance)
+      const naTelaB = e.baileBrinquedos?.();
+      if (e.bailePasseios && !e.bailePasseios.sentado() && !e.baileDentro?.passeio() && naTelaB) {
+        const { carrossel, balanco } = plano.passeios;
+        const alcance = (b: number) => {
+          const br = brinquedoDoBaile(plano, b);
+          return !!br && br.distancia(pes[0], pes[2]) <= br.alcance - FOLGA_ESTACAO;
+        };
+        if (naTelaB.carrossel.visivel && alcance(CARROSSEL_BAILE)) {
+          const sentar = () => e.bailePasseios?.sentar(CARROSSEL_BAILE);
+          for (const [x, y, z] of naTelaB.carrossel.morcegos) conferir(x, y + 0.05, z, Infinity, sentar);
+          conferir(carrossel.x, carrossel.y + 1.4, carrossel.z, Infinity, sentar);
+        }
+        if (naTelaB.balanco.visivel && alcance(BALANCO_BAILE)) {
+          const sentar = () => e.bailePasseios?.sentar(BALANCO_BAILE);
+          const [ax, ay, az] = naTelaB.balanco.assento;
+          conferir(ax, ay, az, Infinity, sentar);
+          for (const [x, y, z] of naTelaB.balanco.lugares) conferir(x, y, z, Infinity, sentar);
+          conferir(balanco.x, balanco.y + balanco.alto, balanco.z, Infinity, sentar);
+        }
       }
       // T14: o docinho, a caneca ou a surpresa de uva no balcão: um toque e a entrega acontece
       // (com 3 do mesmo, ou no meio da entrega, quem vende só acena)

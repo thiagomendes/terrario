@@ -130,6 +130,7 @@ import { criarParqueVila, type ToqueParque } from './vila/parque';
 import { criarPasseio, lugarDoAmigo, JUNTAS_SENTADO } from './vila/passeio';
 import { amigoNoPasseio, criarPasseiosNaTela } from './baile/passeios';
 import { criarTremNaTela } from './baile/trem';
+import { criarBrinquedosNaTela } from './baile/brinquedos';
 import { bichoForaDoLaco, seguraCameraNoTunel } from '../jogo/tremBaile';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
@@ -787,6 +788,8 @@ export interface EstadoDepuracao {
   };
   /** Testes e fotos (T34): o Trem das Risadas na tela (os carros, a fumacinha, os fantasminhas). */
   baileTrem?: () => ReturnType<import('./baile/trem').TremNaTela['estado']> | null;
+  /** O toque, os testes e as fotos (T35): o carrossel de morcegos e o balanço de teia na tela. */
+  baileBrinquedos?: () => import('./baile/brinquedos').EstadoBrinquedos | null;
   /** Testes: quantas vezes a criança entrou num passeio da festa. */
   baileSentou?: number;
   /** Testes: os eventos dos passeios (sentou, desceu) que chegaram do núcleo. */
@@ -3008,6 +3011,12 @@ export function criarCena(
           estado.baileSentou = (estado.baileSentou ?? 0) + 1;
         },
         aoDescer: () => somEfeito('sentar'),
+        // (T35: do carrossel e do balanço, empurrar o controle também desce)
+        andando: () => {
+          const t = controle.teclas;
+          return !!(t.frente || t.tras || t.esquerda || t.direita);
+        },
+        sair: () => estado.bailePasseios?.sair(),
       })
     : null;
   // T34: o Trem das Risadas na tela (o laço, o túnel, a estação e o trem andando pelo relógio do
@@ -3021,6 +3030,15 @@ export function criarCena(
       })
     : null;
   estado.baileTrem = () => tremNaTela?.estado() ?? null;
+  // T35: o carrossel de morcegos e o balanço de teia, girando e balançando pelo relógio do núcleo
+  const brinquedosNaTela = planoBaile
+    ? criarBrinquedosNaTela(scene, planoBaile, {
+        temMalha: (cx, cz) => malhas.has(chave(cx, cz)),
+        tapaOGlow,
+        brilha: brilhaNaVila,
+      })
+    : null;
+  estado.baileBrinquedos = () => brinquedosNaTela?.estado() ?? null;
   // (e o bichinho premium que segue a criança não entra no laço: com ela no trem, espera na
   // plataforma)
   if (planoBaile) efeitosPremium(scene).definirFora(bichoForaDoLaco(planoBaile.passeios.trem));
@@ -7542,6 +7560,7 @@ export function criarCena(
       noite: noiteVila,
       aBordo: !!passeiosBaile?.noLugar(),
     });
+    brinquedosNaTela?.quadro({ tNucleo: cliente.baile.tempo(performance.now() / 1000), noite: noiteVila });
     // spec 027 (parte 2, portão visual): na festa do palco desta criança, perto do palco, a câmera
     // olha o palco de frente (da praça para o fundo, a -z)
     if (salaBaile && planoBaile) {

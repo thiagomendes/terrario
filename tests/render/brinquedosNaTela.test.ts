@@ -1,0 +1,184 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import '../../src/temas/todos';
+import { obterTema } from '../../src/temas';
+import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
+import { limparPovoados } from '../../src/world/povoado';
+import { criarBrinquedosNaTela } from '../../src/render/baile/brinquedos';
+import { JUNTAS_PASSEIO, amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
+import { DURA_SENTAR, SEGURAR_PARA_SAIR } from '../../src/render/vila/passeio';
+import {
+  LUGARES_BALANCO,
+  MORCEGOS_CARROSSEL,
+  PERIODO_BALANCO,
+  VOLTA_CARROSSEL_BAILE,
+  lugarNoBalanco,
+  lugarNoCarrossel,
+  pontoNoBalanco,
+} from '../../src/jogo/brinquedosBaile';
+import { BALANCO_BAILE, CARROSSEL_BAILE, type PasseiosVista } from '../../src/jogo/passeiosBaile';
+
+/**
+ * Spec 027, parte 3 (T35) na tela: o carrossel de morcegos e o balanço de teia desenhados onde a
+ * conta do relógio do núcleo diz (a mesma do lugar de quem vai sentado: a sela de cada
+ * morceguinho e cada lugar na beirada do balanço), só com o chão desenhado, sem criar nada depois
+ * do começo. E, sentada neles, a criança desce empurrando o controle (no trem, não).
+ */
+if (typeof (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas === 'undefined') {
+  const nada = (): unknown => new Proxy(() => {}, { get: (_a, k) => (k === 'then' ? undefined : nada()), apply: () => nada() });
+  (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = class {
+    constructor(
+      public width: number,
+      public height: number,
+    ) {}
+    getContext() {
+      return nada();
+    }
+  };
+}
+
+const BAILE = obterTema('noite-das-fantasias').mundo;
+definirEstiloMundo(BAILE);
+const plano = baileDoMundo(1337)!;
+const { carrossel: c, balanco: b } = plano.passeios;
+afterAll(() => {
+  definirEstiloMundo(ESTILO_PADRAO);
+  limparPovoados();
+});
+
+function cena() {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  new FreeCamera('c', new Vector3(0, 0, 0), scene);
+  return { engine, scene };
+}
+const perto = (a: readonly number[], l: { x: number; y: number; z: number }) => Math.hypot(a[0] - l.x, a[1] - l.y, a[2] - l.z);
+
+describe('spec 027 (T35): o carrossel de morcegos e o balanço de teia na tela', () => {
+  it('só aparecem com o chão de baixo deles desenhado', () => {
+    const { scene } = cena();
+    let tudo = false;
+    const br = criarBrinquedosNaTela(scene, plano, { temMalha: () => tudo });
+    br.quadro({ tNucleo: 3, noite: 0 });
+    expect(br.estado().carrossel.visivel).toBe(false);
+    expect(br.estado().balanco.visivel).toBe(false);
+    tudo = true;
+    br.quadro({ tNucleo: 3, noite: 0 });
+    expect(br.estado().carrossel.visivel).toBe(true);
+    expect(br.estado().balanco.visivel).toBe(true);
+    br.descartar();
+  });
+
+  it('a sela de cada morceguinho e cada lugar do balanço ficam onde a conta do núcleo põe quem está sentado', () => {
+    const { scene } = cena();
+    const br = criarBrinquedosNaTela(scene, plano, { temMalha: () => true });
+    for (const tn of [0, 1.7, 4.4, 9.25, VOLTA_CARROSSEL_BAILE * 3 + 0.6]) {
+      br.quadro({ tNucleo: tn, noite: 0 });
+      const e = br.estado();
+      expect(e.carrossel.morcegos).toHaveLength(MORCEGOS_CARROSSEL);
+      // (as matrizes do desenho são de 32 bits: um milésimo de bloco de folga)
+      e.carrossel.morcegos.forEach((m, i) => expect(perto(m, lugarNoCarrossel(c, i, tn)), `morcego ${i} em ${tn}`).toBeLessThan(1e-3));
+      expect(e.balanco.lugares).toHaveLength(LUGARES_BALANCO);
+      e.balanco.lugares.forEach((m, i) => expect(perto(m, lugarNoBalanco(b, i, tn)), `lugar ${i} em ${tn}`).toBeLessThan(1e-3));
+      const [x, y, z] = pontoNoBalanco(b, 0, 0, 0, tn);
+      expect(perto(e.balanco.assento, { x, y, z })).toBeLessThan(1e-3);
+    }
+    // o balanço vai mesmo para os dois lados (e o carrossel gira)
+    br.quadro({ tNucleo: PERIODO_BALANCO / 4, noite: 0 });
+    const frente = br.estado().balanco.assento[2];
+    br.quadro({ tNucleo: (3 * PERIODO_BALANCO) / 4, noite: 0 });
+    expect(Math.abs(br.estado().balanco.assento[2] - frente)).toBeGreaterThan(1);
+    br.descartar();
+  });
+
+  it('nada é criado depois do começo: as malhas são as mesmas girando e balançando, de dia e de noite', () => {
+    const { scene } = cena();
+    const br = criarBrinquedosNaTela(scene, plano, { temMalha: () => true });
+    br.quadro({ tNucleo: 0, noite: 0 });
+    const antes = scene.meshes.length;
+    const nos = scene.transformNodes.length;
+    for (let t = 0; t < VOLTA_CARROSSEL_BAILE; t += 0.5) br.quadro({ tNucleo: t, noite: t / VOLTA_CARROSSEL_BAILE });
+    expect(scene.meshes.length).toBe(antes);
+    expect(scene.transformNodes.length).toBe(nos);
+    expect(br.estado().malhas).toBeLessThanOrEqual(8);
+    br.descartar();
+  });
+
+  it('o amigo sentado aparece no lugar da conta dele, montado no morceguinho ou na beirada do balanço', () => {
+    const vista: PasseiosVista = { s: { bia: [CARROSSEL_BAILE, 5, 1, 0], caio: [BALANCO_BAILE, 2, 1, 0] } };
+    const a = amigoNoPasseio(plano, vista, 'bia', 7.3)!;
+    expect(perto([a.x, a.y, a.z], lugarNoCarrossel(c, 5, 7.3))).toBeLessThan(1e-9);
+    expect(a.juntas).toEqual(JUNTAS_PASSEIO.carrossel);
+    const q = amigoNoPasseio(plano, vista, 'caio', 7.3)!;
+    expect(perto([q.x, q.y, q.z], lugarNoBalanco(b, 2, 7.3))).toBeLessThan(1e-9);
+    expect(q.juntas).toEqual(JUNTAS_PASSEIO.balanco);
+  });
+});
+
+describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
+  function montar(b0: number) {
+    const m = {
+      vista: null as PasseiosVista | null,
+      tn: 50,
+      t: 10,
+      jogador: { x: c.x + c.beira + 1, y: c.y, z: c.z },
+      andando: false,
+      saiu: 0,
+    };
+    const p = criarPasseiosNaTela({
+      plano,
+      voce: 'ana',
+      vista: () => m.vista,
+      tempoNucleo: () => m.tn,
+      jogador: m.jogador,
+      andando: () => m.andando,
+      sair: () => m.saiu++,
+    });
+    const andar = (s: number) => {
+      for (let k = 0; k < Math.round(s / 0.05); k++) {
+        m.t += 0.05;
+        m.tn += 0.05;
+        p.quadro(m.t);
+      }
+    };
+    m.vista = { s: { ana: [b0, 1, m.tn, b0 === 0 ? m.tn + 3 : 0] } };
+    return { m, p, andar };
+  }
+
+  for (const b0 of [CARROSSEL_BAILE, BALANCO_BAILE])
+    it(`${b0 === CARROSSEL_BAILE ? 'o carrossel' : 'o balanço'}: segurando o controle ao sentar não desce; solto e empurrado meio segundo, pede uma vez`, () => {
+      const { m, p, andar } = montar(b0);
+      // sentou com o controle empurrado (ela vinha andando): segue sentada
+      m.andando = true;
+      andar(DURA_SENTAR + 1);
+      expect(p.noLugar()).toBe(true);
+      expect(m.saiu).toBe(0);
+      // soltou; empurra um tico (menos de meio segundo): nada
+      m.andando = false;
+      andar(0.3);
+      m.andando = true;
+      andar(SEGURAR_PARA_SAIR - 0.2);
+      m.andando = false;
+      andar(0.2);
+      expect(m.saiu).toBe(0);
+      // empurra meio segundo: pede para sair, uma vez só
+      m.andando = true;
+      andar(SEGURAR_PARA_SAIR + 0.6);
+      expect(m.saiu).toBe(1);
+    });
+
+  it('no trem, empurrar o controle nunca desce (ele dá a volta)', () => {
+    const { m, p, andar } = montar(0);
+    m.vista = { tr: m.tn, s: { ana: [0, 1, m.tn, m.tn] } };
+    andar(DURA_SENTAR + 0.5);
+    expect(p.noLugar()).toBe(true);
+    m.andando = false;
+    andar(0.3);
+    m.andando = true;
+    andar(3);
+    expect(m.saiu).toBe(0);
+  });
+});

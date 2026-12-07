@@ -6,13 +6,16 @@
  * - **sentar:** um pulinho do chão até o lugar (o mesmo do parque), e daí em diante o boneco fica
  *   onde o lugar está (a conta do relógio do mundo, a mesma dos amigos). No trem, quem chegou com
  *   ele fora espera na estação, em pé e livre, e o pulinho é quando ele volta;
- * - **a pose:** sentada no banco do vagão. Com um gesto da roda tocando (o tchau), os braços são
- *   do gesto: o banco só segura as pernas e o corpo;
- * - **descer:** um pulinho do lugar até a estação (o lugar que o núcleo deu).
+ * - **a pose:** sentada no banco do vagão, montada no morceguinho do carrossel ou na beirada do
+ *   balanço. Com um gesto da roda tocando (o tchau), os braços são do gesto: o lugar só segura as
+ *   pernas e o corpo;
+ * - **descer:** um pulinho do lugar até a saída (o lugar que o núcleo deu);
+ * - **sair andando** (T35, como o carrossel da Vila): no carrossel e no balanço, empurrar o
+ *   controle por meio segundo (solto depois de sentar) também desce. No trem, não: ele dá a volta.
  *
  * A câmera continua da criança (a câmera a bordo, sem raspar no túnel, é da T34).
  */
-import { DURA_DESCER, DURA_SENTAR } from '../vila/passeio';
+import { DURA_DESCER, DURA_SENTAR, SEGURAR_PARA_SAIR } from '../vila/passeio';
 import {
   PASSEIOS_BAILE,
   brinquedoDoBaile,
@@ -79,6 +82,10 @@ export interface DepsPasseios {
   jogador: { x: number; y: number; z: number };
   aoSentar?(s: NoPasseio): void;
   aoDescer?(s: NoPasseio): void;
+  /** O controle está empurrado (para sair andando do carrossel e do balanço)? */
+  andando?(): boolean;
+  /** Pede ao núcleo para descer. */
+  sair?(): void;
 }
 
 const suave = (k: number) => {
@@ -98,6 +105,9 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   let ultimo: Lugar | null = null;
   let largou = false;
   let agora = 0;
+  /** Sair andando: o controle foi solto depois de sentar, e há quanto tempo está empurrado. */
+  let soltou = false;
+  let empurrando = 0;
 
   const lugarDaVez = (): Lugar | null => {
     if (atual && embarcou) {
@@ -130,6 +140,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   return {
     /** Uma vez por quadro, antes da física: `t` é o relógio da tela (s). */
     quadro(t: number): void {
+      const dt = Math.max(0, Math.min(0.1, t - agora));
       agora = t;
       let s = noPasseioDaVista(d.vista(), d.voce);
       // largou o lugar por outro caminho (pulou para um amigo, foi para casa): não vale mais,
@@ -171,7 +182,24 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         embarcou = true;
         de = [d.jogador.x, d.jogador.y, d.jogador.z];
         sentouEm = t;
+        soltou = false;
+        empurrando = 0;
         d.aoSentar?.(atual);
+      }
+      // sair andando (o carrossel e o balanço): o controle solto depois de sentar e empurrado de
+      // novo por meio segundo pede para descer (uma vez)
+      if (atual && embarcou && atual.b !== 'trem' && t - sentouEm > DURA_SENTAR && d.andando) {
+        if (!d.andando()) {
+          soltou = true;
+          empurrando = 0;
+        } else if (soltou) {
+          empurrando += dt;
+          if (empurrando >= SEGURAR_PARA_SAIR) {
+            soltou = false;
+            empurrando = 0;
+            d.sair?.();
+          }
+        }
       }
       if (descendo && t - descendo.em >= DURA_DESCER) {
         // chegou ao chão: a física volta a valer daqui

@@ -1,0 +1,385 @@
+/**
+ * O carrossel de morcegos e o balanço de teia na tela (spec 027, parte 3, T35). A conta de onde
+ * está cada lugar é de `src/jogo/brinquedosBaile.ts`, no relógio do núcleo: todo mundo vê o
+ * morceguinho e o balanço no mesmo lugar, e quem está sentado vai junto (`passeios.ts`).
+ *
+ * - **O carrossel de morcegos:** a plataforma roxa redonda com as luzinhas na beira, o mastro de
+ *   listras com a abobrinha no alto, o toldo de gomos roxos e laranja com o babado e as lâmpadas,
+ *   e oito morceguinhos de montar (lilás de barriga creme, asa aberta e redonda de borda clara,
+ *   orelhinhas rosadas e sorriso), cada um no seu varão dourado, subindo e descendo.
+ * - **O balanço de teia:** o pórtico de tábua em A, com a viga pintada e as lanterninhas nas
+ *   pontas, quatro cordas grossas creme e o balanço redondo de corda trançada (a teia creme sobre
+ *   o fundo roxo, sem aranha), indo e vindo devagar.
+ *
+ * Um número fixo de malhas, criadas no começo; só com o chão de baixo deles desenhado.
+ */
+import type { Scene } from '@babylonjs/core/scene';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { criarPlasticos } from '../formas';
+import { criarPaletaLuz } from '../vila/luzes';
+import { COR, Kit } from './trem';
+import type { PlanoBaile } from '../../world/noiteFantasias';
+import {
+  LUGARES_BALANCO,
+  MORCEGOS_CARROSSEL,
+  NA_BEIRADA,
+  PE_DO_PORTICO,
+  PLATAFORMA_CARROSSEL,
+  TOLDO_CARROSSEL,
+  anguloDoBalanco,
+  anguloDoMorcego,
+  lugarNoCarrossel,
+  vaiEVem,
+} from '../../jogo/brinquedosBaile';
+
+type V3 = [number, number, number];
+
+export interface OpcoesBrinquedosNaTela {
+  /** A malha do chunk está desenhada? */
+  temMalha(cx: number, cz: number): boolean;
+  /** A malha brilha no glow (as lâmpadas do toldo, as lanterninhas do pórtico). */
+  brilha?(m: Mesh): void;
+  /** A malha não brilha mas tapa o brilho do que fica atrás. */
+  tapaOGlow?(m: Mesh): void;
+}
+
+export interface QuadroBrinquedos {
+  /** O relógio do núcleo agora (null: sem quadro da festa ainda; parados no começo). */
+  tNucleo: number | null;
+  /** 0 de dia, 1 de noite. */
+  noite: number;
+}
+
+export interface EstadoBrinquedos {
+  carrossel: { visivel: boolean; giro: number; morcegos: V3[] };
+  balanco: { visivel: boolean; angulo: number; assento: V3; lugares: V3[] };
+  malhas: number;
+}
+
+export interface BrinquedosNaTela {
+  quadro(q: QuadroBrinquedos): void;
+  /** Testes, fotos e o toque: o que está desenhado e onde (no mundo). */
+  estado(): EstadoBrinquedos;
+  descartar(): void;
+}
+
+/** Uma haste (cilindro) de `a` até `b`, no kit. */
+function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8): void {
+  const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const h = d.length();
+  if (h < 1e-6) return;
+  d.scaleInPlace(1 / h);
+  const y = Vector3.Up();
+  const eixo = Vector3.Cross(y, d);
+  const q =
+    eixo.length() < 1e-6
+      ? d.y > 0
+        ? Quaternion.Identity()
+        : Quaternion.RotationAxis(Vector3.Right(), Math.PI)
+      : Quaternion.RotationAxis(eixo.normalize(), Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(y, d)))));
+  const meio = new Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  k.dados(CreateCylinderVertexData({ height: h, diameter: r * 2, tessellation: lados }), Matrix.Compose(Vector3.One(), q, meio), cor);
+}
+
+/**
+ * O morceguinho de montar (o desenho do morceguinho da festa, crescido para a criança montar): a
+ * origem é a sela (os pés de quem monta), a frente é +z. O varão passa no pescoço, na frente da
+ * sela (longe do rosto de quem monta).
+ */
+export const VARAO_MORCEGO = 0.4;
+function morcegoDeMontar(k: Kit): void {
+  const corpo = '#9b80d6';
+  const asa = '#8a6dc9';
+  const borda = '#ece2ff';
+  const osso = '#6b52a8';
+  // o corpo gordinho (deitado, de comprido) e a barriga creme por baixo
+  k.bola(0.3, [0, -0.2, 0.06], corpo, [0.85, 0.72, 1.35]);
+  k.bola(0.24, [0, -0.3, 0.12], COR_CREME, [0.8, 0.55, 1.2]);
+  // a sela laranja de beirada creme
+  k.caixa([0.36, 0.06, 0.4], [0, 0.0, -0.04], COR.laranja, 0.03);
+  k.caixa([0.4, 0.035, 0.44], [0, -0.03, -0.04], COR_CREME, 0.015);
+  // os pezinhos encolhidos e o rabinho
+  for (const s of [-1, 1]) k.bola(0.06, [s * 0.1, -0.44, -0.12], osso, [1, 0.7, 1.3]);
+  k.bola(0.07, [0, -0.18, -0.42], corpo, [1, 0.8, 1.2]);
+  // a cabeça, a carinha e as orelhinhas de ponta redonda com o rosado por dentro
+  const cz = 0.52;
+  const cy = 0.12;
+  k.bola(0.25, [0, cy, cz], corpo, [1.12, 1, 1]);
+  for (const s of [-1, 1]) {
+    k.caixa([0.2, 0.2, 0.08], [s * 0.16, cy + 0.2, cz - 0.02], corpo, 0.03, [0, 0, Math.PI / 4 - s * 0.2]);
+    k.caixa([0.1, 0.1, 0.045], [s * 0.16, cy + 0.22, cz + 0.03], '#ffb3c1', 0.02, [0, 0, Math.PI / 4 - s * 0.2]);
+    // os olhinhos claros (o disco creme atrás da bolinha escura, com o brilhinho)
+    k.bola(0.085, [s * 0.1, cy + 0.03, cz + 0.2], COR_CREME, [1, 1.05, 0.4]);
+    k.bola(0.05, [s * 0.1, cy + 0.03, cz + 0.235], '#2a1f3d', [1, 1.1, 0.5]);
+    k.bola(0.017, [s * 0.1 + 0.018, cy + 0.06, cz + 0.262], '#ffffff', [1, 1, 0.5]);
+    k.bola(0.045, [s * 0.17, cy - 0.07, cz + 0.18], '#ffb0c4', [1.3, 0.75, 0.35], [0, s * 0.5, 0]);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const u = -1 + i / 2;
+    k.bola(0.018, [u * 0.06, cy - 0.08 - 0.025 * (1 - u * u), cz + 0.235], '#4a2a5a', [1.3, 1, 0.5]);
+  }
+  // as asas abertas e redondas (a borda clara que sobra em volta), levantadas para trás de quem
+  // monta: as pernas dela ficam por baixo delas
+  for (const s of [-1, 1]) {
+    const rot: V3 = [0.12, 0, s * 0.42];
+    k.bola(0.5, [s * 0.62, 0.05, -0.02], borda, [1.04, 0.1, 0.7], rot);
+    k.bola(0.46, [s * 0.6, 0.075, -0.0], asa, [1, 0.11, 0.64], rot);
+    // o bracinho por cima da asa, da costa até a ponta
+    k.caixa([0.84, 0.05, 0.05], [s * 0.6, 0.14, 0.24], osso, 0.02, [0, s * 0.25, s * 0.42]);
+  }
+}
+const COR_CREME = COR.creme;
+
+export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesBrinquedosNaTela): BrinquedosNaTela {
+  const { carrossel: c, balanco: b } = plano.passeios;
+  const pl = criarPlasticos(scene, 'baile-brinquedos');
+  const matCorpo = pl.corVertice(0.3) ?? pl.cor('#ffffff', 0.3);
+  const paleta = criarPaletaLuz(scene, 'baile-brinquedos-luz');
+  const todas: Mesh[] = [];
+  const corpo = (k: Kit, nome: string, pai: TransformNode): Mesh => {
+    const m = new Mesh(nome, scene);
+    k.p.juntar().applyToMesh(m);
+    m.material = matCorpo;
+    m.isPickable = false;
+    m.receiveShadows = true;
+    m.parent = pai;
+    opcoes.tapaOGlow?.(m);
+    todas.push(m);
+    return m;
+  };
+  const luzes = (k: Kit, nome: string, pai: TransformNode): Mesh => {
+    const m = new Mesh(nome, scene);
+    const vd = k.p.juntar();
+    paleta.aplicar(vd);
+    vd.applyToMesh(m);
+    m.material = paleta.material;
+    m.isPickable = false;
+    m.parent = pai;
+    opcoes.brilha?.(m);
+    todas.push(m);
+    return m;
+  };
+
+  // ================================================================ o carrossel de morcegos
+  const raizCarrossel = new TransformNode('baile-carrossel', scene);
+  raizCarrossel.position.set(c.x, c.y, c.z);
+  /** O que gira: a plataforma, o mastro, o toldo, os varões e os morceguinhos. */
+  const roda = new TransformNode('baile-carrossel-roda', scene);
+  roda.parent = raizCarrossel;
+  const morcegos: TransformNode[] = [];
+  const selas: TransformNode[] = [];
+  {
+    const k = new Kit();
+    const luz = new Kit();
+    const P = PLATAFORMA_CARROSSEL;
+    const R = c.beira;
+    // o pé (parado, mas junto: a roda inteira gira sobre ele) e a plataforma roxa com a faixa
+    // laranja e as luzinhas na beira
+    k.cil(P * 0.55, R - 0.12, R - 0.08, [0, P * 0.27, 0], COR.roxoEscuro, undefined, 28);
+    k.cil(P * 0.45, R, R, [0, P * 0.775, 0], COR.roxo, undefined, 28);
+    k.anel(2 * R, 0.07, [0, P - 0.02, 0], COR.laranja);
+    k.cil(0.03, R - 0.12, R - 0.12, [0, P + 0.01, 0], '#7a55b0', undefined, 28);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      luz.bola(0.05, [Math.sin(a) * (R + 0.01), P * 0.62, Math.cos(a) * (R + 0.01)], '#ffcf4a');
+      // as bolinhas creme no chão da plataforma, em roda
+      if (i % 2 === 0) k.bola(0.06, [Math.sin(a) * (R - 0.45), P + 0.02, Math.cos(a) * (R - 0.45)], COR.creme, [1, 0.25, 1]);
+    }
+    // o mastro do meio de listras roxas e laranja, até o toldo
+    const yT = TOLDO_CARROSSEL - 0.6;
+    const listras = 6;
+    for (let i = 0; i < listras; i++) {
+      const h = (yT - P) / listras;
+      k.cil(h, 0.3, 0.3, [0, P + h * (i + 0.5), 0], i % 2 ? COR.laranja : COR.roxo, undefined, 16);
+    }
+    k.cil(0.12, 0.42, 0.42, [0, P + 0.06, 0], COR.creme, undefined, 16);
+    // o toldo: oito gomos roxos e laranja num cone baixo, o babado e as lâmpadas da beira
+    const RT = R + 0.15;
+    const hT = TOLDO_CARROSSEL - yT;
+    for (let i = 0; i < 8; i++) {
+      const vd = CreateCylinderVertexData({ height: hT, diameterTop: 0, diameterBottom: 2 * RT, tessellation: 4, arc: 1 / 8 });
+      k.dados(vd, Matrix.RotationY((i * Math.PI * 2) / 8).multiply(Matrix.Translation(0, yT + hT / 2, 0)), i % 2 ? COR.laranja : COR.roxo);
+    }
+    k.cil(0.08, RT, RT, [0, yT - 0.02, 0], COR.roxoEscuro, undefined, 28);
+    for (let i = 0; i < 16; i++) {
+      const a = ((i + 0.5) / 16) * Math.PI * 2;
+      k.bola(0.24, [Math.sin(a) * RT, yT - 0.1, Math.cos(a) * RT], i % 2 ? COR.creme : COR.laranja, [1, 0.75, 0.3], [0, a, 0]);
+      const a2 = (i / 16) * Math.PI * 2;
+      luz.bola(0.06, [Math.sin(a2) * (RT + 0.02), yT - 0.05, Math.cos(a2) * (RT + 0.02)], '#ffcf4a');
+    }
+    // no alto, a abobrinha com o cabinho e a bolinha dourada
+    k.bola(0.3, [0, TOLDO_CARROSSEL + 0.12, 0], COR.laranja, [1, 0.78, 1]);
+    k.cil(0.16, 0.05, 0.04, [0, TOLDO_CARROSSEL + 0.42, 0], COR.musgo);
+    k.bola(0.07, [0, TOLDO_CARROSSEL + 0.52, 0], COR.ouro);
+    // os varões dourados (um por morceguinho, no pescoço dele) e a bolinha em cada ponta
+    for (let i = 0; i < MORCEGOS_CARROSSEL; i++) {
+      const a = (i * Math.PI * 2) / MORCEGOS_CARROSSEL;
+      const x = Math.sin(a) * c.raio + Math.cos(a) * VARAO_MORCEGO;
+      const z = Math.cos(a) * c.raio - Math.sin(a) * VARAO_MORCEGO;
+      haste(k, [x, P, z], [x, yT - 0.06, z], 0.045, COR.ouro);
+      k.bola(0.07, [x, yT - 0.06, z], COR.ouro);
+      k.bola(0.07, [x, P + 0.03, z], COR.ouro);
+    }
+    corpo(k, 'baile-carrossel-corpo', roda);
+    luzes(luz, 'baile-carrossel-luz', roda);
+    // os morceguinhos (uma malha só para o desenho de todos: cada um é uma instância dela)
+    const km = new Kit();
+    morcegoDeMontar(km);
+    const base = corpo(km, 'baile-carrossel-morcego', roda);
+    base.isVisible = false;
+    for (let i = 0; i < MORCEGOS_CARROSSEL; i++) {
+      const a = (i * Math.PI * 2) / MORCEGOS_CARROSSEL;
+      const no = new TransformNode(`baile-carrossel-morcego${i}`, scene);
+      no.parent = roda;
+      no.position.set(Math.sin(a) * c.raio, 0, Math.cos(a) * c.raio);
+      no.rotation.y = a + Math.PI / 2;
+      const m = base.createInstance(`baile-carrossel-morcego${i}-m`);
+      m.parent = no;
+      m.isPickable = false;
+      const sela = new TransformNode(`baile-carrossel-sela${i}`, scene);
+      sela.parent = no;
+      morcegos.push(no);
+      selas.push(sela);
+    }
+  }
+
+  // ================================================================ o balanço de teia
+  const raizBalanco = new TransformNode('baile-balanco', scene);
+  raizBalanco.position.set(b.x, b.y, b.z);
+  /** O que balança: as cordas e o balanço, girando em volta da viga. */
+  const pendulo = new TransformNode('baile-balanco-pendulo', scene);
+  pendulo.parent = raizBalanco;
+  pendulo.position.set(0, b.alto, 0);
+  const assento = new TransformNode('baile-balanco-assento', scene);
+  assento.parent = pendulo;
+  assento.position.set(0, -b.corda, 0);
+  const lugaresBalanco: TransformNode[] = [];
+  for (let i = 0; i < LUGARES_BALANCO; i++) {
+    const a = (i * Math.PI * 2) / LUGARES_BALANCO;
+    const no = new TransformNode(`baile-balanco-lugar${i}`, scene);
+    no.parent = assento;
+    no.position.set(Math.sin(a) * b.raio * NA_BEIRADA, 0, Math.cos(a) * b.raio * NA_BEIRADA);
+    lugaresBalanco.push(no);
+  }
+  {
+    const k = new Kit();
+    const luz = new Kit();
+    const madeira = COR.madeira;
+    const escura = COR.madeiraEscura;
+    const pe = vaiEVem(b) + b.raio * 0.4;
+    const xv = b.meiaViga + 0.15;
+    // os dois pés em A, com a travessa, e as sapatas de pedra
+    for (const s of [-1, 1]) {
+      const x = s * xv;
+      for (const lado of [-1, 1]) {
+        haste(k, [x, 0, lado * pe], [x, b.alto - 0.05, lado * 0.06], 0.09, madeira, 6);
+        k.caixa([0.3, 0.1, 0.3], [x, 0.05, lado * pe], COR.roxoEscuro, 0.03);
+      }
+      const yTr = 1.05;
+      const zTr = pe * (1 - yTr / b.alto);
+      k.caixa([0.12, 0.12, 2 * zTr + 0.1], [x, yTr, 0], escura, 0.03);
+    }
+    // a viga de tábua, pintada de roxo nas pontas, com as bolinhas laranja e as lanterninhas
+    k.caixa([2 * xv + 0.4, 0.24, 0.26], [0, b.alto + 0.04, 0], madeira, 0.05);
+    for (const s of [-1, 1]) {
+      k.caixa([0.34, 0.26, 0.28], [s * (xv - 0.05), b.alto + 0.04, 0], COR.roxo, 0.05);
+      k.bola(0.13, [s * (xv + 0.28), b.alto + 0.04, 0], COR.laranja, [1, 1, 1]);
+      k.cil(0.08, 0.03, 0.03, [s * (xv + 0.28), b.alto + 0.19, 0], COR.musgo);
+      // a lanterninha pendurada (a gaiolinha escura e a luz morna)
+      haste(k, [s * (xv - 0.3), b.alto - 0.08, 0.2], [s * (xv - 0.3), b.alto - 0.3, 0.2], 0.015, escura, 4);
+      k.caixa([0.16, 0.04, 0.16], [s * (xv - 0.3), b.alto - 0.32, 0.2], COR.roxoEscuro, 0.015);
+      k.caixa([0.16, 0.04, 0.16], [s * (xv - 0.3), b.alto - 0.56, 0.2], COR.roxoEscuro, 0.015);
+      luz.bola(0.085, [s * (xv - 0.3), b.alto - 0.44, 0.2], '#ffcf4a', [1, 1.3, 1]);
+    }
+    // os ganchos das cordas
+    for (const s of [-1, 1]) k.anel(0.12, 0.03, [s * 0.45, b.alto - 0.1, 0], '#3e3a48', [Math.PI / 2, 0, 0]);
+    corpo(k, 'baile-balanco-portico', raizBalanco);
+    luzes(luz, 'baile-balanco-luz', raizBalanco);
+  }
+  {
+    // as cordas e o balanço (no referencial da viga: o assento a `corda` para baixo)
+    const k = new Kit();
+    const corda = '#efe3c8';
+    const yA = -b.corda;
+    const r = b.raio;
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) {
+        const em: V3 = [sx * r * 0.72, yA + 0.04, sz * r * 0.72];
+        haste(k, [sx * 0.45, -0.1, 0], em, 0.035, corda, 6);
+        k.bola(0.06, em, corda);
+      }
+    // o fundo roxo, a beirada de corda grossa e a teia creme em cima (oito raios e duas voltas)
+    k.cil(0.1, r, r - 0.04, [0, yA - 0.055, 0], COR.roxoEscuro, undefined, 24);
+    k.anel(2 * r - 0.06, 0.15, [0, yA - 0.02, 0], corda);
+    for (let i = 0; i < 4; i++) k.caixa([0.045, 0.03, 2 * r - 0.12], [0, yA + 0.005, 0], corda, 0.012, [0, (i * Math.PI) / 4, 0]);
+    k.anel(1.3 * r, 0.04, [0, yA + 0.01, 0], corda);
+    k.anel(0.66 * r, 0.04, [0, yA + 0.01, 0], corda);
+    k.bola(0.07, [0, yA + 0.01, 0], corda, [1, 0.5, 1]);
+    corpo(k, 'baile-balanco-ninho', pendulo);
+  }
+
+  // ---------------------------------------------------------------- só com o chão desenhado
+  const pedacosDe = (x0: number, z0: number, x1: number, z1: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let a = Math.floor(x0 / 16); a <= Math.floor(x1 / 16); a++)
+      for (let q = Math.floor(z0 / 16); q <= Math.floor(z1 / 16); q++) out.push([a, q]);
+    return out;
+  };
+  const pedacosCarrossel = pedacosDe(c.x - c.beira, c.z - c.beira, c.x + c.beira, c.z + c.beira);
+  const fz = vaiEVem(b) + b.raio;
+  const xp = b.meiaViga + PE_DO_PORTICO;
+  const pedacosBalanco = pedacosDe(b.x - xp, b.z - fz, b.x + xp, b.z + fz);
+  let verCarrossel = false;
+  let verBalanco = false;
+  raizCarrossel.setEnabled(false);
+  raizBalanco.setEnabled(false);
+  let luzAtual = -1;
+  let giro = 0;
+  let angulo = 0;
+
+  const mundo = (n: TransformNode): V3 => {
+    n.computeWorldMatrix(true);
+    const p = n.getAbsolutePosition();
+    return [p.x, p.y, p.z];
+  };
+
+  return {
+    quadro({ tNucleo, noite }) {
+      const vc = pedacosCarrossel.every(([a, q]) => opcoes.temMalha(a, q));
+      if (vc !== verCarrossel) raizCarrossel.setEnabled((verCarrossel = vc));
+      const vb = pedacosBalanco.every(([a, q]) => opcoes.temMalha(a, q));
+      if (vb !== verBalanco) raizBalanco.setEnabled((verBalanco = vb));
+      if (!vc && !vb) return;
+      const luzPecas = 1 - 0.38 * noite;
+      if (Math.abs(luzPecas - luzAtual) > 0.01) {
+        luzAtual = luzPecas;
+        pl.definirLuz(luzPecas);
+      }
+      const tn = tNucleo ?? 0;
+      // a roda gira pelo relógio do mundo; cada morceguinho sobe e desce no varão dele (a mesma
+      // conta do lugar de quem monta)
+      giro = anguloDoMorcego(0, tn);
+      roda.rotation.y = giro;
+      for (let i = 0; i < MORCEGOS_CARROSSEL; i++) morcegos[i].position.y = lugarNoCarrossel(c, i, tn).y - c.y;
+      angulo = anguloDoBalanco(tn);
+      pendulo.rotation.x = angulo;
+    },
+    estado() {
+      return {
+        carrossel: { visivel: verCarrossel, giro, morcegos: selas.map(mundo) },
+        balanco: { visivel: verBalanco, angulo, assento: mundo(assento), lugares: lugaresBalanco.map(mundo) },
+        malhas: todas.length,
+      };
+    },
+    descartar() {
+      for (const m of todas) m.dispose();
+      raizCarrossel.dispose();
+      raizBalanco.dispose();
+      paleta.descartar();
+      pl.descartar();
+    },
+  };
+}
