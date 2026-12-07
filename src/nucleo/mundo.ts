@@ -13,8 +13,10 @@ import {
   NIVEL_MAR,
   cidadeDoMundo,
   vilaDoMundo,
+  baileDoMundo,
 } from '../world/chunk';
 import { zonaSemBichos } from '../world/publicoVila';
+import { zonaSemBichosDoTrem } from '../jogo/tremBaile';
 import { Solo, soloDaCidade } from '../world/cidade';
 import { Bloco, obterBloco, luzDoBloco } from '../world/blocks';
 import type { Edicoes } from '../world/edicoes';
@@ -194,6 +196,7 @@ export function criarAcessoMundo(
     return y > topo;
   }
   const vila = vilaDoMundo(semente);
+  const baile = vila ? null : baileDoMundo(semente);
   const criaturas: MundoPopulacao = {
     solido,
     agua: (x, y, z) => bloco(x, y, z) === Bloco.AGUA,
@@ -213,6 +216,8 @@ export function criarAcessoMundo(
     povoados: (x, z, raio) => povoadosPerto(x, z, raio, semente),
     // spec 026: o festival da Vila Neon sem bichos soltos (o show sem passarinho por cima)
     ...(vila ? { semBichos: zonaSemBichos(vila) } : {}),
+    // spec 027 (parte 3, T34): e o laço do trem da Noite das Fantasias (a cerca segura quem anda)
+    ...(baile ? { semBichos: zonaSemBichosDoTrem(baile.passeios.trem) } : {}),
     // spec 014 (T08): o chão da Cidade Grande, para os bichos nascerem na calçada e no parque
     chaoDaCidade: (x, z) => {
       const c = cidadeDoMundo(semente);

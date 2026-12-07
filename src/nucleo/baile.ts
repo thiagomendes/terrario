@@ -47,7 +47,8 @@ import {
   pertoDoPeDaTorre,
 } from '../jogo/torreBaile';
 import type { BaileVista } from '../jogo/baile';
-import { VERSAO_DENTRO_BAILE } from './baileDentro';
+import { VERSAO_DENTRO_BAILE, versaoDoDentro } from './baileDentro';
+import { presoNoLaco } from '../jogo/tremBaile';
 import { criarPasseiosBaile, type ComandoPasseio, type EventoPasseio } from './passeiosBaile';
 
 /**
@@ -55,6 +56,11 @@ import { criarPasseiosBaile, type ComandoPasseio, type EventoPasseio } from './p
  * alguns baús cheios do mesmo bloco (27 pilhas de 64 cada um).
  */
 export const MAX_DEVOLVER = 10_000;
+/**
+ * T34: entre duas vezes em que a mesma criança é tirada do laço do trem (s): as posições que ela
+ * mandou antes de chegar na estação ainda caem no laço, e não viram outro salto.
+ */
+export const ESPERA_LACO = 1.5;
 
 /** A fantasia vestida da aparência como chega do perfil (só o id, a cor e as peças tiradas). */
 function fantasiaVestida(a: unknown): FantasiaVestida | null {
@@ -437,6 +443,8 @@ export function criarBaile(ctx: CtxBaile) {
     espalhar: ctx.espalhar,
     sujar: ctx.sujar,
   });
+  /** T34: quando cada criança foi tirada do laço por último (`tirarDoLaco`). */
+  const tiradoDoLaco = new Map<string, number>();
 
   // ------------------------------------------------------------------ a devolução (T26)
   /**
@@ -464,8 +472,11 @@ export function criarBaile(ctx: CtxBaile) {
         if (Array.isArray(t) && typeof t[0] === 'string' && Number.isInteger(t[1]) && t[1] > 0)
           porNaDevolucao(dono, t[0], Math.min(t[1], MAX_DEVOLVER), Number.isInteger(t[2]) && t[2] > 0 ? t[2] : undefined);
     }
-  /** A conversão da parte 2 já rodou neste mundo? */
-  let convertido = s0.v === VERSAO_DENTRO_BAILE;
+  /**
+   * Até que versão a conversão já rodou neste mundo (0: nenhuma; 2: a parte 2; 3: o laço do trem
+   * da parte 3). Uma versão maior, gravada por um núcleo mais novo, fica como está.
+   */
+  let versaoDentro = versaoDoDentro(s0.v);
 
   // ------------------------------------------------------------------ as missões n1 a n5 (T18)
   const missoes = criarMissoesDoBaile({
@@ -579,7 +590,7 @@ export function criarBaile(ctx: CtxBaile) {
       const m = missoes.salvar();
       return {
         ...(Object.keys(m).length ? { m } : {}),
-        ...(convertido ? { v: VERSAO_DENTRO_BAILE } : {}),
+        ...(versaoDentro > 0 ? { v: versaoDentro } : {}),
         ...(antesDoCabide.size ? { ac: Object.fromEntries(antesDoCabide) } : {}),
         ...(devolver.size
           ? {
@@ -591,14 +602,16 @@ export function criarBaile(ctx: CtxBaile) {
       };
     },
     // ---------------------------------------------------------------- a parte 2 (T26 a T28)
-    /** T26: a conversão dos mundos de antes já rodou? */
-    convertido: () => convertido,
+    /** T26: a conversão dos mundos de antes já rodou (até a versão de agora)? */
+    convertido: () => versaoDentro >= VERSAO_DENTRO_BAILE,
+    /** T34: até que versão a conversão já rodou (0: nenhuma): a próxima começa dela. */
+    versaoConvertida: () => versaoDentro,
     /**
      * T26: a conversão rodou; o que ela tirou espera o dono (`dono`: o id, '' o dono do mundo):
      * os blocos e o que estava dentro dos contêineres (com o desgaste das ferramentas).
      */
     converteu(tirados: readonly { dono: string; item: string; qtd: number; dur?: number }[]): void {
-      convertido = true;
+      versaoDentro = Math.max(versaoDentro, VERSAO_DENTRO_BAILE);
       for (const t of tirados) porNaDevolucao(t.dono, t.item, t.qtd, t.dur);
     },
     /**
@@ -638,12 +651,36 @@ export function criarBaile(ctx: CtxBaile) {
     saiu(id: string): void {
       naTorre.delete(id);
       passeios.saiu(id);
+      tiradoDoLaco.delete(id);
     },
     // ---------------------------------------------------------------- a parte 3 (T33)
     /** No passeio (o trem), ou acabou de descer: a queda não machuca. */
     noPasseio: (id: string): boolean => passeios.levado(id),
     /** Onde fica quem sai do mundo no meio do passeio (a estação), ou null. */
     voltaDoPasseio: (id: string): [number, number, number] | null => passeios.volta(id),
+    /**
+     * T34: a posição (salva, ou de quem entra) cai no laço do trem, dentro da cerca? Então fica na
+     * estação, como no tubo da torre (ninguém fica preso dentro da cerca).
+     */
+    noLacoDoTrem(x: number, y: number, z: number): [number, number, number] | null {
+      const t = ctx.plano.passeios.trem;
+      return presoNoLaco(t, x, y, z) ? [...t.saida] : null;
+    },
+    /**
+     * T34: quem pisa no laço sem estar no trem (pulou de cima de um bloco, pousou voando) volta à
+     * estação: o lugar dela, ou null. Quem vai no trem, ou acabou de descer, não; e uma vez por
+     * `ESPERA_LACO` (as posições de antes do salto ainda chegam).
+     */
+    tirarDoLaco(id: string, x: number, y: number, z: number): [number, number, number] | null {
+      if (passeios.levado(id)) return null;
+      const t = ctx.plano.passeios.trem;
+      if (!presoNoLaco(t, x, y, z)) return null;
+      const agora = ctx.agora();
+      const antes = tiradoDoLaco.get(id);
+      if (antes !== undefined && agora - antes < ESPERA_LACO) return null;
+      tiradoDoLaco.set(id, agora);
+      return [...t.saida];
+    },
     /** Sentou no móvel: solta o passeio (um lugar por vez). */
     largarPasseio: (id: string): void => passeios.largar(id),
     /** Testes: o trem e os lugares. */

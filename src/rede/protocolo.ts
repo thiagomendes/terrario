@@ -138,6 +138,10 @@ import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
  * T33: o comando `baile` ganhou o `sentar` (o passeio 0 a 2; o 0 é o trem) e o `sair`, os
  * eventos o `baileSentou` e o `baileDesceu`, e a vista da festa o `pa` (a partida do trem e quem
  * está em qual lugar).
+ * T34: sem mensagem nova. O laço do trem no plano (a cerca que segura, as paredes do túnel e os
+ * postes do arco são sólidos para o núcleo e para a tela; o volume do laço é `PASSAGEM`); os
+ * mundos passam pela conversão 3 (`extras.baile.v`: o laço; o mundo com 2 passa só por ela); e
+ * quem pisa no laço fora do trem volta à estação pelo `teleporte` de sempre.
  */
 export const VERSAO_REDE = 23;
 /** Jogadores por mundo. */

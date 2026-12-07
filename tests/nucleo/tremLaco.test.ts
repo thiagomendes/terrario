@@ -1,0 +1,467 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import '../../src/temas/todos';
+import { obterTema } from '../../src/temas';
+import { criarNucleo, type Nucleo } from '../../src/nucleo/nucleo';
+import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO, indice, TAM_X, TAM_Z } from '../../src/world/chunk';
+import { limparPovoados } from '../../src/world/povoado';
+import { Bloco } from '../../src/world/blocks';
+import { empacotar } from '../../src/world/edicoes';
+import { Protecao, protecaoDoMundo } from '../../src/world/protecao';
+import { comPecasDaVila } from '../../src/world/vilaSolidos';
+import {
+  ALTURA_JOGADOR,
+  MEIA_LARGURA,
+  colideCorpo,
+  criarJogador,
+  passoFisica,
+  type Solido,
+} from '../../src/player/fisica';
+import type { Comando, EventoNucleo } from '../../src/nucleo/protocolo';
+import { idDoBloco } from '../../src/jogo/itens';
+import { metaDoMovel } from '../../src/jogo/moveis';
+import { celulasDoTubo } from '../../src/jogo/torreBaile';
+import {
+  CERCA_TREM,
+  ESPERA_TREM,
+  VOLTA_TREM,
+  celulasDoTrem,
+  colunaDoLaco,
+  comprimentoDoTrilho,
+  distanciaAoTrilho,
+  pontoDoTrilho,
+  noLaco,
+  presoNoLaco,
+  zonaSemBichosDoTrem,
+} from '../../src/jogo/tremBaile';
+import { lugarNoPasseio, noPasseioDaVista } from '../../src/jogo/passeiosBaile';
+import { VERSAO_DENTRO_BAILE } from '../../src/nucleo/baileDentro';
+import { ESPERA_LACO } from '../../src/nucleo/baile';
+
+/**
+ * Spec 027, parte 3 (T34) no núcleo: o laço do Trem das Risadas é do trem. O volume é `PASSAGEM`
+ * (ninguém constrói no caminho), os mundos salvos passam pela conversão 3 (o bloco volta à mochila
+ * do dono, o móvel sai inteiro; o mundo da parte 2 passa só pelo laço), a cerca segura quem anda e
+ * quem pula, e ninguém fica preso dentro dela: quem entra, salva ou pisa no laço fora do trem vai
+ * para a estação, e o pulo para perto do amigo sentado cai do lado de fora. Sem bichos soltos no
+ * laço. No aparelho e na nuvem (`confiar: false`).
+ */
+const BAILE = obterTema('noite-das-fantasias').mundo;
+const SEMENTE = 1337;
+afterAll(() => {
+  definirEstiloMundo(ESTILO_PADRAO);
+  limparPovoados();
+});
+
+interface Tel {
+  voando?: boolean;
+  noChao?: boolean;
+}
+function tel(x: number, y: number, z: number, o: Tel = {}): Comando {
+  return {
+    t: 'jogador',
+    x,
+    y,
+    z,
+    yaw: 0,
+    pitch: 0,
+    olhos: y + 1.62,
+    noChao: o.noChao ?? !o.voando,
+    voando: !!o.voando,
+    vel: 0,
+    correndo: false,
+    submerso: false,
+    quedas: [],
+    pulos: 0,
+    golpes: 0,
+    slot: 0,
+  };
+}
+interface Abrir {
+  confiar?: boolean;
+  quem?: string[];
+  modo?: 'criativo' | 'sobrevivencia';
+  dados?: Record<string, unknown>;
+  salvos?: Record<string, { x: number; y: number; z: number }>;
+}
+function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo', dados, salvos }: Abrir = {}): Nucleo {
+  definirEstiloMundo(BAILE);
+  limparPovoados();
+  const n = criarNucleo({
+    semente: SEMENTE,
+    modo,
+    versaoMundo: 2,
+    confiarNoCliente: confiar,
+    depuracao: true,
+    dono: 'ana',
+    ...(dados ? { dados: dados as never } : {}),
+  });
+  for (const q of quem) {
+    const s = salvos?.[q];
+    n.conectar(q, {
+      perfil: { apelido: q, aparencia: {} },
+      ...(s ? { salvo: { pos: { ...s, yaw: 0, pitch: 0 } } as never } : {}),
+    });
+  }
+  return n;
+}
+type Ev = EventoNucleo;
+const plano = () => baileDoMundo(SEMENTE)!;
+const trem = () => plano().passeios.trem;
+const Y = () => trem().trilho.y;
+const cmd = (a: string, extra: Record<string, unknown> = {}) => ({ t: 'baile', a, ...extra }) as unknown as Comando;
+const tempo = (n: Nucleo) => n.estado.baile!.vistaDe('ana').t;
+const lugar = (n: Nucleo, q: string) => noPasseioDaVista(n.estado.baile!.vistaDe('ana').pa, q);
+/** Um ponto no meio do trilho, na reta de baixo (a do túnel não: logo antes dele). */
+const noTrilho = (): [number, number] => {
+  const t = trem().trilho;
+  return [t.cx + t.meio - 1, t.cz + t.raio];
+};
+
+function eventos(n: Nucleo, quem: string): Ev[] {
+  n.passo();
+  return n.quadros().get(quem)?.eventos ?? [];
+}
+const teleporte = (evs: Ev[]) => evs.find((e) => e.e === 'teleporte');
+/** Vai de uma vez (como depois de um pulo) para (x, y, z). */
+function ir(n: Nucleo, quem: string, x: number, y: number, z: number, o: Tel = {}): void {
+  n.estado.jogadores.get(quem)!.saltoPermitido = true;
+  n.comando(quem, tel(x, y, z, o));
+}
+/** Os passos do núcleo, com a tela de quem está sentado seguindo o lugar dela. */
+function andar(n: Nucleo, k: number, quem: string[]): void {
+  for (let i = 0; i < k; i++) {
+    const t = tempo(n);
+    for (const q of quem) {
+      const s = lugar(n, q);
+      const l = s ? lugarNoPasseio(plano(), s, t) : null;
+      if (l) n.comando(q, tel(l.x, l.y, l.z));
+    }
+    n.passo();
+    n.quadros();
+  }
+}
+const segundos = (s: number) => Math.ceil(s / 0.05);
+
+/** Uma edição no formato salvo (o chunk e o índice da célula). */
+function edicoesCom(celulas: [number, number, number, number][]): Record<string, [number, number][]> {
+  const out: Record<string, [number, number][]> = {};
+  for (const [x, y, z, v] of celulas) {
+    const cx = Math.floor(x / TAM_X);
+    const cz = Math.floor(z / TAM_Z);
+    (out[`${cx},${cz}`] ??= []).push([indice(x - cx * TAM_X, y, z - cz * TAM_Z), v]);
+  }
+  return out;
+}
+
+describe('spec 027 (T34): o volume do laço é PASSAGEM', () => {
+  it('o trilho, o túnel, a estação e a cerca: ninguém constrói; fora do laço, o gramado de sempre', () => {
+    definirEstiloMundo(BAILE);
+    limparPovoados();
+    const t = trem();
+    const cels = celulasDoTrem(t);
+    expect(cels.length).toBeGreaterThan(500);
+    for (const [x, y, z] of cels) expect(protecaoDoMundo(x, y, z, SEMENTE), `${x},${y},${z}`).toBe(Protecao.PASSAGEM);
+    // o gramado do lado de fora da cerca (longe dela) continua livre para construir
+    const { cx, cz, raio } = t.trilho;
+    const [fx, fz] = [Math.floor(cx) + 2, Math.floor(cz + raio + CERCA_TREM.afastada + 2.5)];
+    expect(Number.isFinite(fx + fz)).toBe(true);
+    expect(noLaco(t, fx + 0.5, fz + 0.5, 0.8)).toBe(false);
+    expect(protecaoDoMundo(fx, Y(), fz, SEMENTE)).toBe(Protecao.LIVRE);
+  });
+
+  it('pôr um bloco no trilho é recusado (e do lado de fora da cerca, não), no aparelho e na nuvem', () => {
+    let id = 1;
+    for (const confiar of [true, false]) {
+      const n = abrir({ confiar, quem: ['ana'] });
+      const t = trem();
+      const [x, z] = noTrilho();
+      // de pé do lado de fora da cerca, ao alcance dos dois lugares
+      const pe = t.trilho.cz + t.trilho.raio + CERCA_TREM.afastada + 1.2;
+      ir(n, 'ana', x, Y(), pe);
+      n.passo();
+      n.quadros();
+      n.estado.jogadores.get('ana')!.inventario.definir(0, { item: idDoBloco(Bloco.PEDREGULHO), qtd: 8 });
+      const por = (cx: number, cz: number) => {
+        n.comando('ana', { t: 'colocar', id: id++, x: cx, y: Y(), z: cz, bloco: Bloco.PEDREGULHO, meta: 0, slot: 0 } as Comando);
+        n.passo();
+        n.quadros();
+      };
+      const fora: [number, number] = [Math.floor(x) + 2, Math.floor(pe) + 1];
+      expect(noLaco(t, fora[0] + 0.5, fora[1] + 0.5, 0.8)).toBe(false);
+      por(...fora);
+      expect(n.estado.edicoes.obter(fora[0], Y(), fora[1]), `fora, confiar ${confiar}`).toBe(Bloco.PEDREGULHO);
+      por(Math.floor(x), Math.floor(z));
+      expect(n.estado.edicoes.obter(Math.floor(x), Y(), Math.floor(z)), `no trilho, confiar ${confiar}`).toBeUndefined();
+    }
+  });
+});
+
+describe('spec 027 (T34): a conversão 3 dos mundos salvos', () => {
+  const t = () => trem();
+  /** Uma célula do trilho, no chão, e uma do tubo da torre (parte 2), no chão do gramado. */
+  const celulas = () => {
+    const laco = celulasDoTrem(t()).find(([x, y, z]) => y === Y() && distanciaAoTrilho(t(), x + 0.5, z + 0.5) < 0.5)!;
+    const tubo = celulasDoTubo(plano()).filter(([, y]) => y === plano().h + 1);
+    return { laco, tubo: tubo[tubo.length - 1] };
+  };
+  const dadosCom = (baile: Record<string, unknown> | undefined) => {
+    const { laco, tubo } = celulas();
+    return {
+      versao: 1,
+      hora: 0.3,
+      edicoes: edicoesCom([
+        [...laco, empacotar(Bloco.PEDREGULHO, 0, 1)],
+        [...tubo, empacotar(Bloco.TIJOLOS, 0, 1)],
+      ]),
+      extras: { donos: [['bia', 'bia']], camas: 2, ...(baile ? { baile } : {}) },
+    };
+  };
+  const pedra = idDoBloco(Bloco.PEDREGULHO);
+  const tijolo = idDoBloco(Bloco.TIJOLOS);
+
+  it('o mundo da parte 1 (sem a marca) passa pelas duas: o tubo e o laço voltam para a dona', () => {
+    const { laco, tubo } = celulas();
+    const n = abrir({ confiar: false, quem: ['bia'], dados: dadosCom(undefined) });
+    expect(n.estado.edicoes.obter(...laco)).toBeUndefined();
+    expect(n.estado.edicoes.obter(...tubo)).toBeUndefined();
+    const inv = n.estado.jogadores.get('bia')!.inventario;
+    expect(inv.contar(pedra)).toBe(1);
+    expect(inv.contar(tijolo)).toBe(1);
+    expect(n.salvar().extras['baile']).toEqual({ v: 3 });
+  });
+
+  it('o mundo da parte 2 (a marca 2) passa só pelo laço: o tubo, construído depois, fica', () => {
+    const { laco, tubo } = celulas();
+    const n = abrir({ confiar: false, quem: ['bia'], dados: dadosCom({ v: 2 }) });
+    expect(n.estado.edicoes.obter(...laco)).toBeUndefined();
+    expect(n.estado.edicoes.obter(...tubo)).toBe(Bloco.TIJOLOS);
+    const inv = n.estado.jogadores.get('bia')!.inventario;
+    expect(inv.contar(pedra)).toBe(1);
+    expect(inv.contar(tijolo)).toBe(0);
+    expect(n.salvar().extras['baile']).toEqual({ v: 3 });
+  });
+
+  it('o mundo já na 3 não passa de novo; uma marca mexida conta como nenhuma', () => {
+    const { laco, tubo } = celulas();
+    expect(VERSAO_DENTRO_BAILE).toBe(3);
+    const n = abrir({ confiar: false, quem: ['bia'], dados: dadosCom({ v: 3 }) });
+    expect(n.estado.edicoes.obter(...laco)).toBe(Bloco.PEDREGULHO);
+    expect(n.estado.edicoes.obter(...tubo)).toBe(Bloco.TIJOLOS);
+    expect(n.estado.jogadores.get('bia')!.inventario.contar(pedra)).toBe(0);
+    for (const v of ['2', 2.5, -1, null]) {
+      const m = abrir({ confiar: false, quem: ['bia'], dados: dadosCom({ v }) });
+      expect(m.estado.edicoes.obter(...laco), `v ${String(v)}`).toBeUndefined();
+      expect(m.estado.edicoes.obter(...tubo), `v ${String(v)}`).toBeUndefined();
+    }
+    // a marca de um núcleo mais novo fica como está
+    const k = abrir({ confiar: false, quem: ['bia'], dados: dadosCom({ v: 4 }) });
+    expect(k.estado.edicoes.obter(...laco)).toBe(Bloco.PEDREGULHO);
+    expect(k.salvar().extras['baile']).toEqual({ v: 4 });
+  });
+
+  it('o sofá da Bia cruzando a beira do laço sai inteiro e volta uma vez, quando ela entrar', () => {
+    const cels = new Set(celulasDoTrem(t()).map((c) => c.join()));
+    // uma célula do chão do laço com a da esquerda (-x) fora dele: a âncora fora, a segunda parte
+    // (à direita, +x, olhando para +z) dentro
+    const [x, y, z] = celulasDoTrem(t()).find(([cx, cy, cz]) => cy === Y() && !cels.has([cx - 1, cy, cz].join()))!;
+    const dados = {
+      versao: 1,
+      hora: 0.3,
+      edicoes: edicoesCom([
+        [x - 1, y, z, empacotar(Bloco.SOFA, metaDoMovel(0, 0), 1)],
+        [x, y, z, empacotar(Bloco.SOFA, metaDoMovel(0, 1), 1)],
+      ]),
+      extras: { donos: [['bia', 'bia']], camas: 2, baile: { v: 2 } },
+    };
+    // só a Ana (a dona do mundo) está: o sofá espera a Bia, salvo com o mundo
+    const n = abrir({ confiar: false, quem: ['ana'], dados });
+    expect(n.estado.edicoes.obter(x - 1, y, z)).toBeUndefined();
+    expect(n.estado.edicoes.obter(x, y, z)).toBeUndefined();
+    expect(n.estado.jogadores.get('ana')!.inventario.contar(idDoBloco(Bloco.SOFA))).toBe(0);
+    const salvo = n.salvar();
+    expect(salvo.extras['baile']).toEqual({ v: 3, dv: { bia: [[idDoBloco(Bloco.SOFA), 1]] } });
+    // a sala da nuvem trocou antes de ela entrar: a espera reabre noutro núcleo, sem converter de novo
+    const m = abrir({ confiar: false, quem: ['ana'], dados: { ...dados, edicoes: {}, extras: salvo.extras } });
+    m.conectar('bia', { perfil: { apelido: 'bia', aparencia: {} } });
+    expect(m.estado.jogadores.get('bia')!.inventario.contar(idDoBloco(Bloco.SOFA))).toBe(1);
+    expect(m.salvar().extras['baile']).toEqual({ v: 3 });
+  });
+});
+
+describe('spec 027 (T34): a cerca segura, e só se entra pela estação', () => {
+  /** O mundo sólido da tela (os blocos e as peças, com a cerca), na festa. */
+  function solido(): Solido {
+    definirEstiloMundo(BAILE);
+    limparPovoados();
+    const h = plano().h;
+    return comPecasDaVila(((_x: number, y: number) => y <= h) as Solido, SEMENTE);
+  }
+
+  it('andando, correndo e pulando contra a cerca, de fora, ninguém passa (em volta do laço todo)', () => {
+    const s = solido();
+    const t = trem();
+    const L = comprimentoDoTrilho(t);
+    let testados = 0;
+    // de 40 pontos do trilho, para fora, a 1 bloco da cerca: de frente para o trilho
+    for (let k = 0; k < 40; k++) {
+      const q = pontoDoTrilho(t, (k / 40) * L);
+      let [nx, nz] = [q.dz, -q.dx];
+      if (noLaco(t, q.x + nx * 4, q.z + nz * 4)) [nx, nz] = [-nx, -nz];
+      const d = CERCA_TREM.afastada + 1;
+      const [px, pz] = [q.x + nx * d, q.z + nz * d];
+      // (quem começaria dentro de uma peça, a mesinha do piquenique, fica de fora)
+      if (noLaco(t, px, pz, 0.35) || colideCorpo(s, px, Y(), pz, MEIA_LARGURA, ALTURA_JOGADOR)) continue;
+      testados++;
+      const j = criarJogador(px, Y(), pz);
+      const yaw = Math.atan2(-nx, -nz);
+      let perto = d;
+      for (let i = 0; i < 4 * 60; i++) {
+        passoFisica(j, { frente: 1, direita: 0, pular: true, correr: true, yaw }, 1 / 60, s);
+        expect(presoNoLaco(t, j.x, j.y, j.z), `de ${px.toFixed(1)},${pz.toFixed(1)}`).toBe(false);
+        perto = Math.min(perto, Math.hypot(j.x - q.x, j.z - q.z));
+      }
+      // (e chegou a encostar na cerca: a conta não passa por ficar longe; nas curvas a caixa de
+      // cada pedaço da cerca é a do pedaço inteiro, um pouco para fora)
+      expect(perto).toBeLessThan(d - 0.3);
+    }
+    expect(testados).toBeGreaterThan(30);
+  });
+
+  it('o pulo do chão não passa da altura que a cerca segura', () => {
+    // a conta da física: v²/2g
+    expect((8.5 * 8.5) / (2 * 25)).toBeLessThan(CERCA_TREM.solida);
+  });
+});
+
+describe('spec 027 (T34): ninguém fica preso dentro da cerca', () => {
+  for (const confiar of [true, false]) {
+    const onde = confiar ? 'no aparelho' : 'na nuvem';
+
+    it(`quem pisa no laço fora do trem volta à estação (voando, não; uma vez por ${ESPERA_LACO} s) ${onde}`, () => {
+      const n = abrir({ confiar, quem: ['ana', 'bia'] });
+      const t = trem();
+      const [x, z] = noTrilho();
+      // voando por cima do trilho: nada
+      ir(n, 'bia', x, Y() + 1, z, { voando: true });
+      expect(teleporte(eventos(n, 'bia'))).toBeUndefined();
+      // pousou no trilho: vai para a estação
+      ir(n, 'bia', x, Y(), z);
+      const e = teleporte(eventos(n, 'bia'));
+      expect(e).toMatchObject({ e: 'teleporte', x: t.saida[0], y: t.saida[1], z: t.saida[2] });
+      const j = n.estado.jogadores.get('bia')!;
+      expect([j.tel.x, j.tel.y, j.tel.z]).toEqual([...t.saida]);
+      // a tela ainda manda a posição de antes do salto: não vira outro salto
+      n.comando('bia', tel(x, Y(), z));
+      expect(teleporte(eventos(n, 'bia'))).toBeUndefined();
+      // chegou na estação: fica (nada de puxar de volta)
+      n.comando('bia', tel(t.saida[0], t.saida[1], t.saida[2]));
+      expect(teleporte(eventos(n, 'bia'))).toBeUndefined();
+      expect(n.estado.jogadores.get('bia')!.tel.x).toBeCloseTo(t.saida[0]);
+      // depois da espera, pisar de novo no laço leva de novo
+      for (let i = 0; i < segundos(ESPERA_LACO); i++) n.passo();
+      n.quadros();
+      ir(n, 'bia', x, Y(), z);
+      expect(teleporte(eventos(n, 'bia'))).toBeTruthy();
+    });
+
+    it(`quem vai sentado no trem, a volta inteira, não é tirado do laço ${onde}`, () => {
+      const n = abrir({ confiar, quem: ['ana'] });
+      const [sx, sy, sz] = trem().saida;
+      ir(n, 'ana', sx, sy, sz);
+      n.passo();
+      n.quadros();
+      n.comando('ana', cmd('sentar', { b: 0 }));
+      let saltos = 0;
+      for (let i = 0; i < segundos(ESPERA_TREM + VOLTA_TREM - 1); i++) {
+        const s = lugar(n, 'ana');
+        const l = s ? lugarNoPasseio(plano(), s, tempo(n)) : null;
+        if (l) n.comando('ana', tel(l.x, l.y, l.z));
+        n.passo();
+        saltos += (n.quadros().get('ana')?.eventos ?? []).filter((e) => e.e === 'teleporte').length;
+      }
+      expect(lugar(n, 'ana')).toBeTruthy();
+      expect(saltos).toBe(0);
+    });
+
+    it(`quem entra salva no laço (ou sai dele) fica na estação ${onde}`, () => {
+      const t = trem();
+      const [x, z] = noTrilho();
+      const n = abrir({ confiar, quem: ['ana', 'bia'], salvos: { bia: { x, y: Y(), z } } });
+      const j = n.estado.jogadores.get('bia')!;
+      expect([j.tel.x, j.tel.z]).toEqual([t.saida[0], t.saida[2]]);
+      expect(teleporte(eventos(n, 'bia'))).toMatchObject({ x: t.saida[0], z: t.saida[2] });
+      // voando dentro da cerca e saiu do mundo: fica salva na estação
+      ir(n, 'ana', x, Y() + 0.5, z, { voando: true });
+      n.passo();
+      n.quadros();
+      expect(n.estado.jogadores.get('ana')!.tel.x).toBeCloseTo(x);
+      const d = n.desconectar('ana')!;
+      expect([d.pos!.x, d.pos!.y, d.pos!.z]).toEqual([...t.saida]);
+    });
+
+    it(`o pulo para perto do amigo sentado no trem, e a visita que chega perto dele, caem fora da cerca ${onde}`, () => {
+      const n = abrir({ confiar, quem: ['ana', 'bia'] });
+      const t = trem();
+      const [sx, sy, sz] = t.saida;
+      ir(n, 'ana', sx, sy, sz);
+      ir(n, 'bia', sx - 6, sy, sz - 3);
+      n.passo();
+      n.quadros();
+      n.comando('ana', cmd('sentar', { b: 0 }));
+      const t0 = tempo(n);
+      // em vários pontos da volta (a reta da estação, a curva, o túnel, a outra curva)
+      let pulos = 0;
+      for (const ate of [ESPERA_TREM + 1, 8, 12, 15, 19, 24]) {
+        while (tempo(n) - t0 < ate) andar(n, 1, ['ana']);
+        expect(lugar(n, 'ana')).toBeTruthy();
+        const a = n.estado.jogadores.get('ana')!.tel;
+        expect(noLaco(t, a.x, a.z), `a Ana no laço aos ${ate} s`).toBe(true);
+        n.estado.jogadores.get('bia')!.passoPulo = -1e9;
+        n.comando('bia', { t: 'pularPerto', alvo: 'ana' });
+        n.passo();
+        const e = teleporte(n.quadros().get('bia')?.eventos ?? []);
+        if (e?.e !== 'teleporte') continue;
+        pulos++;
+        expect(colunaDoLaco(t, Math.floor(e.x), Math.floor(e.z)), `aos ${ate} s: ${e.x},${e.z}`).toBe(false);
+        expect(presoNoLaco(t, e.x, e.y ?? Y(), e.z)).toBe(false);
+        // e não é tirada do laço ao chegar (já está fora)
+        ir(n, 'bia', e.x, e.y ?? Y(), e.z);
+        expect(teleporte(eventos(n, 'bia'))).toBeUndefined();
+      }
+      expect(pulos).toBeGreaterThanOrEqual(4);
+      // a visita que entra perto da Ana (no túnel)
+      n.conectar('caio', { perfil: { apelido: 'caio', aparencia: {} }, perto: 'ana' });
+      const c = n.estado.jogadores.get('caio')!.tel;
+      expect(colunaDoLaco(t, Math.floor(c.x), Math.floor(c.z))).toBe(false);
+    });
+  }
+});
+
+describe('spec 027 (T34): o laço sem bichos soltos', () => {
+  it('ninguém nasce no laço, e quem vem de fora não entra', () => {
+    const n = abrir({ quem: ['ana'] });
+    const t = trem();
+    const zona = zonaSemBichosDoTrem(t);
+    // a criança na estação: os bichos nascem em volta dela; e um bando querendo atravessar o laço
+    const [sx, sy, sz] = t.saida;
+    ir(n, 'ana', sx, sy, sz);
+    for (let i = 0; i < 20; i++) n.passo();
+    const R = t.trilho.raio + CERCA_TREM.afastada;
+    for (let i = 0; i < 6; i++) {
+      const c = n.estado.populacao.adicionar(i % 2 ? 'coelho' : 'cervo', t.trilho.cx - 4 + i * 1.5, Y(), t.trilho.cz + R + 1.5);
+      c.estado = 'vagar';
+      c.alvoX = t.trilho.cx;
+      c.alvoZ = t.trilho.cz;
+      c.tempoEstado = 30;
+    }
+    let entrou = 0;
+    for (let k = 0; k < 120 * 20; k++) {
+      n.passo();
+      if (k % 10) continue;
+      n.quadros();
+      for (const c of n.estado.populacao.lista)
+        if (c.tipo !== 'morador' && !c.casa && zona.dentro(c.x, c.z) && noLaco(t, c.x, c.z)) entrou++;
+    }
+    expect(entrou).toBe(0);
+  });
+});

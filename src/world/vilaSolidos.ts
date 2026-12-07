@@ -21,6 +21,7 @@ import { baileDoMundo, estiloMundo, vilaDoMundo } from './chunk';
 import { LETREIRO, type PecaVila, type PlanoVila, type TipoPecaVila } from './vilaNeon';
 import type { PlanoBaile } from './noiteFantasias';
 import { caixasDaPecaBaile } from './baileSolidos';
+import { caixasDoTrem } from '../jogo/tremBaile';
 import { MEDIDA_RAMPA, alturaDoDeck, alturaNaRampa } from '../jogo/rampa';
 import { COMPRIMENTO_RAMPA } from './vilaRampa';
 
@@ -302,13 +303,15 @@ export function indiceDaVila(plano: PlanoVila): IndiceVila {
 
 /**
  * Spec 027: o índice das caixas das peças da Noite das Fantasias (a abóbora gigante, as barracas,
- * as portas fechadas...), o mesmo jeito do bairro.
+ * as portas fechadas...), o mesmo jeito do bairro. Parte 3 (T34): e o trem parado no mundo (a
+ * cerquinha do laço, as paredes e a moldura do túnel, os postes do arco da estação).
  */
 export function indiceDoBaile(plano: PlanoBaile): IndiceVila {
   let idx = indices.get(plano);
   if (idx) return idx;
   const caixas: CaixaSolida[] = [];
   for (const p of plano.pecas) caixas.push(...caixasDaPecaBaile(p));
+  caixas.push(...caixasDoTrem(plano.passeios.trem));
   idx = indiceDasCaixas(caixas);
   indices.set(plano, idx);
   return idx;

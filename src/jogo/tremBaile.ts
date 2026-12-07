@@ -75,10 +75,14 @@ export const TUNEL_TREM = { comprimento: 8, raio: 1.45, parede: 2.8, espessura: 
 /**
  * A cerquinha baixa do laço (spec: "o trilho é cercado por uma cerquinha baixa, e só se entra
  * pela estação"): por fora e por dentro, a `afastada` do meio do trilho (o vagão e os braços de
- * quem vai sentado passam livres), com `altura`. No túnel as paredes dele fazem a cerca; na
- * estação a de fora abre para a plataforma.
+ * quem vai sentado passam livres), com `altura`. No túnel as paredes dele fazem a cerca. Fechada:
+ * da plataforma, um toque no trem senta.
+ *
+ * Ela segura até `solida`, mais alto que o desenho e que o pulo do chão (1,45 bloco), como os
+ * brinquedos pequenos da Vila (a criança esbarra, nunca pula para dentro). Quem entra mesmo assim
+ * (de cima de um bloco, voando no criativo) volta à estação ao pisar no laço (`presoNoLaco`).
  */
-export const CERCA_TREM = { afastada: 1.6, altura: 0.85, espessura: 0.12 } as const;
+export const CERCA_TREM = { afastada: 1.6, altura: 0.85, solida: 1.5, espessura: 0.12 } as const;
 
 /** O arco da estação: a grossura dos postes e o alto da placa (do chão). */
 export const PORTAL_TREM = { poste: 0.26, alto: 3.2 } as const;
@@ -314,6 +318,42 @@ export function noLaco(p: PlanoTrem, x: number, z: number, folga = 0): boolean {
   return Math.hypot(ax, z - cz) <= R;
 }
 
+/**
+ * A coluna (x, z inteiros) é do laço, com a cerca e meio bloco de fora dela? Quem procura onde pôr
+ * a criança (o pulo para perto do amigo sentado no trem) não a põe ali.
+ */
+export function colunaDoLaco(p: PlanoTrem, x: number, z: number): boolean {
+  return noLaco(p, x + 0.5, z + 0.5, 0.5);
+}
+
+/** A folga (blocos, para dentro) da conta de quem está preso no laço: quem encosta de fora, não. */
+const DENTRO_DO_LACO = 0.25;
+
+/**
+ * Quem está em pé no laço, dentro da cerca (pulou de cima de um bloco, pousou voando)? Do chão do
+ * trilho até o alto do volume. A estação fica fora da cerca: quem espera nela não conta.
+ */
+export function presoNoLaco(p: PlanoTrem, x: number, y: number, z: number): boolean {
+  const Y = p.trilho.y;
+  return y > Y - 0.5 && y < Y + ALTO_DO_LACO && noLaco(p, x, z, -DENTRO_DO_LACO);
+}
+
+/**
+ * Spec 027 (parte 3): o laço sem bichos soltos, como o festival da Vila Neon (`populacao.ts`). A
+ * cerca segura quem anda; nenhum nasce nem escolhe passear dentro, e o que pisar dentro volta
+ * para onde estava. O que já estivesse dentro (não há como: o bicho solto não é salvo) sai pela
+ * estação, o ponto de fora mais perto do meio da reta de cima.
+ */
+export function zonaSemBichosDoTrem(p: PlanoTrem): {
+  dentro(x: number, z: number): boolean;
+  saida(x: number, z: number): [number, number][];
+} {
+  return {
+    dentro: (x, z) => noLaco(p, x, z, 0.3),
+    saida: () => [[p.saida[0], p.saida[2]]],
+  };
+}
+
 /** Um pedaço reto da cerquinha (no chão, mundo). */
 export interface PedacoCerca {
   a: [number, number];
@@ -373,7 +413,7 @@ export function caixasDoTrem(p: PlanoTrem): CaixaSolida[] {
       Y,
       Math.min(a[1], b[1]) - m,
       Math.max(a[0], b[0]) + m,
-      Y + CERCA_TREM.altura,
+      Y + CERCA_TREM.solida,
       Math.max(a[1], b[1]) + m,
     ]);
   const t = tunelDoTrem(p);
@@ -400,9 +440,21 @@ export const ALTO_DO_LACO = 4;
 /**
  * As células que ficam livres por causa do trem (a `PASSAGEM` da proteção e a conversão dos mundos
  * salvos, `VERSAO_DENTRO_BAILE` 3): o volume de quem vai sentado no laço inteiro (até a cerquinha,
- * dos dois lados), a casca do túnel e o ar de cima da plataforma da estação. Sem repetir.
+ * dos dois lados), a casca do túnel, o ar de cima da plataforma da estação e toda célula que uma
+ * caixa do trem toca (a cerca, as paredes, a moldura e os postes do arco: nenhum bloco atravessa
+ * uma delas). Sem repetir; a mesma lista por plano.
  */
-export function celulasDoTrem(p: PlanoTrem): [number, number, number][] {
+export function celulasDoTrem(p: PlanoTrem): readonly [number, number, number][] {
+  const c = celulasPorPlano.get(p);
+  if (c) return c;
+  const out = calcularCelulasDoTrem(p);
+  celulasPorPlano.set(p, out);
+  return out;
+}
+
+const celulasPorPlano = new WeakMap<PlanoTrem, readonly [number, number, number][]>();
+
+function calcularCelulasDoTrem(p: PlanoTrem): [number, number, number][] {
   const Y = p.trilho.y;
   const { cx, cz, meio, raio } = p.trilho;
   const banda = CERCA_TREM.afastada + 0.2;
@@ -429,5 +481,8 @@ export function celulasDoTrem(p: PlanoTrem): [number, number, number][] {
   const e = p.estacao;
   for (let x = Math.floor(e.x0); x < Math.ceil(e.x1); x++)
     for (let z = Math.floor(e.z0); z < Math.ceil(e.z1); z++) for (let y = Y; y < Y + 3; y++) por(x, y, z);
+  for (const q of caixasDoTrem(p))
+    for (let x = Math.floor(q[0]); x < q[3]; x++)
+      for (let y = Math.floor(q[1]); y < q[4]; y++) for (let z = Math.floor(q[2]); z < q[5]; z++) por(x, y, z);
   return out;
 }

@@ -139,6 +139,7 @@ import { COMBATE_PULO, ESPERA_CHAMAR, ESPERA_PULO } from '../jogo/acharAmigo';
 import { lugarDoPulo, type MundoDoPulo } from './lugarPulo';
 import { comPecas } from '../jogo/caminho';
 import { celulaTomadaPelaVila } from '../world/vilaSolidos';
+import { colunaDoLaco } from '../jogo/tremBaile';
 import {
   acesoOuApagado,
   assentosDoMovel,
@@ -1191,7 +1192,10 @@ export function criarNucleo(op: OpcoesNucleo) {
     const legado = !oc;
     const salva = legado ? posSalva : oc.salvo?.pos;
     // spec 027 (parte 2): quem saiu no meio do passeio da torre (no ar) volta ao pé da escada
-    const pe = salva ? baile?.noTuboDaTorre(salva.x, salva.y, salva.z) : null;
+    // (parte 3, T34: e quem ficou salva no laço do trem, dentro da cerca, volta à estação)
+    const pe = salva
+      ? (baile?.noTuboDaTorre(salva.x, salva.y, salva.z) ?? baile?.noLacoDoTrem(salva.x, salva.y, salva.z))
+      : null;
     const pos = salva && pe ? { ...salva, x: pe[0], y: pe[1], z: pe[2] } : salva;
     // spec 041: a visita que entra pela porta (sem posição guardada) chega ao lado do dono, no
     // lugar seguro do pulo da 021 (vindo do lado do nascimento); sem lugar, no nascimento
@@ -1340,8 +1344,9 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** Onde o jogador fica salvo: no meio do passeio da torre (no ar), no pé da escada (spec 027). */
   function posDeSalvar(j: Jogador): NonNullable<DadosJogador['pos']> {
-    // (parte 3: e quem sai no meio do passeio do trem volta à estação)
-    const pe = baile?.voltaDaTorre(j.id) ?? baile?.voltaDoPasseio(j.id);
+    // (parte 3: e quem sai no meio do passeio do trem, ou dentro da cerca do laço, volta à estação)
+    const pe =
+      baile?.voltaDaTorre(j.id) ?? baile?.voltaDoPasseio(j.id) ?? baile?.noLacoDoTrem(j.tel.x, j.tel.y, j.tel.z);
     const [x, y, z] = pe ?? [j.tel.x, j.tel.y, j.tel.z];
     return { x, y, z, yaw: j.tel.yaw, pitch: j.tel.pitch };
   }
@@ -3490,10 +3495,15 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** Spec 021: o mundo como o lugar do pulo o vê (blocos, proteção da 016 e donos). */
   const mundoDoPulo: MundoDoPulo = {
-    // spec 026: nunca cair dentro de um carro ou banco da Vila Neon
+    // spec 026: nunca cair dentro de um carro ou banco da Vila Neon (spec 027, T34: nem dentro da
+    // cerca do laço do trem, com o amigo sentado nele: cai do lado de fora)
     bloco: comPecas(
       (x, y, z) => mundo.bloco(x, y, z),
-      planoVila ? (x, y, z) => celulaTomadaPelaVila(planoVila, x, y, z) : null,
+      planoVila
+        ? (x, y, z) => celulaTomadaPelaVila(planoVila, x, y, z)
+        : planoBaile
+          ? (x, _y, z) => colunaDoLaco(planoBaile.passeios.trem, x, z)
+          : null,
     ),
     protecao: (x, y, z) => protecao.em(x, y, z),
     dono: (x, y, z) => donoNaCelula(edicoes, x, y, z, donoDoMundo),
@@ -3568,6 +3578,16 @@ export function criarNucleo(op: OpcoesNucleo) {
     j.tel = { ...c, quedas: [], pulos: 0, golpes: 0 };
     // spec 039 (T04): andar, pular ou voar levanta do móvel
     assentoNaTelemetria(j, c);
+    // spec 027 (T34): quem pisa no laço do trem sem estar nele (pulou de cima de um bloco, pousou
+    // voando) volta à estação: ninguém fica preso dentro da cerca
+    const estacao =
+      baile && c.noChao && !c.voando && !j.sobrevivencia.estado.morto ? baile.tirarDoLaco(j.id, c.x, c.y, c.z) : null;
+    if (estacao) {
+      const [x, y, z] = estacao;
+      j.tel = { ...j.tel, x, y, z };
+      j.saltoPermitido = true;
+      j.eventos.push({ e: 'teleporte', x, z, y });
+    }
     if (golpes > 0) j.acoes[0] += Math.min(golpes, 20);
     for (let i = 0; i < golpes; i++) j.sobrevivencia.acao();
     if (modo !== 'sobrevivencia' || j.sobrevivencia.estado.morto) return;
@@ -4313,7 +4333,8 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   // spec 027 (parte 2, T26): os mundos da festa salvos na parte 1 abrem com o lado de dentro:
   // uma vez por mundo, as edições do caminho da parte 2 (as salas, o poço e o tubo da torre)
-  // saem, e o bloco volta para a mochila do dono quando ele entrar
+  // saem, e o bloco volta para a mochila do dono quando ele entrar (parte 3, T34: e as do laço do
+  // trem; o mundo já convertido na parte 2 passa só pelo laço)
   if (baile && planoBaile && !baile.convertido())
     baile.converteu(
       converterDentroDoBaile(planoBaile, {
@@ -4325,7 +4346,7 @@ export function criarNucleo(op: OpcoesNucleo) {
         },
         // o que estava dentro do baú, da fornalha, da geladeira ou do fogão (nada some)
         esvaziar: (x, y, z) => conteineres.remover(x, y, z).filter((p) => !!p),
-      }),
+      }, baile.versaoConvertida()),
     );
 
   // spec 039: ao abrir o mundo, a peça solta de um móvel (a parte sem o móvel inteiro em

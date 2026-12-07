@@ -6,7 +6,9 @@
  * - **Onde:** as três salas (do chão ao forro), o poço da torre e o tubo da torre num toque (a
  *   subida e o escorregador, `jogo/torreBaile.ts`). Na parte 1 as salas estavam fechadas, mas o
  *   quintal do castelinho, por onde o escorregador desce, era livre: quem brincava no criativo
- *   pode ter construído ali.
+ *   pode ter construído ali. Na parte 3 (T34, versão 3), o laço do Trem das Risadas no gramado
+ *   (o volume de quem vai sentado, a casca do túnel, a estação e o que as caixas do trem tocam):
+ *   no criativo a criança constrói no gramado desde 22 nov.
  * - **O quê:** toda edição nessas células sai (a geração da parte 2 volta: o sofá, o forro, o ar
  *   do caminho). O bloco que a criança tinha posto volta para a mochila do dono dele; quem não
  *   está na sala recebe quando entrar (a espera vai salva com o mundo).
@@ -25,9 +27,18 @@ import { idDoBloco } from '../jogo/itens';
 import type { Pilha } from '../jogo/inventario';
 import { ehConteiner } from '../jogo/permissao';
 import { celulasDoTubo } from '../jogo/torreBaile';
+import { celulasDoTrem } from '../jogo/tremBaile';
 
-/** A versão da conversão gravada em `extras.baile.v` (2: o lado de dentro da parte 2). */
-export const VERSAO_DENTRO_BAILE = 2;
+/**
+ * A versão da conversão gravada em `extras.baile.v`: 2, o lado de dentro da parte 2; 3, o laço do
+ * trem da parte 3 (T34). O mundo salvo com 2 passa só pela parte 3; sem a marca, pelas duas.
+ */
+export const VERSAO_DENTRO_BAILE = 3;
+
+/** A versão gravada num salvamento (o que não for um inteiro positivo conta como nenhuma). */
+export function versaoDoDentro(v: unknown): number {
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0;
+}
 
 export interface MundoDaConversaoBaile {
   edicoes: Edicoes;
@@ -69,12 +80,35 @@ export function celulasDaParte2(p: PlanoBaile): [number, number, number][] {
 }
 
 /**
- * Tira as edições do caminho da parte 2 e diz o que volta para quem. O móvel com **qualquer
+ * As células que a conversão limpa a partir da versão `desde` (a gravada no salvamento), sem
+ * repetir: a parte 2 (as salas, o poço e o tubo da torre) se o mundo ainda não passou por ela, e
+ * a parte 3 (o laço do trem, `celulasDoTrem`).
+ */
+export function celulasDaConversao(p: PlanoBaile, desde: number): [number, number, number][] {
+  const vistos = new Set<string>();
+  const out: [number, number, number][] = [];
+  const por = (c: readonly [number, number, number]) => {
+    const k = `${c[0]},${c[1]},${c[2]}`;
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    out.push([c[0], c[1], c[2]]);
+  };
+  if (desde < 2) for (const c of celulasDaParte2(p)) por(c);
+  if (desde < 3) for (const c of celulasDoTrem(p.passeios.trem)) por(c);
+  return out;
+}
+
+/**
+ * Tira as edições do caminho (desde a versão `desde`) e diz o que volta para quem. O móvel com **qualquer
  * parte** no caminho sai inteiro (todas as partes, também as de fora), pela conta das partes da
  * 039 (`movelEm`), e volta uma vez só, para o dono dele. A peça solta (sem o móvel inteiro) só sai:
  * ela não vira item (a regra da 039).
  */
-export function converterDentroDoBaile(p: PlanoBaile, m: MundoDaConversaoBaile): TiradoDaConversao[] {
+export function converterDentroDoBaile(
+  p: PlanoBaile,
+  m: MundoDaConversaoBaile,
+  desde = 0,
+): TiradoDaConversao[] {
   const juntos = new Map<string, TiradoDaConversao>();
   const ed = m.edicoes;
   // (os móveis que a criança pôs são edições: a geração da festa não põe móvel fora do sofá da
@@ -97,7 +131,7 @@ export function converterDentroDoBaile(p: PlanoBaile, m: MundoDaConversaoBaile):
     for (const s of m.esvaziar(x, y, z))
       if (s.qtd > 0) tirados.push({ dono, item: s.item, qtd: s.qtd, ...(s.dur !== undefined ? { dur: s.dur } : {}) });
   };
-  for (const [x, y, z] of celulasDaParte2(p)) {
+  for (const [x, y, z] of celulasDaConversao(p, desde)) {
     const v = ed.obterValor(x, y, z);
     if (v === undefined) continue;
     const b = blocoDe(v);
