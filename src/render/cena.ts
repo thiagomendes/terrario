@@ -129,6 +129,8 @@ import { criarBrinquedosVila } from './vila/brinquedos';
 import { criarParqueVila, type ToqueParque } from './vila/parque';
 import { criarPasseio, lugarDoAmigo, JUNTAS_SENTADO } from './vila/passeio';
 import { amigoNoPasseio, criarPasseiosNaTela } from './baile/passeios';
+import { criarTremNaTela } from './baile/trem';
+import { bichoForaDoLaco, seguraCameraNoTunel } from '../jogo/tremBaile';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
 import { criarReplicaBate } from '../cliente/bate';
@@ -783,6 +785,8 @@ export interface EstadoDepuracao {
     sentar(b: number): void;
     sair(): void;
   };
+  /** Testes e fotos (T34): o Trem das Risadas na tela (os carros, a fumacinha, os fantasminhas). */
+  baileTrem?: () => ReturnType<import('./baile/trem').TremNaTela['estado']> | null;
   /** Testes: quantas vezes a criança entrou num passeio da festa. */
   baileSentou?: number;
   /** Testes: os eventos dos passeios (sentou, desceu) que chegaram do núcleo. */
@@ -3006,6 +3010,20 @@ export function criarCena(
         aoDescer: () => somEfeito('sentar'),
       })
     : null;
+  // T34: o Trem das Risadas na tela (o laço, o túnel, a estação e o trem andando pelo relógio do
+  // núcleo), só com o chão do laço desenhado
+  const tremNaTela = planoBaile
+    ? criarTremNaTela(scene, planoBaile, {
+        temMalha: (cx, cz) => malhas.has(chave(cx, cz)),
+        tapaOGlow,
+        brilha: brilhaNaVila,
+        semBrilho: (m) => glow.addExcludedMesh(m),
+      })
+    : null;
+  estado.baileTrem = () => tremNaTela?.estado() ?? null;
+  // (e o bichinho premium que segue a criança não entra no laço: com ela no trem, espera na
+  // plataforma)
+  if (planoBaile) efeitosPremium(scene).definirFora(bichoForaDoLaco(planoBaile.passeios.trem));
   if (planoBaile)
     // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha);
     // (parte 3: e nos passeios de sentar, no lugar deles)
@@ -4195,6 +4213,9 @@ export function criarCena(
     // (spec 027, parte 2: e nos três lugares da Noite das Fantasias)
     const naCasa = casaCena?.seguraCamera(x, y, z) ?? salaBaile?.seguraCamera(x, y, z);
     if (naCasa !== undefined) return naCasa;
+    // spec 027 (parte 3, T34): a casca do túnel do trem segura a câmera; o vão de dentro não (a
+    // câmera a bordo chega perto da criança e nunca atravessa a parede de tábuas)
+    if (planoBaile && seguraCameraNoTunel(planoBaile.passeios.trem, x, y, z)) return true;
     const k = ((x + 131072) * 1024 + (y + 512)) * 262144 + (z + 131072);
     const ja = celulasCamera.get(k);
     if (ja !== undefined) return ja;
@@ -5677,6 +5698,9 @@ export function criarCena(
     if (passeio) pose = passeio.pose(pose);
     // (spec 027, parte 3: no banco do trem; com um gesto da roda tocando, os braços são dele)
     if (passeiosBaile) pose = passeiosBaile.pose(pose, gestoDoAnimador(animador) !== null);
+    // (T34: no banco do trem, o tesouro da mão fica guardado e as asas, dobradas: o boneco cabe no
+    // vagão e no túnel)
+    if (passeiosBaile) personagem.definirGuardado?.(passeiosBaile.noLugar());
     if (casaCena) pose = casaCena.pose(pose);
     // (spec 027, parte 2: no escorregador da torre, sentada na calha)
     if (torre?.fase === 'desce') pose = aplicarJuntas(pose, JUNTAS_SOFA, 1);
@@ -7511,6 +7535,13 @@ export function criarCena(
       noiteVila,
       planoBaile ? controle.jogador.y - (planoBaile.h + 1) : 0,
     );
+    tremNaTela?.quadro({
+      t: tempo,
+      tNucleo: cliente.baile.tempo(performance.now() / 1000),
+      partida: cliente.baile.estado?.pa?.tr,
+      noite: noiteVila,
+      aBordo: !!passeiosBaile?.noLugar(),
+    });
     // spec 027 (parte 2, portão visual): na festa do palco desta criança, perto do palco, a câmera
     // olha o palco de frente (da praça para o fundo, a -z)
     if (salaBaile && planoBaile) {

@@ -207,11 +207,12 @@ export function amigoNoPasseio(
   vista: PasseiosVista | null | undefined,
   id: string,
   tNucleo: number,
-): (Lugar & { juntas: Juntas; juntasComGesto: Juntas }) | null {
+): (Lugar & { juntas: Juntas; juntasComGesto: Juntas; guardar: boolean }) | null {
   const s = noPasseioDaVista(vista, id);
   if (!s) return null;
   const l = lugarNoPasseio(plano, s, tNucleo);
-  // (com um gesto da roda tocando, o amigo também vê os braços do gesto)
+  // (com um gesto da roda tocando, o amigo também vê os braços do gesto; T34: no banco, o tesouro
+  // fica guardado e as asas, dobradas)
   const j = JUNTAS_PASSEIO[s.b];
-  return l ? { ...l, juntas: j, juntasComGesto: semOsBracos(j) } : null;
+  return l ? { ...l, juntas: j, juntasComGesto: semOsBracos(j), guardar: true } : null;
 }

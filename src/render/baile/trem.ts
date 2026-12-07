@@ -1,0 +1,760 @@
+/**
+ * O Trem das Risadas na tela (spec 027, parte 3, T34), portado do esboço aprovado (dono, 20 nov:
+ * "agora ficou ótimo o trem"). A conta de onde está cada carro é de `src/jogo/tremBaile.ts` (o
+ * relógio do mundo e a hora da partida que o núcleo guarda): todo mundo vê o trem no mesmo lugar.
+ *
+ * - **O laço:** o trilho de dormentes de madeira e trilhos escuros, a cerquinha baixa dos dois
+ *   lados (fechada: da plataforma, um toque no trem senta) e o arco da estação, na beira da
+ *   plataforma de pedrinha lilás, com a abóbora sorridente no alto.
+ * - **O túnel curto e claro:** paredes de tábuas roxas com duas janelinhas redondas de cada lado,
+ *   o teto em arco de ripas roxas e laranja com frestas para o céu, as bocas de arco grosso com
+ *   as luzinhas, as lanterninhas acesas penduradas por dentro (nunca escuro) e a abóbora
+ *   sorridente em cima da boca de entrada.
+ * - **Os fantasminhas** sorridentes nas janelinhas e nas bocas, flutuando e acenando; quando o
+ *   trem passa no túnel, acenam mais depressa.
+ * - **A locomotiva-abóbora** com a chaminezinha e a fumacinha clara (que descansa no túnel e com a
+ *   câmera a bordo), e os três vagõezinhos abertos (roxo, laranja e musgo), cada um com três
+ *   bancos em fila (o esboço tinha um).
+ *
+ * Tudo só com o chão de todos os pedaços do laço desenhado (a regra do campo de visão) e com um
+ * número fixo de malhas: nada é criado depois do começo.
+ */
+import type { Scene } from '@babylonjs/core/scene';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import '@babylonjs/core/Meshes/instancedMesh';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateSphere, CreateSphereVertexData } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { criarPlasticos, dadosAnel, dadosPlaca } from '../formas';
+import { caixa as caixaSolida, Pecas } from '../solidos';
+import { dadosRoda } from '../veiculosModelos';
+import { modeloDeBloco } from '../blocosBrinquedo';
+import { criarPaletaLuz } from '../vila/luzes';
+import { perfilEstrela } from '../vila/ref';
+import { montar, type Montado } from './bichos';
+import { bicho } from '../../temas/rancho-alegre/criaturas';
+import { COR_BAILE } from '../../temas/noite-das-fantasias/criaturas';
+import type { PecaCriatura } from '../../temas/tipos';
+import { Bloco } from '../../world/blocks';
+import type { PlanoBaile } from '../../world/noiteFantasias';
+import {
+  CARROS_TREM,
+  CERCA_TREM,
+  PORTAL_TREM,
+  TUNEL_TREM,
+  carroDoTrem,
+  cercaDoTrem,
+  comprimentoDoTrilho,
+  frenteDoTrem,
+  naJanelaDoTunel,
+  pontoDoTrilho,
+  tremAndando,
+  tunelDoTrem,
+} from '../../jogo/tremBaile';
+
+type V3 = [number, number, number];
+
+/** As cores do trem (as da festa: o roxo, o laranja, o musgo e o creme do esboço). */
+const COR = {
+  roxo: COR_BAILE.roxo,
+  roxoEscuro: COR_BAILE.roxoEscuro,
+  laranja: COR_BAILE.laranja,
+  laranjaEscuro: COR_BAILE.laranjaEscuro,
+  musgo: COR_BAILE.oliva,
+  musgoClaro: COR_BAILE.olivaClaro,
+  creme: COR_BAILE.creme,
+  ouro: COR_BAILE.ouro,
+  madeira: '#8a5a32',
+  madeiraEscura: '#734a28',
+  metal: '#3e3a48',
+} as const;
+
+export interface OpcoesTremNaTela {
+  /** A malha do chunk está desenhada? */
+  temMalha(cx: number, cz: number): boolean;
+  /** A malha brilha no glow (as lanterninhas, o sorriso aceso, o farol). */
+  brilha?(m: Mesh): void;
+  /** A malha não brilha mas tapa o brilho do que fica atrás. */
+  tapaOGlow?(m: Mesh): void;
+  /** A malha fica fora do mapa do brilho (o halo morno das lanterninhas). */
+  semBrilho?(m: Mesh): void;
+}
+
+export interface QuadroTrem {
+  /** O relógio da tela (s): os fantasminhas e a fumacinha. */
+  t: number;
+  /** O relógio do núcleo agora (null: sem quadro da festa ainda; o trem fica na estação). */
+  tNucleo: number | null;
+  /** A partida da volta de agora (a vista `pa.tr`; sem ela, o trem nunca saiu). */
+  partida: number | undefined;
+  /** 0 de dia, 1 de noite. */
+  noite: number;
+  /** A criança desta tela vai sentada no trem (a câmera a bordo: sem fumacinha por cima). */
+  aBordo: boolean;
+}
+
+export interface TremNaTela {
+  quadro(q: QuadroTrem): void;
+  /** Testes e fotos: o que está desenhado e onde. */
+  estado(): {
+    visivel: boolean;
+    carros: { x: number; y: number; z: number; yaw: number }[];
+    fumaca: number;
+    noTunel: boolean;
+    acenoForte: boolean;
+    malhas: number;
+  };
+  descartar(): void;
+}
+
+// ------------------------------------------------------------------ o kit de peças
+
+/** Giro (x, y, z) e lugar de uma peça, no jeito das peças do boneco. */
+const mat = (c: V3, rot: V3 = [0, 0, 0], esc: V3 = [1, 1, 1]) =>
+  Matrix.Compose(new Vector3(...esc), Quaternion.RotationYawPitchRoll(rot[1], rot[0], rot[2]), new Vector3(...c));
+
+/** Um punhado de peças de brinquedo (caixas de quina redonda, cilindros e bolas) numa malha. */
+class Kit {
+  readonly p = new Pecas();
+  caixa(t: V3, c: V3, cor: string, b = 0.03, rot?: V3): void {
+    const [w, h, d] = t;
+    const vd = caixaSolida(-w / 2, w / 2, -h / 2, h / 2, -d / 2, d / 2, Math.min(b, w / 3, h / 3), Math.min(b, d / 3), cor, 1);
+    vd.transform(mat(c, rot));
+    this.p.add(vd);
+  }
+  cil(h: number, rb: number, rt: number, c: V3, cor: string, rot?: V3, lados = 14): void {
+    const vd = CreateCylinderVertexData({ height: h, diameterBottom: rb * 2, diameterTop: rt * 2, tessellation: lados });
+    vd.transform(mat(c, rot));
+    this.p.add(vd, cor);
+  }
+  bola(r: number, c: V3, cor: string, esc: V3 = [1, 1, 1], rot?: V3, seg = 10): void {
+    const vd = CreateSphereVertexData({ diameter: r * 2, segments: seg });
+    vd.transform(mat(c, rot, esc));
+    this.p.add(vd, cor);
+  }
+  anel(diam: number, esp: number, c: V3, cor: string, rot?: V3): void {
+    const vd = dadosAnel(diam, esp);
+    vd.transform(mat(c, rot));
+    this.p.add(vd, cor);
+  }
+  placa(perfil: Array<[number, number]>, esp: number, c: V3, cor: string, rot?: V3): void {
+    const vd = dadosPlaca(perfil, esp);
+    vd.uvs = null;
+    vd.transform(mat(c, rot));
+    this.p.add(vd, cor);
+  }
+  dados(vd: VertexData, m: Matrix, cor?: string): void {
+    vd.transform(m);
+    this.p.add(vd, cor);
+  }
+  get vazio(): boolean {
+    return this.p.partes.length === 0;
+  }
+}
+
+/** O fantasminha de lençol da festa, sem os bracinhos (eles são nós à parte, para acenar). */
+function fantasminhaAcenando(): PecaCriatura[] {
+  const corpo = '#f4f0ff';
+  const barra = '#e4dafa';
+  const b = bicho(1);
+  b.bola(0.3, corpo, [1, 1.02, 0.95], [0, 0.58, 0], { brilho: 0.3 });
+  b.bola(0.27, corpo, [1, 0.9, 0.92], [0, 0.38, 0], { brilho: 0.3 });
+  for (let i = 0; i < 6; i++) {
+    const t = (i / 6) * Math.PI * 2 + 0.3;
+    b.bola(0.1, barra, [1, 0.9, 1], [Math.sin(t) * 0.19, 0.17, Math.cos(t) * 0.18], { brilho: 0.3 });
+  }
+  for (const s of [-1, 1]) {
+    b.bola(0.05, '#2a2240', [0.85, 1.1, 0.45], [s * 0.1, 0.62, 0.27]);
+    b.bola(0.017, '#ffffff', [1, 1, 0.5], [s * 0.1 + 0.016, 0.645, 0.29], { brilho: 0.3 });
+    b.bola(0.04, '#ffb0c4', [1.4, 0.75, 0.3], [s * 0.19, 0.53, 0.25]);
+  }
+  // o sorriso aberto (o "oi!")
+  for (let i = 0; i <= 6; i++) {
+    const u = -1 + i / 3;
+    b.bola(0.018, '#5a3a7a', [1.2, 1, 0.5], [u * 0.075, 0.525 - 0.03 * (1 - u * u), 0.285]);
+  }
+  return b.fim().pecas;
+}
+
+/** O topo do trilho (os pés das rodas) e o raio das rodas. */
+const RT = 0.145;
+const RODA = 0.2;
+/** A chaminé na locomotiva (local): um tico para o lado (a câmera de bordo vê o trilho) e na frente. */
+const XCH = 0.2;
+const ZCH = 0.56;
+/** As janelinhas do túnel (do meio dele, em x), o raio e a altura do meio delas. */
+const JANELAS = [-1.7, 1.7] as const;
+const JR = 0.46;
+const JY = 1.25;
+
+export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesTremNaTela): TremNaTela {
+  const p = plano.passeios.trem;
+  const Y = p.trilho.y;
+  const L = comprimentoDoTrilho(p);
+  const tun = tunelDoTrem(p);
+  const RA = TUNEL_TREM.raio;
+  const HP = TUNEL_TREM.parede;
+  const pl = criarPlasticos(scene, 'baile-trem');
+  const matCorpo = pl.corVertice(0.3) ?? pl.cor('#ffffff', 0.3);
+  const paleta = criarPaletaLuz(scene, 'baile-trem-luz');
+  const todas: Mesh[] = [];
+  const raizes: TransformNode[] = [];
+  const corpo = (k: Kit, nome: string, pai: TransformNode | null): Mesh => {
+    const m = new Mesh(nome, scene);
+    k.p.juntar().applyToMesh(m);
+    m.material = matCorpo;
+    m.isPickable = false;
+    m.receiveShadows = true;
+    if (pai) m.parent = pai;
+    opcoes.tapaOGlow?.(m);
+    todas.push(m);
+    return m;
+  };
+  /** As peças acesas (a cor sai da paleta: o brilho da noite sai da cor de cada uma). */
+  const luzes = (k: Kit, nome: string, pai: TransformNode | null): Mesh | null => {
+    if (k.vazio) return null;
+    const m = new Mesh(nome, scene);
+    const vd = k.p.juntar();
+    paleta.aplicar(vd);
+    vd.applyToMesh(m);
+    m.material = paleta.material;
+    m.isPickable = false;
+    if (pai) m.parent = pai;
+    opcoes.brilha?.(m);
+    todas.push(m);
+    return m;
+  };
+
+  // o halo morno das lanterninhas (só de noite), como o das lanternas do palco
+  const texHalo = new DynamicTexture('baile-trem-halo', { width: 64, height: 64 }, scene, false);
+  {
+    const g = texHalo.getContext();
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,120,0.8)');
+    gr.addColorStop(0.35, 'rgba(255,190,90,0.28)');
+    gr.addColorStop(1, 'rgba(255,170,60,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    texHalo.update();
+    texHalo.hasAlpha = true;
+  }
+  const matHalo = new StandardMaterial('baile-trem-halo', scene);
+  matHalo.disableLighting = true;
+  matHalo.emissiveTexture = texHalo;
+  matHalo.opacityTexture = texHalo;
+  matHalo.diffuseColor = Color3.Black();
+  matHalo.specularColor = Color3.Black();
+  matHalo.alphaMode = 1;
+  matHalo.backFaceCulling = false;
+  const halos: Mesh[] = [];
+  const halo = (c: V3, tam: number) => {
+    const m = CreatePlane(`baile-trem-halo${halos.length}`, { size: tam }, scene);
+    m.material = matHalo;
+    m.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    m.position.set(...c);
+    m.isPickable = false;
+    opcoes.semBrilho?.(m);
+    halos.push(m);
+    todas.push(m);
+  };
+
+  /**
+   * A abóbora de brinquedo do jogo (o modelo de gomos) com o rosto da família da abóbora gigante
+   * da praça: olhos redondos castanhos com o brilhinho, bochechas rosadas e o sorriso aceso. A raiz
+   * fica no meio da abóbora (a base a 0,4 × lado abaixo); o rosto olha para +z.
+   */
+  const aboboraSorridente = (nome: string, lado: number, pai: TransformNode | null): TransformNode => {
+    const raiz = new TransformNode(nome, scene);
+    if (pai) raiz.parent = pai;
+    for (const m of modeloDeBloco(scene, pl, Bloco.ABOBORA, `${nome}-modelo`, lado) ?? []) {
+      m.parent = raiz;
+      m.receiveShadows = true;
+      m.isPickable = false;
+      opcoes.tapaOGlow?.(m);
+      todas.push(m);
+    }
+    const Lb = lado;
+    const k = new Kit();
+    const luz = new Kit();
+    for (const s of [-1, 1]) {
+      k.bola(0.085 * Lb, [s * 0.155 * Lb, 0.08 * Lb, 0.505 * Lb], '#3a1a0c', [1, 1.18, 0.5]);
+      k.bola(0.027 * Lb, [(s * 0.155 - 0.03) * Lb, 0.12 * Lb, 0.545 * Lb], '#fff4e6', [1, 1, 0.5]);
+      k.bola(0.06 * Lb, [s * 0.285 * Lb, -0.04 * Lb, 0.47 * Lb], '#f4a27a', [1, 0.7, 0.4], [0, s * 0.55, 0]);
+    }
+    for (let i = 0; i <= 12; i++) {
+      const u = -1 + i / 6;
+      luz.bola(0.034 * Lb, [u * 0.17 * Lb, (-0.1 - 0.07 * (1 - u * u)) * Lb, (0.565 - 0.08 * u * u) * Lb], '#ffcf4a');
+    }
+    corpo(k, `${nome}-rosto`, raiz);
+    luzes(luz, `${nome}-sorriso`, raiz);
+    return raiz;
+  };
+
+  // ================================================================ o laço (parado no mundo)
+  const laco = new TransformNode('baile-trem-laco', scene);
+  raizes.push(laco);
+  const kLaco = new Kit();
+  const luzLaco = new Kit();
+  // ---------------------------------------------------------------- o trilho
+  {
+    // os dormentes de madeira a cada meio bloco
+    for (let s = 0, i = 0; s < L - 0.1; s += 0.5, i++) {
+      const q = pontoDoTrilho(p, s);
+      kLaco.caixa([1.25, 0.07, 0.2], [q.x, Y + 0.035, q.z], i % 3 ? COR.madeira : COR.madeiraEscura, 0.025, [0, Math.atan2(q.dx, q.dz), 0]);
+    }
+    // os trilhos de metal escuro: inteiros nas retas, em pedacinhos que acompanham as curvas
+    const { cx, cz, meio, raio } = p.trilho;
+    for (const lado of [-0.45, 0.45])
+      for (const zr of [cz - raio, cz + raio]) {
+        const z = zr + (zr < cz ? lado : -lado);
+        kLaco.caixa([2 * meio + 0.06, 0.075, 0.085], [cx, Y + 0.07 + 0.0375, z], COR.metal, 0.03);
+      }
+    const PASSO = 0.4;
+    for (const [s0, s1] of [
+      [2 * meio, 2 * meio + Math.PI * raio],
+      [4 * meio + Math.PI * raio, L],
+    ])
+      for (let s = s0; s < s1 - 1e-6; s += PASSO) {
+        const a = pontoDoTrilho(p, s);
+        const b = pontoDoTrilho(p, Math.min(s + PASSO, s1));
+        for (const lado of [-0.45, 0.45]) {
+          const ax = a.x + a.dz * lado;
+          const az = a.z - a.dx * lado;
+          const bx = b.x + b.dz * lado;
+          const bz = b.z - b.dx * lado;
+          const comp = Math.hypot(bx - ax, bz - az) + 0.03;
+          kLaco.caixa([0.085, 0.075, comp], [(ax + bx) / 2, Y + 0.07 + 0.0375, (az + bz) / 2], COR.metal, 0.03, [
+            0,
+            Math.atan2(bx - ax, bz - az),
+            0,
+          ]);
+        }
+      }
+  }
+  // ---------------------------------------------------------------- a cerquinha
+  {
+    const H = CERCA_TREM.altura;
+    const postes = new Set<string>();
+    const poste = (x: number, z: number) => {
+      const k = `${Math.round(x * 20)},${Math.round(z * 20)}`;
+      if (postes.has(k)) return;
+      postes.add(k);
+      kLaco.caixa([0.13, H - 0.06, 0.13], [x, Y + (H - 0.06) / 2, z], COR.roxo, 0.04);
+      kLaco.bola(0.075, [x, Y + H - 0.02, z], COR.laranja, [1, 0.85, 1], undefined, 8);
+    };
+    for (const { a, b } of cercaDoTrem(p)) {
+      poste(a[0], a[1]);
+      poste(b[0], b[1]);
+      const comp = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      for (const y of [0.32, 0.64])
+        kLaco.caixa([0.06, 0.07, comp + 0.02], [(a[0] + b[0]) / 2, Y + y, (a[1] + b[1]) / 2], COR.creme, 0.025, [0, yaw, 0]);
+    }
+  }
+  // ---------------------------------------------------------------- o arco da estação
+  {
+    const { x: px, z: pz, vao } = p.portal;
+    const A = PORTAL_TREM.alto;
+    const P = PORTAL_TREM.poste;
+    for (const s of [-1, 1]) {
+      const x = px + (s * vao) / 2;
+      kLaco.caixa([P, A - 0.4, P], [x, Y + (A - 0.4) / 2, pz], COR.roxo, 0.05);
+      // as faixas creme e o pé laranja
+      for (const y of [0.9, 1.9]) kLaco.caixa([P + 0.04, 0.1, P + 0.04], [x, Y + y, pz], COR.creme, 0.03);
+      kLaco.caixa([P + 0.1, 0.22, P + 0.1], [x, Y + 0.11, pz], COR.laranja, 0.05);
+      // a lanterninha pendurada do lado de dentro de cada poste
+      const lx = x - s * 0.34;
+      kLaco.caixa([0.42, 0.06, 0.06], [x - s * 0.2, Y + 2.35, pz], COR.roxoEscuro, 0.02);
+      kLaco.cil(0.2, 0.012, 0.012, [lx, Y + 2.22, pz], '#3a2c50');
+      kLaco.caixa([0.2, 0.05, 0.2], [lx, Y + 2.1, pz], '#5a3a22', 0.02);
+      kLaco.caixa([0.18, 0.04, 0.18], [lx, Y + 1.84, pz], '#5a3a22', 0.02);
+      luzLaco.caixa([0.14, 0.2, 0.14], [lx, Y + 1.97, pz], '#ffd36a', 0.03);
+      halo([lx, Y + 1.97, pz], 1.4);
+    }
+    // a viga em arco de tábuas (roxo e laranja), de um poste ao outro, com as luzinhas por baixo
+    const SEG = 9;
+    const rr = vao / 2;
+    const base = A - 0.55 - rr * 0.35;
+    for (let i = 0; i < SEG; i++) {
+      const a0 = (i / SEG) * Math.PI;
+      const a1 = ((i + 1) / SEG) * Math.PI;
+      const am = (a0 + a1) / 2;
+      const comp = 2 * rr * Math.sin((a1 - a0) / 2) + 0.03;
+      const x = px - Math.cos(am) * rr;
+      const y = Y + base + Math.sin(am) * rr * 0.35;
+      kLaco.caixa([comp, 0.26, 0.32], [x, y, pz], i % 2 ? COR.laranja : COR.roxo, 0.05, [0, 0, Math.atan2(Math.cos(am) * 0.35, Math.sin(am))]);
+      const cor = i % 2 ? '#ffd36a' : '#e6d4ff';
+      luzLaco.bola(0.055, [x, y - 0.17, pz], cor);
+    }
+    // as estrelinhas douradas no arco, dos dois lados
+    for (const s of [-1, 1])
+      for (const dz of [-0.17, 0.17])
+        kLaco.placa(perfilEstrela(0.11), 0.03, [px + s * rr * 0.55, Y + base + rr * 0.3, pz + dz], COR.ouro, [0, dz > 0 ? 0 : Math.PI, 0]);
+    // a abóbora sorridente no meio do arco, olhando para quem chega (a praça, a -z)
+    const topo = aboboraSorridente('baile-trem-portal-abobora', 0.62, laco);
+    topo.position.set(px, Y + base + rr * 0.35 + 0.16 + 0.4 * 0.62, pz);
+    topo.rotation.y = Math.PI;
+  }
+  // ---------------------------------------------------------------- o túnel curto e claro
+  const fantasminhas: { m: Montado; x: number; y: number; z: number; giro: number; f: number; base: number; ombros: TransformNode[] }[] = [];
+  {
+    const zc = tun.z;
+    const { x0, x1 } = tun;
+    const xm0 = (x0 + x1) / 2;
+    const roxo = '#7a4aae';
+    const TAB = 0.5;
+    const n = Math.round((x1 - x0) / TAB);
+    for (const lado of [-1, 1]) {
+      const z = zc + lado * RA;
+      for (let i = 0; i < n; i++) {
+        const xm = x0 + (i + 0.5) * TAB;
+        // (as paredes em dois roxos; o laranja fica no teto e nas bocas: nada de listra de circo)
+        const cor = i % 2 ? roxo : COR.roxo;
+        const lx = xm - xm0;
+        const jan = JANELAS.find((j) => Math.abs(lx - j) < JR + 0.01);
+        if (jan === undefined) {
+          kLaco.caixa([TAB - 0.04, HP, 0.12], [xm, Y + HP / 2, z], cor, 0.04);
+          continue;
+        }
+        // (a tábua que cruza a janela fica em dois pedaços, debaixo e em cima dela)
+        const meia = Math.sqrt(Math.max(0, JR * JR - Math.max(0, Math.abs(lx - jan) - TAB / 2) ** 2));
+        const y0 = JY - meia;
+        const y1 = JY + meia;
+        kLaco.caixa([TAB - 0.04, y0, 0.12], [xm, Y + y0 / 2, z], cor, 0.04);
+        kLaco.caixa([TAB - 0.04, HP - y1, 0.12], [xm, Y + (y1 + HP) / 2, z], cor, 0.04);
+      }
+      // a moldura creme de cada janelinha e a viga de cima das paredes
+      for (const j of JANELAS) kLaco.anel(JR * 2 + 0.06, 0.08, [xm0 + j, Y + JY, z + lado * 0.03], COR.creme, [Math.PI / 2, 0, 0]);
+      kLaco.caixa([x1 - x0 + 0.1, 0.12, 0.2], [xm0, Y + HP + 0.02, z], COR.creme, 0.04);
+    }
+    // o teto em arco: ripas ao comprido (roxo e laranja), com frestas abertas para o céu
+    const RIPAS = 15;
+    for (let i = 0; i < RIPAS; i++) {
+      const a = ((i + 0.5) / RIPAS) * Math.PI;
+      kLaco.caixa([x1 - x0, 0.1, 0.29], [xm0, Y + HP + Math.sin(a) * RA, zc + Math.cos(a) * RA], i % 2 ? COR.laranjaEscuro : COR.laranja, 0.04, [
+        -(a - Math.PI / 2),
+        0,
+        0,
+      ]);
+    }
+    // as duas bocas: o arco grosso de tábuas, os pés de madeira e as luzinhas em volta
+    for (const xb of [x0 - 0.05, x1 + 0.05]) {
+      for (const lado of [-1, 1]) kLaco.caixa([0.3, HP + 0.05, 0.34], [xb, Y + (HP + 0.05) / 2, zc + lado * RA], COR.creme, 0.05);
+      const SEG = 9;
+      for (let i = 0; i < SEG; i++) {
+        const a0 = (i / SEG) * Math.PI;
+        const a1 = ((i + 1) / SEG) * Math.PI;
+        const am = (a0 + a1) / 2;
+        const rr = RA + 0.1;
+        const comp = 2 * rr * Math.sin((a1 - a0) / 2) + 0.03;
+        kLaco.caixa([0.32, 0.26, comp], [xb, Y + HP + Math.sin(am) * rr, zc + Math.cos(am) * rr], i % 2 ? COR.laranja : COR.roxo, 0.05, [
+          Math.PI / 2 - am,
+          0,
+          0,
+        ]);
+        const rl = RA - 0.08;
+        luzLaco.bola(0.055, [xb, Y + HP + Math.sin(am) * rl, zc + Math.cos(am) * rl], i % 2 ? '#ffd36a' : '#e6d4ff');
+      }
+    }
+    // as lanterninhas acesas penduradas no teto, por dentro (o túnel nunca fica escuro), perto das
+    // paredes: o meio fica livre para o trem e a chaminé
+    for (const [lx, lz] of [
+      [-2.6, -1.0],
+      [0, 1.0],
+      [2.6, -1.0],
+    ]) {
+      const x = xm0 + lx;
+      const z = zc + lz;
+      const yTeto = Y + HP + Math.sqrt(RA * RA - lz * lz) - 0.06;
+      kLaco.cil(0.32, 0.012, 0.012, [x, yTeto - 0.16, z], '#3a2c50');
+      kLaco.caixa([0.22, 0.05, 0.22], [x, yTeto - 0.34, z], '#5a3a22', 0.02);
+      kLaco.caixa([0.2, 0.04, 0.2], [x, yTeto - 0.62, z], '#5a3a22', 0.02);
+      luzLaco.caixa([0.16, 0.24, 0.16], [x, yTeto - 0.48, z], '#ffd36a', 0.03);
+      halo([x, yTeto - 0.48, z], 1.6);
+    }
+    // a abóbora de rosto redondo em cima da boca de entrada, olhando para +x (de onde o trem vem)
+    const topo = aboboraSorridente('baile-trem-tunel-abobora', 0.75, laco);
+    topo.position.set(x1, Y + HP + RA + 0.22 + 0.4 * 0.75, zc);
+    topo.rotation.y = Math.PI / 2;
+    // os fantasminhas: dois nas janelinhas de fora (de frente para quem olha do gramado), um em
+    // cada boca, espiando do lado, e um na janelinha de dentro (quem vai no trem vê o rosto)
+    const desenho = fantasminhaAcenando();
+    let base = Infinity;
+    for (const q of desenho) base = Math.min(base, q.p[1] - q.t[1] / 2);
+    const meio = TUNEL_TREM.comprimento / 2;
+    const lugares: [number, number, number, number, number][] = [
+      [xm0 + 1.7, JY - 0.42, zc + RA + 0.1, 0, 0.82],
+      [xm0 - 1.7, JY - 0.42, zc + RA + 0.1, 0.2, 0.82],
+      [xm0 + meio + 0.45, 0.25, zc - RA - 0.25, Math.PI / 2 + 0.5, 0.95],
+      [xm0 - meio - 0.45, 0.3, zc + RA + 0.3, -Math.PI / 2 + 0.35, 0.95],
+      [xm0 - 1.7, JY - 0.42, zc - RA + 0.02, 0, 0.82],
+    ];
+    lugares.forEach(([x, y, z, giro, esc], i) => {
+      const m = montar(scene, `trem-fantasminha${i}`, desenho, matCorpo);
+      m.raiz.parent = laco;
+      m.raiz.scaling.setAll(esc);
+      for (const mm of m.malhas) {
+        mm.receiveShadows = true;
+        opcoes.tapaOGlow?.(mm);
+        todas.push(mm);
+      }
+      // os bracinhos de pano: uma bolinha comprida presa num ombro (o nó gira em z: 0 aponta
+      // para cima), no mesmo plástico e na mesma cor do corpo
+      const ombros = [1, -1].map((s) => {
+        const ombro = new TransformNode(`baile-trem-fantasminha${i}-ombro${s}`, scene);
+        ombro.parent = m.raiz;
+        ombro.position.set(s * 0.25, 0.45, 0.05);
+        const b = CreateSphere(`baile-trem-fantasminha${i}-braco${s}`, { diameter: 0.16, segments: 8 }, scene);
+        b.parent = ombro;
+        b.scaling.set(0.8, 1.55, 0.8);
+        b.position.set(0, 0.1, 0);
+        const cor = Color3.FromHexString('#f4f0ff');
+        const nv = b.getTotalVertices();
+        const cores = new Float32Array(nv * 4);
+        for (let k = 0; k < nv; k++) cores.set([cor.r, cor.g, cor.b, 1], k * 4);
+        b.setVerticesData(VertexBuffer.ColorKind, cores);
+        b.material = matCorpo;
+        b.isPickable = false;
+        opcoes.tapaOGlow?.(b);
+        todas.push(b);
+        return ombro;
+      });
+      fantasminhas.push({ m, x, y: Y + y, z, giro, f: i * 1.3, base: base * esc, ombros });
+    });
+  }
+  corpo(kLaco, 'baile-trem-laco-corpo', laco);
+  luzes(luzLaco, 'baile-trem-laco-luz', laco);
+
+  // ================================================================ a locomotiva e os vagões
+  const carros: TransformNode[] = [];
+  const rodas = (k: Kit, zs: number[], aro: string) => {
+    for (const z of zs)
+      for (const s of [-1, 1]) {
+        k.dados(dadosRoda(), Matrix.Scaling(RODA, RODA, RODA * 0.75).multiply(Matrix.RotationY(Math.PI / 2)).multiply(Matrix.Translation(s * 0.47, RT + RODA, z)));
+        k.cil(0.03, 0.08, 0.08, [s * 0.53, RT + RODA, z], aro, [0, 0, Math.PI / 2]);
+      }
+  };
+  // ---------------------------------------------------------------- a locomotiva-abóbora
+  {
+    const no = new TransformNode('baile-trem-locomotiva', scene);
+    const k = new Kit();
+    const luz = new Kit();
+    // o chassi e a saia laranja
+    k.caixa([0.82, 0.24, 2.3], [0, RT + 0.34, 0], COR.roxoEscuro, 0.06);
+    k.caixa([0.9, 0.08, 2.2], [0, RT + 0.28, 0], COR.laranja, 0.03);
+    rodas(k, [-0.75, 0, 0.75], COR.laranja);
+    // a biela creme ligando as rodas de cada lado
+    for (const s of [-1, 1]) k.caixa([0.04, 0.05, 1.6], [s * 0.565, RT + RODA + 0.06, 0], COR.creme, 0.02);
+    // o para-choque da frente, o limpa-trilho em cunha e o farolzinho
+    k.caixa([0.95, 0.14, 0.12], [0, RT + 0.3, 1.18], COR.laranja, 0.05);
+    for (let i = 0; i < 4; i++) k.caixa([0.8 - i * 0.16, 0.06, 0.08], [0, RT + 0.16 - i * 0.03, 1.27 + i * 0.03], COR.roxoEscuro, 0.02);
+    luz.bola(0.07, [0, RT + 0.5, 1.2], '#fff1b0');
+    k.cil(0.06, 0.1, 0.1, [0, RT + 0.5, 1.15], COR.creme, [Math.PI / 2, 0, 0]);
+    // a cabine de trás (roxa, janelas creme, telhado musgo de beira redonda)
+    const zc = -0.62;
+    k.caixa([0.92, 0.12, 0.92], [0, RT + 0.52, zc], COR.roxoEscuro, 0.04);
+    for (const s of [-1, 1]) {
+      k.caixa([0.09, 0.78, 0.86], [s * 0.42, RT + 0.97, zc], COR.roxo, 0.04);
+      k.caixa([0.1, 0.32, 0.4], [s * 0.43, RT + 1.08, zc + 0.02], COR.creme, 0.05);
+      k.caixa([0.11, 0.24, 0.32], [s * 0.43, RT + 1.08, zc + 0.02], '#d9c8f2', 0.04);
+    }
+    k.caixa([0.92, 0.78, 0.09], [0, RT + 0.97, zc - 0.42], COR.roxo, 0.04);
+    k.caixa([0.92, 0.36, 0.09], [0, RT + 0.76, zc + 0.42], COR.roxo, 0.04);
+    for (const s of [-1, 1]) k.caixa([0.1, 0.44, 0.09], [s * 0.41, RT + 1.15, zc + 0.42], COR.roxo, 0.04);
+    k.caixa([1.12, 0.1, 1.12], [0, RT + 1.41, zc], COR.musgo, 0.05);
+    k.caixa([0.96, 0.08, 0.96], [0, RT + 1.49, zc], COR.musgoClaro, 0.04);
+    // a chaminezinha em cima da frente da abóbora, de boca larga creme (o pé entra na casca)
+    const yb = RT + 0.46 + 0.5;
+    k.cil(0.58, 0.1, 0.12, [XCH, yb + 0.29, ZCH], '#3a2c50');
+    k.cil(0.1, 0.17, 0.15, [XCH, yb + 0.6, ZCH], COR.creme);
+    corpo(k, 'baile-trem-locomotiva-corpo', no);
+    luzes(luz, 'baile-trem-locomotiva-luz', no);
+    // a caldeira: a abóbora de brinquedo de rosto redondo e doce, com o sorriso aceso, para a frente
+    const cald = aboboraSorridente('baile-trem-caldeira', 1.08, no);
+    cald.position.set(0, RT + 0.46 + 0.4 * 1.08, 0.42);
+    carros.push(no);
+    raizes.push(no);
+  }
+  // ---------------------------------------------------------------- os três vagõezinhos abertos
+  const CORES_VAGAO = [COR.roxo, COR.laranja, COR.musgo];
+  const VAGAO = CARROS_TREM.comprimentoVagao;
+  CORES_VAGAO.forEach((cor, i) => {
+    const no = new TransformNode(`baile-trem-vagao${i}`, scene);
+    const k = new Kit();
+    const borda = i === 1 ? COR.roxo : COR.creme;
+    const enfeite = i === 1 ? COR.roxo : COR.laranja;
+    k.caixa([0.82, 0.12, VAGAO], [0, RT + 0.42, 0], COR.roxoEscuro, 0.04);
+    rodas(k, [-1.15, 0, 1.15], i === 1 ? COR.roxo : COR.laranja);
+    // a banheira aberta: o fundo e as quatro paredes, com a beirada redonda por cima
+    const yF = RT + 0.5;
+    const H = 0.46;
+    k.caixa([0.98, 0.08, VAGAO - 0.04], [0, yF, 0], cor, 0.03);
+    for (const s of [-1, 1]) {
+      k.caixa([0.08, H, VAGAO - 0.04], [s * 0.45, yF + H / 2, 0], cor, 0.035);
+      k.caixa([0.98, H, 0.08], [0, yF + H / 2, s * (VAGAO / 2 - 0.06)], cor, 0.035);
+      k.caixa([0.12, 0.07, VAGAO], [s * 0.45, yF + H, 0], borda, 0.03);
+      k.caixa([1.02, 0.07, 0.12], [0, yF + H, s * (VAGAO / 2 - 0.06)], borda, 0.03);
+      // os enfeites de cada lado: bolinhas de abóbora, uma por banco
+      for (const zl of CARROS_TREM.lugares) {
+        k.bola(0.09, [s * 0.5, yF + H * 0.5, -zl - 0.42], enfeite, [0.4, 0.85, 1]);
+        k.bola(0.03, [s * 0.5, yF + H * 0.5 + 0.09, -zl - 0.42], COR.musgo, [0.6, 1, 0.6]);
+      }
+    }
+    // os três bancos de madeira (assento e encosto), um por lugar: o boneco sentado fica com o
+    // fundo da calça no assento e as costas no encosto (`CARROS_TREM.lugares`, para trás)
+    const yA = CARROS_TREM.banco;
+    for (const zl of CARROS_TREM.lugares) {
+      const z = -zl - 0.06;
+      k.caixa([0.82, 0.1, 0.36], [0, yA - 0.05, z], '#9a6a3a', 0.03);
+      k.caixa([0.82, 0.12, 0.3], [0, yA - 0.16, z], '#7a4e2a', 0.03);
+      k.caixa([0.82, 0.34, 0.08], [0, yA + 0.17, z - 0.2], '#9a6a3a', 0.03);
+    }
+    // o engate escuro na frente
+    k.caixa([0.1, 0.08, 0.3], [0, RT + 0.38, VAGAO / 2 + 0.1], '#3a3644', 0.03);
+    corpo(k, `baile-trem-vagao${i}-corpo`, no);
+    carros.push(no);
+    raizes.push(no);
+  });
+
+  // ---------------------------------------------------------------- a fumacinha clara
+  const matFumaca = new StandardMaterial('baile-trem-fumaca', scene);
+  matFumaca.diffuseColor = new Color3(0.93, 0.91, 0.97);
+  matFumaca.emissiveColor = new Color3(0.55, 0.53, 0.6);
+  matFumaca.specularColor = Color3.Black();
+  matFumaca.alpha = 0.9;
+  // (cada bolinha é uma nuvenzinha de quatro bolas, de brinquedo, não uma bola lisa)
+  const nuvem = new Kit();
+  nuvem.bola(0.32, [0, 0, 0], '#ffffff', [1, 0.9, 1], undefined, 10);
+  nuvem.bola(0.22, [0.26, -0.06, 0.05], '#ffffff', [1, 0.9, 1], undefined, 8);
+  nuvem.bola(0.22, [-0.25, -0.04, -0.06], '#ffffff', [1, 0.9, 1], undefined, 8);
+  nuvem.bola(0.2, [0.04, 0.2, -0.04], '#ffffff', [1, 0.9, 1], undefined, 8);
+  const baseFumaca = new Mesh('baile-trem-fumaca', scene);
+  nuvem.p.juntar().applyToMesh(baseFumaca);
+  baseFumaca.material = matFumaca;
+  baseFumaca.isVisible = false;
+  baseFumaca.isPickable = false;
+  opcoes.semBrilho?.(baseFumaca);
+  todas.push(baseFumaca);
+  const fumacas: InstancedMesh[] = [];
+  for (let i = 0; i < 11; i++) {
+    const m = baseFumaca.createInstance(`baile-trem-fumaca${i}`);
+    m.isPickable = false;
+    fumacas.push(m);
+  }
+
+  // ================================================================ a cada quadro
+  /** Os pedaços do mundo onde o laço pisa (o trilho, a cerca, o túnel, a estação e o arco). */
+  const pedacos: [number, number][] = [];
+  {
+    const { cx, cz, meio, raio } = p.trilho;
+    const R = raio + CERCA_TREM.afastada + 1;
+    const x0 = Math.min(cx - meio - R, p.estacao.x0);
+    const x1 = Math.max(cx + meio + R, p.estacao.x1);
+    const z0 = Math.min(cz - R, p.estacao.z0, p.portal.z - 1);
+    const z1 = cz + R;
+    for (let a = Math.floor(x0 / 16); a <= Math.floor(x1 / 16); a++)
+      for (let b = Math.floor(z0 / 16); b <= Math.floor(z1 / 16); b++) pedacos.push([a, b]);
+  }
+  let visivel = false;
+  let luzAtual = -1;
+  let fumacaVisivel = 0;
+  let noTunel = false;
+  let acenoForte = false;
+  const ligar = (sim: boolean) => {
+    for (const r of raizes) if (r.isEnabled() !== sim) r.setEnabled(sim);
+    for (const h of halos) if (h.isEnabled() !== sim) h.setEnabled(sim);
+    for (const f of fumacas) if (f.isEnabled() !== sim) f.setEnabled(sim);
+  };
+  ligar(false);
+
+  return {
+    quadro({ t, tNucleo, partida, noite, aBordo }) {
+      const ver = pedacos.every(([a, b]) => opcoes.temMalha(a, b));
+      if (ver !== visivel) {
+        visivel = ver;
+        ligar(ver);
+      }
+      if (!ver) return;
+      // de noite o plástico escurece um pouco com o chão (nunca escuro: a noite é mansa aqui)
+      const luzPecas = 1 - 0.38 * noite;
+      if (Math.abs(luzPecas - luzAtual) > 0.01) {
+        luzAtual = luzPecas;
+        pl.definirLuz(luzPecas);
+      }
+      for (const h of halos) {
+        const acesa = noite > 0.3;
+        if (h.isVisible !== acesa) h.isVisible = acesa;
+      }
+      // os carros onde o relógio do mundo diz (sem quadro da festa, na estação)
+      const tn = tNucleo ?? 0;
+      const vez = tNucleo === null || partida === undefined ? -Infinity : partida;
+      carros.forEach((no, c) => {
+        const l = carroDoTrem(p, c, tn, vez);
+        no.position.set(l.x, l.y, l.z);
+        no.rotation.y = l.yaw;
+      });
+      // a fumacinha: bolinhas que saem da boca da chaminé, sobem um tico para trás, crescem e somem
+      // ali perto; só andando, nunca no túnel (nada atravessando o teto) nem com a câmera a bordo
+      const s = frenteDoTrem(p, tn, vez);
+      const q0 = pontoDoTrilho(p, s);
+      noTunel = Math.abs(q0.z - tun.z) < 0.5 && q0.x > tun.x0 - 1.2 && q0.x < tun.x1 + 0.6;
+      const andando = tremAndando(tn, vez);
+      const VIDA = 1.3;
+      const bx = q0.x + q0.dx * ZCH + q0.dz * XCH;
+      const bz = q0.z + q0.dz * ZCH - q0.dx * XCH;
+      fumacaVisivel = 0;
+      for (let i = 0; i < fumacas.length; i++) {
+        const idade = (((t + (i * VIDA) / fumacas.length) % VIDA) + VIDA) % VIDA;
+        const f = idade / VIDA;
+        const atras = idade * 0.55;
+        const r = 0.1 + f * 0.2;
+        fumacas[i].position.set(bx - q0.dx * atras + Math.sin(i * 2.1) * 0.08 * f, Y + RT + 1.72 + f * 0.95, bz - q0.dz * atras + Math.cos(i * 1.7) * 0.08 * f);
+        fumacas[i].rotation.y = i * 1.3 + f;
+        const some = !andando || noTunel || aBordo ? 0 : f > 0.7 ? 1 - (f - 0.7) / 0.3 : Math.min(1, f * 7);
+        if (some > 0) fumacaVisivel++;
+        fumacas[i].scaling.setAll(Math.max(0.001, r * 1.6 * some));
+      }
+      // os fantasminhas flutuam e acenam (o bracinho de fora para cima e para baixo); com o trem
+      // passando no túnel, acenam mais depressa
+      const cabeca = carroDoTrem(p, 1, tn, vez);
+      acenoForte = andando && naJanelaDoTunel(p, cabeca.x, cabeca.z);
+      const ritmo = acenoForte ? 11 : 6;
+      for (const q of fantasminhas) {
+        const r = q.m.raiz;
+        r.position.set(q.x, q.y + Math.sin(t * 1.8 + q.f) * 0.06 - q.base, q.z);
+        r.rotation.y = q.giro + Math.sin(t * 0.9 + q.f) * 0.12;
+        const acena = Math.sin(t * ritmo + q.f);
+        q.ombros[0].rotation.z = -0.45 + acena * (acenoForte ? 0.5 : 0.38);
+        q.ombros[1].rotation.z = 2.45 + Math.sin(t * 2 + q.f) * 0.08;
+      }
+    },
+    estado() {
+      return {
+        visivel,
+        carros: carros.map((c) => ({ x: c.position.x, y: c.position.y, z: c.position.z, yaw: c.rotation.y })),
+        fumaca: fumacaVisivel,
+        noTunel,
+        acenoForte,
+        malhas: todas.length,
+      };
+    },
+    descartar() {
+      for (const f of fumacas) f.dispose();
+      for (const m of todas) m.dispose();
+      for (const r of raizes) r.dispose();
+      for (const q of fantasminhas) q.m.raiz.dispose();
+      matHalo.dispose();
+      texHalo.dispose();
+      matFumaca.dispose();
+      paleta.descartar();
+    },
+  };
+}

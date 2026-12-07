@@ -33,6 +33,14 @@ import {
 } from '../../jogo/baile';
 import { caminhoDaTorre, lugarNaTorre, pertoDoPeDaTorre, SUBIDA_TORRE } from '../../jogo/torreBaile';
 import { ALCANCE_PORTA_VASSOURAS } from '../../jogo/vassoura';
+import { ALCANCE_ESTACAO, PORTAL_TREM, distanciaDaEstacao } from '../../jogo/tremBaile';
+import { PASSEIOS_BAILE } from '../../jogo/passeiosBaile';
+
+/**
+ * T34: o toque na estação do trem vale até este tanto antes do alcance do núcleo (a criança anda
+ * enquanto o pedido viaja: na beira, o núcleo recusaria).
+ */
+const FOLGA_ESTACAO = 0.3;
 
 const RAIO_TOQUE = 60;
 /**
@@ -387,6 +395,23 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // um ponto só de 60 px, e de dentro do poço nenhum)
       if (!e.baileDentro?.passeio() && pertoDoPeDaTorre(plano, pes[0], pes[1], pes[2]))
         for (const [qx, qy, qz] of pontosDaEscada) conferir(qx, qy, qz, Infinity, () => e.baileDentro?.torre());
+      // parte 3 (T34): na plataforma da estação, um toque no trem (em qualquer carro, onde ele
+      // estiver) ou no arco da estação senta; com o trem fora, a criança espera na fila e entra
+      // quando ele volta (o núcleo escolhe o lugar e confere o alcance)
+      const trem = plano.passeios.trem;
+      if (
+        e.bailePasseios &&
+        !e.bailePasseios.sentado() &&
+        !e.baileDentro?.passeio() &&
+        distanciaDaEstacao(trem, pes[0], pes[2]) <= ALCANCE_ESTACAO - FOLGA_ESTACAO
+      ) {
+        const sentar = () => e.bailePasseios?.sentar(PASSEIOS_BAILE.indexOf('trem'));
+        const Y = trem.trilho.y;
+        conferir(trem.portal.x, Y + 1.3, trem.portal.z, Infinity, sentar);
+        conferir(trem.portal.x, Y + PORTAL_TREM.alto - 0.6, trem.portal.z, Infinity, sentar);
+        const naTela = e.baileTrem?.();
+        if (naTela?.visivel) for (const c of naTela.carros) conferir(c.x, c.y + 0.85, c.z, Infinity, sentar);
+      }
       // T14: o docinho, a caneca ou a surpresa de uva no balcão: um toque e a entrega acontece
       // (com 3 do mesmo, ou no meio da entrega, quem vende só acena)
       balcoes.forEach((b, i) =>

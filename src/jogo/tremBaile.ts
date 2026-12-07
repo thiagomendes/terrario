@@ -319,6 +319,41 @@ export function noLaco(p: PlanoTrem, x: number, z: number, folga = 0): boolean {
 }
 
 /**
+ * O ponto do lado de fora do laço (a `folga` da cerca, para fora) mais perto de (x, z): o mesmo
+ * lugar se já está fora. O bichinho premium que segue a criança anda por ali em vez de entrar.
+ */
+export function foraDoLaco(p: PlanoTrem, x: number, z: number, folga: number): [number, number] {
+  if (!noLaco(p, x, z, folga)) return [x, z];
+  const { cx, cz, meio, raio } = p.trilho;
+  const R = raio + CERCA_TREM.afastada + folga + 1e-6;
+  // o ponto mais perto na linha do meio do laço, e daí para fora (do meio exato, para o lado de z)
+  const mx = Math.min(cx + meio, Math.max(cx - meio, x));
+  const dx = x - mx;
+  const dz = z - cz;
+  const d = Math.hypot(dx, dz);
+  return d < 1e-9 ? [mx, cz + R] : [mx + (dx / d) * R, cz + (dz / d) * R];
+}
+
+/**
+ * O laço para o bichinho premium que segue a criança (só desenho, `premiumMundo.ts`): ele não
+ * entra (a folga do corpo dele, meio bloco); andando ela colada na cerca, ele vai por fora dela;
+ * com ela sentada no trem, espera na plataforma, um tico ao lado de onde quem desce pisa.
+ */
+export function bichoForaDoLaco(p: PlanoTrem): {
+  dentro(x: number, z: number): boolean;
+  criancaDentro(x: number, z: number): boolean;
+  fora(x: number, z: number): [number, number];
+  espera(x: number, z: number): [number, number];
+} {
+  return {
+    dentro: (x, z) => noLaco(p, x, z, 0.5),
+    criancaDentro: (x, z) => noLaco(p, x, z, -DENTRO_DO_LACO),
+    fora: (x, z) => foraDoLaco(p, x, z, 0.6),
+    espera: () => [p.saida[0] + 1.2, p.saida[2]],
+  };
+}
+
+/**
  * A coluna (x, z inteiros) é do laço, com a cerca e meio bloco de fora dela? Quem procura onde pôr
  * a criança (o pulo para perto do amigo sentado no trem) não a põe ali.
  */

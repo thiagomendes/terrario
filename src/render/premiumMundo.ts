@@ -452,6 +452,12 @@ export interface EfeitosPremium {
     vitrine?: boolean,
   ): RegistroPremium;
   definirChao(ler: LerBloco): void;
+  /**
+   * Spec 027 (parte 3, T34): um lugar onde o bicho que segue a criança não entra (o laço cercado
+   * do trem). `dentro` diz se o chão (x, z) é do lugar; `espera`, onde ele espera do lado de fora
+   * quando tem que aparecer perto e o lugar dele cai lá dentro. Null: nenhum.
+   */
+  definirFora(f: ForaDoBicho | null): void;
   /** Testes e diagnóstico. */
   contar(): {
     brilhos: number;
@@ -461,6 +467,18 @@ export interface EfeitosPremium {
     /** Spec 036: os efeitos dos tesouros novos (null: ninguém vestiu ainda). */
     lojinha: ReturnType<EfeitosLojinha['contar']> | null;
   };
+}
+
+/** Spec 027 (T34): o lugar onde o bicho que segue a criança não entra (ver `definirFora`). */
+export interface ForaDoBicho {
+  /** O chão (x, z) é do lugar (para o bicho, com a folga do corpo dele)? */
+  dentro(x: number, z: number): boolean;
+  /** A criança em (x, z) está lá dentro (sentada no trem), e não encostada do lado de fora? */
+  criancaDentro(x: number, z: number): boolean;
+  /** O ponto de fora mais perto de (x, z): com a criança do lado de fora, ele anda por ali. */
+  fora(x: number, z: number): [number, number];
+  /** Onde ele espera com a criança lá dentro (sentada no trem) e o lugar dele lá dentro. */
+  espera(x: number, z: number): [number, number];
 }
 
 const porCena = new WeakMap<Scene, EfeitosPremium>();
@@ -473,6 +491,7 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
   let brilhos: ReturnType<typeof criarPoolBrilhos> | null = null;
   let pegadas: ReturnType<typeof criarPegadas> | null = null;
   let ler: LerBloco | null = null;
+  let fora: ForaDoBicho | null = null;
   /** Spec 036: os efeitos dos tesouros novos (criados na primeira vez que alguém veste). */
   let lojinha: EfeitosLojinha | null = null;
   let nPegadas = 0;
@@ -717,6 +736,8 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
     const yaw = u.raiz.rotation.y;
     b.x = r.x - Math.sin(yaw) * 1.4 + Math.cos(yaw) * 1.1;
     b.z = r.z - Math.cos(yaw) * 1.4 - Math.sin(yaw) * 1.1;
+    // (spec 027, T34: caindo no laço do trem, ele aparece no lugar de esperar, do lado de fora)
+    if (fora?.dentro(b.x, b.z)) [b.x, b.z] = fora.criancaDentro(r.x, r.z) ? fora.espera(r.x, r.z) : fora.fora(b.x, b.z);
     // o chão debaixo do lugar dele, procurado mais fundo (a criança pode ter pousado num
     // morro); sem chão nenhum, na altura dela (voando, o unicórnio continua no ar)
     let y: number | null = null;
@@ -799,8 +820,21 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
     // o lugar dele: atrás e ao lado da criança
     const atras = uni ? 1.5 : 1.15;
     const lado = uni ? 1.15 : 0.95;
-    const lx = r.x - Math.sin(yaw) * atras + Math.cos(yaw) * lado;
-    const lz = r.z - Math.cos(yaw) * atras - Math.sin(yaw) * lado;
+    let lx = r.x - Math.sin(yaw) * atras + Math.cos(yaw) * lado;
+    let lz = r.z - Math.cos(yaw) * atras - Math.sin(yaw) * lado;
+    // spec 027 (parte 3, T34): o laço do trem é só de quem vai sentado. Com a criança no trem, ele
+    // espera onde está; andando colada na cerca, o lugar dele fica do lado de fora dela; se já está
+    // lá dentro, aparece do lado de fora num puf
+    // (voando, o unicórnio pode passar por cima: só não pousa lá dentro)
+    if (fora) {
+      if (!pet.voo && !pet.planando && fora.dentro(pet.x, pet.z)) aparecerPerto(u);
+      if (fora.dentro(lx, lz)) {
+        if (fora.criancaDentro(r.x, r.z)) {
+          lx = pet.x;
+          lz = pet.z;
+        } else [lx, lz] = fora.fora(lx, lz);
+      }
+    }
     // spec 036 (T02): a criança no alto, o unicórnio voa junto (e depois desce planando)
     if (uni) {
       const antes = pet.voo;
@@ -837,6 +871,8 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
     const vz = dist > 0.01 ? (ddz / Math.max(dist, 0.01)) * quer : 0;
     pet.x += vx * dt;
     pet.z += vz * dt;
+    // (spec 027, T34: na cerca do laço do trem, ele escorrega por fora dela, sem entrar)
+    if (fora?.dentro(pet.x, pet.z)) [pet.x, pet.z] = fora.fora(pet.x, pet.z);
     const andando = quer > 0.35;
     // vira para onde anda; parado, olha para a criança
     const alvoYaw = andando ? Math.atan2(vx, vz) : Math.atan2(r.x - pet.x, r.z - pet.z);
@@ -1166,6 +1202,9 @@ export function efeitosPremium(scene: Scene): EfeitosPremium {
     },
     definirChao(f) {
       ler = f;
+    },
+    definirFora(f) {
+      fora = f;
     },
     contar: () => ({
       brilhos: brilhos?.vivos() ?? 0,

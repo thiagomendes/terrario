@@ -187,6 +187,8 @@ describe('spec 027 (T33): o trem na tela da criança', () => {
       ...lugarNoTrem(TREM, 7, tn, tn - 5),
       juntas: JUNTAS_PASSEIO.trem,
       juntasComGesto: semOsBracos(JUNTAS_PASSEIO.trem),
+      // (T34: no banco, o tesouro guardado e as asas dobradas, como a criança desta tela)
+      guardar: true,
     });
     expect(amigoNoPasseio(PLANO, v, 'caio', tn)).toBeNull();
     expect(amigoNoPasseio(PLANO, v, 'dani', tn)).toBeNull();

@@ -37,6 +37,11 @@ export interface AssentoDoAmigo {
   juntasComGesto?: Juntas;
   /** Parte 3: no trilho da rampa de skate, a inclinação da prancha (o boneco deita junto). */
   inclina?: number;
+  /**
+   * Spec 027 (parte 3, T34): no banco do trem, o tesouro da mão fica guardado e as asas, dobradas
+   * (o boneco cabe no vagão e no túnel, como o da criança desta tela).
+   */
+  guardar?: boolean;
 }
 import { criarBalao, type BalaoGesto } from './balaoGesto';
 
@@ -371,6 +376,7 @@ export function criarOutrosJogadores(scene: Scene) {
         // spec 026 (parte 2): o amigo sentado num brinquedo do parque fica onde a cadeira está
         // (a mesma conta do relógio do mundo que move o brinquedo: nada de atraso de rede)
         const cadeira = assento?.(o.id) ?? null;
+        o.personagem.definirGuardado?.(!!cadeira?.guardar);
         if (cadeira) {
           const ks = Math.min(1, dt * 9);
           const longe = Math.hypot(cadeira.x - o.x, cadeira.y - o.y, cadeira.z - o.z) > 0.6;
