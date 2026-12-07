@@ -220,7 +220,8 @@ export interface MedidaSentado {
 
 /**
  * O boneco sentado numa pose (blocos, a partir dos pés), com a vassoura na mão se `vassoura`. No
- * trem o tesouro da mão fica guardado (como na vassoura): `tesouro` mede com ele na mão.
+ * trem o tesouro da mão fica guardado (como na vassoura): `tesouro` mede com ele na mão. `so`
+ * escolhe as peças medidas (as cordas do balanço medem sem os braços, que seguram nelas).
  */
 export function medirSentado(
   a: Aparencia,
@@ -230,7 +231,8 @@ export function medirSentado(
     vassoura = false,
     tesouro = false,
     asas = girosDaAsa,
-  }: { vassoura?: boolean; tesouro?: boolean; asas?: (s: number) => V3[] } = {},
+    so,
+  }: { vassoura?: boolean; tesouro?: boolean; asas?: (s: number) => V3[]; so?: (p: Peca) => boolean } = {},
 ): MedidaSentado {
   const plano = planoBoneco(a);
   const r = rotacoesDaPose(pose, 0, false);
@@ -261,7 +263,7 @@ export function medirSentado(
   const pecas = [
     ...plano.pecas.filter((p) => comTesouro || !EH_TESOURO.test(p.nome)),
     ...(vassoura ? vassouraNaMao() : []),
-  ];
+  ].filter((p) => !so || so(p));
   // o corpo desce `corpoY` (sentado), e o boneco inteiro tem a escala do plano
   const k = plano.escala;
   const no = (q: V3): V3 => [q[0] * k, (q[1] + r.corpoY) * k, q[2] * k];

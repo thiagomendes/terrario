@@ -9,8 +9,9 @@
  *   orelhinhas rosadas e sorriso), cada um no seu varão dourado, subindo e descendo, com o
  *   guidão dourado onde a criança montada segura.
  * - **O balanço de teia:** o pórtico de tábua em A, com a viga pintada e as lanterninhas nas
- *   pontas, quatro cordas grossas creme e o balanço redondo de corda trançada (a teia creme sobre
- *   o fundo roxo, sem aranha), indo e vindo devagar.
+ *   pontas, o balanço redondo de corda trançada (a teia creme sobre o fundo roxo, sem aranha),
+ *   indo e vindo devagar, e as cordas creme: duas para cada criança segurar, até o aro de corda
+ *   acima das cabeças, pendurado nos ganchos da viga (`CORDAS_BALANCO`).
  *
  * Um número fixo de malhas, criadas no começo; só com o chão de baixo deles desenhado.
  */
@@ -101,6 +102,18 @@ export const VARAO_MORCEGO = 0.48;
  * largura e `pegador` onde o pegador começa (para o lado).
  */
 export const GUIDAO_MORCEGO = { y: 0.38, z: 0.3, meia: 0.34, pegador: 0.22 } as const;
+/**
+ * As cordas do balanço de teia (acerto do dono: sentada, a criança segura nas cordas): duas por
+ * criança, uma de cada lado, retas do assento até o aro de corda acima das cabeças; o aro se
+ * pendura nos dois ganchos da viga. Quem senta inclina junto com o balanço (`passeios.ts`), então
+ * a corda fica sempre no mesmo lugar em volta dela. `lado` é a distância da corda ao meio da
+ * criança, para o lado (fora da cabeça, que vai até 0,43, ou 0,52 com o cabelo comprido, e no
+ * alcance do braço, 0,31 do ombro); `aro`, a altura do aro acima do assento, logo abaixo da viga
+ * (ele passa por cima da cabeça: a cabeça vai até 1,47 parada e 1,93 no pulinho do comemorar, e o
+ * chapéu de bruxa até 2,23); `raio`, a grossura da corda; as mãos fecham entre `pega` e `pegaAte`
+ * de altura. A medida contra as cabeças e os chapéus do catálogo: `tests/render/cordasBalanco.test.ts`.
+ */
+export const CORDAS_BALANCO = { lado: 0.58, aro: 2.35, raio: 0.035, pega: 0.45, pegaAte: 0.15 } as const;
 function morcegoDeMontar(k: Kit): void {
   const corpo = '#9b80d6';
   const asa = '#8a6dc9';
@@ -324,17 +337,33 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     luzes(luz, 'baile-balanco-luz', raizBalanco);
   }
   {
-    // as cordas e o balanço (no referencial da viga: o assento a `corda` para baixo)
+    // as cordas e o balanço (no referencial da viga: o assento a `corda` para baixo). Acerto do
+    // dono: duas cordas por criança, retas do assento até o aro acima das cabeças, e o aro
+    // pendurado nos dois ganchos da viga por quatro cordas
     const k = new Kit();
     const corda = '#efe3c8';
     const yA = -b.corda;
     const r = b.raio;
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        const em: V3 = [sx * r * 0.72, yA + 0.04, sz * r * 0.72];
-        haste(k, [sx * 0.45, -0.1, 0], em, 0.035, corda, 6);
-        k.bola(0.06, em, corda);
+    const cb = CORDAS_BALANCO;
+    const yAro = yA + cb.aro;
+    const rAro = Math.hypot(r * NA_BEIRADA, cb.lado);
+    for (let i = 0; i < LUGARES_BALANCO; i++) {
+      const a = (i * Math.PI * 2) / LUGARES_BALANCO;
+      const cx = Math.sin(a) * r * NA_BEIRADA;
+      const cz = Math.cos(a) * r * NA_BEIRADA;
+      for (const s of [-1, 1]) {
+        // (o lado de quem senta, olhando para fora)
+        const x = cx + s * cb.lado * Math.cos(a);
+        const z = cz - s * cb.lado * Math.sin(a);
+        haste(k, [x, yA + 0.04, z], [x, yAro, z], cb.raio, corda, 6);
+        k.bola(0.06, [x, yA + 0.04, z], corda, [1, 1, 1], undefined, 5);
+        k.bola(0.055, [x, yAro, z], corda, [1, 1, 1], undefined, 5);
       }
+    }
+    k.anel(2 * rAro, 0.07, [0, yAro, 0], corda);
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        haste(k, [sx * 0.45, -0.1, 0], [sx * rAro * Math.SQRT1_2, yAro, sz * rAro * Math.SQRT1_2], cb.raio, corda, 6);
     // o fundo roxo, a beirada de corda grossa e a teia creme em cima (oito raios e duas voltas)
     k.cil(0.1, r, r - 0.04, [0, yA - 0.055, 0], COR.roxoEscuro, undefined, 24);
     k.anel(2 * r - 0.06, 0.15, [0, yA - 0.02, 0], corda);

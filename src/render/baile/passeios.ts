@@ -44,7 +44,10 @@ import type { Pose } from '../../personagem/poses';
 import { CARROS_TREM, LUGARES_POR_VAGAO, carroDoTrem, vagaoDoLugar } from '../../jogo/tremBaile';
 import type { Pegada, PegadasDasMaos } from '../personagem';
 import { BEIRADA_VAGAO } from './trem';
-import { GUIDAO_MORCEGO } from './brinquedos';
+import { CORDAS_BALANCO, GUIDAO_MORCEGO } from './brinquedos';
+import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 
 /** As juntas de quem está sentado em cada passeio (o referencial dos gestos). */
 export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
@@ -70,7 +73,9 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     beZ: 0,
   },
   // sentada na beirada do balanço, olhando para fora (T35): as pernas penduradas para a frente,
-  // os braços para baixo, do lado (sentada, as mãos fecham no colo, `maosNoPasseio`)
+  // os braços para baixo, do lado (sentada, as mãos fecham nas cordas, `maosNoPasseio`); o tronco
+  // fica firme, também num gesto da roda (a cabeça girando com o tronco no "dançar" chegava na
+  // corda, que passa do lado dela)
   balanco: {
     pernaD: -1.2,
     pernaE: -1.2,
@@ -79,6 +84,8 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     beX: -0.6,
     bdZ: 0.3,
     beZ: -0.3,
+    troncoY: 0,
+    troncoZ: 0,
   },
 };
 
@@ -105,8 +112,9 @@ function doLugar(l: Lugar, p: readonly number[]): P3 {
  * boneco), no instante `t` do relógio do núcleo (o mesmo que põe o lugar e o brinquedo):
  * - **no carrossel:** os pegadores do guidão dourado do morceguinho (`GUIDAO_MORCEGO`), que sobe e
  *   desce com ele (no espaço do lugar, parado);
- * - **no balanço:** por enquanto, no colo (`COLO_BALANCO`; as cordas de hoje não ficam no alcance
- *   do braço, ver abaixo);
+ * - **no balanço:** as duas cordas dela, uma de cada lado (`CORDAS_BALANCO`), um pouco abaixo do
+ *   ombro (ela inclina junto com o balanço, `inclinaNoPasseio`, e a corda fica parada em volta
+ *   dela);
  * - **no trem:** a beirada de cima das paredes do vagão, dos dois lados (`BEIRADA_VAGAO`), com a
  *   mão por cima dela, para a frente.
  * Null: fora de um lugar.
@@ -132,27 +140,36 @@ export function maosNoPasseio(plano: PlanoBaile, s: NoPasseio, t: number): Pegad
     const lado = (sx: number): Pegada => [noLugar(l, doLugar(carro, [sx * x, y, zb - 0.4])), noLugar(l, doLugar(carro, [sx * x, y, zb + 0.7]))];
     return { E: lado(-1), D: lado(1) };
   }
-  // no balanço, por enquanto, no colo: as quatro cordas ficam longe do braço (a 0,34 do ombro no
-  // lugar da frente) e, nos dois lugares de trás, a do lado passa dentro da cabeça de quem senta
-  // em parte do vai e vem (o desenho das cordas é da T35; a mudança fica para o orquestrador)
-  const c = COLO_BALANCO;
+  // no balanço, nas cordas dela (retas, do assento ao aro, no espaço do lugar inclinado junto)
+  const c = CORDAS_BALANCO;
   const lado = (x: number): Pegada => [
-    [x * c.lado, c.alto, c.de],
-    [x * c.lado, c.alto, c.ate],
+    [x * c.lado, c.pega, 0],
+    [x * c.lado, c.pegaAte, 0],
   ];
   return { E: lado(-1), D: lado(1) };
 }
 
 /**
- * No balanço, as mãos no colo, em cima das coxas (no espaço do lugar): para o lado, a altura do
- * meio da mão e de onde até onde, para a frente (a mão fecha no mais para a frente que alcança).
+ * Acerto do dono: no balanço, quem senta inclina junto com ele (rad, em volta do x do mundo, como
+ * as cordas): sem isso, o vai e vem passava a corda pela cabeça. Nos outros passeios, 0.
  */
-export const COLO_BALANCO = { lado: 0.17, alto: 0.26, de: 0.08, ate: 0.32 } as const;
+export function inclinaNoPasseio(s: NoPasseio, t: number): number {
+  return s.b === 'balanco' ? anguloDoBalanco(t) : 0;
+}
+
+/**
+ * Inclina a raiz do boneco `th` em volta do x do mundo, pelos pés (o lugar), depois de virar para
+ * `yaw` (o `posicionar` já pôs a posição e o rumo).
+ */
+export function inclinarBoneco(raiz: TransformNode, yaw: number, th: number): void {
+  if (!th) return;
+  Quaternion.RotationAxis(Vector3.Right(), th).multiply(Quaternion.RotationYawPitchRoll(yaw, 0, 0)).toEulerAnglesToRef(raiz.rotation);
+}
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */
 export function semOsBracos(j: Juntas): Juntas {
-  const { pernaD, pernaE, corpoY } = j;
-  return { pernaD, pernaE, corpoY };
+  const { pernaD, pernaE, corpoY, troncoY, troncoZ } = j;
+  return { pernaD, pernaE, corpoY, ...(troncoY !== undefined ? { troncoY } : {}), ...(troncoZ !== undefined ? { troncoZ } : {}) };
 }
 
 export interface DepsPasseios {
@@ -431,6 +448,11 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       if (gesto || !atual || !embarcou || tnQuadro === null || agora - sentouEm < DURA_SENTAR) return null;
       return maosNoPasseio(d.plano, atual, tnQuadro);
     },
+    /** No balanço, o quanto o corpo inclina junto agora (entra com o pulinho de sentar). */
+    inclina(): number {
+      if (!atual || !embarcou || tnQuadro === null) return 0;
+      return inclinaNoPasseio(atual, tnQuadro) * suave((agora - sentouEm) / DURA_SENTAR);
+    },
   };
 }
 
@@ -442,12 +464,21 @@ export function amigoNoPasseio(
   vista: PasseiosVista | null | undefined,
   id: string,
   tNucleo: number,
-): (Lugar & { juntas: Juntas; juntasComGesto: Juntas; guardar: boolean; maos: PegadasDasMaos | null }) | null {
+): (Lugar & { juntas: Juntas; juntasComGesto: Juntas; guardar: boolean; maos: PegadasDasMaos | null; balanco?: number }) | null {
   const s = noPasseioDaVista(vista, id);
   if (!s) return null;
   const l = lugarNoPasseio(plano, s, tNucleo);
   // (com um gesto da roda tocando, o amigo também vê os braços do gesto; T34: no banco, o tesouro
   // fica guardado e as asas, dobradas; e as mãos onde seguram, como as da criança desta tela)
   const j = JUNTAS_PASSEIO[s.b];
-  return l ? { ...l, juntas: j, juntasComGesto: semOsBracos(j), guardar: true, maos: maosNoPasseio(plano, s, tNucleo) } : null;
+  return l
+    ? {
+        ...l,
+        juntas: j,
+        juntasComGesto: semOsBracos(j),
+        guardar: true,
+        maos: maosNoPasseio(plano, s, tNucleo),
+        ...(s.b === 'balanco' ? { balanco: inclinaNoPasseio(s, tNucleo) } : {}),
+      }
+    : null;
 }

@@ -14,21 +14,37 @@ import { criarBoneco, pontoNoAlcance } from '../../src/render/boneco';
 import { normalizarAparencia, type ModeloId } from '../../src/personagem/aparencia';
 import { aplicarJuntas } from '../../src/personagem/gestos';
 import type { Pose } from '../../src/personagem/poses';
-import { criarBrinquedosNaTela, GUIDAO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
+import { CORDAS_BALANCO, criarBrinquedosNaTela, GUIDAO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
 import { BEIRADA_VAGAO, criarTremNaTela } from '../../src/render/baile/trem';
-import { JUNTAS_PASSEIO, amigoNoPasseio, criarPasseiosNaTela, maosNoPasseio, semOsBracos } from '../../src/render/baile/passeios';
+import {
+  JUNTAS_PASSEIO,
+  amigoNoPasseio,
+  criarPasseiosNaTela,
+  inclinaNoPasseio,
+  inclinarBoneco,
+  maosNoPasseio,
+  semOsBracos,
+} from '../../src/render/baile/passeios';
 import { DURA_SENTAR } from '../../src/render/vila/passeio';
-import { PERIODO_BALANCO, SOBE_DESCE_MORCEGO, subidaDoMorcego } from '../../src/jogo/brinquedosBaile';
+import {
+  AMPLITUDE_BALANCO,
+  LUGARES_BALANCO,
+  NA_BEIRADA,
+  PERIODO_BALANCO,
+  SOBE_DESCE_MORCEGO,
+  anguloDoBalanco,
+  subidaDoMorcego,
+} from '../../src/jogo/brinquedosBaile';
 import { VOLTA_TREM, vagaoDoLugar } from '../../src/jogo/tremBaile';
-import { CARROSSEL_BAILE, lugarNoPasseio, type NoPasseio, type PasseioBaile, type PasseiosVista } from '../../src/jogo/passeiosBaile';
+import { BALANCO_BAILE, CARROSSEL_BAILE, lugarNoPasseio, type NoPasseio, type PasseioBaile, type PasseiosVista } from '../../src/jogo/passeiosBaile';
 
 /**
  * Spec 027, parte 3 (acerto do dono): sentada nos passeios da festa, as mãos seguram de verdade,
  * como na vassoura: no carrossel, os pegadores do guidão dourado do morceguinho (com ele subindo e
- * descendo); no balanço, por enquanto, no colo (indo e vindo; as cordas de hoje ficam fora do
- * alcance); no trem, a beirada do vagão (na reta e na curva). A distância é medida até o que está
- * desenhado (o nó do morceguinho e o do vagão, onde as malhas estão, e as pernas do boneco), com o
- * boneco onde o núcleo põe quem está sentado.
+ * descendo); no balanço, as duas cordas dela (indo e vindo, com ela inclinando junto); no trem, a
+ * beirada do vagão (na reta e na curva). A distância é medida até o que está desenhado (o nó do
+ * morceguinho, o do balanço e o do vagão, onde as malhas estão), com o boneco onde o núcleo põe
+ * quem está sentado.
  */
 if (typeof (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas === 'undefined') {
   const nada = (): unknown => new Proxy(() => {}, { get: (_a, k) => (k === 'then' ? undefined : nada()), apply: () => nada() });
@@ -91,6 +107,9 @@ function montar(modelo: ModeloId) {
     trem.quadro({ t, tNucleo: t, partida: s.vez, noite: 0, aBordo: false });
     const l = lugarNoPasseio(plano, s, t)!;
     b.posicionar(l.x, l.y, l.z, l.yaw);
+    b.raiz.rotation.x = 0;
+    b.raiz.rotation.z = 0;
+    inclinarBoneco(b.raiz, l.yaw, inclinaNoPasseio(s, t));
     b.definirMaos?.(comMaos ? maosNoPasseio(plano, s, t) : null);
     b.aplicarPose(aplicarJuntas(emPe(), JUNTAS_PASSEIO[s.b], 1));
     return { E: mao('E'), D: mao('D') };
@@ -127,34 +146,67 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
     });
 
   for (const modelo of MODELOS)
-    it(`no balanço (${modelo}): por enquanto, cada mão no colo, em cima da coxa do seu lado, nos três lugares, indo e vindo`, () => {
+    it(`no balanço (${modelo}): cada mão na corda do seu lado e nenhuma corda na cabeça, nos três lugares, indo e vindo`, () => {
       const { scene, no, sentar } = montar(modelo);
+      const cb = CORDAS_BALANCO;
+      const yA = -plano.passeios.balanco.corda;
+      const rb = plano.passeios.balanco.raio * NA_BEIRADA;
+      /** As seis cordas, no espaço do pêndulo (do assento ao aro), de cada lugar e lado. */
+      const cordas = (i: number, s: number): [number[], number[]] => {
+        const a = (i * Math.PI * 2) / LUGARES_BALANCO;
+        const x = Math.sin(a) * rb + s * cb.lado * Math.cos(a);
+        const z = Math.cos(a) * rb - s * cb.lado * Math.sin(a);
+        return [
+          [x, yA + 0.04, z],
+          [x, yA + cb.aro, z],
+        ];
+      };
+      const pendulo = no('baile-balanco-pendulo');
+      const cabeca = [no(`crianca-${modelo}-junta-cabeca`), no(`crianca-${modelo}-junta-topete`)].flatMap(
+        (n) => n.getChildMeshes(false) as Mesh[],
+      );
+      const angulos: number[] = [];
+      let folgaCabeca = Infinity;
       for (let i = 0; i < 3; i++)
         for (let k = 0; k < 8; k++) {
           const t = 30 + (k * PERIODO_BALANCO) / 8;
+          angulos.push(anguloDoBalanco(t));
           const maos = sentar(lugar('balanco', i), t);
-          for (const lado of ['E', 'D'] as const) {
-            const perna = no(`crianca-${modelo}-junta-perna${lado}`);
-            const quadril = mundo(perna);
-            // a mão encosta na perna do lado dela (a caixa de cada malha da perna, no espaço dela)
-            let perto = Infinity;
-            for (const m of perna.getChildMeshes(false) as Mesh[]) {
-              if (!m.isEnabled() || !m.isVisible) continue;
-              m.computeWorldMatrix(true);
-              const bb = m.getBoundingInfo().boundingBox;
-              const q = Vector3.TransformCoordinates(maos[lado], Matrix.Invert(m.getWorldMatrix()));
-              const fora = new Vector3(
-                Math.max(bb.minimum.x - q.x, 0, q.x - bb.maximum.x),
-                Math.max(bb.minimum.y - q.y, 0, q.y - bb.maximum.y),
-                Math.max(bb.minimum.z - q.z, 0, q.z - bb.maximum.z),
-              );
-              perto = Math.min(perto, fora.length() * 1.15);
-            }
-            expect(perto, `lugar ${i}, t ${t}, mão ${lado}`).toBeLessThan(0.09);
-            // (por cima da coxa, e não embaixo dela)
-            expect(maos[lado].y - quadril.y, `lugar ${i}, t ${t}, mão ${lado}`).toBeGreaterThan(0);
+          for (const s of [-1, 1] as const) {
+            // a mão na corda do lado dela
+            const [a, b] = cordas(i, s);
+            const p = noNo(pendulo, maos[s < 0 ? 'E' : 'D']);
+            expect(aoTrecho(p, a, b), `lugar ${i}, t ${t}, mão ${s}`).toBeLessThan(FOLGA);
+          }
+          // nenhuma das seis cordas (a grossura conta) entra na caixa de uma malha da cabeça dela
+          for (const m of cabeca) {
+            if (!m.isEnabled() || !m.isVisible) continue;
+            m.computeWorldMatrix(true);
+            const bb = m.getBoundingInfo().boundingBox;
+            const doNo = Matrix.Invert(m.getWorldMatrix());
+            for (let j = 0; j < 3; j++)
+              for (const s of [-1, 1]) {
+                const [a, b] = cordas(j, s);
+                for (let u = 0; u <= 1; u += 1 / 60) {
+                  const pm = Vector3.TransformCoordinates(
+                    new Vector3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u),
+                    pendulo.getWorldMatrix(),
+                  );
+                  const q = Vector3.TransformCoordinates(pm, doNo);
+                  const fora = new Vector3(
+                    Math.max(bb.minimum.x - q.x, 0, q.x - bb.maximum.x),
+                    Math.max(bb.minimum.y - q.y, 0, q.y - bb.maximum.y),
+                    Math.max(bb.minimum.z - q.z, 0, q.z - bb.maximum.z),
+                  );
+                  folgaCabeca = Math.min(folgaCabeca, fora.length() - cb.raio);
+                }
+              }
           }
         }
+      expect(folgaCabeca, 'da corda até a cabeça').toBeGreaterThan(0.005);
+      // (o balanço foi e veio de verdade nas medidas)
+      expect(Math.max(...angulos) - Math.min(...angulos)).toBeGreaterThan(AMPLITUDE_BALANCO);
+      console.log(`CORDAS ${modelo}: da corda até a cabeça, ${folgaCabeca.toFixed(3)}`);
       scene.dispose();
     });
 
@@ -253,6 +305,23 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
     expect(p.maos()).toEqual(maosNoPasseio(plano, lugar('carrossel', 4), m.tn));
     expect(p.maos(true)).toBeNull();
     expect(amigoNoPasseio(plano, m.vista, 'caio', m.tn)!.maos).toEqual(maosNoPasseio(plano, lugar('carrossel', 5), m.tn));
+  });
+
+  it('no balanço, ela e o amigo inclinam junto com ele (na tela, depois do pulinho); nos outros passeios, não', () => {
+    const m = { vista: null as PasseiosVista | null, tn: 31.1, t: 10, jogador: { x: 0, y: 0, z: 0 } };
+    const p = criarPasseiosNaTela({ plano, voce: 'ana', vista: () => m.vista, tempoNucleo: () => m.tn, jogador: m.jogador });
+    m.vista = { s: { ana: [BALANCO_BAILE, 0, m.tn, 0], caio: [BALANCO_BAILE, 1, m.tn, 0], bia: [CARROSSEL_BAILE, 2, m.tn, 0] } };
+    p.quadro(m.t);
+    expect(p.inclina()).toBe(0);
+    for (let k = 0; k < Math.ceil(DURA_SENTAR / 0.05) + 2; k++) {
+      m.t += 0.05;
+      m.tn += 0.05;
+      p.quadro(m.t);
+    }
+    expect(Math.abs(anguloDoBalanco(m.tn))).toBeGreaterThan(0.1);
+    expect(p.inclina()).toBeCloseTo(anguloDoBalanco(m.tn), 6);
+    expect(amigoNoPasseio(plano, m.vista, 'caio', m.tn)!.balanco).toBeCloseTo(anguloDoBalanco(m.tn), 6);
+    expect(amigoNoPasseio(plano, m.vista, 'bia', m.tn)!.balanco).toBeUndefined();
   });
 
   it('o ponto no alcance do braço: o mais perto da ponta preferida; sem alcance, o mais perto possível', () => {

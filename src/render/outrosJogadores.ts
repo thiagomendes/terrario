@@ -47,7 +47,13 @@ export interface AssentoDoAmigo {
    * morceguinho, as cordas do balanço, a beirada do vagão). Com um gesto da roda tocando, soltam.
    */
   maos?: import('./personagem').PegadasDasMaos | null;
+  /**
+   * Spec 027 (parte 3, acerto do dono): no balanço da festa, o quanto o boneco inclina junto com
+   * ele (rad, em volta do x do mundo), como o da criança desta tela.
+   */
+  balanco?: number;
 }
+import { inclinarBoneco } from './baile/passeios';
 import { criarBalao, type BalaoGesto } from './balaoGesto';
 
 /** Apelido em HTML por cima do jogo: nítido em qualquer tela (sem desfoque do 3D). */
@@ -454,6 +460,9 @@ export function criarOutrosJogadores(scene: Scene) {
         o.personagem.posicionar(o.x, o.y, o.z, o.animador.yaw());
         // parte 3: na curva da rampa o boneco deita junto com a prancha
         o.personagem.raiz.rotation.x = -(cadeira?.inclina ?? 0) * 0.85;
+        o.personagem.raiz.rotation.z = 0;
+        // (spec 027, parte 3: no balanço da festa, inclinado junto com ele)
+        if (cadeira?.balanco) inclinarBoneco(o.personagem.raiz, o.animador.yaw(), cadeira.balanco);
         poseMovel?.(o.personagem, a, a.id);
         o.personagem.definirLuz(luz);
         o.balao?.atualizar(dt);

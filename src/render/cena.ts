@@ -128,7 +128,7 @@ import { celulaTomadaPelaVila, indiceDoMundo } from '../world/vilaSolidos';
 import { criarBrinquedosVila } from './vila/brinquedos';
 import { criarParqueVila, type ToqueParque } from './vila/parque';
 import { criarPasseio, lugarDoAmigo, JUNTAS_SENTADO } from './vila/passeio';
-import { amigoNoPasseio, criarPasseiosNaTela } from './baile/passeios';
+import { amigoNoPasseio, criarPasseiosNaTela, inclinarBoneco } from './baile/passeios';
 import { noPasseioDaVista } from '../jogo/passeiosBaile';
 import { lugarNaJanela } from '../jogo/arcosBaile';
 /**
@@ -5840,6 +5840,11 @@ export function criarCena(
     personagem.posicionar(j.x, j.y, j.z, animador.yaw() + giroCorpo);
     // parte 3: na curva da rampa o boneco deita junto com a prancha
     personagem.raiz.rotation.x = -(casaCena?.noTrilho()?.inclina ?? 0) * 0.85;
+    personagem.raiz.rotation.z = 0;
+    // (spec 027, parte 3, acerto do dono: no balanço da festa, inclinada junto com ele, e as
+    // cordas ficam paradas em volta dela)
+    const inclinaBalanco = passeiosBaile?.inclina() ?? 0;
+    if (inclinaBalanco) inclinarBoneco(personagem.raiz, animador.yaw() + giroCorpo, inclinaBalanco);
     // spec 039 (T05): sentada no sofá ou na cadeira, deitada na cama
     poseMovel.aplicar(personagem, meuAssento, 'eu');
     gestos?.atualizar(dt); // spec 015: balão do gesto
