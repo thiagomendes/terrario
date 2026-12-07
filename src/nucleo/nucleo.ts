@@ -95,6 +95,7 @@ import { corpoNaRua, criarTransito, type PessoaNaRua } from '../jogo/transito';
 import { arred } from '../jogo/veiculos';
 import { criarVila, FENO, type VilaNucleo, type VilaVista } from './vila';
 import { criarBaile, type BaileNucleo } from './baile';
+import { ESPERA_SAIDA_PASSEIO } from './passeiosBaile';
 import { converterDentroDoBaile } from './baileDentro';
 import {
   ATRASO_RESPOSTA,
@@ -1090,11 +1091,15 @@ export function criarNucleo(op: OpcoesNucleo) {
         },
         // T26: a devolução salva só aceita item que existe (bloco sem item não) e é deste tema
         itemValido: (item) => !!obterItem(item) && itemNoMundo(item, estiloMundo()),
-        // parte 3 (T33): desceu do trem (o lugar seguinte vale, mesmo longe) e, ao sentar, um
-        // lugar por vez: levanta do móvel e desce do brinquedo de andar
-        soltar: (id) => {
+        // parte 3 (T33): desceu do passeio (a saída vale, mesmo longe) e, ao sentar, um lugar
+        // por vez: levanta do móvel e desce do brinquedo de andar
+        soltar: (id, [x, , z]) => {
           const o = jogadores.get(id);
-          if (o) o.saltoPermitido = true;
+          // (revisão de 7 dez: como o pulo para perto, só a saída vale, até ela chegar lá; a folga
+          // de 80 blocos do salto não abre. Um pulo ou um renascer ainda a caminho continua valendo.
+          // O parque da Vila segue com a folga: a Vila não muda nesta spec.)
+          if (!o || o.saltoPermitido || (o.destinoSalto && n <= o.destinoSalto.ate)) return;
+          o.destinoSalto = { x, z, ate: n + Math.round(ESPERA_SAIDA_PASSEIO / PASSO) };
         },
         sentouNoPasseio: (id) => {
           const o = jogadores.get(id);

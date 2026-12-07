@@ -479,6 +479,7 @@ function pertoDoBalanco(n: Nucleo, quem: string, frente = true, dx = 0): void {
 }
 const CARROSSEL = PASSEIOS_BAILE.indexOf('carrossel');
 const BALANCO = PASSEIOS_BAILE.indexOf('balanco');
+const TREM_I = PASSEIOS_BAILE.indexOf('trem');
 
 for (const confiar of [true, false])
   describe(`spec 027 (parte 3, T35): o carrossel de morcegos e o balanço de teia (${confiar ? 'no aparelho' : 'na nuvem'})`, () => {
@@ -772,5 +773,163 @@ describe('spec 027 (parte 3, T33): a roda de gestos com a criança sentada no tr
     expect(de(evs, 'caio')).toContainEqual(tchau);
     // e o gesto não tira ninguém do lugar
     expect(lugar(n, 'ana')).toMatchObject({ b: 'trem', vez: s.vez });
+  });
+});
+
+/**
+ * Revisão de 7 dez (o apontamento 4): na nuvem, descer de um passeio da festa não abre a folga de
+ * 80 blocos do salto. Só a saída que o núcleo deu vale de uma vez (até ela chegar lá); a posição
+ * longe de tudo é recusada. Sem a tela responder sozinha (o `andar` manda a saída no mesmo passo e
+ * gastaria a folga): cada passo aqui é cru.
+ */
+describe('revisão (7 dez): na nuvem, descer de um passeio da festa só solta a saída', () => {
+  type Modo = 'criativo' | 'sobrevivencia';
+  /** Ana sentada no passeio `b` (no trem, já andando), na nuvem e sem depuração. */
+  function sentada(b: number, modo: Modo, quem = ['ana']) {
+    const n = abrir({ confiar: false, depuracao: false, modo, quem });
+    if (b === CARROSSEL) pertoDoCarrossel(n, 'ana');
+    else if (b === BALANCO) pertoDoBalanco(n, 'ana');
+    else naEstacao(n, 'ana');
+    andar(n, 2, ['ana']);
+    n.comando('ana', cmd('sentar', { b }));
+    andar(n, 1, ['ana']);
+    const s = lugar(n, 'ana')!;
+    expect(s).toMatchObject({ b: PASSEIOS_BAILE[b] });
+    andar(n, segundos((b === 0 ? s.vez : tempo(n)) + 4 - tempo(n)), ['ana']);
+    return { n, s };
+  }
+  /** Um passo cru (a tela não responde nada): os eventos de `quem`. */
+  function passo(n: Nucleo, quem = 'ana'): Ev[] {
+    n.passo();
+    const evs: Ev[] = [];
+    for (const [q, f] of n.quadros()) if (q === quem) evs.push(...(f.eventos ?? []));
+    return evs;
+  }
+  const saltos = (evs: Ev[]) => evs.filter((e) => e.e === 'teleporte');
+  type Desceu = { x: number; y: number; z: number; fim?: true };
+  const desceuDe = (evs: Ev[]) => evs.find((e) => e.e === 'baileDesceu' && e.quem === 'ana') as Desceu | undefined;
+  /** A 70 blocos da última posição dela, longe da saída e do lugar de nascer (a folga velha deixava). */
+  function longeDeTudo(n: Nucleo, d: Desceu): [number, number, number] {
+    const j = n.estado.jogadores.get('ana')!;
+    for (const a of [0, 1, 2, 3, 4, 5, 6, 7].map((k) => (k * Math.PI) / 4)) {
+      const x = j.tel.x + Math.cos(a) * 70;
+      const z = j.tel.z + Math.sin(a) * 70;
+      if (Math.hypot(x - d.x, z - d.z) > 20 && Math.hypot(x - j.spawn.x, z - j.spawn.z) > 20) return [x, plano().h + 1, z];
+    }
+    throw new Error('sem lugar longe de tudo');
+  }
+  /** A posição longe é recusada (volta para onde estava); a da saída vale, sem "teleporte". */
+  function conferirDescida(n: Nucleo, d: Desceu, rotulo: string): void {
+    const j = n.estado.jogadores.get('ana')!;
+    const antes = { x: j.tel.x, z: j.tel.z };
+    const [lx, ly, lz] = longeDeTudo(n, d);
+    n.comando('ana', tel(lx, ly, lz));
+    const recusa = saltos(passo(n));
+    expect(recusa, `${rotulo}: a posição a 70 blocos`).toEqual([expect.objectContaining({ x: antes.x, z: antes.z })]);
+    expect(Math.hypot(j.tel.x - antes.x, j.tel.z - antes.z), rotulo).toBeLessThan(0.01);
+    n.comando('ana', tel(d.x, d.y, d.z));
+    expect(saltos(passo(n)), `${rotulo}: a saída`).toEqual([]);
+    expect(Math.hypot(j.tel.x - d.x, j.tel.z - d.z), rotulo).toBeLessThan(0.01);
+    // e, chegando lá, a janela fecha: a posição longe continua recusada
+    n.comando('ana', tel(lx, ly, lz));
+    expect(saltos(passo(n)), `${rotulo}: longe, depois da saída`).toHaveLength(1);
+  }
+
+  for (const modo of ['sobrevivencia', 'criativo'] as const)
+    for (const b of [TREM_I, CARROSSEL, BALANCO])
+      it(`${PASSEIOS_BAILE[b]} (${modo}): pede para sair; a posição a 70 blocos é recusada e a da saída vale`, () => {
+        const { n } = sentada(b, modo);
+        n.comando('ana', cmd('sair'));
+        const d = desceuDe(passo(n));
+        expect(d).toBeDefined();
+        conferirDescida(n, d!, `${PASSEIOS_BAILE[b]} ${modo}`);
+      });
+
+  for (const modo of ['sobrevivencia', 'criativo'] as const)
+    it(`trem (${modo}): desce no fim da volta; a posição a 70 blocos é recusada e a da estação vale`, () => {
+      const { n, s } = sentada(TREM_I, modo);
+      let d: Desceu | undefined;
+      for (let k = 0; k < segundos(VOLTA_TREM + 2) && !d; k++) {
+        const l = lugarNoPasseio(plano(), s, tempo(n));
+        if (l) n.comando('ana', tel(l.x, l.y, l.z));
+        d = desceuDe(passo(n));
+      }
+      expect(d).toMatchObject({ fim: true });
+      conferirDescida(n, d!, `trem ${modo} no fim`);
+    });
+
+  it('calada do meio da volta até depois do fim (a aba em segundo plano): a estação vale quando ela volta, 10 s ou 50 s depois', () => {
+    for (const depois of [10, 50]) {
+      const { n, s } = sentada(TREM_I, 'sobrevivencia');
+      const j = n.estado.jogadores.get('ana')!;
+      const [sx, , sz] = saidaDoTrem(trem(), s.i);
+      // a tela segue o vagão até ele ficar longe da estação (o laço é pequeno: o ponto mais longe
+      // fica a uns 18 blocos dela, bem fora do disco de 8 blocos da saída)
+      while (Math.hypot(j.tel.x - sx, j.tel.z - sz) < 15 && tempo(n) < s.vez + VOLTA_TREM - 4) {
+        const l = lugarNoPasseio(plano(), s, tempo(n))!;
+        n.comando('ana', tel(l.x, l.y, l.z));
+        passo(n);
+      }
+      expect(Math.hypot(j.tel.x - sx, j.tel.z - sz)).toBeGreaterThan(15);
+      // calada: o trem acaba a volta e ela desce na estação sem saber
+      let d: Desceu | undefined;
+      const evs: Ev[] = [];
+      const ate = segundos(s.vez + VOLTA_TREM - tempo(n) + 1);
+      for (let k = 0; k < ate && !d; k++) {
+        const e = passo(n);
+        evs.push(...e);
+        d = desceuDe(e);
+      }
+      expect(d).toMatchObject({ fim: true });
+      for (let k = 0; k < segundos(depois); k++) evs.push(...passo(n));
+      expect(saltos(evs)).toEqual([]);
+      // a aba volta: a tela vai para onde o núcleo mandou
+      n.comando('ana', tel(d!.x, d!.y, d!.z));
+      expect(saltos(passo(n)), `${depois} s depois`).toEqual([]);
+      expect(Math.hypot(j.tel.x - d!.x, j.tel.z - d!.z)).toBeLessThan(0.01);
+    }
+  });
+
+  for (const b of [TREM_I, CARROSSEL, BALANCO])
+    it(`${PASSEIOS_BAILE[b]}: as posições do lugar, atrasadas 1,5 s pela rede, ainda chegam depois de descer; a saída vale sem "teleporte"`, () => {
+      const { n, s } = sentada(b, 'sobrevivencia');
+      const j = n.estado.jogadores.get('ana')!;
+      n.comando('ana', cmd('sair'));
+      const evs = passo(n);
+      const d = desceuDe(evs);
+      expect(d).toBeDefined();
+      // (cada passo recebe o lugar de 1,5 s antes, e a tela já pulou para a saída lá na frente)
+      for (let k = 0; k < segundos(1.5); k++) {
+        const l = lugarNoPasseio(plano(), s, tempo(n) - 1.5)!;
+        n.comando('ana', tel(l.x, l.y, l.z));
+        evs.push(...passo(n));
+      }
+      for (let k = 0; k < segundos(1); k++) {
+        n.comando('ana', tel(d!.x, d!.y, d!.z));
+        evs.push(...passo(n));
+      }
+      expect(saltos(evs)).toEqual([]);
+      expect(lugar(n, 'ana')).toBeNull();
+      expect(Math.hypot(j.tel.x - d!.x, j.tel.z - d!.z)).toBeLessThan(0.01);
+    });
+
+  it('um pulo para perto de um amigo ainda a caminho não se perde quando ela desce logo depois', () => {
+    const { n } = sentada(CARROSSEL, 'sobrevivencia', ['ana', 'bia']);
+    // (a Bia longe da Ana e do lugar de nascer: só a janela do pulo deixa a Ana chegar lá)
+    const a = n.estado.jogadores.get('ana')!;
+    const [bx, bz] = [a.tel.x + 100, a.tel.z];
+    expect(Math.hypot(bx - a.spawn.x, bz - a.spawn.z)).toBeGreaterThan(80);
+    ir(n, 'bia', bx, bz);
+    passo(n);
+    n.comando('ana', { t: 'pularPerto', alvo: 'bia' } as Comando);
+    const pulo = passo(n).find((e) => e.e === 'teleporte') as { x: number; y: number; z: number } | undefined;
+    expect(pulo).toBeDefined();
+    // pede para sair antes de a posição de perto da Bia chegar
+    n.comando('ana', cmd('sair'));
+    passo(n);
+    n.comando('ana', tel(pulo!.x, pulo!.y, pulo!.z));
+    expect(saltos(passo(n))).toEqual([]);
+    const j = n.estado.jogadores.get('ana')!;
+    expect(Math.hypot(j.tel.x - pulo!.x, j.tel.z - pulo!.z)).toBeLessThan(0.01);
   });
 });

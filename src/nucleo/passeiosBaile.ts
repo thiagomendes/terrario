@@ -30,6 +30,7 @@ import {
 import { FOLGA_TUNEL, lugarNaJanela } from '../jogo/arcosBaile';
 import { TREM, brinquedoDoBaile, chaoDoPasseio, type PasseiosVista } from '../jogo/passeiosBaile';
 import { criarCadeiras, type Assento, type JogadorCadeira } from './cadeiras';
+import type { P3 } from '../jogo/cadeiras';
 
 /** Depois de descer de um passeio, a queda não machuca por tanto tempo (s). */
 export const FOLGA_QUEDA_PASSEIO = 2;
@@ -40,6 +41,12 @@ export const SAI_DA_FILA = 2;
  * segundos (as de um soluço de rede chegam atrasadas, de uma vez). Ver `CtxCadeiras.atraso`.
  */
 export const ATRASO_NO_PASSEIO = 10;
+/**
+ * Revisão de 7 dez: quem desce de um passeio da festa pode chegar à saída de uma vez por tanto
+ * tempo (s), contado da descida (a aba em segundo plano no fim da volta do trem volta depois). Só
+ * a saída vale, e só até ela chegar lá: a folga de 80 blocos do salto não abre.
+ */
+export const ESPERA_SAIDA_PASSEIO = 60;
 
 export type EventoPasseio =
   /** Alguém sentou (o "puf" para todos); `vez`: no trem, a partida da volta dele. */
@@ -53,8 +60,8 @@ export interface CtxPasseios {
   plano: PlanoBaile;
   agora(): number;
   jogador(id: string): JogadorCadeira | undefined;
-  /** A próxima posição que ele mandar vale mesmo longe da de antes (desceu do passeio). */
-  soltar(id: string): void;
+  /** Desceu do passeio: a saída (`onde`) vale mesmo longe da posição de antes. */
+  soltar(id: string, onde: P3): void;
   /** Sentou num passeio: levanta do móvel e desce do brinquedo de andar (um lugar por vez). */
   sentou?(id: string): void;
   /** Pode sentar agora? (No passeio da torre, não.) */

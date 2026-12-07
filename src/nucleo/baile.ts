@@ -151,8 +151,8 @@ export interface CtxBaile {
    * ele, só blocos (`bloco:N`) passam.
    */
   itemValido?(item: string): boolean;
-  /** Parte 3: a próxima posição que ele mandar vale mesmo longe da de antes (desceu do passeio). */
-  soltar?(id: string): void;
+  /** Parte 3: desceu do passeio; a saída (`onde`) vale mesmo longe da posição de antes. */
+  soltar?(id: string, onde: [number, number, number]): void;
   /**
    * Parte 3: sentou num passeio. Um lugar por vez: levanta do móvel (039) e desce do brinquedo de
    * andar (036).
@@ -446,7 +446,7 @@ export function criarBaile(ctx: CtxBaile) {
     plano: ctx.plano,
     agora: ctx.agora,
     jogador: ctx.jogador,
-    soltar: (id) => ctx.soltar?.(id),
+    soltar: (id, onde) => ctx.soltar?.(id, onde),
     sentou: (id) => ctx.sentouNoPasseio?.(id),
     pode: (id) => !naTorre.has(id),
     espalhar: ctx.espalhar,

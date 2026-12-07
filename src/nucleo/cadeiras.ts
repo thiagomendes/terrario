@@ -81,8 +81,11 @@ export interface CtxCadeiras {
   largou?(id: string, s: Assento): void;
   /** Desceu: onde pisa (já fora da lista, com a posição seguinte solta) e se foi o fim do passeio. */
   desceu(id: string, s: Assento, onde: P3, fim: boolean): void;
-  /** A próxima posição que ele mandar vale mesmo longe da de antes. */
-  soltar(id: string): void;
+  /**
+   * Desceu: a posição seguinte vale mesmo longe da de antes. `onde` é onde ela pisa (o parque da
+   * Vila solta qualquer lugar perto; os passeios da festa, só a saída).
+   */
+  soltar(id: string, onde: P3): void;
   sujar(): void;
 }
 
@@ -162,7 +165,7 @@ export function criarCadeiras(ctx: CtxCadeiras) {
     const br = ctx.brinquedo(s.b);
     const onde: P3 = br ? br.saida(s.i, ctx.agora(), ctx.chao(s.b), s.vez) : [0, ctx.chao(s.b), 0];
     largar(id);
-    ctx.soltar(id);
+    ctx.soltar(id, onde);
     ctx.desceu(id, s, onde, fim);
   }
 
