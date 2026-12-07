@@ -734,6 +734,18 @@ export function criarBaile(ctx: CtxBaile) {
       tiradoDoLaco.set(id, agora);
       return [...t.saida];
     },
+    /**
+     * Revisão de 7 dez (o apontamento 1): logo depois de ir para a estação (até `ESPERA_LACO`), a
+     * posição que chega ainda de dentro do laço é velha (já estava a caminho quando ela foi
+     * levada): não vale. Antes, ela voltava a ser a posição da criança e a da estação, logo depois,
+     * era recusada como salto: na nuvem, quem caía no laço ficava indo e voltando.
+     */
+    posicaoVelhaNoLaco(id: string, x: number, y: number, z: number): boolean {
+      if (passeios.levado(id)) return false;
+      const antes = tiradoDoLaco.get(id);
+      if (antes === undefined || ctx.agora() - antes >= ESPERA_LACO) return false;
+      return presoNoLaco(ctx.plano.passeios.trem, x, y, z);
+    },
     /** Sentou no móvel: solta o passeio (um lugar por vez). */
     largarPasseio: (id: string): void => passeios.largar(id),
     /** Testes: as n9 e n10 (os arcos acesos e os de cada criança). */

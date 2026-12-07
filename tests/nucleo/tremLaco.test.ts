@@ -82,8 +82,17 @@ interface Abrir {
   modo?: 'criativo' | 'sobrevivencia';
   dados?: Record<string, unknown>;
   salvos?: Record<string, { x: number; y: number; z: number }>;
+  /** Sem ela, na nuvem, cada posição passa pela conferência de "não saltar" (a de verdade). */
+  depuracao?: boolean;
 }
-function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo', dados, salvos }: Abrir = {}): Nucleo {
+function abrir({
+  confiar = true,
+  quem = ['ana', 'bia'],
+  modo = 'criativo',
+  dados,
+  salvos,
+  depuracao = true,
+}: Abrir = {}): Nucleo {
   definirEstiloMundo(BAILE);
   limparPovoados();
   const n = criarNucleo({
@@ -91,7 +100,7 @@ function abrir({ confiar = true, quem = ['ana', 'bia'], modo = 'criativo', dados
     modo,
     versaoMundo: 2,
     confiarNoCliente: confiar,
-    depuracao: true,
+    depuracao,
     dono: 'ana',
     ...(dados ? { dados: dados as never } : {}),
   });
@@ -435,6 +444,90 @@ describe('spec 027 (T34): ninguém fica preso dentro da cerca', () => {
       expect(colunaDoLaco(t, Math.floor(c.x), Math.floor(c.z))).toBe(false);
     });
   }
+});
+
+/**
+ * Revisão de código da parte 3 (7 dez), o apontamento 1: na nuvem (sem depuração, com a
+ * conferência de "não saltar" de verdade), quem caía dentro do laço e era levado à estação ficava
+ * indo e voltando: a posição velha de dentro do laço, ainda a caminho (a rede atrasa 50 a 150 ms),
+ * passava pela folga de 80 blocos do salto, e a posição da estação, logo depois, era recusada como
+ * salto. Aqui a tela de Bia manda as posições velhas que estavam a caminho e depois fica na estação.
+ */
+describe('revisão (7 dez): na nuvem, com a rede atrasada, quem cai no laço vai para a estação e fica', () => {
+  /** O ponto do trilho, preso no laço, mais perto de estar a `d` blocos (em linha reta) da estação. */
+  function pontoA(d: number): [number, number] {
+    const t = trem();
+    const [sx, , sz] = t.saida;
+    const L = comprimentoDoTrilho(t);
+    let melhor: [number, number] = [0, 0];
+    let erro = Infinity;
+    for (let s = 0; s < L; s += 0.1) {
+      const q = pontoDoTrilho(t, s);
+      if (!presoNoLaco(t, q.x, Y(), q.z)) continue;
+      const e = Math.abs(Math.hypot(q.x - sx, q.z - sz) - d);
+      if (e < erro) [erro, melhor] = [e, [q.x, q.z]];
+    }
+    return melhor;
+  }
+  const saltos = (evs: Ev[]) => evs.filter((e) => e.e === 'teleporte').length;
+
+  function cair(d: number, atraso: number, modo: 'criativo' | 'sobrevivencia') {
+    const n = abrir({ confiar: false, depuracao: false, modo, quem: ['ana', 'bia'] });
+    const [sx, sy, sz] = trem().saida;
+    ir(n, 'bia', sx, sy, sz);
+    eventos(n, 'bia');
+    // pousou no trilho (de cima de um bloco): vai para a estação
+    const [x, z] = pontoA(d);
+    ir(n, 'bia', x, Y(), z);
+    const primeiro = teleporte(eventos(n, 'bia'));
+    // as posições de antes do salto, que já estavam a caminho
+    let extras = 0;
+    for (let k = 0; k < atraso; k++) {
+      n.comando('bia', tel(x, Y(), z));
+      extras += saltos(eventos(n, 'bia'));
+    }
+    // a tela já na estação, parada 2 s
+    for (let k = 0; k < segundos(2); k++) {
+      n.comando('bia', tel(sx, sy, sz));
+      extras += saltos(eventos(n, 'bia'));
+    }
+    const j = n.estado.jogadores.get('bia')!.tel;
+    return {
+      n,
+      primeiro,
+      extras,
+      saida: [sx, sz],
+      naEstacao: Math.hypot(j.x - sx, j.z - sz) < 0.5 && !presoNoLaco(trem(), j.x, j.y, j.z),
+    };
+  }
+
+  it('de 2 a 20 blocos da estação, com 1 a 3 posições velhas a caminho, na sobrevivência e no criativo', () => {
+    const presas: string[] = [];
+    let casos = 0;
+    for (const modo of ['sobrevivencia', 'criativo'] as const)
+      for (const d of [2, 4, 6, 7, 8, 10, 14, 20])
+        for (const atraso of [1, 2, 3]) {
+          const r = cair(d, atraso, modo);
+          casos++;
+          expect(r.primeiro, `${modo} ${d} ${atraso}`).toMatchObject({ e: 'teleporte', x: r.saida[0], z: r.saida[1] });
+          if (r.extras > 0 || !r.naEstacao) presas.push(`${modo} a ${d} blocos, ${atraso} velhas: ${r.extras} saltos`);
+        }
+    console.log(`LAÇO na nuvem: ${presas.length} de ${casos} presas${presas.length ? ` (${presas.slice(0, 4).join('; ')})` : ''}`);
+    expect(presas).toEqual([]);
+  });
+
+  it('logo depois de ir para a estação, a folga do salto não abre: uma posição a 70 blocos é recusada', () => {
+    const n = abrir({ confiar: false, depuracao: false, modo: 'sobrevivencia', quem: ['ana', 'bia'] });
+    const [sx, sy, sz] = trem().saida;
+    ir(n, 'bia', sx, sy, sz);
+    eventos(n, 'bia');
+    const [x, z] = pontoA(10);
+    ir(n, 'bia', x, Y(), z);
+    expect(teleporte(eventos(n, 'bia'))).toMatchObject({ x: sx, z: sz });
+    n.comando('bia', tel(sx + 70, sy, sz));
+    expect(teleporte(eventos(n, 'bia'))).toMatchObject({ x: sx, z: sz });
+    expect(n.estado.jogadores.get('bia')!.tel.x).toBeCloseTo(sx);
+  });
 });
 
 describe('spec 027 (T34): o laço sem bichos soltos', () => {

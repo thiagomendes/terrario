@@ -3564,6 +3564,9 @@ export function criarNucleo(op: OpcoesNucleo) {
     // mandar nada). Quem se afasta do lugar passa pelas regras de sempre, e o passo a desce.
     const noPasseio = !!baile &&Number.isFinite(c.x + c.y + c.z) && baile.noLugarDoPasseio(j.id, c.x, c.y, c.z);
     const chegouNoDestino = !!destino && Math.hypot(c.x - destino.x, c.z - destino.z) <= 8;
+    // revisão de 7 dez: logo depois de ir para a estação, a posição velha de dentro do laço (ainda
+    // a caminho) não vale; a da estação vale pelo destino do salto (abaixo, em `estacao`)
+    if (baile && Number.isFinite(c.x + c.y + c.z) && baile.posicaoVelhaNoLaco(j.id, c.x, c.y, c.z)) return;
     // depois de entrar ou renascer, a primeira posição ainda tem que ser perto de onde
     // o núcleo sabe que o jogador está (ou do ponto de renascer)
     if (!confiar && !depuracao && j.saltoPermitido && !noPasseio) {
@@ -3601,7 +3604,10 @@ export function criarNucleo(op: OpcoesNucleo) {
     if (estacao) {
       const [x, y, z] = estacao;
       j.tel = { ...j.tel, x, y, z };
-      j.saltoPermitido = true;
+      // (revisão de 7 dez: como o pulo para perto, só a estação vale por uns segundos; a folga de
+      // 80 blocos do salto não abre)
+      j.saltoPermitido = false;
+      j.destinoSalto = { x, z, ate: n + Math.round(3 / PASSO) };
       j.eventos.push({ e: 'teleporte', x, z, y });
     }
     if (golpes > 0) j.acoes[0] += Math.min(golpes, 20);
