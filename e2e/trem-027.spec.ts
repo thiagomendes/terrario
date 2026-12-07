@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 import { escolherNaRoleta } from './roleta-palco';
-import { ESPERA_TREM, folgaNoTunel, TUNEL_TREM } from '../src/jogo/tremBaile';
+import { ESPERA_TREM, folgaNoTunel, TUNEL_TREM, VOLTA_TREM } from '../src/jogo/tremBaile';
 
 /**
  * Spec 027, parte 3 (T34): o Trem das Risadas no jogo de verdade (Noite das Fantasias, semente
@@ -97,6 +97,58 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, video?: str
       c.getViewMatrix(true);
       scene.updateTransformMatrix(true);
     });
+    // a foto no quadro certo: com `__congelar` armado, o primeiro quadro desenhado com a criança (ou
+    // a locomotiva) no trecho é copiado para uma tela por cima da do jogo (os botões continuam por
+    // cima dela) até `__retomar()`. Desenhando por software com sombra e brilho, um quadro leva
+    // segundos, e a foto tirada depois do gatilho já pegava o trem longe dali. O jogo segue andando
+    // por baixo: parar o laço de desenho parava também a posição mandada ao núcleo, e ele descia a
+    // criança do trem (longe da cadeira)
+    const g = window as unknown as {
+      __congelar: { x0: number; x1: number; z: number; dz: number; loco: boolean } | null;
+      __congelado: number | null;
+      __retomar: (() => void) | null;
+    };
+    g.__congelar = null;
+    g.__congelado = null;
+    g.__retomar = null;
+    const motor = scene.getEngine() as unknown as {
+      getRenderingCanvas(): HTMLCanvasElement;
+      onEndFrameObservable: { add(f: () => void): void };
+    };
+    motor.onEndFrameObservable.add(() => {
+      const c = g.__congelar;
+      if (!c) return;
+      // (o trem escondido, com algum pedaço do chão do laço sem malha, fica parado onde estava)
+      if (c.loco && !e.baileTrem?.()?.visivel) {
+        (window as unknown as { __escondido: number }).__escondido = ((window as unknown as { __escondido?: number }).__escondido ?? 0) + 1;
+        return;
+      }
+      const k = c.loco ? e.baileTrem?.()?.carros[0] : null;
+      const p = c.loco ? (k ? [k.x, k.y, k.z] : null) : e.jogadorPes!();
+      if (!p || !(p[0] > c.x0 && p[0] < c.x1 && Math.abs(p[2] - c.z) < c.dz)) return;
+      g.__congelar = null;
+      g.__congelado = p[0];
+      // (no mesmo quadro, antes de o navegador mostrar: o desenho ainda está no canvas)
+      const cv = motor.getRenderingCanvas();
+      const copia = document.createElement('canvas');
+      copia.width = cv.width;
+      copia.height = cv.height;
+      copia.getContext('2d')!.drawImage(cv, 0, 0);
+      const r = cv.getBoundingClientRect();
+      Object.assign(copia.style, {
+        position: 'fixed',
+        left: `${r.left}px`,
+        top: `${r.top}px`,
+        width: `${r.width}px`,
+        height: `${r.height}px`,
+        pointerEvents: 'none',
+      });
+      cv.after(copia);
+      g.__retomar = () => {
+        g.__retomar = null;
+        copia.remove();
+      };
+    });
   }, DIA);
   await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
   return page;
@@ -118,7 +170,16 @@ async function naEstacao(page: Page, trem: Trem) {
 async function tocarNoVagao(page: Page, tamanho: Tamanho, c: number) {
   const carro = (await tremNaTela(page))!.carros[c];
   await page.evaluate((q) => window.__brumaluz!.mirarPonto!(q.x, q.y + 0.85, q.z), carro);
-  await page.waitForTimeout(800);
+  // a mira chega no vagão no quadro seguinte (desenhando por software, pode levar segundos): o
+  // ponto perto do meio da tela
+  await page.waitForFunction(
+    (q) => {
+      const t = window.__brumaluz!.telaDoPonto!(q.x, q.y + 0.85, q.z);
+      return !!t && Math.hypot(t.x - innerWidth / 2, t.y - innerHeight / 2) < Math.min(innerWidth, innerHeight) * 0.2;
+    },
+    carro,
+    { timeout: 30_000, polling: 100 },
+  );
   const t = await page.evaluate((q) => window.__brumaluz!.telaDoPonto!(q.x, q.y + 0.85, q.z), carro);
   expect(t).not.toBeNull();
   await page.evaluate(() => ((window as unknown as { __toqueEm: number | null }).__toqueEm = null));
@@ -286,92 +347,282 @@ for (const tela of FOTOS)
       // a estação: o arco com a abóbora, a plataforma e o trem parado, de quem chega da praça
       await camera([trem.portal.x - 3.5 * longe, y + 3.2, trem.portal.z - 6.5 * longe], [trem.portal.x + 1, y + 1.2, trem.portal.z + 3.5]);
       await foto(`estacao-${nome}`, 2500);
-      // o túnel claro com os fantasminhas nas janelinhas, do gramado de fora do laço (antes das
-      // árvores da beira)
-      await camera([cx - 1, y + 2.2, tz + 3.6 + 1.2 * longe], [cx, y + 1.5, tz]);
+      // o túnel claro com os fantasminhas na janelinha de dentro e na boca, do miolo do laço (do
+      // lado de fora ficam as árvores da beira, coladas nele). Em pé, a tela estreita vê só umas
+      // tábuas do miolo: de cima da plataforma, por cima do trem, o túnel inteiro
+      if (tela === 'empe') await camera([cx - 0.6, y + 5.5, cz - raio - 2.5], [cx - 0.6, y + 1.2, tz], 1.15);
+      else await camera([cx - 1.2, y + 2.3, tz - 4 - 1.6 * longe], [cx - 0.6, y + 1.5, tz]);
       await foto(`tunel-${nome}`);
       // o laço inteiro de cima: o trilho, a cerquinha, o túnel e a estação
       await camera([cx, y + 14 * longe, cz - 12 * longe], [cx, y, cz + 1]);
       await foto(`laco-${nome}`);
       await camera(null);
     }
-    // a bordo: uma foto por volta (desenhando por software, a foto demora mais que a passagem
-    // no túnel): senta pelo toque, espera o trecho e tira a foto; depois espera a volta acabar
-    const aBordo = async (nome: string, hora: number, x0: number, x1: number) => {
-      await page.evaluate((h) => (window.__brumaluz!.hora = h), hora);
+    // em movimento: o quadro desenhado com ela (ou a locomotiva) no trecho fica parado na tela até
+    // a foto sair (`__congelar`, em `abrir`). Um quadro leva segundos e às vezes pula o trecho
+    // inteiro: então outra volta. Devolve se pegou
+    const congelarNoTrecho = async (c: { x0: number; x1: number; z: number; dz: number; loco: boolean }) => {
+      await page.evaluate((c) => {
+        const g = window as unknown as { __congelar: unknown; __congelado: number | null };
+        g.__congelado = null;
+        g.__congelar = c;
+      }, c);
+      // (até o quadro, ou até a volta acabar: a bordo, ela desce; olhando a locomotiva de fora, o
+      // trem volta à estação)
+      await page.waitForFunction(
+        ({ loco, volta }) => {
+          if ((window as unknown as { __congelado: number | null }).__congelado !== null) return true;
+          const e = window.__brumaluz!;
+          if (!loco) return !e.noBrinquedo!();
+          const tr = e.baileEstado?.()?.pa?.tr;
+          const t = e.baileReplica?.().tempo(performance.now() / 1000);
+          return tr === undefined || t == null || t > tr + volta;
+        },
+        { loco: c.loco, volta: VOLTA_TREM },
+        { timeout: 120_000, polling: 100 },
+      );
+      return page.evaluate(() => {
+        const g = window as unknown as { __congelar: unknown; __congelado: number | null };
+        g.__congelar = null;
+        return g.__congelado;
+      });
+    };
+    const retomar = () => page.evaluate(() => (window as unknown as { __retomar: (() => void) | null }).__retomar?.());
+    const sentar = async () => {
+      // (o trem parado na estação: se o núcleo a desceu no meio da volta, ele ainda está andando)
+      await page.waitForFunction(
+        (volta) => {
+          const e = window.__brumaluz!;
+          const tr = e.baileEstado?.()?.pa?.tr;
+          const t = e.baileReplica?.().tempo(performance.now() / 1000);
+          return tr === undefined || t == null || t > tr + volta + 0.5;
+        },
+        VOLTA_TREM,
+        { timeout: 60_000, polling: 200 },
+      );
       await page.waitForTimeout(1500);
       await tocarNoVagao(page, tela, 2);
-      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 10_000 });
-      if (x0 === x1) await foto(nome, 1200);
-      else {
-        await page.waitForFunction(
-          ({ x0, x1, tz }) => {
-            const p = window.__brumaluz!.jogadorPes!();
-            return p[0] > x0 && p[0] < x1 && Math.abs(p[2] - tz) < 1;
-          },
-          { x0, x1, tz },
-          { timeout: 40_000, polling: 30 },
-        );
-        await foto(nome, 0);
+      try {
+        await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      } catch (e) {
+        const d = await page.evaluate(() => {
+          const e = window.__brumaluz!;
+          return {
+            pes: e.jogadorPes!(),
+            toque: (window as unknown as { __toqueEm: number | null }).__toqueEm,
+            agora: performance.now(),
+            noBrinquedo: e.noBrinquedo!(),
+            pa: e.baileEstado?.()?.pa ?? null,
+            tNucleo: e.baileReplica?.().tempo(performance.now() / 1000),
+            sentado: e.bailePasseios!.sentado?.() ?? null,
+            eventos: e.eventosPasseios?.slice(-4),
+            trem: e.baileTrem?.()?.carros?.map((c) => [c.x.toFixed(1), c.z.toFixed(1)]),
+            visivel: e.baileTrem?.()?.visivel,
+            congelar: (window as unknown as { __congelar: unknown }).__congelar,
+            retomar: !!(window as unknown as { __retomar: unknown }).__retomar,
+          };
+        });
+        console.log(`NAO SENTOU ${JSON.stringify(d)}`);
+        throw e;
       }
-      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 60_000 });
+    };
+    const fimDaVolta = () => page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 120_000 });
+    // a bordo, na reta do túnel (andando para -x): x0..x1
+    const aBordo = async (nome: string, hora: number, x0: number, x1: number) => {
+      for (let tentativa = 0; tentativa < 6; tentativa++) {
+        await page.evaluate((h) => (window.__brumaluz!.hora = h), hora);
+        await sentar();
+        let valeu = true;
+        if (x0 === x1) await foto(nome, 1200);
+        else {
+          // (a câmera olhando para a frente do trem na reta do túnel, para -x: a criança gira a
+          // câmera como quiser, e a da estação ficava de lado ou para trás)
+          await page.evaluate(() => window.__brumaluz!.apontar!(-Math.PI / 2, 0.12));
+          const x = await congelarNoTrecho({ x0, x1, z: tz, dz: 1.5, loco: false });
+          valeu = x !== null;
+          console.log(`FOTO ${nome} tentativa ${tentativa} ${valeu ? `x=${x!.toFixed(2)}` : 'pulou o trecho'}`);
+          if (valeu) {
+            await foto(nome, 300);
+            await retomar();
+          }
+        }
+        await fimDaVolta();
+        if (valeu) return;
+      }
+      throw new Error(`a foto ${nome} não pegou o trecho em 6 voltas`);
     };
     const { x0: b0, x1: b1 } = trem.tunel;
     await aBordo('a-bordo-sentada-dia', DIA, 0, 0);
-    await aBordo('a-bordo-chegando-no-tunel-dia', DIA, b1 + 1.5, b1 + 4);
-    await aBordo('a-bordo-no-tunel-dia', DIA, (b0 + b1) / 2 - 1, (b0 + b1) / 2 + 2);
-    await aBordo('a-bordo-no-tunel-noite', NOITE, (b0 + b1) / 2 - 1, (b0 + b1) / 2 + 2);
-    // o trem passando na curva do gramado, de noite, visto de fora (a fumacinha e as luzinhas): a
-    // criança vai nele, e a câmera solta espera a locomotiva na curva
-    await page.waitForTimeout(1500);
-    await tocarNoVagao(page, tela, 2);
-    await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 10_000 });
-    await camera([cx + meio + raio + 4.5, y + 2.4, cz - 4], [cx + meio + 2, y + 0.8, cz]);
-    await page.waitForFunction(
-      ({ xc }) => {
-        const c = window.__brumaluz!.baileTrem!()!.carros[0];
-        return c.x > xc;
-      },
-      { xc: cx + meio + raio * 0.5 },
-      { timeout: 40_000, polling: 30 },
-    );
-    await foto('passando-noite', 0);
-    await camera(null);
+    // (com o trem andando, só no celular: no computador, na resolução cheia, um quadro desenhado
+    // por software leva mais de 10 s, a posição dela chega ao núcleo atrasada demais e ele a desce
+    // do trem logo na saída; ver o relatório da T34)
+    if (tela !== 'pc') {
+      await aBordo('a-bordo-chegando-no-tunel-dia', DIA, b1 + 1, b1 + 5);
+      await aBordo('a-bordo-no-tunel-dia', DIA, b0 + 1, (b0 + b1) / 2 + 2);
+      await aBordo('a-bordo-no-tunel-noite', NOITE, b0 + 1, (b0 + b1) / 2 + 2);
+    }
+    // o trem passando na curva do gramado, de noite, visto do miolo do laço (a fumacinha e as
+    // luzinhas): a criança senta, o trem sai, ela desce na estação (a fumacinha só sai sem ninguém
+    // a bordo desta tela) e a câmera solta espera a locomotiva na curva
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), NOITE);
+    for (let tentativa = 0; ; tentativa++) {
+      if (tentativa === 6) throw new Error('a foto passando-noite não pegou a curva em 6 voltas');
+      await sentar();
+      const saiu = await page
+        .waitForFunction(
+          () => {
+            const e = window.__brumaluz!;
+            const tr = e.baileEstado?.()?.pa?.tr;
+            const t = e.baileReplica?.().tempo(performance.now() / 1000);
+            return tr !== undefined && t != null && t > tr + 0.5;
+          },
+          undefined,
+          { timeout: 30_000, polling: 100 },
+        )
+        .then(() => true)
+        .catch(() => false);
+      if (!saiu) continue;
+      await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+      // (a locomotiva no meio da curva, de frente para a câmera; nas pontas da curva ela fica fora
+      // da tela estreita do celular em pé. Ela entra na janela vindo do lado de -z, com os vagões
+      // atrás: em pé, a câmera mais aberta e mirando esse lado)
+      if (tela === 'empe') await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], [cx + meio + raio, y + 0.8, cz - 1.8], 1.4);
+      else await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], [cx + meio + raio, y + 0.8, cz]);
+      const x = await congelarNoTrecho({ x0: cx + meio + raio * 0.8, x1: cx + meio + raio + 1, z: cz, dz: raio, loco: true });
+      const escondido = await page.evaluate(() => {
+        const w = window as unknown as { __escondido?: number };
+        const n = w.__escondido ?? 0;
+        w.__escondido = 0;
+        return n;
+      });
+      console.log(
+        `FOTO passando-noite tentativa ${tentativa} ${x !== null ? `x=${x.toFixed(2)}` : 'pulou o trecho'} (quadros com o trem escondido: ${escondido})`,
+      );
+      if (x !== null) {
+        await foto('passando-noite', 300);
+        await retomar();
+      }
+      await camera(null);
+      await fimDaVolta();
+      if (x !== null) break;
+    }
     await page.context().close();
   });
 
 // ------------------------------------------------------------------------------ os vídeos
+/**
+ * Os vídeos (só com `VIDEO_TREM=1`, no computador, na resolução cheia; `VIDEO_TREM=curto`: só 2 s,
+ * para conferir o jeito antes da volta inteira). Desenhando por software
+ * com sombra e brilho, um quadro leva segundos e o vídeo do Playwright sairia aos pulos: aqui o
+ * relógio da página anda só um quadro de vídeo (1/`FPS_VIDEO` s) por quadro desenhado (o
+ * `performance.now` da página e o relógio do núcleo na tela, `baileReplica().tempo`), e cada
+ * quadro desenhado vira uma imagem em `video-quadros/<nome>/`; o mp4 sai pelo ffmpeg. O trem vai
+ * vazio: ela senta, ele sai e ela desce (o núcleo segue no relógio de verdade e desceria quem fica
+ * a bordo com a tela atrasada). A volta com a câmera do jogo, a bordo, fica para o aparelho.
+ * - `volta-de-cima`: o laço inteiro de cima, de dia;
+ * - `seguindo-o-vagao`: a câmera solta atrás e acima do último vagão, olhando para a frente do trem
+ *   (a volta inteira, com o túnel), de noite. Não é a câmera do jogo.
+ */
+const FPS_VIDEO = 12;
 test.describe(() => {
   test.skip(!process.env.VIDEO_TREM, 'os vídeos só com VIDEO_TREM=1');
-  for (const [tela, nome] of [
-    ['pc', 'volta-de-cima'],
-    ['empe', 'a-bordo-empe'],
-    ['deitado', 'a-bordo-deitado'],
-  ] as const)
+  for (const nome of ['volta-de-cima', 'seguindo-o-vagao'] as const)
     test(`vídeo do trem: ${nome}`, async ({ browser }) => {
-      test.setTimeout(900_000);
-      const dir = `${PASTA}/video-bruto`;
+      test.setTimeout(10_800_000);
+      const dir = `${PASTA}/video-quadros/${nome}`;
       mkdirSync(dir, { recursive: true });
-      const t00 = Date.now();
-      const page = await abrir(browser, tela, `trem-027-video-${nome}`, dir, true);
+      const page = await abrir(browser, 'pc', `trem-027-video-${nome}`, undefined, true);
+      await page.exposeFunction('__salvarQuadro', (i: number, dados: string) =>
+        writeFileSync(`${dir}/${String(i).padStart(4, '0')}.jpg`, dados.slice(dados.indexOf(',') + 1), 'base64'),
+      );
       const trem = await planoTrem(page);
       await naEstacao(page, trem);
+      await page.evaluate((h) => (window.__brumaluz!.hora = h), nome === 'volta-de-cima' ? DIA : NOITE);
+      // o trem sai com ela, e ela desce na estação: ele faz a volta vazio
+      await tocarNoVagao(page, 'pc', 2);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      await page.waitForFunction(
+        () => {
+          const e = window.__brumaluz!;
+          const tr = e.baileEstado?.()?.pa?.tr;
+          const t = e.baileReplica?.().tempo(performance.now() / 1000);
+          return tr !== undefined && t != null && t > tr + 0.3;
+        },
+        undefined,
+        { timeout: 30_000, polling: 100 },
+      );
+      await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
       const { cx, cz, y } = trem.trilho;
-      if (nome === 'volta-de-cima')
-        await page.evaluate(
-          ({ p, a }) => ((window as unknown as { __camTrem: unknown }).__camTrem = { p, a, fov: 0.9 }),
-          { p: [cx, y + 13, cz - 11], a: [cx, y, cz + 1] },
-        );
-      await tocarNoVagao(page, tela, 2);
-      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 10_000 });
-      const ini = (Date.now() - t00) / 1000;
-      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 60_000 });
-      const fim = (Date.now() - t00) / 1000 + 1;
-      await page.waitForTimeout(1000);
-      const caminho = await page.video()!.path();
+      await page.evaluate(
+        ({ nome, fps, volta, cx, cz, y, curto }) => {
+          const e = window.__brumaluz!;
+          const w = window as unknown as {
+            __camTrem: { p: number[]; a: number[]; fov: number } | null;
+            __salvarQuadro(i: number, d: string): void;
+            __videoFim: boolean;
+            __videoQuadros: number;
+          };
+          const tr = e.baileEstado!()!.pa!.tr!;
+          // o relógio do vídeo: a página e o núcleo na tela, a partir de meio segundo antes da partida
+          const real = performance.now.bind(performance);
+          let virtual = real();
+          const v0 = virtual;
+          performance.now = () => virtual;
+          const r = e.baileReplica!();
+          const t0 = tr - 0.5;
+          r.tempo = () => t0 + (virtual - v0) / 1000;
+          const motor = e.cenaBabylon!().getEngine() as unknown as {
+            getRenderingCanvas(): HTMLCanvasElement;
+            onEndFrameObservable: { add(f: () => void): void };
+          };
+          const cv = motor.getRenderingCanvas();
+          const camera = () => {
+            if (nome === 'volta-de-cima') {
+              w.__camTrem = { p: [cx, y + 13, cz - 11], a: [cx, y, cz + 1], fov: 0.9 };
+              return;
+            }
+            const cs = e.baileTrem?.()?.carros;
+            if (!cs) return;
+            const u = cs[cs.length - 1];
+            const v = cs[cs.length - 2];
+            const d = Math.hypot(v.x - u.x, v.z - u.z) || 1;
+            const fx = (v.x - u.x) / d;
+            const fz = (v.z - u.z) / d;
+            w.__camTrem = {
+              p: [u.x - fx * 2, u.y + 2, u.z - fz * 2],
+              a: [v.x + fx * 4, v.y + 0.9, v.z + fz * 4],
+              fov: 1.05,
+            };
+          };
+          camera();
+          w.__videoFim = false;
+          w.__videoQuadros = 0;
+          let primeiro = true;
+          motor.onEndFrameObservable.add(() => {
+            if (w.__videoFim) return;
+            // (o primeiro quadro ainda é da câmera de antes)
+            if (!primeiro) w.__salvarQuadro(w.__videoQuadros++, cv.toDataURL('image/jpeg', 0.9));
+            primeiro = false;
+            virtual += 1000 / fps;
+            camera();
+            if (t0 + (virtual - v0) / 1000 > (curto ? t0 + 2 : tr + volta + 1.5)) {
+              w.__videoFim = true;
+              performance.now = real;
+            }
+          });
+        },
+        { nome, fps: FPS_VIDEO, volta: VOLTA_TREM, cx, cz, y, curto: process.env.VIDEO_TREM === 'curto' },
+      );
+      await page.waitForFunction(() => (window as unknown as { __videoFim: boolean }).__videoFim, undefined, {
+        timeout: 10_000_000,
+        polling: 2000,
+      });
+      const n = await page.evaluate(() => (window as unknown as { __videoQuadros: number }).__videoQuadros);
+      console.log(`VIDEO ${nome} ${n} quadros a ${FPS_VIDEO} por segundo em ${dir}`);
+      await page.waitForTimeout(3000);
       await page.context().close();
-      writeFileSync(`${dir}/${nome}.json`, JSON.stringify({ caminho, ini, fim }));
-      console.log(`VIDEO ${nome} ${caminho} ${ini} ${fim}`);
     });
 });
 
@@ -402,24 +653,88 @@ test.describe(() => {
     }
     // no ramo, a medida com o trem parado e, de novo, com ele passando
     const medir = () =>
-      page.evaluate(async (yaw) => {
+      page.evaluate(async ({ x, y, z, yaw }) => {
         const e = window.__brumaluz!;
-        e.apontar!(yaw, 0.15);
+        // a câmera solta, sempre no mesmo lugar e rumo (na altura dos olhos, um tico para baixo),
+        // aqui e na `main`: a câmera do jogo, logo depois do passeio, ainda vinha de outro lugar
+        const olho = [x, y + 1.7, z];
+        const w = window as unknown as { __camTrem: { p: number[]; a: number[]; fov: number } | null };
+        w.__camTrem = { p: olho, a: [x + Math.sin(yaw) * 10, olho[1] - 1.5, z + Math.cos(yaw) * 10], fov: 0.8 };
         const quadro = () => new Promise<number>((r) => requestAnimationFrame(r));
         for (let i = 0; i < 30; i++) await quadro();
-        const scene = e.cenaBabylon!() as unknown as { getActiveIndices(): number };
-        const d0 = e.desenho!();
+        // (as chamadas e os triângulos que chegam ao WebGL em cada quadro do motor: o contador do
+        // Babylon não vê todas)
+        const motor = e.cenaBabylon!().getEngine() as unknown as {
+          _gl: Record<string, (...a: number[]) => void>;
+          onEndFrameObservable: { add(f: () => void): unknown; remove(o: unknown): void };
+        };
+        const gl = motor._gl;
+        let ch = 0;
+        let tq = 0;
+        const originais: [string, (...a: number[]) => void][] = [];
+        const contar = (nome: string, tri: (a: number[]) => number) => {
+          const f = gl[nome];
+          if (typeof f !== 'function') return;
+          originais.push([nome, f]);
+          gl[nome] = function (this: unknown, ...a: number[]) {
+            ch++;
+            if (a[0] === 4) tq += tri(a);
+            return f.apply(this, a);
+          };
+        };
+        contar('drawElements', (a) => a[1] / 3);
+        contar('drawArrays', (a) => a[2] / 3);
+        contar('drawElementsInstanced', (a) => (a[1] / 3) * a[4]);
+        contar('drawArraysInstanced', (a) => (a[2] / 3) * a[3]);
         let n = 0;
-        let tri = 0;
+        let vazios = 0;
+        let soma = 0;
+        let maior = 0;
+        let somaTri = 0;
+        // o que é do trem e do laço (as malhas `baile-trem*` e os fantasminhas): quantas, quantas
+        // a câmera vê num quadro desenhado (cada uma, uma chamada de desenho) e os triângulos delas
+        const cena = e.cenaBabylon!() as unknown as {
+          meshes: { name: string; isEnabled(): boolean; isVisible: boolean; getTotalIndices(): number }[];
+          getActiveMeshes(): { length: number; data: { name: string }[] };
+        };
+        const doTrem = (n: string) => n.startsWith('baile-trem') || n.startsWith('trem-fantasminha');
+        let vistasTrem = 0;
+        const o = motor.onEndFrameObservable.add(() => {
+          if (ch === 0) vazios++;
+          else {
+            soma += ch;
+            maior = Math.max(maior, ch);
+            somaTri += tq;
+            n++;
+            const ativas = cena.getActiveMeshes();
+            let v = 0;
+            for (let i = 0; i < ativas.length; i++) if (doTrem(ativas.data[i].name)) v++;
+            vistasTrem = Math.max(vistasTrem, v);
+          }
+          ch = 0;
+          tq = 0;
+        });
         const t0 = performance.now();
-        while (performance.now() - t0 < 3000) {
-          await quadro();
-          tri = Math.max(tri, scene.getActiveIndices() / 3);
-          n++;
-        }
-        const d1 = e.desenho!();
-        return { desenhos: Math.round((d1.chamadas - d0.chamadas) / n), triangulos: Math.round(tri), malhas: d1.malhas };
-      }, yaw);
+        while (performance.now() - t0 < 3000) await quadro();
+        motor.onEndFrameObservable.remove(o);
+        for (const [nome, f] of originais) gl[nome] = f;
+        w.__camTrem = null;
+        const proprias = cena.meshes.filter((m) => doTrem(m.name) && m.isEnabled() && m.isVisible);
+        const trem = {
+          malhas: proprias.length,
+          vistas: vistasTrem,
+          triangulos: Math.round(proprias.reduce((s, m) => s + m.getTotalIndices() / 3, 0)),
+        };
+        return {
+          trem,
+          desenhos: Math.round(soma / n),
+          maisDesenhos: maior,
+          triangulos: Math.round(somaTri / n),
+          malhas: e.desenho!().malhas,
+          quadros: n,
+          vazios,
+        };
+      }, { x, y, z, yaw });
     const parado = await medir();
     let passando = null;
     if (temTrem) {

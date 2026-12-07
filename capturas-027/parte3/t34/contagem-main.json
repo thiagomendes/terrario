@@ -1,0 +1,17 @@
+{
+  "lugar": [
+    -7,
+    76,
+    -141,
+    -1.8208
+  ],
+  "temTrem": false,
+  "parado": {
+    "desenhos": 69,
+    "maisDesenhos": 71,
+    "triangulos": 202910,
+    "malhas": 733,
+    "quadros": 3,
+    "vazios": 156
+  }
+}
