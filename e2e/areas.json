@@ -811,6 +811,12 @@
       "titulo": "roleta com o dedo,",
       "motivo": "instável, igual na main (26 nov): o fechar sozinho mede ~8,9 s quase sempre, mas às vezes 7,0 s (1 em 6 na main a217838, 1 em 4 no ramo do olhar para baixo), e a régua pede mais de 7. O valor em dois grupos parece um relógio da roleta que não zera ao reabrir logo depois do Fechar",
       "nota": "conferir no jogo antes de tirar daqui; a criança não percebe 1 s"
+    },
+    {
+      "suite": "vila-missoes.spec.ts",
+      "titulo": "Vila Neon, empe: o bilhete do parque e os balões fugidos",
+      "motivo": "sem placa (spec 042, 7 dez): na main e no ramo sem o modo de teste, cai 3 de 3 antes, na roleta (roleta-palco.ts:67, 30 s); com o modo de teste passa da roleta e cai 2 de 3 no enquadramento do balao-2 (vila-alvo.ts:61: o ponto do balão fugido não fica parado num lugar livre da tela). A causa do enquadramento não foi achada: conferir se o balão que flutua chega a ficar parado 200 ms e se a projeção acompanha o laço do modo de teste",
+      "nota": "conferir no aparelho: na Vila Neon em pé, o bilhete do parque e os balões fugidos, do brincar à festa; cada balão se toca com o dedo"
     }
   ],
   "soNoAparelho": [

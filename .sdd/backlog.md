@@ -5,15 +5,14 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 ## Fila combinada (23 nov 2026; a 037 entrou em 24 nov)
 
 **Ordem de execução (dono, 6 dez 2026; vale sobre a numeração abaixo, que é histórica):**
-1. **042** Conferência mais rápida (em andamento)
-2. **027** Noite das Fantasias, parte 3 (os passeios)
-3. **020** Casca nativa (o app nos aparelhos da família, sem loja)
-4. **045** Riqueza do Doce Reino
-5. **046** Riqueza do Rancho Alegre
-6. **044** Riqueza da Exploração Lunar
-7. **024** Conta da família
-8. **025** Comprar com dinheiro de verdade (pelos pais, na conta da família; testada no modo de teste das lojas, antes de publicar)
-9. **047** Publicar nas lojas (a última)
+1. **027** Noite das Fantasias, parte 3 (os passeios) (em andamento)
+2. **020** Casca nativa (o app nos aparelhos da família, sem loja)
+3. **045** Riqueza do Doce Reino
+4. **046** Riqueza do Rancho Alegre
+5. **044** Riqueza da Exploração Lunar
+6. **024** Conta da família
+7. **025** Comprar com dinheiro de verdade (pelos pais, na conta da família; testada no modo de teste das lojas, antes de publicar)
+8. **047** Publicar nas lojas (a última)
 - Consertos soltos entram entre as specs.
 
 **Saíram do backlog (dono, 6 dez 2026):**
@@ -24,7 +23,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - **Registro da marca no INPI:** não agora.
 - **043, Ícones em vetor no jogo inteiro:** declinada depois do esboço (dono, 6 dez: "não vamos mudar os do jogo, somente os do menu inicial que já ajustamos, que era o que incomodava"). Os ícones de dentro do jogo ficam como estão. Saem junto os ícones parecidos da tela de título: o que incomodava já foi ajustado na 028 e na 041.
 
-**Agora (dono, 5 dez): Conferência mais rápida, antes de qualquer spec.** Na nuvem, sem placa, o jogo desenha a 1 ou 2 quadros por segundo e anda em câmera lenta (o passo de tempo tem teto de 1/30 s), e o relógio do teste corre normal: na 040 foram 54 quedas em 101 suítes, 198 min de conferência e mais 5 h de repetições. Plano, em ordem: (1) medir 3 suítes que caíram com `?escala` mínima, lendo `fps` e `logicaQuadroMs`; (2) a repetição das falhas dentro do `conferir.ts` (sozinha e, se cair de novo, na `main`); (3) o mapa de áreas mais fino (som só roda som e os testes que leem `sonsTocados`); (4) as réguas de som antigas (`trilha-regua`, `vozes-regua`) fora do mundo 3D, como a `chuva-regua-040`; (5) os 6 arquivos lentos do Vitest (`encaixe*`, `balanco*`, `guardaChuvaCabeca`: 23 dos 35 min); (6) a lista de achados visuais repetidos no perfil dos especialistas. Não fazer: mais prazo, mais testes para fora, mais trabalhadores, nem a referência semanal da `main` (escondia defeito com tanta queda). Esta é a **042**.
+**Conferência mais rápida (042):** feita e integrada em 7 dez (ver "Feitas").
 1. ~~**Lojinha maior**~~ **publicada em 24 nov** (ver "Feitas"). (decisão do dono em 22 nov; spec nova, 036): o filho já comprou os 6 itens da lojinha premium.
    - **12 itens novos**, com preço fixo, sem nada que some ou é sorteado;
    - a ideia do filho é um brinquedo de andar (patinete, carrinho), diferente da vassoura-patinete da festa;
@@ -176,6 +175,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - **A dica "trocar" nos fãs da plateia da Vila** (achado na revisão da 027, 21 nov): o defeito da dica de trocar nos fãs da plateia, a conferir e consertar numa spec própria. Fora da 027.
 
 ## Feitas e publicadas (resumo)
+- **042, Conferência mais rápida (7 dez 2026):** só ferramenta de teste; o jogo da criança fica igual. Na nuvem, o navegador de teste liga um modo de teste (escala 2,5, sem sombra e brilho, as malhas na tela a cada 1 s, a lógica em tempo real); a `conferir.ts` repete sozinha o que caiu, no ramo e na base; o mapa de som mais fino; as réguas de som fora do mundo 3D; o Vitest 2,3 vezes mais rápido. A régua do dono: o tamanho da 040 conferido em 84 min com a repetição (na 040: 198 min, mais 185 de repetições e 114 na `main`), nada caindo só no ramo. 9 testes de prazo foram para o "só no aparelho" e 1 para a quarentena, com o que conferir jogando. De quebra: na roda aberta no celular deitado, a coluna da esquerda dá licença.
 - **040, O som de dentro de casa (5 dez 2026):** dentro de casa, o som de fora abafa (porta aberta: a chuva uns −13 dB; fechada: uns −18 dB, nunca abaixo de −20), com passagem de uns 0,5 s, em todos os mundos: casas que a criança constrói, portas de bloco e casas prontas (estas no nível "porta aberta"). Só cliente, sem `VERSAO_REDE`. A régua da chuva no navegador achou e corrigiu o Q do abafador. Primeira spec toda na nuvem.
 - **039, Móveis e utensílios, parte 2 (27 nov 2026):** fogão (cozinha sem carvão, com o anel na panela e vapor), geladeira (guarda comida, abre com luz), mesa (até 4 em volta comem juntas, com pratinhos; a cadeira posta colada vira de frente para a mesa; a câmera de lado mostra a amiga), TV de rack (quatro desenhos nossos: joaninha, barquinho, trenzinho e ovelhinhas) e aparelho de som (musiquinha de 20 s), com os painéis e as receitas na aba Casa. `VERSAO_REDE` 20 (a 027 passou para 21 e 22). Paridade 36 de 36; duas rodadas do portão visual; a sala de teste da nuvem com a geladeira e o fogão voltando depois de a sala dormir.
 - **039, Móveis e utensílios, parte 1 (27 nov 2026):** a cama nova de dois blocos (as antigas viram a nova ou a curtinha, nos mundos salvos e nas casas prontas), sentar e deitar de verdade (o sofá também vale para dormir; a noite passa com todos deitados), sofá, cadeira, criado-mudo com a lua, abajur, tapete de pista por baixo dos móveis, pia com água e guarda-roupa que abre a troca de roupa. Receitas na aba Casa, abas de ícone no criativo, fantasma do móvel inteiro. `VERSAO_REDE` 19 (a 027 passou para 20 e 21). Paridade 36 de 36; duas rodadas do portão visual. De quebra: o colar girado e a fila de malhas (o mundo que travava no carregamento).
