@@ -341,10 +341,13 @@ export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   k.bola(1, corpo.c, MC.corpo, corpo.r, undefined, 8);
   k.bola(1, barriga.c, COR.creme, barriga.r, undefined, 7);
   for (const b of resto) k.bola(1, b.c, b.nome === 'pe' ? MC.dedo : MC.corpo, b.r, undefined, 4);
-  // a sela laranja de beirada creme
+  // a sela laranja, presa por uma cinta creme em volta do corpo
+  // (portão visual da parte 3, 2ª rodada: com a beirada creme por baixo, a sela vazia, de cima,
+  // era uma capa laranja sobre as folhas creme, um livro. A cinta, descendo dos lados da sela até a
+  // barriga, é o que diz "sela" de longe)
   const sl = SELA_MORCEGO;
   k.caixa(sl.t, sl.c, COR.laranja, 0.03);
-  k.caixa([sl.t[0] + 0.04, 0.035, sl.t[2] + 0.04], [sl.c[0], sl.c[1] - 0.03, sl.c[2]], COR.creme, 0.015);
+  k.bola(1, [corpo.c[0], corpo.c[1], sl.c[2]], COR.creme, [corpo.r[0] + 0.008, corpo.r[1] + 0.006, 0.03], undefined, 8);
   // o pescoço que liga a cabeça ao corpo, por baixo dos pés de quem monta
   const p = m.pescoco;
   k.bola(1, [p.c[0], p.c[1], p.c[2]], MC.corpo, [p.r[0], p.r[1], p.r[2]], undefined, 8);

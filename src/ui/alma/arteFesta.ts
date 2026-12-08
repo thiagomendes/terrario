@@ -417,7 +417,9 @@ export const ARTE_FESTA: Record<string, string> = {
    * n9, o principal do cartão: o arco de lanternas apagado com a vassoura-patinete passando por
    * baixo dele (portão visual da parte 3: só a vassoura, de lado, parecia um trenó).
    */
-  vassoura: svg(`${arcoLanternas(false)}${dentro(vassoura, 15, 32, 32)}`),
+  // (portão visual da parte 3, 2ª rodada: em metade do cartão, a vassoura ficava miudinha; agora
+  // em três quartos, passando na frente das lanterninhas)
+  vassoura: svg(`${arcoLanternas(false)}${dentro(vassoura, 7, 17, 50)}`),
   /** n9: o arco de lanternas apagado (o selo) e aceso (a bolinha e a placa do guia). */
   arcoLanternas: svg(arcoLanternas(false)),
   arcoAceso: svg(arcoLanternas(true)),
@@ -433,13 +435,20 @@ export const ARTE_FESTA: Record<string, string> = {
   maozinha: svg(maozinha),
   /** n10: o fantasminha acenando (a bolinha de cada embarque). */
   fantasminhaAcenando: svg(fantasminha),
-  /** n10: a boca do túnel de tábuas com os três fantasminhas acenando de volta (o resultado). */
+  /**
+   * n10: a parede de tábuas do túnel com as duas janelinhas redondas de moldura creme, um
+   * fantasminha acenando em cada, e o da saída na frente (o resultado). (Portão visual da parte 3,
+   * 2ª rodada: era a boca do túnel em arco, e a janela do jogo é redonda.)
+   */
   fantasminhasAcenando: svg(`
-    ${sombra(32, 60, 28)}
-    <path d="M3 60 V30 Q3 5 32 5 Q61 5 61 30 V60 Z" fill="#a07a52" ${s()}/>
-    <path d="M9 60 V31 Q9 11 32 11 Q55 11 55 31 V60 Z" fill="#c9b6e6" ${s(2.5)}/>
-    <path d="M6 22 Q8 14 14 10 M32 5 V11 M58 22 Q56 14 50 10" stroke="${C}" stroke-width="2" stroke-linecap="round" fill="none"/>
-    ${dentro(fantasminha, 4, 28, 30)}
-    ${dentro(fantasminha, 30, 28, 30)}
-    ${dentro(fantasminha, 15, 14, 34)}`),
+    ${sombra(32, 61, 28)}
+    <rect x="3" y="6" width="58" height="50" rx="3" fill="#a07a52" ${s()}/>
+    <path d="M5 16 H59 M5 46 H59 M5 51 H59" stroke="#86603c" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="18" cy="26" r="12" fill="#c9b6e6" stroke="${C}" stroke-width="8"/>
+    <circle cx="18" cy="26" r="12" fill="none" stroke="#fff3dc" stroke-width="4"/>
+    <circle cx="46" cy="26" r="12" fill="#c9b6e6" stroke="${C}" stroke-width="8"/>
+    <circle cx="46" cy="26" r="12" fill="none" stroke="#fff3dc" stroke-width="4"/>
+    ${dentro(fantasminha, 7, 15, 22)}
+    ${dentro(fantasminha, 35, 15, 22)}
+    ${dentro(fantasminha, 18, 33, 29)}`),
 };

@@ -19,6 +19,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateDiscVertexData } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { criarPlasticos } from '../formas';
 import { criarPaletaLuz } from '../vila/luzes';
@@ -202,7 +203,10 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
   const { carrossel: c, balanco: b } = plano.passeios;
   const pl = criarPlasticos(scene, 'baile-brinquedos');
   const matCorpo = pl.corVertice(0.3) ?? pl.cor('#ffffff', 0.3);
-  /** O balanço e as cordas, alumiados pelas lanterninhas da viga (escurecem menos de noite). */
+  /**
+   * O balanço e as cordas, alumiados pelas lanterninhas da viga, e os gomos creme do babado do
+   * toldo, entre as lâmpadas da beira (escurecem menos de noite).
+   */
   const plNinho = criarPlasticos(scene, 'baile-balanco-ninho');
   const paleta = criarPaletaLuz(scene, 'baile-brinquedos-luz');
   const todas: Mesh[] = [];
@@ -241,6 +245,7 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
   {
     const k = new Kit();
     const luz = new Kit();
+    const babado = new Kit();
     const P = PLATAFORMA_CARROSSEL;
     const R = c.beira;
     // o pé (parado, mas junto: a roda inteira gira sobre ele) e a plataforma roxa com a faixa
@@ -274,9 +279,22 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       k.dados(vd, Matrix.RotationY((i * Math.PI * 2) / 8).multiply(Matrix.Translation(0, yT + hT / 2, 0)), i % 2 ? COR.laranja : COR.roxo);
     }
     k.cil(0.08, RT, RT, [0, yT - 0.02, 0], COR.roxoEscuro, undefined, 28);
+    // (portão visual da parte 3, 2ª rodada: o fundo do toldo, visto de baixo por quem monta, ficava
+    // quase preto de dia, à sombra do próprio toldo e com a luz do chão. O forro lilás clarinho, do
+    // chão da plataforma, com a normal para cima: pega a luz do céu como o chão, e de baixo se lê
+    // como o pano do toldo)
+    {
+      const vd = CreateDiscVertexData({ radius: RT - 0.01, tessellation: 28 });
+      vd.transform(Matrix.RotationX(-Math.PI / 2).multiply(Matrix.Translation(0, yT - 0.065, 0)));
+      const n = vd.normals!;
+      for (let i = 0; i < n.length; i += 3) [n[i], n[i + 1], n[i + 2]] = [0, 1, 0];
+      k.dados(vd, Matrix.Identity(), CHAO_CARROSSEL);
+    }
     for (let i = 0; i < 16; i++) {
       const a = ((i + 0.5) / 16) * Math.PI * 2;
-      k.bola(0.24, [Math.sin(a) * RT, yT - 0.1, Math.cos(a) * RT], i % 2 ? COR.creme : COR.laranja, [1, 0.75, 0.3], [0, a, 0], 6);
+      // (o babado: os gomos creme, entre as lâmpadas da beira, vão no plástico do babado, que
+      // escurece menos de noite, como o do balanço: de noite ficavam cinza)
+      (i % 2 ? babado : k).bola(0.24, [Math.sin(a) * RT, yT - 0.1, Math.cos(a) * RT], i % 2 ? COR.creme : COR.laranja, [1, 0.75, 0.3], [0, a, 0], 6);
       const a2 = (i / 16) * Math.PI * 2;
       luz.bola(0.06, [Math.sin(a2) * (RT + 0.02), yT - 0.05, Math.cos(a2) * (RT + 0.02)], '#ffcf4a', undefined, undefined, 4);
     }
@@ -294,6 +312,7 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       k.bola(0.07, [x, P + 0.03, z], COR.ouro);
     }
     corpo(k, 'baile-carrossel-corpo', roda);
+    corpo(babado, 'baile-carrossel-babado', roda).material = plNinho.corVertice(0.3) ?? matCorpo;
     luzes(luz, 'baile-carrossel-luz', roda);
     // os morceguinhos (uma malha só para o desenho de todos: cada um é uma instância dela)
     const km = new Kit();

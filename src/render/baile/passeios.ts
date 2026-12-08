@@ -288,10 +288,17 @@ export const PITCH_NO_CARROSSEL_BAILE = 0.1;
  * olhando mais para cima, para ficar abaixo delas, o toldo enchia a tela e a criança ia para baixo,
  * atrás do varão. Montada no carrossel, a vista inteira (a câmera e o ponto olhado) baixa essa
  * diferença (`baixarVista`, em vezes a distância): com o mesmo olhar, o enquadramento do celular.
+ *
+ * Na tela deitada (o celular deitado e o computador) baixa mais `VISTA_DEITADA_NO_CARROSSEL`: na
+ * tela baixa, a barra dos itens tapava o morceguinho e as pernas dela (portão visual da parte 3,
+ * 2ª rodada). Olhar mais de cima, em vez disso, levava a câmera para o babado do toldo; com a vista
+ * mais baixa, ela e o morceguinho sobem na tela e a câmera fica ainda mais longe do babado.
  */
-export function vistaNoCarrossel(alturaPivo: number, zoom: number): number {
-  return Math.max(0, alturaPivo - ALTURA_PIVO_TOQUE) / Math.max(1, zoom);
+export function vistaNoCarrossel(alturaPivo: number, zoom: number, deitada = false): number {
+  return Math.max(0, alturaPivo - ALTURA_PIVO_TOQUE) / Math.max(1, zoom) + (deitada ? VISTA_DEITADA_NO_CARROSSEL : 0);
 }
+/** Quanto a vista montada no carrossel baixa a mais na tela deitada (em vezes a distância). */
+export const VISTA_DEITADA_NO_CARROSSEL = 0.1;
 /** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
 export const RAIO_DO_MASTRO_BAILE = 0.8;
 
@@ -394,8 +401,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       cam.definirZoom(zoom);
       zoomPosto = cam.zoom();
     }
-    // (no computador: a vista baixa até a altura da do celular; no celular, nada muda)
-    const vista = vistaNoCarrossel(cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE, zoomPosto);
+    // (no computador: a vista baixa até a altura da do celular; na tela deitada, um tico mais)
+    const vista = vistaNoCarrossel(cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE, zoomPosto, !!cam.deitada?.());
     if (vista > 0 && cam.baixarVista) {
       cam.baixarVista(vista);
       vistaBaixa = true;

@@ -12,6 +12,7 @@ import {
   JUNTAS_PASSEIO,
   PITCH_NO_CARROSSEL_BAILE,
   RAIO_DO_MASTRO_BAILE,
+  VISTA_DEITADA_NO_CARROSSEL,
   amigoNoPasseio,
   criarPasseiosNaTela,
   vistaNoCarrossel,
@@ -322,8 +323,9 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     expect(Math.abs(dif(cam.yaw, l4.yaw + INCLINA_NO_CARROSSEL))).toBeLessThan(0.15);
   });
 
-  it('no computador (o pivô mais alto), montada no carrossel a vista baixa até a do celular e volta ao descer; no celular, nada', () => {
-    for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE]) {
+  it('no computador (o pivô mais alto), montada no carrossel a vista baixa até a do celular e volta ao descer; na tela deitada, um tico mais; no celular em pé, nada', () => {
+    const casos = [ALTURA_PIVO, ALTURA_PIVO_TOQUE].flatMap((h) => [false, true].map((d) => [h, d] as const));
+    for (const [alturaPivo, deitada] of casos) {
       const cam = { yaw: 0.3, pitch: 0.55, zoom: ZOOM_PADRAO, mexeu: -100, vista: 0, chamadas: 0 };
       const m = { vista: null as PasseiosVista | null, tn: 50, t: 10, jogador: { x: c.x + c.beira + 1, y: c.y, z: c.z } };
       const p = criarPasseiosNaTela({
@@ -343,6 +345,7 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
           zoom: () => cam.zoom,
           definirZoom: (z) => void (cam.zoom = z),
           alturaPivo: () => alturaPivo,
+          deitada: () => deitada,
           baixarVista: (k) => {
             cam.vista = k;
             cam.chamadas++;
@@ -359,10 +362,13 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
       m.vista = { s: { ana: [CARROSSEL_BAILE, 3, m.tn, 0] } };
       andar(DURA_SENTAR + 2.5);
       expect(p.noLugar()).toBe(true);
-      // o olhar é o do celular, e o pivô de verdade (com a vista baixada), na altura do do celular
+      // o olhar é o do celular, e o pivô de verdade (com a vista baixada), na altura do do celular;
+      // na tela deitada, `VISTA_DEITADA_NO_CARROSSEL` vezes a distância abaixo dela (a barra dos
+      // itens não tapa o morceguinho)
       expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 2);
-      expect(alturaPivo - cam.vista * cam.zoom).toBeCloseTo(ALTURA_PIVO_TOQUE, 6);
-      if (alturaPivo === ALTURA_PIVO_TOQUE) expect(cam.chamadas).toBe(0);
+      const extra = deitada ? VISTA_DEITADA_NO_CARROSSEL * cam.zoom : 0;
+      expect(alturaPivo - cam.vista * cam.zoom).toBeCloseTo(ALTURA_PIVO_TOQUE - extra, 6);
+      if (alturaPivo === ALTURA_PIVO_TOQUE && !deitada) expect(cam.chamadas).toBe(0);
       // desceu: a vista volta
       m.vista = { s: {} };
       andar(DURA_DESCER + 0.2);

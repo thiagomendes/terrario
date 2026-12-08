@@ -1005,10 +1005,31 @@ export function vestirFantasia(
         break;
       }
       case 'capa-curta': {
-        // capa curta com gola de pelúcia e forro dourado
+        // capa curta com gola de pelúcia
+        // (portão visual da parte 3: com o forro dourado liso por fora, a capa levantada na
+        // vassoura parecia uma tábua, ou um livro. No lugar dele, as dobras do pano: quatro gomos
+        // compridos um tom abaixo, abrindo em leque até a barra, do lado de fora (o de dentro
+        // encosta nas costas). De costas, de lado e levantada no vento, lê como pano)
         const comp = 0.46;
         pano('capa-pano', c, 0.36, 0.52, comp, 0.035);
-        pano('capa-forro', OURO, 0.32, 0.46, comp - 0.04, 0.012, -0.03);
+        const dobra = escurecer(c, 0.16);
+        const y0 = -0.2;
+        const y1 = -comp + 0.05;
+        for (const x of [-0.17, -0.06, 0.06, 0.17]) {
+          // (de cima, x * 0,55; embaixo, x: o leque)
+          const xc = x * 0.775;
+          const giro = Math.atan2(x * 0.45, y0 - y1);
+          caixa(
+            `capa-dobra${x > 0 ? 'D' : 'E'}${Math.abs(x) > 0.1 ? 2 : 1}`,
+            'capa',
+            'tronco',
+            [0.042, y0 - y1, 0.022],
+            [xc, (y0 + y1) / 2, -0.064],
+            dobra,
+            0.01,
+            { rot: [0, 0, giro], brilho: 0.28 },
+          );
+        }
         for (let i = 0; i < 6; i++)
           bola(
             `capa-pelucia${i}`,

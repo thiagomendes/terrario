@@ -146,7 +146,11 @@ function cupula(): { pos: number[]; ind: number[]; beira: V3[] } {
       pos.push(...sup(noCorte(d)));
       baixos.push(d[1] < -corte - 0.08);
     }
-  const idx = (i: number, j: number) => i * (NB + 1) + j;
+  // (portão visual da parte 3, 2ª rodada: o último gomo de cada anel e o polo de trás eram
+  // vértices repetidos, cada um com a sua normal, e de costas o pano mostrava uma costura do lado
+  // até o meio da nuca. Os triângulos usam o primeiro gomo no lugar do último e um vértice só no
+  // polo: a normal fica lisa ali)
+  const idx = (i: number, j: number) => (i === NA ? NA * (NB + 1) : i * (NB + 1) + (j % NB));
   for (let i = 0; i < NA; i++)
     for (let j = 0; j < NB; j++) {
       const q = [idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)];

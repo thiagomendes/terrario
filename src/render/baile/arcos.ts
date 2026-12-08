@@ -6,7 +6,7 @@
  * Cada arco: dois postes de ferro roxo com as faixas laranja, a trave roxo-escura com o friso
  * laranja, uma abobrinha no meio de cima, uma lanterninha em cima de cada poste e cinco penduradas
  * debaixo da trave, da família das lanternas do bosque (a caixinha de ferro e o vidro). Apagado, o
- * vidro lilás-acinzentado; aceso (de dia e de noite), a luz morna de vela, que brilha. Quando
+ * vidro lilás claro com a velinha apagada; aceso (de dia e de noite), a luz morna de vela, que brilha. Quando
  * alguém passa de vassoura por um arco já aceso, ou acende ele, as lanterninhas pulsam (o vidro
  * cresce e volta, três vezes).
  *
@@ -61,7 +61,14 @@ const PULSOS = 3;
 /** Onde ficam as lanterninhas penduradas (do meio do vão, ao longo da trave). */
 const PENDURADAS = [-2, -1, 0, 1, 2];
 const FERRO = '#5e4698';
-const VIDRO_APAGADO = '#8a88a4';
+/**
+ * O vidro apagado (portão visual da parte 3, 2ª rodada: o lilás-acinzentado, de dia, parecia uma
+ * caixa cinza vazia). Agora o lilás claro do vidro, com a velinha creme apagada desenhada em cada
+ * face (o pavio escuro em cima): diz "lanterna esperando acender". Acesa, a luz cobre tudo.
+ */
+const VIDRO_APAGADO = '#b8a8dc';
+const VELA = '#fff3dc';
+const PAVIO = '#4a3a5a';
 const LUZ_MORNA = '#ffc45a';
 
 /**
@@ -75,6 +82,19 @@ function lanterninha(k: Kit, luz: Kit, pulso: Kit, c: V3, comGancho: boolean): v
   k.caixa([0.2, 0.06, 0.2], [x, y + 0.26, z], COR.roxoEscuro, 0.02);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.caixa([0.05, 0.36, 0.05], [x + sx * 0.12, y, z + sz * 0.12], FERRO, 0.012);
   k.caixa([0.24, 0.32, 0.24], [x, y, z], VIDRO_APAGADO, 0.02);
+  // (a velinha de cada face, rente ao vidro: por dentro da luz acesa, que é maior)
+  for (const [fx, fz] of [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ]) {
+    const largo = (l: number): V3 => (fx ? [0.01, 0, l] : [l, 0, 0.01]);
+    const vela = largo(0.075);
+    const pav = largo(0.018);
+    k.caixa([vela[0], 0.15, vela[2]], [x + fx * 0.122, y - 0.055, z + fz * 0.122], VELA, 0);
+    k.caixa([pav[0], 0.045, pav[2]], [x + fx * 0.122, y + 0.04, z + fz * 0.122], PAVIO, 0);
+  }
   k.caixa([0.3, 0.05, 0.3], [x, y - 0.2, z], COR.roxoEscuro, 0.015);
   luz.caixa([0.26, 0.3, 0.26], [x, y, z], LUZ_MORNA, 0.02);
   pulso.caixa([0.36, 0.4, 0.36], [x, y, z], LUZ_MORNA, 0.03);
