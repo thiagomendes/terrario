@@ -1320,9 +1320,11 @@ export function vestirFantasia(
         });
         break;
       case 'capacete-bolha':
+        // (portão visual da parte 3: com 0,28 e o brilho alto, o vidro punha um véu acinzentado no
+        // rosto; mais limpo, o rosto aparece com a cor dele e a bolha continua à vista na beirada)
         bola('bolha', 'cabeca', 'cabeca', 1, [0.0, 0.07, 0], c, [0.55, 0.53, 0.53], {
-          alfa: 0.28,
-          brilho: 0.9,
+          alfa: 0.16,
+          brilho: 0.5,
         });
         sobreCabelo('bolha');
         break;
@@ -1585,14 +1587,18 @@ export function vestirFantasia(
         // camisa xadrez de festa junina: o xadrez em duas cores (branco e o dourado do
         // emblema), a sianinha em zigue-zague no peito e nos punhos e florzinhas bordadas
         const ouro = corDaPeca(f, 'emblema');
+        // (portão visual da parte 3, M6: as listras brancas e finas, saltadas do peito, pareciam
+        // uma grade, e no balanço uma corda atravessando o peito. O xadrez é largo e rente, num
+        // claro da cor da camisa)
+        const xadrez = clarear(corDaPeca(f, 'principal'), 0.55);
         for (let i = 0; i < 3; i++)
           caixa(
             `festa-xadrez${i}`,
             'tronco',
             'tronco',
-            [larg + 0.01, 0.026, prof + 0.01],
+            [larg + 0.006, 0.05, prof + 0.006],
             [0, 0.07 + i * 0.12, 0],
-            c,
+            xadrez,
             0.012,
           );
         for (const x of [-0.3, 0.3])
@@ -1600,9 +1606,9 @@ export function vestirFantasia(
             `festa-xadrez-v${x}`,
             'tronco',
             'tronco',
-            [0.026, troncoH - 0.04, prof + 0.012],
+            [0.05, troncoH - 0.04, prof + 0.008],
             [x * larg, troncoH / 2, 0],
-            c,
+            xadrez,
             0.012,
           );
         // a sianinha atravessa o peito (frente) em zigue-zague
@@ -1643,9 +1649,9 @@ export function vestirFantasia(
               `${lado}-festa-xadrez${y}`,
               lado,
               'braco',
-              [0.142, 0.024, 0.152],
+              [0.142, 0.04, 0.152],
               [0, y, 0],
-              c,
+              xadrez,
               0.01,
             );
           caixa(
@@ -1730,13 +1736,16 @@ export function vestirFantasia(
           0.04,
           af,
         );
+        // (portão visual da parte 3, M6: a 0,335 do meio, o remendo ficava solto da copa, que ali
+        // tem 0,32 de raio; agora ele encosta nela, com o fundo um tico por dentro)
         const ar = -0.7;
+        const rr = 0.324;
         caixa(
           'festa-remendo',
           'cabeca',
           'cabeca',
           [0.12, 0.1, 0.02],
-          [Math.sin(ar) * 0.335, b + 0.25, Math.cos(ar) * 0.335],
+          [Math.sin(ar) * rr, b + 0.25, Math.cos(ar) * rr],
           '#5aa8e8',
           0.012,
           { rot: [-0.18, ar, 0.15] },
