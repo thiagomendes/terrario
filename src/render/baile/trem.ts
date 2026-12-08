@@ -625,15 +625,19 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
           0,
           0,
         ]);
-        const rl = RA - 0.08;
+        // (as luzinhas na beira de fora do arco: na de dentro, a câmera a bordo, rente ao teto,
+        // passava a um palmo da do alto, um borrão aceso no canto da tela; portão visual da parte 3)
+        const rl = RA + 0.27;
         luzLaco.bola(0.055, [xb, Y + HP + Math.sin(am) * rl, zc + Math.cos(am) * rl], i % 2 ? '#ffd36a' : '#e6d4ff');
       }
     }
     // as lanterninhas acesas penduradas no teto, por dentro (o túnel nunca fica escuro), perto das
-    // paredes: o meio fica livre para o trem e a chaminé
+    // paredes: o meio fica livre para o trem e a chaminé. Todas do lado das janelinhas: do outro,
+    // a câmera a bordo passa rente ao teto, e a do meio ficava a um palmo da lente (portão visual
+    // da parte 3)
     for (const [lx, lz] of [
       [-2.6, -1.0],
-      [0, 1.0],
+      [0, -1.0],
       [2.6, -1.0],
     ]) {
       const x = xm0 + lx;

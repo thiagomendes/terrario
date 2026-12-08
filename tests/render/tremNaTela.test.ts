@@ -365,6 +365,17 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
     const jd = janelaDeDentro(p);
     const t = tunelDoTrem(p);
     const FOV = (70 * Math.PI) / 180;
+    // (as luzinhas do laço perto do túnel: as das bocas e as lanterninhas de dentro, pelos cantos)
+    const luzes: Vector3[] = [];
+    for (const m of scene.meshes.filter((m) => m.name === 'baile-trem-laco-luz')) {
+      const w = m.computeWorldMatrix(true);
+      const pos = m.getVerticesData('position') ?? [];
+      for (let i = 0; i < pos.length; i += 3) {
+        const q = Vector3.TransformCoordinates(new Vector3(pos[i], pos[i + 1], pos[i + 2]), w);
+        if (q.x > t.x0 - 1.5 && q.x < t.x1 + 1.5 && Math.abs(q.z - t.z) < 3) luzes.push(q);
+      }
+    }
+    expect(luzes.length).toBeGreaterThan(20);
     // os botões, o controle, a barra, o mapinha e a bússola de cada tela, em frações dela (as fotos
     // do portão), com folga
     type Caixa = [number, number, number, number];
@@ -452,6 +463,8 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         fantasmaDeFrente: 0,
         mao: 0,
         menorDist: Infinity,
+        lente: Infinity,
+        lenteEm: '',
         exemplos: [] as string[],
       };
       let entrou: number | null = null;
@@ -465,6 +478,21 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         const r = orbita.quadro({ dt: 1 / fps, olhos: { x: l.x, y: l.y + ALTURA_OLHOS, z: l.z }, yaw: cam.yaw, pitch: cam.pitch, bloqueia, bloqueiaPonto });
         const na = naJanelaDoTunel(p, l.x, l.z);
         if (na && entrou === null) entrou = dif(antes, l.yaw);
+        // (a lente: nenhuma luzinha do túnel e das bocas, nem lanterninha, a um palmo dela na tela,
+        // da entrada até a câmera voltar; o pior quadro fica no resumo)
+        if (entrou !== null) {
+          const o = r.posicao;
+          const f = direcaoOlhar(cam.yaw, cam.pitch);
+          const th = Math.tan(FOV / 2);
+          for (const q of luzes) {
+            const v = [q.x - o.x, q.y - o.y, q.z - o.z];
+            const zf = v[0] * f.x + v[1] * f.y + v[2] * f.z;
+            const dd = Math.hypot(v[0], v[1], v[2]);
+            // (na tela: na frente e dentro do canto mais aberto dela)
+            if (zf <= 0 || Math.sqrt(dd * dd - zf * zf) / zf > th * Math.hypot(1, T.asp)) continue;
+            if (dd < resumo.lente) [resumo.lente, resumo.lenteEm] = [dd, `em ${q.x.toFixed(2)}, ${q.y.toFixed(2)}, ${q.z.toFixed(2)}, a lente em ${o.x.toFixed(2)}, ${o.y.toFixed(2)}, ${o.z.toFixed(2)}`];
+          }
+        }
         if (!na && entrou !== null && saiu < 0) saiu = m.t;
         if (saiu > 0 && m.t >= saiu + 1.5 - 0.5 / fps) return { resumo, entrou: entrou!, depois: dif(cam.yaw, l.yaw), cam };
         if (!na) continue;
@@ -600,7 +628,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         const a = volta(tela, fps, assento, () => -100);
         const r = a.resumo;
         console.log(
-          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s, de frente ${(r.fantasmaDeFrente / fps).toFixed(1)} s; com a mãozinha ${(r.mao / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
+          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; a luzinha mais perto da lente a ${r.lente.toFixed(2)} (${r.lenteEm}); ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s, de frente ${(r.fantasmaDeFrente / fps).toFixed(1)} s; com a mãozinha ${(r.mao / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
         );
         voltas.push({ fps, a });
       }
@@ -609,6 +637,9 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
       expect(r.quadros).toBeGreaterThan(fps === 2 ? 6 : 100);
       expect(r.transparente).toBe(0);
       expect(r.foraDoVao).toBe(0);
+      // (a luzinha mais perto, pelos cantos dela: longe dos 0,45 da conferência na placa, com a
+      // folga do tamanho da lanterninha)
+      expect(r.lente, r.lenteEm).toBeGreaterThan(0.6);
       expect(r.elaFora).toBe(0);
       expect(r.elaTapada).toBe(0);
       // (inteiro na tela e mais de 1,5 s; e, no quadro da conferência da foto, longe da beira, o
