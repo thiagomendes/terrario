@@ -29,6 +29,11 @@ const FOTOS = (process.env.FOTOS_TREM ?? '').split(',').filter(Boolean) as Taman
 const PASTA = process.env.TREM_PASTA ?? 'capturas-027/parte3/t34';
 const DIA = 0.42;
 const NOITE = 0.96;
+/**
+ * A coisa mais perto da lente da câmera a bordo, pelos raios de uma grade na tela (blocos): mais
+ * perto, ela sai enorme e borrada no canto (portão visual da parte 3).
+ */
+const PERTO_DA_LENTE = 0.45;
 type V3 = [number, number, number];
 interface Trem {
   trilho: { cx: number; cz: number; y: number; meio: number; raio: number };
@@ -246,14 +251,67 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
       async ({ t0, t1, cz, raio }) => {
         const e = window.__brumaluz!;
         const quadro = () => new Promise<number>((r) => requestAnimationFrame(r));
-        const amostras: { cam: number[]; pes: number[]; noTunel: boolean }[] = [];
+        const amostras: { cam: number[]; pes: number[]; noTunel: boolean; lente: number; tapa: string | null; perto: string }[] = [];
+        // (portão visual da parte 3: a coluna da estação cortava a criança e havia blocos borrados
+        // no canto. Em cada quadro, os raios do meio da tela e de uma grade nela: a coisa mais
+        // perto da lente, e o que estiver entre a lente e a cabeça dela)
+        type Malha = { name: string; isEnabled(): boolean; isVisible: boolean; visibility: number; material?: { alpha?: number } | null };
+        type Raio = { origin: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number; normalize(): void }; length: number };
+        const scene = e.cenaBabylon!() as unknown as {
+          activeCamera: { getForwardRay(n: number): Raio };
+          createPickingRay(x: number, y: number, m: null, c: unknown): Raio;
+          pickWithRay(r: Raio, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
+          getEngine(): { getRenderWidth(): number; getRenderHeight(): number };
+        };
+        const conta = (m: Malha) =>
+          m.isEnabled() && m.isVisible && m.visibility > 0.5 && !m.name.startsWith('personagem') && (m.material?.alpha ?? 1) > 0.99;
         const ini = performance.now();
         while (performance.now() - ini < 40_000 && e.bailePasseios!.noLugar()) {
           await quadro();
           const p = e.jogadorPes!();
           const noTunel = p[0] > t0 && p[0] < t1 && Math.abs(p[2] - (cz + raio)) < 1;
           const s = (e as unknown as { salaBaile?: () => { camOlho: number[] } }).salaBaile?.();
-          if (s) amostras.push({ cam: s.camOlho, pes: [...p], noTunel });
+          if (!s) continue;
+          const cam = scene.activeCamera;
+          const W = scene.getEngine().getRenderWidth();
+          const H = scene.getEngine().getRenderHeight();
+          let lente = Infinity;
+          let perto = '';
+          for (let i = 0; i < 5; i++)
+            for (let j = 0; j < 5; j++) {
+              const r = scene.createPickingRay(W * (0.1 + 0.2 * i), H * (0.1 + 0.2 * j), null, cam);
+              const h = scene.pickWithRay(r, conta);
+              if (h?.hit && h.distance < lente) [lente, perto] = [h.distance, h.pickedMesh?.name ?? ''];
+            }
+          // as linhas da lente até a cabeça dela (o meio, dos lados e em cima e embaixo): tapa quando
+          // duas ou mais batem antes (uma haste fina na frente pega uma só)
+          const o = s.camOlho;
+          const tapas: string[] = [];
+          for (const [ox, oy] of [
+            [0, 0],
+            [0.18, 0],
+            [-0.18, 0],
+            [0, 0.18],
+            [0, -0.18],
+          ]) {
+            const cab = [p[0], p[1] + 1.3 + oy, p[2]];
+            const d0 = Math.hypot(cab[0] - o[0], cab[2] - o[2]) || 1;
+            cab[0] += (-(cab[2] - o[2]) / d0) * ox;
+            cab[2] += ((cab[0] - o[0]) / d0) * ox;
+            const r = cam.getForwardRay(1);
+            r.origin.x = o[0];
+            r.origin.y = o[1];
+            r.origin.z = o[2];
+            const d = Math.hypot(cab[0] - o[0], cab[1] - o[1], cab[2] - o[2]);
+            r.direction.x = (cab[0] - o[0]) / d;
+            r.direction.y = (cab[1] - o[1]) / d;
+            r.direction.z = (cab[2] - o[2]) / d;
+            r.length = d;
+            const h = scene.pickWithRay(r, conta);
+            if (h?.hit && h.distance < d - 0.45) tapas.push(`${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
+          }
+          const tapa = tapas.length >= 2 ? tapas.join('; ') : null;
+          amostras.push({ cam: o, pes: [...p], noTunel, lente, tapa, perto });
         }
         return { amostras, fps: amostras.length / ((performance.now() - ini) / 1000) };
       },
@@ -298,6 +356,14 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     expect(noCorte).toBeGreaterThan(0);
     expect(ruins).toEqual([]);
     expect(piorFolga).toBeLessThan(TUNEL_TREM.raio + 1);
+    // (portão visual da parte 3) nada tapa a cabeça dela, e nada fica encostado na lente
+    const tapados = volta.amostras.filter((a) => a.tapa).map((a) => a.tapa);
+    const naLente = volta.amostras.filter((a) => a.lente < PERTO_DA_LENTE).map((a) => `${a.perto} a ${a.lente.toFixed(2)}`);
+    console.log(
+      `TREM-027 ${tela} lente ${JSON.stringify({ menor: Math.min(...volta.amostras.map((a) => a.lente)).toFixed(2), tapados: tapados.length, naLente: naLente.length, exemplos: [...tapados.slice(0, 4), ...naLente.slice(0, 4)] })}`,
+    );
+    expect(tapados).toEqual([]);
+    expect(naLente).toEqual([]);
 
     // o "Sair do brinquedo" no meio do túnel, na volta seguinte: desce na estação, fora da cerca
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 40_000 });
