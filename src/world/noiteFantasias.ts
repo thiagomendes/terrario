@@ -1277,20 +1277,24 @@ function montarBaile(semente: number, r: RelevoVila): Montado {
       [lu, lv],
     ])
       posteLanterna(u, v);
-    // as árvores da beira do gramado (fora da volta do trem da parte 3)
-    for (const [u, v] of [
-      [u0 + 1, v0 + 14],
-      [u1 - 1, v0 + 16],
-      [u0 + 2, v1 - 1],
-      [u1 - 2, v1 - 1],
-      [(u0 + u1) >> 1, v1],
+    // as árvores da beira do gramado (fora da volta do trem da parte 3; as duas do lado das
+    // curvas, 2 e 4 células mais para cima, com as folhas de onde estavam: a copa fora da faixa
+    // sem árvore em volta do laço)
+    for (const [u, v, dv] of [
+      [u0 + 1, v0 + 12, 2],
+      [u1 - 1, v0 + 12, 4],
+      [u0 + 2, v1 - 1, 0],
+      [u1 - 2, v1 - 1, 0],
+      [(u0 + u1) >> 1, v1, 0],
     ])
-      arvore(u, v, folhaDoBosque(u, v));
+      arvore(u, v, folhaDoBosque(u, v + dv));
     tomar(u0, v0, u1, v0 + 5);
     // T34: o laço do trem até a cerca (as células que encostam nela) e a plataforma ficam
-    // reservados para o trem
+    // reservados para o trem. Portão visual da parte 3: e uma faixa de uns 1,3 bloco por fora da
+    // cerca, sem copa de árvore: a câmera a bordo abre para fora na ponta das curvas, e as folhas
+    // de uma bétula a 2 blocos do trilho a puxavam para perto da criança (meio transparente)
     {
-      const R = TREM_LACO.raio + 1.7 + Math.SQRT1_2;
+      const R = TREM_LACO.raio + 3 + Math.SQRT1_2;
       for (let u = u0; u <= u1; u++)
         for (let v = v0; v <= v1; v++) {
           const ax = Math.max(0, Math.abs(u + 0.5 - TREM_LACO.u) - TREM_LACO.meio);

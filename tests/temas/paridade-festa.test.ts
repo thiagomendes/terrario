@@ -135,6 +135,11 @@ export const MUDA_NA_PARTE_3: readonly { o_que: string; motivo: string }[] = [
       'portão da parte 3 (8 dez, itens pequenos): o morceguinho bicho parecia pousado no chão, longe do carrossel, e ganhou `voa` no movimento (a altura do voo, de 0,5 a 1,1 bloco do chão); as perninhas da abóbora, da cor do gramado, sumiam e ela parecia flutuar (`PERNAS_ABOBORA`). Os hashes `movimento`, `criaturas` e `resto` são regravados de propósito; as caixas de colisão e as vozes não mudam',
   },
   {
+    o_que: 'as copas das árvores em volta do laço do trem: a faixa sem árvore e as duas árvores da beira do lado das curvas',
+    motivo:
+      'portão da parte 3 (8 dez, autorizado pelo orquestrador): na ponta das curvas, a câmera a bordo abria para fora e as folhas de uma bétula a 2 blocos do trilho a puxavam para perto da criança (meio transparente). A reserva do laço passou de raio + 1,7 para raio + 3 (só no gramado); as árvores da beira das curvas subiram 2 e 4 células, com as mesmas folhas, e uma árvore de folhas laranja do arvoredo, atrás da boca leste do túnel, deixou de nascer. Mudam só blocos de tronco e de folha; as copas passam da beira do gramado, e o hash `terreno` é regravado de propósito',
+  },
+  {
     o_que: 'o `resto` do tema, se a parte 3 der um campo novo ao tema',
     motivo:
       'nenhum campo novo é esperado (a vassoura é um campo da aparência, e não do tema); se vier, o `resto` é regravado de propósito, dizendo o campo',
@@ -228,7 +233,9 @@ export const ESPERADO_PARTE_1: Omit<Hashes, 'exclusivos'> = {
  * lidas) e os exclusivos (antes fora do hash); os outros 11 saem iguais.
  */
 const ESPERADO: Hashes = {
-  terreno: ['ac3e06c9edf6870c', '62c31e70a0fb011b', '95b7d082bb99b35a'],
+  // (regravado de propósito na parte 3: as copas em volta do laço do trem, `MUDA_NA_PARTE_3`; era
+  // ac3e06c9edf6870c, 62c31e70a0fb011b e 95b7d082bb99b35a)
+  terreno: ['1a0100f62e9ecdb8', 'c35cdca349769211', 'd9dd7cae76fa2585'],
   plano: ['543dcfb8cfe88fb6', 'e0985baf55aca391', '195dd6b38b62343d'],
   povoado: 'e81ce7cea0cd6eb0',
   atlas: '6ed5a6453b4cacde',
