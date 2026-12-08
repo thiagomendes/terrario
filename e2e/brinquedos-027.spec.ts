@@ -682,6 +682,8 @@ for (const tela of FOTOS_MAOS)
  */
 const FOTOS_FANTASIAS = (process.env.FOTOS_FANTASIAS ?? '').split(',').filter(Boolean) as Tamanho[];
 const PASTA_FANTASIAS = process.env.FANTASIAS_PASTA ?? 'capturas-027/parte3/fantasias';
+/** Só estas fantasias (`FANTASIAS_SO=bruxinha`, separadas por vírgula; vazio: todas). */
+const SO_FANTASIAS = (process.env.FANTASIAS_SO ?? '').split(',').filter(Boolean);
 for (const tela of FOTOS_FANTASIAS)
   test(`fotos das fantasias nos passeios (${tela})`, async ({ browser }) => {
     test.setTimeout(2_400_000);
@@ -699,7 +701,7 @@ for (const tela of FOTOS_FANTASIAS)
       ['astronauta', { ...antes, fantasia: { id: 'astronauta', cor: 0 } }],
       // (portão visual da parte 3: o chapéu de bruxa, o mais alto da festa)
       ['bruxinha', { ...feminina, fantasia: { id: 'bruxinha-festa', cor: 0 } }],
-    ] as const;
+    ].filter(([n]) => !SO_FANTASIAS.length || SO_FANTASIAS.includes(n as string)) as unknown as readonly (readonly [string, unknown])[];
     const vestir = (a: unknown) => page.evaluate((a) => window.__brumaluz!.personagem!.definir(a as never), a);
     const foto = async (nome: string, espera: number) => {
       await page.waitForTimeout(espera);
@@ -741,41 +743,68 @@ for (const tela of FOTOS_FANTASIAS)
     // através da coluna da estação; a 2,4, como em pé, ela fica perto do vagão)
     for (const [nome, ap] of fantasias) {
       await vestir(ap);
-      await noTremAndando(page, trem.saida);
-      await perto([0.75, 0.6, 0.45], [0, 0.4, 0.2], 2.4);
-      await foto(`trem-${nome}`, 800);
-      await perto(null);
       // o chapéu de bruxa dentro do túnel: o relógio do trem desta tela para com ela passando pela
       // janelinha de dentro (desenhando por software, a passagem leva poucos quadros), a foto de
-      // perto, de frente e um tico de cima, e o relógio volta
-      if (nome === 'bruxinha') {
+      // perto, de frente e um tico de cima, e o relógio volta. Logo que o trem sai (e depois a
+      // foto do vagão, noutra volta): com o relógio parado, a volta do núcleo segue, e no fim dela
+      // ele a desce do trem; no computador, um quadro leva segundos, e a foto depois da do vagão
+      // saía com ela já fora do trem. Se ela desceu antes de a foto sair, outra volta
+      for (let vez = 0; nome === 'bruxinha' && vez < 3; vez++) {
+        await noTremAndando(page, trem.saida);
         const s = (await sentado(page))!;
         const t0 = await page.evaluate(() => window.__brumaluz!.baileReplica!().tempo(performance.now() / 1000)!);
         const tun = tunelDoTrem(trem as never);
         const gx = (tun.x0 + tun.x1) / 2 - 1.7;
-        // (desta volta, a passagem mais perto de agora, antes ou depois: desenhando por software, a
-        // foto anterior às vezes sai com o trem já depois do túnel)
+        // (a próxima passagem desta volta; o relógio para só quando ela chega de verdade: parado
+        // longe da hora do núcleo, ela fica longe do lugar que ele conta, e ele a desce do trem)
         let alvo: number | null = null;
-        for (let tt = t0 - 30; tt < t0 + 30; tt += 0.02) {
+        for (let tt = t0; tt < t0 + 30 && alvo === null; tt += 0.02) {
           const l = lugarNoTrem(trem as never, s.i, tt, s.vez);
-          if (Math.abs(l.z - tun.z) < 0.5 && l.x > gx && l.x < gx + 0.9 && (alvo === null || Math.abs(tt - t0) < Math.abs(alvo - t0)))
-            alvo = tt;
+          if (Math.abs(l.z - tun.z) < 0.5 && l.x > gx && l.x < gx + 0.9) alvo = tt;
         }
         expect(alvo, 'a passagem pela janelinha de dentro').not.toBeNull();
-        await page.evaluate((a) => {
+        await page.evaluate(async (a) => {
           const r = window.__brumaluz!.baileReplica!() as unknown as { tempo(t: number): number | null };
+          const real = r.tempo.bind(r);
           (window as unknown as { __tempoReal: unknown }).__tempoReal = r.tempo;
+          while ((real(performance.now() / 1000) ?? 0) < a) await new Promise((ok) => setTimeout(ok, 10));
           r.tempo = () => a;
+          // (o mundo dela pausa, como com a aba escondida, o mesmo dos vídeos: com o relógio parado
+          // e o dela andando, o núcleo a via longe do lugar e a descia do trem)
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+          document.dispatchEvent(new Event('visibilitychange'));
         }, alvo!);
-        // (mirando a cabeça, mais longe pela frente do vagão: o chapéu inteiro, e não só o rosto)
-        await perto([0.25, 0.5, 1], [0, 1.3, 0], 2.2);
-        await foto('trem-bruxinha-tunel', 3000);
+        // (de frente e de lado, mirando o rosto e o chapéu, a 2,4 blocos em todas as telas: mais
+        // longe pela frente, a câmera de teste sairia pela boca do túnel; mirando mais baixo, a
+        // barra tapava o rosto, deitado)
+        // (em pé, a tela estreita pede mais longe: a câmera fica na boca do túnel, olhando para
+        // dentro, com o arco em volta)
+        const L = tela === 'empe' ? 1.6 : 1;
+        if (tela === 'empe') await perto([0.12, 0.1, 1], [0, 1, 0], 4.2 / L);
+        else await perto([0.35, 0.3, 1], [0, 1.15, 0], 2.4 / L);
+        // (dois quadros desenhados com a câmera de teste)
+        await page.evaluate(async () => {
+          for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+        });
+        await foto('trem-bruxinha-tunel', 300);
+        const ondeFoto = await page.evaluate(() => window.__brumaluz!.bailePasseios!.lugar());
+        console.log(`BRUXINHA-TUNEL ${tela} vez ${vez} alvo ${(alvo! - t0).toFixed(2)} s; lugar ${JSON.stringify(ondeFoto)}; túnel ${tun.x0}..${tun.x1}`);
         await perto(null);
         await page.evaluate(() => {
           const r = window.__brumaluz!.baileReplica!() as unknown as { tempo: unknown };
           r.tempo = (window as unknown as { __tempoReal: unknown }).__tempoReal;
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+          document.dispatchEvent(new Event('visibilitychange'));
         });
+        const ok =!!ondeFoto && ondeFoto.x > tun.x0 && ondeFoto.x < tun.x1 && Math.abs(ondeFoto.z - tun.z) < 1;
+        if (ok) break;
+        expect(vez, 'a foto da Bruxinha no túnel, com ela no trem').toBeLessThan(2);
+        await page.waitForFunction(() => !window.__brumaluz!.bailePasseios!.sentado(), undefined, { timeout: 120_000, polling: 500 });
       }
+      await noTremAndando(page, trem.saida);
+      await perto([0.75, 0.6, 0.45], [0, 0.4, 0.2], 2.4);
+      await foto(`trem-${nome}`, 800);
+      await perto(null);
     }
     await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ fantasia: undefined, ...a } as never), antes);
     await page.context().close();
