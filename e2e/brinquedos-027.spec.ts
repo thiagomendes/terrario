@@ -647,7 +647,13 @@ async function descerDo(page: Page) {
  * embarca na volta seguinte, e o trem espera um pouco na estação antes de sair.
  */
 async function noTremAndando(page: Page, saida: V3) {
-  await page.evaluate(([x, y, z]) => window.__brumaluz!.teleportar!(x, z, y), saida);
+  // (logo depois de descer de outro passeio, a saída dele ainda chega: vai de novo até ficar)
+  for (let vez = 0; vez < 6; vez++) {
+    await page.evaluate(([x, y, z]) => window.__brumaluz!.teleportar!(x, z, y), saida);
+    await page.waitForTimeout(1200);
+    const [px, , pz] = await pes(page);
+    if (Math.hypot(px - saida[0], pz - saida[2]) < 1) break;
+  }
   await page.waitForFunction(() => !!window.__brumaluz!.baileTrem?.()?.visivel, undefined, { timeout: 120_000 });
   await page.waitForFunction(() => !window.__brumaluz!.bailePasseios!.sentado(), undefined, { timeout: 120_000 });
   await sentarNo(page, 0);

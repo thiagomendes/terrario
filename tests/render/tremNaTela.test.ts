@@ -507,7 +507,9 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
           [jd[0] + 0.25, jd[1] + 0.25, fz],
         ];
         const gTela = g.every(livreNaTela);
-        const gLivre = g.every((q) => semNada(q, false));
+        // (e o meio dele, rente à parede: a linha da lente até ele raspa a parede e não pode pegar
+        // a moldura da janela; a mãozinha da dica mira aí)
+        const gLivre = [...g, [jd[0], jd[1], jd[2] + 0.06] as P].every((q) => semNada(q, false));
         // e o rosto dele para a lente (a frente dele a menos de 60° da linha até a câmera; de lado,
         // na janela, só o perfil)
         const vg = [o.x - jd[0], o.y - jd[1], o.z - jd[2]];
