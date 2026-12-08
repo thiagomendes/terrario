@@ -120,6 +120,41 @@ describe('a vassoura no boneco (T32)', () => {
     expect(apagadasNaVassoura({ mao: 'varinha-bolhas' }, 'g')).toBeGreaterThan(0);
   });
 
+  it('portão visual: montada na vassoura, o item da barra sai da mão (e volta a pé); com a vassoura na mão esquerda, a direita segue com ele', () => {
+    definirMundoDaVassoura(true);
+    const { scene, b } = montar();
+    const naMao = () => (scene.getTransformNodeByName('personagem-pega')!.getChildMeshes(false) as Mesh[]).filter((m) => m.isEnabled()).length;
+    b.definirNaMao(1, null);
+    expect(naMao()).toBeGreaterThan(0);
+    b.definirVassoura?.('pes');
+    expect(naMao()).toBe(0);
+    // (trocar de item, aparecer de novo na tela ou soltar a mão ocupada não traz o item de volta)
+    b.definirNaMao(2, null);
+    b.definirVisivel(true);
+    b.ocuparMao?.(false);
+    expect(naMao()).toBe(0);
+    // dentro das casas a vassoura vai para a mão esquerda: a direita segura o item
+    b.definirVassoura?.('mao');
+    expect(naMao()).toBeGreaterThan(0);
+    b.definirVassoura?.('pes');
+    expect(naMao()).toBe(0);
+    // guardou a vassoura: o item volta; sentada num passeio, continua fora
+    b.definirVassoura?.(null);
+    expect(naMao()).toBeGreaterThan(0);
+    b.definirGuardado?.(true);
+    b.definirVassoura?.('pes');
+    b.definirVassoura?.(null);
+    expect(naMao()).toBe(0);
+    b.definirGuardado?.(false);
+    expect(naMao()).toBeGreaterThan(0);
+    // refazer o boneco montada na vassoura: o item continua fora
+    b.aplicarAparencia({ ...BRUXA, vassoura: true });
+    b.definirNaMao(3, null);
+    expect(b.vassoura?.()).toBe('pes');
+    expect(naMao()).toBe(0);
+    scene.dispose();
+  });
+
   it('o pé de trás: andando, levantado atrás no impulso; parada, descansa mais baixo (ainda no ar)', () => {
     definirMundoDaVassoura(true);
     const { scene, b } = montar({ ...BRUXA, vassoura: true });

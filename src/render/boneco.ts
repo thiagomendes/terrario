@@ -577,6 +577,12 @@ export function criarBoneco(
   let maoOcupada = false;
   /** Spec 032: a boca no espaço da cabeça (a frente do rosto é +z). */
   let bocaNaCabeca: [number, number, number] = [0, -0.18, 0.3];
+  /**
+   * O item da barra sai da mão (e continua na barra): sentada num passeio da festa e, portão
+   * visual da parte 3, montada na vassoura (as duas mãos no guidão). Com a vassoura na mão
+   * esquerda (dentro das casas), a direita segue com o item.
+   */
+  const itemFora = (): boolean => guardado || vassoura === 'pes';
   const naMao = {
     definir(bloco: number | null, item: string | null, qtd?: number) {
       // (spec 027: a sacola de doces mostra quantos docinhos restam; as outras não mudam com a pilha)
@@ -603,18 +609,18 @@ export function criarBoneco(
         modelo.no.position.set(0, -0.02, 0.1);
         modelo.no.scaling.setAll(1.6);
       } else modelo.no.position.set(0, -0.05, 0.09);
-      for (const m of modelo.malhas) m.setEnabled(visivel && !maoOcupada && !guardado);
+      for (const m of modelo.malhas) m.setEnabled(visivel && !maoOcupada && !itemFora());
     },
     segurando: () => modelo !== null || maoOcupada,
     definirLuz(_f: number) {
       // os materiais são os mesmos do boneco (seguem a mesma luz)
     },
     definirVisivel(v: boolean) {
-      if (modelo) for (const m of modelo.malhas) m.setEnabled(v && !maoOcupada && !guardado);
+      if (modelo) for (const m of modelo.malhas) m.setEnabled(v && !maoOcupada && !itemFora());
     },
     ocupar(o: boolean) {
       maoOcupada = o;
-      if (modelo) for (const m of modelo.malhas) m.setEnabled(visivel && !o && !guardado);
+      if (modelo) for (const m of modelo.malhas) m.setEnabled(visivel && !o && !itemFora());
     },
     descartar() {
       if (modelo) {
@@ -701,6 +707,7 @@ export function criarBoneco(
     if (modo === vassoura) return;
     vassoura = modo;
     colocarVassoura();
+    naMao.definirVisivel(visivel);
   }
 
   /**
