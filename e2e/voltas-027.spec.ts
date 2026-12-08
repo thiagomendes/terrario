@@ -549,7 +549,9 @@ for (const tela of FOTOS)
       }
       await congelar('tchau');
       while (!aceno && (await naPassagem())) {
-        await tocarNaTela(page);
+        // (no computador, o tchau é o "acenar" da roda: o clique do mouse preso é a mira)
+        if (tela === 'pc') await page.evaluate(() => window.__brumaluz!.gestos!.fazer('acenar'));
+        else await tocarNaTela(page);
         aceno = await congelado(800);
       }
       aceno ||= await congelado(5_000);

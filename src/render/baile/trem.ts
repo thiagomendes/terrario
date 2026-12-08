@@ -225,10 +225,11 @@ function fantasminhaAcenando(): PecaCriatura[] {
     b.bola(0.017, '#ffffff', [1, 1, 0.5], [s * 0.1 + 0.016, 0.645, 0.29], { brilho: 0.3 });
     b.bola(0.04, '#ffb0c4', [1.4, 0.75, 0.3], [s * 0.19, 0.53, 0.25]);
   }
-  // o sorriso aberto (o "oi!")
-  for (let i = 0; i <= 6; i++) {
-    const u = -1 + i / 3;
-    b.bola(0.018, '#5a3a7a', [1.2, 1, 0.5], [u * 0.075, 0.525 - 0.03 * (1 - u * u), 0.285]);
+  // o sorriso aberto (o "oi!"): uma risca só, de bolinhas encostadas uma na outra (portão visual
+  // da parte 3, M9: sete bolinhas separadas pareciam uma boca costurada)
+  for (let i = 0; i <= 12; i++) {
+    const u = -1 + i / 6;
+    b.bola(0.017, '#5a3a7a', [1.25, 1, 0.5], [u * 0.075, 0.525 - 0.03 * (1 - u * u), 0.285]);
   }
   return b.fim().pecas;
 }
@@ -277,7 +278,12 @@ const TIRA_JANELA = 0.05;
  * meio dela, e a metade de trás passa inteira pelo vão, sem tábua) e `dentro` da parede para
  * dentro do túnel (mais para dentro, o braço de quem passa no trem chegaria nele).
  */
-export const FANTASMA_NA_JANELA = { meio: 0.33, dentro: 0.02 } as const;
+export const FANTASMA_NA_JANELA = { meio: 0.33, dentro: 0.02, giro: 0.9 } as const;
+/*
+ * (`giro`, rad: portão visual da parte 3, G2. De frente para o trilho, quem vem no trem com a
+ * câmera atrás via o fantasminha de lado, só o perfil na janela. Ele fica virado para o lado de onde
+ * o trem vem, +x: a criança e a câmera chegando veem o rosto dele.)
+ */
 /** O fantasminha da janelinha de dentro é o último da lista dos fantasminhas do túnel. */
 const DA_JANELA = 4;
 /**
@@ -565,7 +571,11 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         }
       }
       // a moldura creme de cada janelinha e a viga de cima das paredes
-      for (const j of JANELAS) kLaco.anel(JR * 2 + 0.06, 0.08, [xm0 + j, Y + JY, z + lado * 0.03], COR.creme, [Math.PI / 2, 0, 0]);
+      // (portão visual da parte 3, M9: uma moldura só, no meio da parede, deixava a escadinha das
+      // tiras à vista de dentro; agora uma de cada lado, rente às faces, cobrindo a ponta das
+      // tiras, que vai até 0,5 do meio da janela)
+      for (const j of JANELAS)
+        for (const f of [-1, 1]) kLaco.anel(JR * 2 + 0.06, 0.1, [xm0 + j, Y + JY, z + f * 0.065], COR.creme, [Math.PI / 2, 0, 0]);
       kLaco.caixa([x1 - x0 + 0.1, 0.12, 0.2], [xm0, Y + HP + 0.02, z], COR.creme, 0.04);
     }
     // o teto em arco: ripas ao comprido (roxo e laranja), com frestas abertas para o céu
@@ -629,7 +639,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       [xm0 - 1.7, JY - 0.42, zc + RA + 0.1, 0.2, 0.82],
       [xm0 + meio + 0.45, 0.25, zc - RA - 0.25, Math.PI / 2 + 0.5, 0.95],
       [xm0 - meio - 0.45, 0.3, zc + RA + 0.3, -Math.PI / 2 + 0.35, 0.95],
-      [xm0 + JANELAS[0], JY - FANTASMA_NA_JANELA.meio, zc - RA + FANTASMA_NA_JANELA.dentro, 0, 0.82],
+      [xm0 + JANELAS[0], JY - FANTASMA_NA_JANELA.meio, zc - RA + FANTASMA_NA_JANELA.dentro, FANTASMA_NA_JANELA.giro, 0.82],
     ];
     lugares.forEach(([x, y, z, giro, esc], i) => {
       // (o lençol redondinho como sempre; o rosto e a barra com menos gomos)

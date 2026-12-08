@@ -29,7 +29,7 @@ import {
   seguraCameraNaCerca,
 } from '../../src/jogo/tremBaile';
 import { amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
-import { BEIRADA_VAGAO, cascaDoTunelNoPonto, janelaDeDentro } from '../../src/render/baile/trem';
+import { BEIRADA_VAGAO, FANTASMA_NA_JANELA, cascaDoTunelNoPonto, janelaDeDentro } from '../../src/render/baile/trem';
 import { naJanelaDoTunel } from '../../src/jogo/tremBaile';
 import {
   ALTURA_PIVO,
@@ -325,8 +325,8 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
    * - a criança nunca transparente (a distância e o olhar), e a câmera sempre no vão do túnel;
    * - ela inteira na tela (do ombro, por cima da beirada do vagão, ao alto do chapéu de bruxa),
    *   fora dos botões, do controle e da barra;
-   * - o fantasminha inteiro na tela, fora dos botões, e nada entre a lente e ele (a criança, a
-   *   locomotiva, os vagões, as paredes), por um bom tempo da passagem.
+   * - o fantasminha inteiro na tela, fora dos botões, nada entre a lente e ele (a criança, a
+   *   locomotiva, os vagões, as paredes) e o rosto dele para a lente, por um bom tempo da passagem.
    */
   it('portão visual (n10): na passagem do túnel a câmera fica atrás da criança, pela linha do trilho e de cima: ela inteira e nunca transparente, e o fantasminha da janelinha à vista; arrastando o dedo, é da criança', () => {
     const { scene } = cena();
@@ -417,6 +417,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         fantasma: 0,
         fantasmaNaTela: 0,
         fantasmaLivre: 0,
+        fantasmaDeFrente: 0,
         menorDist: Infinity,
         exemplos: [] as string[],
       };
@@ -507,9 +508,15 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         ];
         const gTela = g.every(livreNaTela);
         const gLivre = g.every((q) => semNada(q, false));
+        // e o rosto dele para a lente (a frente dele a menos de 60° da linha até a câmera; de lado,
+        // na janela, só o perfil)
+        const vg = [o.x - jd[0], o.y - jd[1], o.z - jd[2]];
+        const G = FANTASMA_NA_JANELA.giro;
+        const gFrente = (vg[0] * Math.sin(G) + vg[2] * Math.cos(G)) / Math.hypot(vg[0], vg[1], vg[2]) > Math.cos(Math.PI / 3);
         if (gTela) resumo.fantasmaNaTela++;
         if (gLivre) resumo.fantasmaLivre++;
-        if (gTela && gLivre) resumo.fantasma++;
+        if (gFrente) resumo.fantasmaDeFrente++;
+        if (gTela && gLivre && gFrente) resumo.fantasma++;
         else if (resumo.exemplos.length < 4 && resumo.quadros % 10 === 0)
           resumo.exemplos.push(`x ${l.x.toFixed(1)}: ${g.map((q) => `${naTela(q)?.map((v) => v.toFixed(2)).join(',')}${oQueTapa(q, false) ? `[${oQueTapa(q, false)}]` : ''}`).join(' ')}`);
       }
@@ -527,7 +534,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         const a = volta(tela, fps, assento, () => -100);
         const r = a.resumo;
         console.log(
-          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
+          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s, de frente ${(r.fantasmaDeFrente / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
         );
         voltas.push({ fps, a });
       }

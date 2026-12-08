@@ -126,14 +126,21 @@ const itemNaMao = (page: Page) =>
 
 /** Vai para (x, z), no chão dos brinquedos, olhando para (ax, az), até os dois estarem desenhados. */
 async function irPara(page: Page, [x, y, z]: V3, [ax, az]: [number, number]) {
-  await page.evaluate(
-    ({ x, y, z, ax, az }) => {
-      const e = window.__brumaluz!;
-      e.teleportar!(x, z, y);
-      e.apontar!(Math.atan2(ax - x, az - z), 0.3);
-    },
-    { x, y, z, ax, az },
-  );
+  // (logo depois de descer de um passeio, a saída que o núcleo deu ainda chega e a leva de volta
+  // para ela: vai de novo até ficar onde devia)
+  for (let vez = 0; vez < 6; vez++) {
+    await page.evaluate(
+      ({ x, y, z, ax, az }) => {
+        const e = window.__brumaluz!;
+        e.teleportar!(x, z, y);
+        e.apontar!(Math.atan2(ax - x, az - z), 0.3);
+      },
+      { x, y, z, ax, az },
+    );
+    await page.waitForTimeout(1200);
+    const [px, , pz] = await pes(page);
+    if (Math.hypot(px - x, pz - z) < 1) break;
+  }
   await page.waitForFunction(
     () => {
       const b = window.__brumaluz!.baileBrinquedos?.();
