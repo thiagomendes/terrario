@@ -23,6 +23,12 @@ import { atravessado, medirSentado, type MedidaSentado } from '../jogo/passageir
  *   beirada da barra (`BARRA`).
  *
  * Os braços ficam de fora (as mãos fecham no cabo) e o tronco também (ela senta nele).
+ *
+ * **De propósito, não medido:** o cabo contra o quadril, o tronco e a saia. Sentada no cabo, ele
+ * passa por baixo do quadril e por dentro da saia (medido com `atravessado`, de 15 a 30 cm, porque
+ * o quadril e o pano contam como cheios): é o lugar onde ela senta, e nas fotos do portão visual
+ * (`capturas-027/parte3/desenhos/`) o cabo sai debaixo do vestido, entre os joelhos, sem
+ * atravessar nada à vista. O orquestrador conferiu e aceitou (8 dez).
  */
 type V3 = [number, number, number];
 

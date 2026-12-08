@@ -13,11 +13,37 @@ Os mesmos nomes nas três telas.
 Duas fantasias: o fantasminha e a princesa (realeza no corpo feminino, a saia mais larga, o pior caso
 da asa).
 
+Segunda rodada (portão do orquestrador, 8 dez): a asa é dobrada no pulso. O braço sai da barriga
+por baixo da barra da saia, e a mão da asa sobe aberta para o lado e para cima. O morceguinho subiu
+no varão (o assento de 0,75 para 0,9; o sobe e desce de 0,3 para 0,15; o alto de cima é o mesmo).
+
+Terceira rodada (8 dez, à tarde): a mão da asa sobe um pouco menos (a dobra de 1,1 para 1 rad). Mais
+em pé, a ponta do dedo de cima encostava no passarinho do ombro e a barra de trás, nas asas de
+borboleta (a varredura inteira achou, depois do acerto da asa contra os vizinhos). As fotos do
+morceguinho foram tiradas de novo depois dessa mudança.
+
 - `morcego-<fantasia>-montada-dia` / `-noite`: de 3/4 pela frente, parada no carrossel.
-- `morcego-<fantasia>-de-lado-dia`, `-de-costas-dia`, `-de-frente-dia`: as pernas abertas
-  (`pernasAbre` 0,3), a asa baixa por baixo da barra da saia.
+- `morcego-<fantasia>-de-lado-dia`, `-de-costas-dia`: as pernas abertas (`pernasAbre` 0,3) e as
+  asas levantadas.
+- `morcego-<fantasia>-de-frente-dia`: de frente, de fora da roda.
 - `morcego-<fantasia>-a-bordo-dia` / `-noite`: pela câmera do jogo, girando.
 - `morcego-carrossel-dia` / `-noite`: o carrossel inteiro, com os morceguinhos vazios.
+
+### As medidas (M1, o varão e os vizinhos)
+
+`tests/render/morceguinhoMontado.test.ts` e `tests/render/varaoCarrossel.test.ts`, com a régua do
+Vitest (escrita no começo de cada um e em `tests/render/posesDoCarrossel.ts`): uns 22 s e 27 s. A
+varredura inteira, rodada uma vez à parte com `CARROSSEL_COMPLETO=1` (8 dez, 4 min 35 s; antes
+levava mais de uma hora), deu as mesmas medidas da régua:
+
+| medida | o pior | quem |
+|---|---|---|
+| pernas contra o corpo do morceguinho (só encosta até 3 cm) | entra 2,5 cm | tecela, corpo feminino, tênis cometa, no fundo do respirar |
+| asas contra quem monta (nada encosta) | 1,6 cm de folga | lanterneiro, corpo feminino, asas de borboleta |
+| asas contra os braços e a cabeça, nos gestos | mais de 12 cm | todos |
+| asas contra os morceguinhos da frente e de trás | 16,3 cm | a cabeça do de trás |
+| varão e haste do guidão (nada encosta) | 0,4 cm | o capacete de astronauta |
+| a barra da saia na cabeça do morceguinho (até 6 cm) | fora, a 8,8 cm | a princesa das flores |
 
 ## A vassoura
 
@@ -48,12 +74,12 @@ As chamadas de desenho e os triângulos olhando o laço do trem, com o trem pass
 triângulos), no mesmo lugar e no mesmo modo da contagem anterior (`t37/contagem-t34`, o modo leve da
 042, sem sombra):
 
-| | antes (t37) | agora |
-|---|---|---|
-| triângulos, trem passando | 431.507 | 446.309 |
-| chamadas de desenho (média / maior) | 94 / 98 | 100 / 104 |
-| triângulos, parado | 366.484 | 376.123 |
+| | antes (t37) | 1ª rodada (asa baixa) | agora (asa dobrada) |
+|---|---|---|---|
+| triângulos, trem passando | 431.507 | 446.309 | 432.386 |
+| chamadas de desenho (média / maior) | 94 / 98 | 100 / 104 | 95 / 100 |
+| triângulos, parado | 366.484 | 376.123 | 391.037 |
 
-`contagem-ramo.json` é essa. `contagem-ramo-completo.json` é a mesma conta na placa com sombra e brilho
-(cada malha desenha também a sombra: 814 mil triângulos e 173 chamadas), só para referência; ela não se
-compara com o teto.
+A contagem tira só 3 quadros em 3 segundos (o modo leve desenha um por segundo), e o que entra na
+vista muda com o giro do carrossel e o trem: o parado e o passando variam uns 15 mil de uma rodada
+para outra. `contagem-ramo.json` é a de agora.

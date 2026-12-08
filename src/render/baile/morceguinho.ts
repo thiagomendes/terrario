@@ -7,7 +7,8 @@
  * - **a carinha** com os olhos dos bonecos do jogo, o focinho clarinho com o narizinho, o sorriso
  *   aberto com a linguinha e as bochechas (sem presa: nada assusta);
  * - **as asas de membrana** com o braço, três dedos e a beira recortada em arcos entre as pontas
- *   (as pontas são redondas), baixas e para trás de quem monta: nenhuma passa na cintura dela.
+ *   (as pontas são redondas), dobradas no pulso: o braço baixo, por baixo da saia de quem monta, e
+ *   a mão da asa levantada para o lado e para cima (`ASA_MORCEGO`).
  *
  * A origem é a sela (os pés de quem monta), a frente é +z. A cabeça, o pescoço, o varão e o
  * guidão ficam onde estavam (`brinquedos.ts`: as medidas do varão e do guidão valem). O corpo é
@@ -114,80 +115,118 @@ export const OSSOS_ASA = { membrana: 0.035, braco: 0.03, dedo: 0.022, dedinho: 0
 
 /**
  * Onde a asa sai do corpo e como ela fica: `raiz` (do lado direito; a esquerda é espelhada),
- * `diedro` (o quanto sobe para fora, rad), `recua` (o quanto vira para trás, rad) e `escala`.
- * Baixa, quase deitada, um pouco para trás (o morceguinho planando), saindo da barriga, rente ao
- * corpo: por baixo da barra da saia, do lençol e da capa de quem monta, que caem em volta da sela
- * (no esboço, a raiz alta cortava a cintura). `morceguinhoMontado.test.ts` mede contra o catálogo
- * inteiro.
+ * `diedro` (o quanto o braço sobe para fora, rad), `recua` (o quanto vira para trás, rad),
+ * `dobra` (o quanto a mão da asa, do pulso para fora, sobe a mais, rad), `escala` (para fora) e
+ * `corda` (de frente para trás: a asa larga e não funda, para a barra de trás passar longe da cara
+ * do morceguinho de trás).
+ *
+ * Portão visual da parte 3 (8 dez): a asa inteira levantada cortava a saia de quem monta, e a asa
+ * inteira baixa ficava deitada no chão do carrossel, como um tapete. A asa é dobrada no pulso, como
+ * a de morcego de verdade: o braço sai da barriga, quase deitado, por baixo da barra da saia, até
+ * fora dela; dali, a mão da asa (a membrana entre os dedos) sobe aberta para o lado e para cima, à
+ * vista, longe da saia, da capa e da cara do morceguinho de trás. `morceguinhoMontado.test.ts` mede
+ * contra o catálogo inteiro e contra os vizinhos do carrossel. A dobra de 1 rad (e não 1,1): mais
+ * em pé, a ponta do dedo de cima encostava no passarinho do ombro e a barra de trás, nas asas de
+ * borboleta.
  */
-export const ASA_MORCEGO = { raiz: [0.06, -0.42, -0.28] as V3, diedro: 0.25, recua: 0.2, escala: 0.95 };
+export const ASA_MORCEGO = { raiz: [0.06, -0.4, -0.19] as V3, diedro: 0.15, recua: 0.12, dobra: 1.0, escala: 1.15, corda: 0.85 };
 
-function perfilAsa(): P2[] {
-  const pts: P2[] = [ASA.raiz, ASA.pulso, ASA.pontas[0]];
-  for (let i = 0; i < ASA.pontas.length - 1; i++) {
-    const a = ASA.pontas[i];
-    const b = ASA.pontas[i + 1];
-    // (o arco puxa para dentro, na direção do pulso: a barra em ondas, com as pontas)
-    const meio: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const c: P2 = [meio[0] + (ASA.pulso[0] - meio[0]) * 0.32, meio[1] + (ASA.pulso[1] - meio[1]) * 0.32];
-    pts.push(...arco(a, c, b, 5));
-  }
-  return pts;
+/** Os arcos da barra de trás, da ponta `i` à `i + 1` (sem o primeiro ponto). */
+function arcoDaBarra(i: number): P2[] {
+  const a = ASA.pontas[i];
+  const b = ASA.pontas[i + 1];
+  // (o arco puxa para dentro, na direção do pulso: a barra em ondas, com as pontas)
+  const meio: P2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const c: P2 = [meio[0] + (ASA.pulso[0] - meio[0]) * 0.32, meio[1] + (ASA.pulso[1] - meio[1]) * 0.32];
+  return arco(a, c, b, 5);
 }
 
-/** O lugar da asa de um lado (`s`: 1 a direita, -1 a esquerda): a matriz da placa deitada. */
-function matrizDaAsa(s: number): Matrix {
-  const { raiz, diedro, recua } = ASA_MORCEGO;
-  return Matrix.RotationX(Math.PI / 2)
+/**
+ * Os dois pedaços da asa, dobrados na linha do pulso à terceira ponta (o dedinho de dentro, que
+ * fica em cima da dobra): o braço (da raiz ao pulso, para dentro) e a mão (os dois dedos de fora).
+ */
+function pedacosDaAsa(): { mao: boolean; perfil: P2[]; centros: P2[] }[] {
+  return [
+    { mao: false, perfil: [ASA.raiz, ASA.pulso, ASA.pontas[2], ...arcoDaBarra(2)], centros: [ASA.raiz, ASA.pulso] },
+    { mao: true, perfil: [ASA.pulso, ASA.pontas[0], ...arcoDaBarra(0), ...arcoDaBarra(1)], centros: [ASA.pulso, ASA.pontas[2]] },
+  ];
+}
+
+/**
+ * O lugar de um pedaço da asa de um lado (`s`: 1 a direita, -1 a esquerda): a matriz da placa.
+ * A mão gira em volta da linha da dobra (u = o do pulso), para cima.
+ */
+function matrizDaAsa(s: number, mao = false): Matrix {
+  const { raiz, diedro, recua, dobra, escala } = ASA_MORCEGO;
+  const braco = Matrix.RotationX(Math.PI / 2)
     .multiply(Matrix.RotationZ(s * diedro))
     .multiply(Matrix.RotationY(s * recua))
     .multiply(Matrix.Translation(s * raiz[0], raiz[1], raiz[2]));
+  if (!mao) return braco;
+  const u = s * ASA.pulso[0] * escala;
+  return Matrix.Translation(-u, 0, 0)
+    .multiply(Matrix.RotationY(s * dobra))
+    .multiply(Matrix.Translation(u, 0, 0))
+    .multiply(braco);
+}
+
+/** Um ponto da asa (u, v da placa; `sobe`, para cima da membrana), no espaço da sela. */
+function pontoDaAsa(s: number, p: P2, sobe = 0, mao = false): V3 {
+  const { escala, corda } = ASA_MORCEGO;
+  return transformar(matrizDaAsa(s, mao), [s * p[0] * escala, p[1] * corda, -sobe]);
 }
 
 /**
  * As peças finas de uma asa (no espaço da sela), para os testes: o contorno e os ossos da asa de
  * um lado, cada um uma reta de `a` a `c` com o `raio`. A membrana entra como retas que a varrem de
- * ponta a ponta (do pulso e da raiz até cada ponto da beira, e a beira), com a meia grossura dela.
+ * ponta a ponta (de dois pontos de dentro até cada ponto da beira, e a beira), com a meia grossura
+ * dela, em cada pedaço.
  */
 export function pecasFinasDaAsa(s: number): { nome: string; a: V3; c: V3; raio: number }[] {
-  const m = matrizDaAsa(s);
-  const e = ASA_MORCEGO.escala;
-  const em = (p: P2, sobe = 0): V3 => transformar(m, [s * p[0] * e, p[1] * e, -sobe]);
   const out: { nome: string; a: V3; c: V3; raio: number }[] = [];
-  const beira = perfilAsa();
   const r = OSSOS_ASA.membrana / 2;
-  for (let i = 0; i < beira.length; i++) {
-    const p = beira[i];
-    const q = beira[(i + 1) % beira.length];
-    out.push({ nome: 'membrana', a: em(p), c: em(q), raio: r });
-    // (mais retas entre um ponto e outro da beira: a varredura não deixa buraco)
-    for (const de of [ASA.raiz, ASA.pulso]) {
-      out.push({ nome: 'membrana', a: em(de), c: em(p), raio: r });
-      out.push({ nome: 'membrana', a: em(de), c: em([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]), raio: r });
+  for (const { mao, perfil, centros } of pedacosDaAsa()) {
+    const em = (p: P2, sobe = 0) => pontoDaAsa(s, p, sobe, mao);
+    for (let i = 0; i < perfil.length; i++) {
+      const p = perfil[i];
+      const q = perfil[(i + 1) % perfil.length];
+      out.push({ nome: 'membrana', a: em(p), c: em(q), raio: r });
+      // (mais retas entre um ponto e outro da beira: a varredura não deixa buraco)
+      for (const de of centros) {
+        out.push({ nome: 'membrana', a: em(de), c: em(p), raio: r });
+        out.push({ nome: 'membrana', a: em(de), c: em([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]), raio: r });
+      }
     }
   }
-  out.push({ nome: 'braço', a: em(ASA.raiz, 0.022), c: em(ASA.pulso, 0.022), raio: OSSOS_ASA.braco });
-  out.push({ nome: 'dedo', a: em(ASA.pulso, 0.022), c: em(ASA.pontas[0], 0.018), raio: OSSOS_ASA.dedo });
-  for (const p of ASA.pontas.slice(1, 3)) out.push({ nome: 'dedo', a: em(ASA.pulso, 0.022), c: em(p, 0.018), raio: OSSOS_ASA.dedinho });
-  const pulso = em(ASA.pulso, 0.03);
+  out.push({ nome: 'braço', a: pontoDaAsa(s, ASA.raiz, 0.022), c: pontoDaAsa(s, ASA.pulso, 0.022), raio: OSSOS_ASA.braco });
+  out.push({ nome: 'dedo', a: pontoDaAsa(s, ASA.pulso, 0.022, true), c: pontoDaAsa(s, ASA.pontas[0], 0.018, true), raio: OSSOS_ASA.dedo });
+  out.push({ nome: 'dedo', a: pontoDaAsa(s, ASA.pulso, 0.022, true), c: pontoDaAsa(s, ASA.pontas[1], 0.018, true), raio: OSSOS_ASA.dedinho });
+  out.push({ nome: 'dedo', a: pontoDaAsa(s, ASA.pulso, 0.022), c: pontoDaAsa(s, ASA.pontas[2], 0.018), raio: OSSOS_ASA.dedinho });
+  const pulso = pontoDaAsa(s, ASA.pulso, 0.03);
   out.push({ nome: 'pulso', a: pulso, c: pulso, raio: OSSOS_ASA.pulso });
   return out;
 }
 
-/** As duas asas: a membrana, o braço no bordo da frente e os três dedos, do pulso às pontas. */
+/**
+ * As duas asas: a membrana em dois pedaços (o braço e a mão, dobrada para cima no pulso), o braço
+ * no bordo da frente e os três dedos, do pulso às pontas (o de dentro em cima da dobra).
+ */
 function asasDeMembrana(k: Kit): void {
-  const e = ASA_MORCEGO.escala;
-  const perfil = perfilAsa().map(([u, v]) => [u * e, v * e] as P2);
+  const { escala, corda } = ASA_MORCEGO;
+  for (const s of [-1, 1])
+    for (const { mao, perfil } of pedacosDaAsa()) {
+      const pe = perfil.map(([u, v]) => [u * escala, v * corda] as P2);
+      const pf = s > 0 ? pe : pe.map(([u, v]) => [-u, v] as P2).reverse();
+      k.dados(dadosPlaca(pf, OSSOS_ASA.membrana), matrizDaAsa(s, mao), MC.membrana);
+    }
   for (const s of [-1, 1]) {
-    const pf = s > 0 ? perfil : perfil.map(([u, v]) => [-u, v] as P2).reverse();
-    const m = matrizDaAsa(s);
-    k.dados(dadosPlaca(pf, OSSOS_ASA.membrana), m, MC.membrana);
-    const em = (p: P2, sobe = 0.022): V3 => transformar(m, [s * p[0] * e, p[1] * e, -sobe]);
-    haste(k, em(ASA.raiz), em(ASA.pulso), OSSOS_ASA.braco, MC.dedo, 6);
-    haste(k, em(ASA.pulso), em(ASA.pontas[0], 0.018), OSSOS_ASA.dedo, MC.dedo, 5);
-    for (const p of ASA.pontas.slice(1, 3)) haste(k, em(ASA.pulso), em(p, 0.018), OSSOS_ASA.dedinho, MC.dedo, 5);
+    // (poucos lados: oito morceguinhos na mesma vista)
+    haste(k, pontoDaAsa(s, ASA.raiz, 0.022), pontoDaAsa(s, ASA.pulso, 0.022), OSSOS_ASA.braco, MC.dedo, 5);
+    haste(k, pontoDaAsa(s, ASA.pulso, 0.022, true), pontoDaAsa(s, ASA.pontas[0], 0.018, true), OSSOS_ASA.dedo, MC.dedo, 4);
+    haste(k, pontoDaAsa(s, ASA.pulso, 0.022, true), pontoDaAsa(s, ASA.pontas[1], 0.018, true), OSSOS_ASA.dedinho, MC.dedo, 4);
+    haste(k, pontoDaAsa(s, ASA.pulso, 0.022), pontoDaAsa(s, ASA.pontas[2], 0.018), OSSOS_ASA.dedinho, MC.dedo, 4);
     // o dedinho do pulso (a garrinha redonda, sem ponta)
-    k.bola(OSSOS_ASA.pulso, em(ASA.pulso, 0.03), MC.dedo, [1, 1, 1], undefined, 5);
+    k.bola(OSSOS_ASA.pulso, pontoDaAsa(s, ASA.pulso, 0.03), MC.dedo, [1, 1, 1], undefined, 4);
   }
 }
 

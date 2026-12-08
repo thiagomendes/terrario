@@ -12,12 +12,12 @@
       "vistas": 25,
       "triangulos": 200952
     },
-    "desenhos": 89,
-    "maisDesenhos": 91,
-    "triangulos": 376123,
-    "malhas": 808,
+    "desenhos": 87,
+    "maisDesenhos": 87,
+    "triangulos": 391037,
+    "malhas": 803,
     "quadros": 3,
-    "vazios": 130
+    "vazios": 161
   },
   "passando": {
     "trem": {
@@ -25,11 +25,11 @@
       "vistas": 25,
       "triangulos": 200952
     },
-    "desenhos": 100,
-    "maisDesenhos": 104,
-    "triangulos": 446309,
+    "desenhos": 95,
+    "maisDesenhos": 100,
+    "triangulos": 432386,
     "malhas": 819,
     "quadros": 3,
-    "vazios": 178
+    "vazios": 177
   }
 }

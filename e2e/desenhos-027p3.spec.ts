@@ -209,14 +209,15 @@ test.describe(() => {
             await foto(`morcego-${rotulo}-montada-${n}`, 1500);
           }
           await hora(page, DIA);
-          // de lado (as pernas de um lado e do outro, e as asas baixas)
+          // de lado (as pernas de um lado e do outro, e as asas dobradas para cima)
           await camera(page, '__perto', { p: [-4.2, 0.7, 0.4], a: [0, 0.05, 0.35], fov: 0.85 });
           await foto(`morcego-${rotulo}-de-lado-dia`, 1200);
           // de costas, de cima (as asas atrás dela, longe da cintura e da saia)
           await camera(page, '__perto', { p: [-2.2, 2.3, -3.2], a: [0, 0.1, 0.1], fov: 0.85 });
           await foto(`morcego-${rotulo}-de-costas-dia`, 1200);
-          // de frente, de baixo (as pernas abertas: naturais, e não arreganhadas)
-          await camera(page, '__perto', { p: [-0.6, 0.5, 3.4], a: [0, 0.2, 0.2], fov: 0.8 });
+          // de frente, um tico de baixo e de fora da roda (as pernas abertas: naturais, e não
+          // arreganhadas; de fora, a câmera não fica atrás das asas do morceguinho da frente)
+          await camera(page, '__perto', { p: [-2.3, 0.7, 2.9], a: [0, 0.2, 0.2], fov: 0.8 });
           await foto(`morcego-${rotulo}-de-frente-dia`, 1200);
           if (rotulo === 'fantasminha') {
             // o carrossel inteiro, de fora (como a criança chega)
