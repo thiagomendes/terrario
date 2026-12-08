@@ -66,7 +66,7 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
    - Mudança em `package.json`, configuração ou `docker/` liga o `--tudo` sozinha. Fora isso, o `--tudo` roda uma vez por semana, de dia, para medir o que as áreas deixaram passar.
    - As três telas só nos testes de leiaute (`e2e/telas.ts`); o resto roda no celular em pé.
    - Suíte nova entra numa área, e arquivo novo de `src/` num gatilho (o `tests/e2e-areas.test.ts` cai se faltar).
-   - Em pedaços de no máximo 2 trabalhadores. Na nuvem, a qualquer hora; no computador do dono, nada de teste depois das 21h30 (a ventoinha).
+   - Em pedaços de no máximo 2 trabalhadores, das 7h às 23h (ver "Ritmo").
    - O que falhar fora da quarentena é conferido contra a `main`. Instável vai para a quarentena com o motivo e só sai dela consertado.
    - Registrar na Situação o tempo da conferência e, depois, os defeitos que escaparam (no ar, na rodada em família ou no `--tudo` da semana).
    - Nunca pular, desligar ou afrouxar teste para passar: achar a causa.
@@ -86,10 +86,9 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 ## Boletim para o dono (decisão de 20 nov 2026)
 - **De 3 em 3 horas** (dono, 1 dez 2026; antes era de hora em hora): às 10h, 13h, 16h e 19h nos dias úteis, e às 11h, 14h, 17h e 20h no fim de semana. E na hora, quando algo precisa dele (decisão, aperitivo, publicação, problema).
 - **Relatório do dia, às 22h de Brasília**, no painel publicado "Painel do Terrário" (sempre no mesmo endereço): no topo, o dia (o que entrou, as decisões, as fotos, o que fica para amanhã); depois o estado da spec, o que precisa do dono, a fila e o que já está no ar. No chat vai só o link com 2 ou 3 linhas.
-- **Agendamentos:** desde 4 dez 2026 o trabalho roda numa sessão do Claude Code na nuvem (ver "Na nuvem", em Técnico), e não mais no computador do dono. Continua uma sessão só.
-  - O boletim e o relatório do dia são tarefas agendadas na nuvem (claude.ai/code, Agendadas). Cada rodada começa do zero e só enxerga o GitHub.
-  - Por isso, a Situação da spec em andamento (`tasks.md`) fica sempre atualizada e publicada no GitHub.
-  - O trabalho segue 24 horas, mas os boletins ficam nos horários acima, que são quando o dono lê.
+- **Agendamentos:** desde 8 dez 2026 o trabalho voltou para a sessão do Claude Code no computador do dono (WSL, com a placa de vídeo). A fase na nuvem (4 a 8 dez) acabou porque era lenta demais.
+  - **Nada roda na nuvem** (dono, 7 dez): os boletins e o relatório do dia agendados na nuvem foram desligados. Os boletins voltam a sair da própria sessão do computador, nos horários acima, dentro do horário de trabalho.
+  - A Situação da spec em andamento (`tasks.md`) continua atualizada e no GitHub ao fim de cada etapa.
 - **A vigia dos agentes não escreve no chat** (dono, 21 nov 2026): nada de agendamento de 15 em 15 min respondendo no chat. Enquanto um agente trabalha, roda em segundo plano o `scripts/vigia-agente.sh <worktree>`, que confere a cada 5 min se há contêiner de pé ou arquivo mexido no worktree, e só termina quando o agente fica parado (uns 25 min sem nada). Só então o orquestrador olha, cutuca o agente e, se for problema, fala com o dono. Os avisos automáticos dos agentes também não viram mensagem no chat, a não ser que tragam algo relevante.
 - **No chat, sem página publicada** (dono, 20 nov): só o que o chat mostra (título, barra de progresso em texto, tabela, listas), sem detalhe técnico, horário de Brasília:
 
@@ -104,12 +103,12 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 
 ## Ritmo
 - Uma spec por vez.
-- **Na nuvem, sem limite de horário** (dono, 4 dez 2026: "pode seguir direto, 24/7"): o trabalho e os testes seguem a qualquer hora, inclusive de noite e no fim de semana. A antiga janela das 7h às 22h valia por causa do computador do dono.
+- **Horário de trabalho: das 7h às 23h (Brasília), testes inclusive** (dono, 7 dez 2026). A antiga regra de nada de teste depois das 21h30 (a ventoinha) caiu. Fora desse horário, nada roda.
   - O que precisa do dono (decisão, aprovação de esboço) espera o próximo boletim. Enquanto isso, segue o que não depende dele.
-  - Ao fim de cada etapa, a Situação da spec fica publicada no GitHub, porque o relatório do dia sai dela.
+  - Ao fim de cada etapa, a Situação da spec fica no GitHub.
 - **Permissões e Azure** (dono, 20 nov e 4 dez 2026):
   - quando precisar de acesso (site no ar, sala de teste na nuvem), é só pedir ao dono, que aprova na janela de permissão;
-  - na nuvem, o `az` entra com uma identidade só de leitura no `rg-terrario` (`scripts/nuvem-sessao.sh`), que dá para olhar os recursos e os registros. Mudar algo na Azure continua com o dono.
+  - mudar algo na Azure continua com o dono.
 
 ## Regras do produto
 - **Capricho visual é inegociável.**
@@ -141,23 +140,17 @@ Durante o trabalho, mandar ao dono "aperitivos" (fotos e vídeos do que está fi
 - **Testes:**
   - unitários: `npx vitest run`;
   - e2e: `npx playwright test <arquivo>`;
-  - fotos que alguém vai olhar (portão visual, esboço, aperitivo): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`, porque sem placa os testes rodam no modo de teste da 042 (sem sombra nem brilho, em resolução baixa);
+  - fotos que alguém vai olhar (portão visual, esboço, aperitivo): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>` (o modo de teste da 042, sem sombra nem brilho e em resolução baixa, é para conferência, não para foto);
   - capturas em `test-results/screens`; fotos e medidas que precisam sobreviver vão em `capturas-NNN/` (o Playwright apaga `test-results`).
-- **Na nuvem (Claude Code na web, desde 4 dez 2026):**
-  - o ambiente "Kubitoy" em claude.ai/code: o roteiro de preparo é o `scripts/nuvem-ambiente.sh` (a cópia colada lá é a que vale), e a rede é "Limitada", com os endereços do jogo liberados;
-  - **no começo de cada sessão:** `scripts/nuvem-sessao.sh`, que instala as dependências, monta a imagem `terrario-workspace` e entra na Azure só para ler;
-  - não há placa de vídeo: o `scripts/e2e-gpu.sh` (e a `conferir.ts`) roda o mesmo contêiner desenhando por software (SwiftShader), mais devagar;
-  - **os testes de tempo, de quadros e da roleta valem só no aparelho** (dono, 4 dez 2026): eles saem da conferência da nuvem, com o motivo no `e2e/areas.json`, e são conferidos na rodada em família;
-  - **não haverá máquina com placa** (dono, 5 dez 2026): todo teste que não roda bem na nuvem sai da conferência dela (o motivo e "o que conferir no jogo" ficam no `e2e/areas.json`), e o orquestrador diz ao dono, a cada entrega, o que conferir jogando;
-  - **o orquestrador não roda nada demorado** (dono, 5 dez 2026): conferência, e2e e esperas vão para um agente em segundo plano, e o orquestrador fica livre para responder o dono;
-  - no máximo 2 trabalhadores (`--workers 2`);
-  - comando longo (a conferência) vai em segundo plano, com aviso quando acabar.
-- **No computador do dono (WSL), se voltar a rodar lá:**
+- **No computador do dono (WSL, com a placa de vídeo; de volta desde 8 dez 2026):**
   - o ambiente Docker fica em `docker/` (imagem `terrario-workspace`, gerada com `docker compose -f docker/compose.yaml build`);
-  - `scripts/e2e-gpu.sh <spec>` roda o e2e na placa de vídeo;
+  - `scripts/e2e-gpu.sh <suíte>` roda o e2e na placa de vídeo (pela ponte `/dev/dxg`); sem a placa, cai sozinho no desenho por software;
   - depois, `scripts/limpar-restos-root.sh <pasta>` limpa os restos de root;
-  - medidas de quadros por segundo só valem lá ou no aparelho;
-  - nada de teste depois das 21h30 (a ventoinha).
+  - com a placa, a `conferir.ts` volta a rodar os testes de `soNoAparelho` do `e2e/areas.json` (os de tempo, de quadros e da roleta, que saíram da conferência na nuvem) como os outros; se algum cair aqui, conferir contra a `main` antes de achar que é defeito;
+  - medidas de quadros por segundo só valem aqui ou no aparelho;
+  - **o orquestrador não roda nada demorado** (dono, 5 dez 2026): conferência, e2e e esperas vão para um agente em segundo plano, e o orquestrador fica livre para responder o dono;
+  - no máximo 2 trabalhadores (`--workers 2`); comando longo vai em segundo plano, com aviso quando acabar.
+- **A fase na nuvem (4 a 8 dez 2026), encerrada:** os scripts `scripts/nuvem-ambiente.sh` e `scripts/nuvem-sessao.sh` e o ambiente "Kubitoy" em claude.ai/code ficam guardados, sem uso. Nada roda lá.
 - **Publicar com mudança de protocolo:**
   - o servidor tem que sair antes do site;
   - o `servidor.yml` do push espera ninguém estar jogando (até 2 h), enquanto o `publicar.yml` sai na hora;
