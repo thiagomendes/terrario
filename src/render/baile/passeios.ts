@@ -340,7 +340,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         pitch = viraDesde.pitch + (alvo - viraDesde.pitch) * kv;
         if (kv >= 1) viraDesde = null;
       }
-      const k = Math.min(1, dt * SEGUE_NO_CARROSSEL);
+      const k = 1 - Math.exp(-dt * SEGUE_NO_CARROSSEL);
       cam.apontar(yaw + dif(l.yaw + INCLINA_NO_CARROSSEL, yaw) * k, pitch);
     }
     // a linha para trás da criança não entra no mastro: se chega nele, a câmera fica mais perto
@@ -447,6 +447,9 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     /** Uma vez por quadro, antes da física: `t` é o relógio da tela (s). */
     quadro(t: number): void {
       const dt = Math.max(0, Math.min(0.1, t - agora));
+      // (o tempo de verdade deste quadro, até 1 s: a câmera que segue o morceguinho chega nele pelo
+      // relógio, e não por quadro; num aparelho lento ela ficava para trás, olhando para dentro)
+      const dtCamera = Math.max(0, Math.min(1, t - agora));
       agora = t;
       let s = noPasseioDaVista(d.vista(), d.voce);
       // largou o lugar por outro caminho (pulou para um amigo, foi para casa): não vale mais,
@@ -528,7 +531,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       }
       ultimo = lugarDaVez();
       tnQuadro = d.tempoNucleo();
-      if (atual?.b === 'carrossel' && embarcou && ultimo) seguirNoCarrossel(t, dt, ultimo);
+      if (atual?.b === 'carrossel' && embarcou && ultimo) seguirNoCarrossel(t, dtCamera, ultimo);
       if (atual?.b === 'trem' && embarcou && ultimo && t - sentouEm > DURA_SENTAR) seguirNoTunel(t, ultimo);
     },
     /** Onde o boneco fica agora (null: em pé, a física vale). */

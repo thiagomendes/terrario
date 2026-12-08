@@ -286,8 +286,11 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     expect(p.noLugar()).toBe(false);
     expect(cam.zoom).toBe(ZOOM_TOQUE_EM_PE);
     // num aparelho lento (2 quadros por segundo) o olhar também desce até passar por baixo do toldo
+    // (portão visual da parte 3: e a câmera também segue o morceguinho, pelo relógio; antes ela
+    // ficava quase meia volta para trás e olhava para dentro, colada no mastro)
     cam.pitch = 0.55;
     cam.mexeu = -100;
+    cam.yaw += 2;
     m.vista = { s: { ana: [CARROSSEL_BAILE, 4, m.tn, 0] } };
     for (let k = 0; k < 2 * (DURA_SENTAR + 2); k++) {
       m.t += 0.5;
@@ -296,6 +299,8 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     }
     expect(p.noLugar()).toBe(true);
     expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 6);
+    const l4 = lugarNoCarrossel(c, 4, m.tn);
+    expect(Math.abs(dif(cam.yaw, l4.yaw + INCLINA_NO_CARROSSEL))).toBeLessThan(0.15);
   });
 
   it('a linha da câmera montada até a criança passa por baixo da beirada do toldo e longe do mastro, no computador e no celular', () => {
