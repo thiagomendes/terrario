@@ -12,12 +12,12 @@
       "vistas": 25,
       "triangulos": 199752
     },
-    "desenhos": 83,
+    "desenhos": 82,
     "maisDesenhos": 83,
-    "triangulos": 382993,
+    "triangulos": 366484,
     "malhas": 796,
     "quadros": 3,
-    "vazios": 177
+    "vazios": 175
   },
   "passando": {
     "trem": {
@@ -27,9 +27,9 @@
     },
     "desenhos": 94,
     "maisDesenhos": 98,
-    "triangulos": 429374,
+    "triangulos": 431507,
     "malhas": 833,
     "quadros": 3,
-    "vazios": 178
+    "vazios": 177
   }
 }
