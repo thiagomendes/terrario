@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 import { escolherNaRoleta } from './roleta-palco';
 import { ESPERA_TREM, folgaNoTunel, TUNEL_TREM, VOLTA_TREM } from '../src/jogo/tremBaile';
+import { aplicarCorpo } from '../src/personagem/aparencia';
 
 /**
  * Spec 027, parte 3 (T34): o Trem das Risadas no jogo de verdade (Noite das Fantasias, semente
@@ -200,6 +201,13 @@ async function tocarNoVagao(page: Page, tamanho: Tamanho, c: number) {
   else await page.touchscreen.tap(t!.x, t!.y);
 }
 
+/**
+ * Portão visual da parte 3 (G1): a conferência de cada tela vai com uma fantasia (o chapéu de
+ * bruxa, o mais alto; o vestido de baile, o mais largo; o capacete do astronauta): a câmera a bordo
+ * é a mesma com qualquer roupa, e a lente e a cabeça ficam livres com ela.
+ */
+const FANTASIA_DA_TELA = { empe: 'bruxinha-festa', deitado: 'realeza-flores', pc: 'astronauta' } as const;
+
 for (const tela of ['empe', 'deitado', 'pc'] as const)
   test(`o trem (${tela}): um toque no vagão senta, ele sai e anda, a câmera passa no túnel e o "Sair" no túnel desce na estação`, async ({
     browser,
@@ -207,6 +215,9 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     test.setTimeout(600_000);
     const page = await abrir(browser, tela, `trem-027-${tela}`);
     const trem = await planoTrem(page);
+    const antes = await page.evaluate(() => window.__brumaluz!.personagem!.aparencia());
+    const corpo = tela === 'deitado' ? aplicarCorpo(antes as never, 'feminino') : antes;
+    await page.evaluate((a) => window.__brumaluz!.personagem!.definir(a as never), { ...corpo, fantasia: { id: FANTASIA_DA_TELA[tela], cor: 0 } });
     await naEstacao(page, trem);
     expect(await page.evaluate(() => window.__brumaluz!.bailePasseios!.sentado())).toBeNull();
     const parado = (await tremNaTela(page))!.carros;
@@ -259,7 +270,7 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
       async ({ t0, t1, cz, raio }) => {
         const e = window.__brumaluz!;
         const quadro = () => new Promise<number>((r) => requestAnimationFrame(r));
-        const amostras: { cam: number[]; pes: number[]; noTunel: boolean; lente: number; tapa: string | null; perto: string }[] = [];
+        const amostras: { cam: number[]; pes: number[]; noTunel: boolean; lente: number; tapa: string | null; perto: string; op: number }[] = [];
         // (portão visual da parte 3: a coluna da estação cortava a criança e havia blocos borrados
         // no canto. Em cada quadro, os raios do meio da tela e de uma grade nela: a coisa mais
         // perto da lente, e o que estiver entre a lente e a cabeça dela)
@@ -319,7 +330,8 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
             if (h?.hit && h.distance < d - 0.45) tapas.push(`${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
           }
           const tapa = tapas.length >= 2 ? tapas.join('; ') : null;
-          amostras.push({ cam: o, pes: [...p], noTunel, lente, tapa, perto });
+          // (G2: o boneco dela como a tela o desenha; meio transparente, um véu na lente)
+          amostras.push({ cam: o, pes: [...p], noTunel, lente, tapa, perto, op: e.camera!.opacidadeBoneco() });
         }
         return { amostras, fps: amostras.length / ((performance.now() - ini) / 1000) };
       },
@@ -372,6 +384,12 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     );
     expect(tapados).toEqual([]);
     expect(naLente).toEqual([]);
+    // (portão visual da parte 3, G2) a bordo, nem no túnel, ela nunca fica meio transparente
+    const transparente = volta.amostras.filter((a) => a.op < 1);
+    console.log(
+      `TREM-027 ${tela} opacidade ${JSON.stringify({ menor: Math.min(...volta.amostras.map((a) => a.op)), quadros: transparente.length, noTunel: transparente.filter((a) => a.noTunel).length })}`,
+    );
+    expect(transparente.map((a) => `${a.op} em x ${a.pes[0].toFixed(1)}`)).toEqual([]);
 
     // o "Sair do brinquedo" no meio do túnel, na volta seguinte: desce na estação, fora da cerca
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 40_000 });
@@ -603,8 +621,8 @@ for (const tela of FOTOS)
     await aBordo('a-bordo-sentada-dia', DIA, 0, 0);
     // (com o trem andando, só no celular: no computador, na resolução cheia, um quadro desenhado
     // por software leva mais de 10 s, a posição dela chega ao núcleo atrasada demais e ele a desce
-    // do trem logo na saída; ver o relatório da T34)
-    if (tela !== 'pc') {
+    // do trem logo na saída; ver o relatório da T34. Na placa de vídeo, nas três telas)
+    if (tela !== 'pc' || process.env.E2E_GPU) {
       await aBordo('a-bordo-chegando-no-tunel-dia', DIA, b1 + 1, b1 + 5);
       await aBordo('a-bordo-no-tunel-dia', DIA, b0 + 1, (b0 + b1) / 2 + 2);
       await aBordo('a-bordo-no-tunel-noite', NOITE, b0 + 1, (b0 + b1) / 2 + 2);

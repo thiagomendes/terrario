@@ -18,6 +18,17 @@ export interface Vec3 {
 
 /** Célula que a câmera não atravessa (inteiros). */
 export type BloqueiaCamera = (x: number, y: number, z: number) => boolean;
+/**
+ * Portão visual da parte 3 (spec 027): além das células, o que segura a câmera por ponto (o
+ * mundo, sem arredondar). O túnel do trem é redondo e estreito: pela célula inteira, o vão de
+ * dentro ficava com dois blocos de largura e o teto um bloco e meio abaixo do arco, e a câmera a
+ * bordo colava na criança.
+ */
+export type BloqueiaPonto = (x: number, y: number, z: number) => boolean;
+
+/** A célula do ponto, ou o ponto mesmo (`fino`), segura a câmera? */
+const segura = (b: BloqueiaCamera, fino: BloqueiaPonto | undefined, x: number, y: number, z: number): boolean =>
+  b(Math.floor(x), Math.floor(y), Math.floor(z)) || (!!fino && fino(x, y, z));
 
 /** Aproximar e afastar (roda do mouse e pinça), em blocos. */
 export const ZOOM_MINIMO = 2.5;
@@ -154,12 +165,11 @@ export function subidaPerto(distancia: number, alturaPivo = ALTURA_PIVO): number
 }
 
 /** Até quanto o pivô pode subir a partir de y sem a bolinha da câmera tocar o teto. */
-export function subidaLivre(base: Vec3, quer: number, bloqueia: BloqueiaCamera): number {
+export function subidaLivre(base: Vec3, quer: number, bloqueia: BloqueiaCamera, fino?: BloqueiaPonto): number {
   if (quer <= 0) return 0;
   let livre = 0;
   for (let d = 0.05; d <= quer + 1e-9; d += 0.05) {
-    if (bloqueia(Math.floor(base.x), Math.floor(base.y + d + RAIO_CAMERA), Math.floor(base.z)))
-      break;
+    if (segura(bloqueia, fino, base.x, base.y + d + RAIO_CAMERA, base.z)) break;
     livre = d;
   }
   return livre;
@@ -198,7 +208,7 @@ export function fatorLado(pitch: number): number {
   return 1 - t * t * (3 - 2 * t);
 }
 
-const celula = (b: BloqueiaCamera, p: Vec3) => b(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
+const celula = (b: BloqueiaCamera, p: Vec3, fino?: BloqueiaPonto) => segura(b, fino, p.x, p.y, p.z);
 
 /**
  * O ponto que a câmera olha: acima dos olhos seguidos e à direita, encolhendo o lado se
@@ -211,10 +221,11 @@ export function pivoCamera(
   bloqueia: BloqueiaCamera,
   lado = LADO_OMBRO,
   altura = ALTURA_PIVO,
+  fino?: BloqueiaPonto,
 ): Vec3 {
   let base = { x: seguido.x, y: seguido.y + altura, z: seguido.z };
   // teto baixo logo acima da cabeça (a bolinha da câmera tocaria nele): o pivô fica nos olhos
-  if (celula(bloqueia, base) || celula(bloqueia, { ...base, y: base.y + RAIO_CAMERA }))
+  if (celula(bloqueia, base, fino) || celula(bloqueia, { ...base, y: base.y + RAIO_CAMERA }, fino))
     base = { x: seguido.x, y: seguido.y, z: seguido.z };
   const quer = lado * fatorLado(pitch);
   if (quer <= 0) return base;
@@ -223,7 +234,7 @@ export function pivoCamera(
   // marcha para o lado; para a uma folga antes da parede
   let livre = 0;
   for (let d = 0.05; d <= quer + RAIO_CAMERA + 1e-9; d += 0.05) {
-    if (celula(bloqueia, { x: base.x + rx * d, y: base.y, z: base.z + rz * d })) break;
+    if (celula(bloqueia, { x: base.x + rx * d, y: base.y, z: base.z + rz * d }, fino)) break;
     livre = d;
   }
   const l = Math.max(0, Math.min(quer, livre - RAIO_CAMERA));
@@ -240,6 +251,7 @@ export function distanciaLivre(
   pitch: number,
   desejada: number,
   bloqueia: BloqueiaCamera,
+  fino?: BloqueiaPonto,
 ): number {
   const f = direcaoOlhar(yaw, pitch);
   const rx = Math.cos(yaw);
@@ -254,11 +266,11 @@ export function distanciaLivre(
     const cy = pivo.y - f.y * d;
     const cz = pivo.z - f.z * d;
     return (
-      bloqueia(Math.floor(cx), Math.floor(cy), Math.floor(cz)) ||
-      bloqueia(Math.floor(cx + rx * r), Math.floor(cy), Math.floor(cz + rz * r)) ||
-      bloqueia(Math.floor(cx - rx * r), Math.floor(cy), Math.floor(cz - rz * r)) ||
-      bloqueia(Math.floor(cx + ux * r), Math.floor(cy + uy * r), Math.floor(cz + uz * r)) ||
-      bloqueia(Math.floor(cx - ux * r), Math.floor(cy - uy * r), Math.floor(cz - uz * r))
+      segura(bloqueia, fino, cx, cy, cz) ||
+      segura(bloqueia, fino, cx + rx * r, cy, cz + rz * r) ||
+      segura(bloqueia, fino, cx - rx * r, cy, cz - rz * r) ||
+      segura(bloqueia, fino, cx + ux * r, cy + uy * r, cz + uz * r) ||
+      segura(bloqueia, fino, cx - ux * r, cy - uy * r, cz - uz * r)
     );
   };
   const passos = Math.ceil((desejada - INICIO_COLISAO) / PASSO_COLISAO);
@@ -337,6 +349,8 @@ export interface QuadroCamera {
   yaw: number;
   pitch: number;
   bloqueia: BloqueiaCamera;
+  /** O que segura por ponto, além das células (o túnel do trem). */
+  bloqueiaPonto?: BloqueiaPonto;
 }
 
 export interface ResultadoCamera {
@@ -392,11 +406,13 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
         if (Math.abs(av) > ATRASO_MAXIMO) seguido.y = o.y - Math.sign(av) * ATRASO_MAXIMO;
       }
       // bem perto (pela distância do quadro anterior), o pivô sobe se o teto deixar
+      const fino = q.bloqueiaPonto;
       const quer = subidaPerto(distancia, alturaPivo);
       const cabe = subidaLivre(
         { x: seguido.x, y: seguido.y + alturaPivo, z: seguido.z },
         quer,
         q.bloqueia,
+        fino,
       );
       let alvoSubida = Math.min(quer, cabe);
       if (alvoSubida > 0) {
@@ -408,10 +424,11 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
           q.bloqueia,
           LADO_OMBRO,
           alturaPivo + alvoSubida,
+          fino,
         );
-        const baixo = pivoCamera(seguido, q.yaw, q.pitch, q.bloqueia, LADO_OMBRO, alturaPivo);
-        const dAlto = distanciaLivre(alto, q.yaw, q.pitch, alvoDistancia, q.bloqueia);
-        const dBaixo = distanciaLivre(baixo, q.yaw, q.pitch, alvoDistancia, q.bloqueia);
+        const baixo = pivoCamera(seguido, q.yaw, q.pitch, q.bloqueia, LADO_OMBRO, alturaPivo, fino);
+        const dAlto = distanciaLivre(alto, q.yaw, q.pitch, alvoDistancia, q.bloqueia, fino);
+        const dBaixo = distanciaLivre(baixo, q.yaw, q.pitch, alvoDistancia, q.bloqueia, fino);
         if (dBaixo > dAlto + GANHO_SEM_SUBIR) alvoSubida = 0;
       }
       // descer para caber no teto é na hora; subir e voltar, suave
@@ -419,8 +436,8 @@ export function criarCameraOrbita(zoom = ZOOM_PADRAO, alturaPivo = ALTURA_PIVO) 
         cabe < subida ? cabe : subida + (alvoSubida - subida) * fracao(TAXA_SUBIR_PERTO, q.dt);
       desvio += (alvoDesvio - desvio) * fracao(TAXA_DESVIO, q.dt);
       if (Math.abs(alvoDesvio - desvio) < 1e-4) desvio = alvoDesvio;
-      const pivo = pivoCamera(seguido, q.yaw, q.pitch, q.bloqueia, LADO_OMBRO, alturaPivo + subida);
-      const livre = distanciaLivre(pivo, q.yaw, q.pitch, alvoDistancia, q.bloqueia);
+      const pivo = pivoCamera(seguido, q.yaw, q.pitch, q.bloqueia, LADO_OMBRO, alturaPivo + subida, fino);
+      const livre = distanciaLivre(pivo, q.yaw, q.pitch, alvoDistancia, q.bloqueia, fino);
       distancia = suavizarDistancia(distancia, livre, q.dt);
       const f = direcaoOlhar(q.yaw, q.pitch);
       // spec 033: a vista inteira (a câmera e o ponto olhado) baixa junto, na proporção da

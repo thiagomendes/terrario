@@ -53,6 +53,7 @@ import {
   carroDoTrem,
   cercaDoTrem,
   comprimentoDoTrilho,
+  folgaNoTunel,
   frenteDoTrem,
   naJanelaDoTunel,
   pontoDoTrilho,
@@ -61,6 +62,26 @@ import {
 } from '../../jogo/tremBaile';
 
 type V3 = [number, number, number];
+
+/** A moldura das bocas do túnel (blocos para fora de cada ponta): segura a câmera também. */
+const BOCA_DO_TUNEL = 0.35;
+
+/**
+ * Portão visual da parte 3 (spec 027): a casca do túnel segura a câmera pelo ponto (as paredes,
+ * o arco e a moldura das bocas), e o vão de dentro inteiro fica livre. A mesma casca de
+ * `seguraCameraNoTunel` (a do núcleo, pela célula), sem arredondar: pela célula inteira, o vão
+ * ficava com dois blocos de largura e o teto um bloco e meio abaixo do alto do arco, e a câmera a
+ * bordo colava na criança (que ficava transparente, um véu na lente).
+ */
+export function cascaDoTunelNoPonto(p: PlanoTrem, x: number, y: number, z: number): boolean {
+  const t = tunelDoTrem(p);
+  const R = TUNEL_TREM.raio + TUNEL_TREM.espessura / 2;
+  if (x < t.x0 - BOCA_DO_TUNEL || x > t.x1 + BOCA_DO_TUNEL) return false;
+  const dz = z - t.z;
+  const dy = y - t.y;
+  if (Math.abs(dz) > R + 0.2 || dy > TUNEL_TREM.parede + R + 0.4) return false;
+  return dy < 0 || folgaNoTunel(dz, dy) < 0;
+}
 
 /** As cores do trem (as da festa: o roxo, o laranja, o musgo e o creme do esboço). */
 export const COR = {

@@ -496,8 +496,9 @@ for (const tela of FOTOS)
     // repete na passagem. Se nenhum quadro pegar, outra volta: o trem dá uma volta por embarque,
     // então ela desce na estação e embarca de novo)
     // (no computador, desenhando por software na resolução cheia, um quadro leva uns 4 s, mais que
-    // a passagem inteira, e nem a espera por ela pega a janela: a n10 sai em pé e deitado)
-    if (tela === 'pc') {
+    // a passagem inteira, e nem a espera por ela pega a janela: a n10 sai em pé e deitado; na placa
+    // de vídeo, nas três telas)
+    if (tela === 'pc' && !process.env.E2E_GPU) {
       await page.context().close();
       return;
     }

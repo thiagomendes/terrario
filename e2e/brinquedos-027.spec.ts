@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 import { escolherNaRoleta } from './roleta-palco';
 import { aparenciaPadrao, aplicarCorpo } from '../src/personagem/aparencia';
-import { lugarNoTrem, tunelDoTrem } from '../src/jogo/tremBaile';
+import { tunelDoTrem } from '../src/jogo/tremBaile';
 
 /**
  * Spec 027, parte 3 (T35): o carrossel de morcegos e o balanço de teia no jogo de verdade (Noite
@@ -559,6 +559,68 @@ async function cameraNoLugar(page: Page, longe: number) {
   };
 }
 
+/**
+ * Portão visual da parte 3 (G1): o que a câmera de agora mostra dela. `lente`: a coisa mais perto
+ * da lente, pelos raios de uma grade 5 × 5 na tela (como na conferência do trem: mais perto que
+ * `PERTO_DA_LENTE`, ela sai enorme e borrada); `tapa`: o que fica entre a lente e a cabeça dela
+ * (das cinco linhas até a cabeça, as que batem antes; uma haste fina pega uma só); `tela`: a
+ * cabeça na tela, em frações dela.
+ */
+const vistaDela = (page: Page) =>
+  page.evaluate(() => {
+    const e = window.__brumaluz!;
+    type Malha = { name: string; isEnabled(): boolean; isVisible: boolean; visibility: number; material?: { alpha?: number } | null };
+    type Raio = { origin: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number }; length: number };
+    const scene = e.cenaBabylon!() as unknown as {
+      activeCamera: { getForwardRay(n: number): Raio; globalPosition: { x: number; y: number; z: number } };
+      createPickingRay(x: number, y: number, m: null, c: unknown): Raio;
+      pickWithRay(r: Raio, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
+      getEngine(): { getRenderWidth(): number; getRenderHeight(): number };
+    };
+    const conta = (m: Malha) =>
+      m.isEnabled() && m.isVisible && m.visibility > 0.5 && !m.name.startsWith('personagem') && (m.material?.alpha ?? 1) > 0.99;
+    const cam = scene.activeCamera;
+    const W = scene.getEngine().getRenderWidth();
+    const H = scene.getEngine().getRenderHeight();
+    let lente = Infinity;
+    let perto = '';
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 5; j++) {
+        const h = scene.pickWithRay(scene.createPickingRay(W * (0.1 + 0.2 * i), H * (0.1 + 0.2 * j), null, cam), conta);
+        if (h?.hit && h.distance < lente) [lente, perto] = [h.distance, h.pickedMesh?.name ?? ''];
+      }
+    const p = e.jogadorPes!();
+    const o = cam.globalPosition;
+    const tapas: string[] = [];
+    for (const [ox, oy] of [
+      [0, 0],
+      [0.18, 0],
+      [-0.18, 0],
+      [0, 0.18],
+      [0, -0.18],
+    ]) {
+      const cab = [p[0], p[1] + 1.3 + oy, p[2]];
+      const d0 = Math.hypot(cab[0] - o.x, cab[2] - o.z) || 1;
+      cab[0] += (-(cab[2] - o.z) / d0) * ox;
+      cab[2] += ((cab[0] - o.x) / d0) * ox;
+      const r = cam.getForwardRay(1);
+      const d = Math.hypot(cab[0] - o.x, cab[1] - o.y, cab[2] - o.z);
+      Object.assign(r.origin, { x: o.x, y: o.y, z: o.z });
+      Object.assign(r.direction, { x: (cab[0] - o.x) / d, y: (cab[1] - o.y) / d, z: (cab[2] - o.z) / d });
+      r.length = d;
+      const h = scene.pickWithRay(r, conta);
+      if (h?.hit && h.distance < d - 0.45) tapas.push(`${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
+    }
+    const t = e.telaDoPonto!(p[0], p[1] + 1.3, p[2]);
+    return {
+      lente,
+      perto,
+      tapa: tapas.length >= 2 ? tapas : [],
+      tela: t ? [t.x / innerWidth, t.y / innerHeight] : null,
+      op: e.camera!.opacidadeBoneco(),
+    };
+  });
+
 /** Senta no passeio `b` pelo jogo e espera o sentar acabar (as mãos fecham depois dele). */
 async function sentarNo(page: Page, b: number) {
   await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), b);
@@ -736,75 +798,106 @@ for (const tela of FOTOS_FANTASIAS)
     await fotos('balanco', [0.5, 0.4, 0.8], [0, 0.9, 0.15], 3.4);
     await descerDo(page);
 
-    // no vagão do trem andando: as paredes do vagão em volta do pano. Uma volta por fantasia (a
-    // volta dura 30 s e termina na estação), vestida antes de embarcar; a foto logo que o trem sai
-    // da estação, fora do túnel (a câmera das fotos das mãos)
-    // (portão visual da parte 3: a 3,2 blocos, no computador, a câmera de teste via a criança
-    // através da coluna da estação; a 2,4, como em pé, ela fica perto do vagão)
+    // no vagão do trem andando, pela câmera do jogo (o que ela vê a bordo). Uma volta por fantasia
+    // (a volta dura 30 s e termina na estação), vestida antes de embarcar.
+    // (portão visual da parte 3, G1: a câmera de teste presa ao lugar, a 2,4 blocos dela, caía
+    // dentro da parede do vagão ou atrás da coluna da estação, e no computador, desenhando por
+    // software, a foto saía com ela já descida na plataforma. Era a foto, não o jogo: a câmera do
+    // jogo é a mesma com qualquer fantasia, e a conferência do trem, `trem-027.spec.ts`, passa
+    // vestida. Agora a foto é a da câmera do jogo, girada pela criança de três quartos, e só sai com
+    // ela sentada no vagão, inteira na tela, a lente livre e nada na frente da cabeça)
+    const tun = tunelDoTrem(trem as never);
+    /** Ela sentada no trem andando agora, no vagão dela (e não no túnel, com `fora`)? */
+    const aBordo = (fora: boolean) =>
+      page.evaluate(
+        ({ tun, fora }) => {
+          const e = window.__brumaluz!;
+          const l = e.bailePasseios!.lugar();
+          const t = e.baileTrem?.();
+          if (!l || !t || !e.bailePasseios!.noLugar()) return false;
+          const noVagao = t.carros.some((k) => Math.hypot(k.x - l.x, k.z - l.z) < 1.6);
+          const noTunel = l.x > tun.x0 - 1 && l.x < tun.x1 + 1 && Math.abs(l.z - tun.z) < 1.5;
+          return noVagao && (!fora || !noTunel);
+        },
+        { tun, fora },
+      );
+    const boaVista = (v: Awaited<ReturnType<typeof vistaDela>>) =>
+      v.lente >= PERTO_DA_LENTE && !v.tapa.length && v.op === 1 && !!v.tela && v.tela[0] > 0.12 && v.tela[0] < 0.88 && v.tela[1] > 0.15 && v.tela[1] < 0.72;
     for (const [nome, ap] of fantasias) {
       await vestir(ap);
-      // o chapéu de bruxa dentro do túnel: o relógio do trem desta tela para com ela passando pela
-      // janelinha de dentro (desenhando por software, a passagem leva poucos quadros), a foto de
-      // perto, de frente e um tico de cima, e o relógio volta. Logo que o trem sai (e depois a
-      // foto do vagão, noutra volta): com o relógio parado, a volta do núcleo segue, e no fim dela
-      // ele a desce do trem; no computador, um quadro leva segundos, e a foto depois da do vagão
-      // saía com ela já fora do trem. Se ela desceu antes de a foto sair, outra volta
-      for (let vez = 0; nome === 'bruxinha' && vez < 3; vez++) {
+      let tirou = false;
+      for (let volta = 0; volta < 3 && !tirou; volta++) {
         await noTremAndando(page, trem.saida);
-        const s = (await sentado(page))!;
-        const t0 = await page.evaluate(() => window.__brumaluz!.baileReplica!().tempo(performance.now() / 1000)!);
-        const tun = tunelDoTrem(trem as never);
-        const gx = (tun.x0 + tun.x1) / 2 - 1.7;
-        // (a próxima passagem desta volta; o relógio para só quando ela chega de verdade: parado
-        // longe da hora do núcleo, ela fica longe do lugar que ele conta, e ele a desce do trem)
-        let alvo: number | null = null;
-        for (let tt = t0; tt < t0 + 30 && alvo === null; tt += 0.02) {
-          const l = lugarNoTrem(trem as never, s.i, tt, s.vez);
-          if (Math.abs(l.z - tun.z) < 0.5 && l.x > gx && l.x < gx + 0.9) alvo = tt;
+        // (a foto mostra o boneco como a tela dela desenha)
+        await page.evaluate(() => (window.__brumaluz!.semTransparenciaDoBoneco = false));
+        // de três quartos pela frente, de um lado ou do outro (o que estiver livre), ou de trás
+        for (const giro of [2.3, -2.3, 0.8, -0.8, 0]) {
+          if (!(await aBordo(true))) break;
+          await page.evaluate((g) => {
+            const e = window.__brumaluz!;
+            e.apontar!(e.bailePasseios!.lugar()!.yaw + g, 0.35);
+          }, giro);
+          await page.waitForTimeout(1200);
+          const v = await vistaDela(page);
+          console.log(`TREM-${nome} ${tela} giro ${giro}: ${JSON.stringify(v)}`);
+          if (!boaVista(v) || !(await aBordo(true))) continue;
+          await foto(`trem-${nome}`, 0);
+          expect(await aBordo(false), `trem-${nome}: ela sentada no vagão na foto`).toBe(true);
+          tirou = true;
+          break;
         }
-        expect(alvo, 'a passagem pela janelinha de dentro').not.toBeNull();
-        await page.evaluate(async (a) => {
-          const r = window.__brumaluz!.baileReplica!() as unknown as { tempo(t: number): number | null };
-          const real = r.tempo.bind(r);
-          (window as unknown as { __tempoReal: unknown }).__tempoReal = r.tempo;
-          while ((real(performance.now() / 1000) ?? 0) < a) await new Promise((ok) => setTimeout(ok, 10));
-          r.tempo = () => a;
-          // (o mundo dela pausa, como com a aba escondida, o mesmo dos vídeos: com o relógio parado
-          // e o dela andando, o núcleo a via longe do lugar e a descia do trem)
-          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-          document.dispatchEvent(new Event('visibilitychange'));
-        }, alvo!);
-        // (de frente e de lado, mirando o rosto e o chapéu, a 2,4 blocos em todas as telas: mais
-        // longe pela frente, a câmera de teste sairia pela boca do túnel; mirando mais baixo, a
-        // barra tapava o rosto, deitado)
-        // (em pé, a tela estreita pede mais longe: a câmera fica na boca do túnel, olhando para
-        // dentro, com o arco em volta)
-        const L = tela === 'empe' ? 1.6 : 1;
-        if (tela === 'empe') await perto([0.12, 0.1, 1], [0, 1, 0], 4.2 / L);
-        else await perto([0.35, 0.3, 1], [0, 1.15, 0], 2.4 / L);
-        // (dois quadros desenhados com a câmera de teste)
-        await page.evaluate(async () => {
-          for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
-        });
-        await foto('trem-bruxinha-tunel', 300);
-        const ondeFoto = await page.evaluate(() => window.__brumaluz!.bailePasseios!.lugar());
-        console.log(`BRUXINHA-TUNEL ${tela} vez ${vez} alvo ${(alvo! - t0).toFixed(2)} s; lugar ${JSON.stringify(ondeFoto)}; túnel ${tun.x0}..${tun.x1}`);
-        await perto(null);
-        await page.evaluate(() => {
-          const r = window.__brumaluz!.baileReplica!() as unknown as { tempo: unknown };
-          r.tempo = (window as unknown as { __tempoReal: unknown }).__tempoReal;
-          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
-          document.dispatchEvent(new Event('visibilitychange'));
-        });
-        const ok =!!ondeFoto && ondeFoto.x > tun.x0 && ondeFoto.x < tun.x1 && Math.abs(ondeFoto.z - tun.z) < 1;
-        if (ok) break;
-        expect(vez, 'a foto da Bruxinha no túnel, com ela no trem').toBeLessThan(2);
         await page.waitForFunction(() => !window.__brumaluz!.bailePasseios!.sentado(), undefined, { timeout: 120_000, polling: 500 });
       }
-      await noTremAndando(page, trem.saida);
-      await perto([0.75, 0.6, 0.45], [0, 0.4, 0.2], 2.4);
-      await foto(`trem-${nome}`, 800);
-      await perto(null);
+      expect(tirou, `trem-${nome}: a câmera do jogo com ela inteira e a lente livre`).toBe(true);
+    }
+    // o chapéu de bruxa dentro do túnel, pela câmera do jogo (a da passagem, G2): o quadro em que o
+    // fantasminha da janelinha de dentro e a cabeça dela estão na tela, fora dos botões, e nada na
+    // frente dos dois
+    if (fantasias.some(([n]) => n === 'bruxinha')) {
+      await vestir(fantasias.find(([n]) => n === 'bruxinha')![1]);
+      let tirou = false;
+      for (let volta = 0; volta < 3 && !tirou; volta++) {
+        await noTremAndando(page, trem.saida);
+        await page.evaluate(() => {
+          const e = window.__brumaluz!;
+          e.semTransparenciaDoBoneco = false;
+          e.apontar!(e.bailePasseios!.lugar()!.yaw, 0.3);
+        });
+        await page.waitForFunction(() => !!window.__brumaluz!.baileTchau?.(), undefined, { timeout: 60_000, polling: 50 });
+        const achou = await page.evaluate(async () => {
+          const e = window.__brumaluz!;
+          const scene = e.cenaBabylon!() as unknown as {
+            activeCamera: { globalPosition: { x: number; y: number; z: number } };
+            pick(x: number, y: number, f: (n: { isVisible: boolean; isEnabled(): boolean; visibility: number; name: string }) => boolean): { hit: boolean; distance: number } | null;
+            getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getRenderingCanvas(): HTMLCanvasElement };
+          };
+          const livre = (q: number[], ela: boolean) => {
+            const t = e.telaDoPonto!(q[0], q[1], q[2]);
+            if (!t || t.x < innerWidth * 0.1 || t.x > innerWidth * 0.9 || t.y < innerHeight * 0.12 || t.y > innerHeight * 0.75) return false;
+            const m = scene.getEngine();
+            const r = m.getRenderingCanvas().getBoundingClientRect();
+            const c = scene.activeCamera.globalPosition;
+            const d = Math.hypot(q[0] - c.x, q[1] - c.y, q[2] - c.z);
+            const p = scene.pick(((t.x - r.left) / r.width) * m.getRenderWidth(), ((t.y - r.top) / r.height) * m.getRenderHeight(), (n) =>
+              n.isVisible && n.isEnabled() && n.visibility > 0 && (ela ? !n.name.startsWith('personagem') : true),
+            );
+            return !p?.hit || p.distance > d - 0.45;
+          };
+          for (let i = 0; i < 600 && e.baileTchau?.(); i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const g = e.baileTchau?.()?.ponto;
+            const p = e.jogadorPes!();
+            if (g && livre(g, false) && livre([p[0], p[1] + 1.3, p[2]], true) && e.camera!.opacidadeBoneco() === 1) return true;
+          }
+          return false;
+        });
+        if (achou && (await aBordo(false))) {
+          await foto('trem-bruxinha-tunel', 0);
+          tirou = await aBordo(false);
+        }
+        await page.waitForFunction(() => !window.__brumaluz!.bailePasseios!.sentado(), undefined, { timeout: 120_000, polling: 500 });
+      }
+      expect(tirou, 'trem-bruxinha-tunel: o fantasminha e ela à vista, pela câmera do jogo').toBe(true);
     }
     await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ fantasia: undefined, ...a } as never), antes);
     await page.context().close();
