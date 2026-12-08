@@ -4,6 +4,13 @@ import { CORPOS, IDS_MODELOS, aparenciaPadrao, aplicarCorpo, type Aparencia } fr
 import { CARROS_TREM, ESPERA_TREM, TUNEL_TREM, folgaNoTunel } from '../../src/jogo/tremBaile';
 import { criarAnimador } from '../../src/player/animacao';
 import { cabecas, corpos, girosDaAsa, medirSentado, posesSentado } from './passageiroTrem';
+import { COMPLETO, posesDaRegua } from '../render/posesDoCarrossel';
+
+/**
+ * O boneco e corpo mais alto com os enfeites da cabeça (a varredura inteira de 8 dez: o mais alto
+ * de todos, a bruxinha da festa nele; a varredura confere que o mais alto parado é da régua).
+ */
+const MAIS_ALTO = 'musgueira feminino';
 
 /**
  * Spec 027, parte 3 (T34): a prova "FOLGA" do Trem das Risadas. O passageiro mais alto possível,
@@ -21,6 +28,11 @@ import { cabecas, corpos, girosDaAsa, medirSentado, posesSentado } from './passa
  * - **A conta:** primeiro todo o catálogo parado; depois os mais altos e os mais largos com todas as
  *   poses, e cada modelo e corpo sem enfeite com todas as poses (os braços do gesto são do corpo,
  *   não do enfeite).
+ * - **A régua** (8 dez: o teste entra no Vitest de toda conferência, e a varredura inteira levava
+ *   uns 3 min): as poses de `posesDaRegua` (parado e os quadros-chave de cada gesto) e, parado, os
+ *   enfeites da cabeça só no boneco mais alto (`MAIS_ALTO`), mais cada boneco sem enfeite e todas as
+ *   roupas. A varredura inteira roda à parte com `CARROSSEL_COMPLETO=1`, e confere que o mais alto
+ *   e o mais largo do catálogo são da régua.
  */
 
 type Ponto = [number, number, number];
@@ -50,11 +62,17 @@ describe('spec 027 (T34): FOLGA, o passageiro mais alto possível no túnel do t
   it(
     'pelo menos 0,5 bloco até o teto e nada encosta na parede, com todo o catálogo e todos os gestos',
     () => {
-      const poses = posesSentado();
+      // (a régua de `posesDoCarrossel.ts`: parado e no fundo do respirar, e os quadros-chave de
+      // cada gesto; a varredura inteira, quadro a quadro, com `CARROSSEL_COMPLETO=1`)
+      const poses = posesDaRegua({ passeio: 'trem', rotulo: 'sentado', olhando: false, soDoMundo: false });
       const parado = poses.filter((p) => !p.gesto);
-      // 1) todo o catálogo, sentado parado
+      // 1) o catálogo, sentado parado (a régua: cada enfeite da cabeça, em cada corte, no boneco
+      // mais alto com ele, cada boneco, corpo e corte sem enfeite, e todas as roupas, costas e
+      // ombros premium; todo o catálogo na varredura inteira)
+      const regua = (c: Caso) => c.rotulo.startsWith(`${MAIS_ALTO} `) || / nenhum$/.test(c.rotulo);
+      const roupas = corpos();
       const medidos: { c: Caso; teto: number; casca: number }[] = [];
-      for (const c of [...cabecas(), ...corpos()]) {
+      for (const c of [...(COMPLETO ? cabecas() : cabecas().filter(regua)), ...roupas]) {
         let teto = Infinity;
         let casca = Infinity;
         for (const p of parado) {
@@ -63,6 +81,14 @@ describe('spec 027 (T34): FOLGA, o passageiro mais alto possível no túnel do t
           casca = Math.min(casca, f.casca);
         }
         medidos.push({ c, teto, casca });
+      }
+      // (na varredura inteira, a régua confere: o mais alto e o mais largo parados são dela)
+      if (COMPLETO) {
+        const daRegua = (c: Caso) => regua(c) || roupas.some((r) => r.rotulo === c.rotulo);
+        const maisAlto = [...medidos].sort((a, b) => a.teto - b.teto)[0].c;
+        const maisLargo = [...medidos].sort((a, b) => a.casca - b.casca)[0].c;
+        expect(daRegua(maisAlto), `a régua, o mais alto: ${maisAlto.rotulo}`).toBe(true);
+        expect(daRegua(maisLargo), `a régua, o mais largo: ${maisLargo.rotulo}`).toBe(true);
       }
       // 2) os mais altos, os mais largos e cada modelo e corpo sem enfeite, com todas as poses e
       // com e sem a vassoura
@@ -97,7 +123,7 @@ describe('spec 027 (T34): FOLGA, o passageiro mais alto possível no túnel do t
       expect(pior.teto).toBeGreaterThanOrEqual(0.5);
       expect(pior.casca).toBeGreaterThan(0.1);
     },
-    240_000,
+    COMPLETO ? 1_200_000 : 60_000,
   );
 
   it('sentada no trem, a batida das asas é a de parado (a medida acima usa só ela)', () => {

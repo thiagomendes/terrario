@@ -5,9 +5,8 @@ import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world
 import { limparPovoados } from '../../src/world/povoado';
 import { CORPOS, ESTILOS_CABELO, IDS_MODELOS, aparenciaPadrao, aplicarCorpo } from '../../src/personagem/aparencia';
 import { FANTASIAS_DE_MORADOR } from '../../src/personagem/fantasias';
-import { GESTOS, TEMA_DO_GESTO, aplicarGesto, aplicarJuntas } from '../../src/personagem/gestos';
+import { aplicarGesto, aplicarJuntas } from '../../src/personagem/gestos';
 import { calcularPose, type Pose } from '../../src/personagem/poses';
-import { FRACAO_CABECA, LIMITE_CABECA } from '../../src/personagem/vida';
 import {
   BEIRADA_BALANCO,
   CORDAS_BALANCO,
@@ -19,6 +18,7 @@ import {
 import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
 import { AMPLITUDE_BALANCO, LUGARES_BALANCO, NA_BEIRADA } from '../../src/jogo/brinquedosBaile';
 import { MENOR_ATE, atravessado, cabecas, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
+import { COMPLETO, posesDaRegua, type PoseMontada } from './posesDoCarrossel';
 
 /**
  * Spec 027, parte 3: as cordas do balanço de teia contra o boneco sentado na beirada. Portão visual
@@ -44,6 +44,17 @@ import { MENOR_ATE, atravessado, cabecas, medirSentado, type MedidaSentado } fro
  * - **O chapéu mais largo:** o catálogo inteiro de cabeças (enfeites, fantasias e chapéus premium),
  *   parado, e os 12 enfeites diferentes que mais chegam perto com a geometria de agora, em cada
  *   gesto; o resultado fica no console, `CORDAS chapéu`.
+ *
+ * **A régua** (8 dez: o teste entra no Vitest de toda conferência, e a varredura inteira levava uns
+ * 7 min), a mesma do carrossel (`posesDoCarrossel.ts`):
+ * - as poses: parada olhando para a frente e para os dois lados, o fundo do respirar e os
+ *   quadros-chave de cada gesto (o começo, o pico, o contrapico e o fim);
+ * - o rosto e o corpo num corte só (o corte não muda eles: um teste confere);
+ * - o chapéu: cada enfeite, em cada corte, no boneco em que eles mais chegam perto
+ *   (`MAIS_PERTO_DAS_CORDAS`) e cada boneco, corpo e corte sem enfeite, e os 6 piores nos gestos.
+ *
+ * A varredura inteira (todo o catálogo, os 12 piores, cada gesto de 0,1 em 0,1 s) roda à parte com
+ * `CARROSSEL_COMPLETO=1`, e confere que o pior do catálogo é do boneco da régua.
  */
 type V3 = [number, number, number];
 type Eixo = { a: V3; c: V3; raio: number };
@@ -59,31 +70,19 @@ const soBracos = (p: { junta: string }) => !semBracos(p);
  * boca, as sardas, a barba e o bigode).
  */
 const EH_CABELO = /^(cabelo|nuca|topete|franja|lado|costas|cacho|rabo|coque|tranca|chanel)/;
+/**
+ * O boneco e corpo em que os enfeites mais chegam perto das cordas (a varredura inteira de 8 dez:
+ * os 12 enfeites que mais chegam perto, todos nele; a varredura confere isso).
+ */
+const MAIS_PERTO_DAS_CORDAS = 'lanterneiro feminino';
 
-function posesDoBalanco(): { nome: string; pose: Pose; gesto: boolean }[] {
-  const base = (tempo: number) =>
-    calcularPose({ andando: false, correndo: false, noAr: false, minerando: false, colocando: false, tempo });
-  const lista: { nome: string; pose: Pose; gesto: boolean }[] = [];
-  // parada, com a cabeça virando para onde a câmera olha (até o limite do corpo, nos dois lados)
-  const virada = LIMITE_CABECA * FRACAO_CABECA;
-  for (let t = 0; t < 2; t += 0.5)
-    for (const giro of [0, -virada, virada])
-      lista.push({
-        nome: `sentada ${t}${giro ? ` olhando ${giro > 0 ? 'para um lado' : 'para o outro'}` : ''}`,
-        pose: aplicarJuntas({ ...base(t), cabecaGiro: giro }, JUNTAS_PASSEIO.balanco, 1),
-        gesto: false,
-      });
-  // (os gestos da roda deste mundo: o "roqueiro" é só da Vila Neon)
-  for (const g of GESTOS.filter((g) => (TEMA_DO_GESTO[g.id] ?? 'noite-das-fantasias') === 'noite-das-fantasias')) {
-    const dur = Number.isFinite(g.duracao) ? g.duracao : 1.5;
-    for (let f = 0.1; f <= dur; f += 0.1)
-      lista.push({
-        nome: `${g.id} ${f.toFixed(1)}`,
-        pose: aplicarJuntas(aplicarGesto(base(f), g.id, f), semOsBracos(JUNTAS_PASSEIO.balanco), 1),
-        gesto: true,
-      });
-  }
-  return lista;
+/**
+ * Sentada no balanço: parada, com a cabeça virando para onde a câmera olha (até o limite do corpo,
+ * nos dois lados), e os gestos da roda deste mundo (o "roqueiro" é só da Vila Neon), pela régua de
+ * `posesDoCarrossel.ts` (os quadros-chave; a varredura inteira com `CARROSSEL_COMPLETO=1`).
+ */
+function posesDoBalanco(): PoseMontada[] {
+  return posesDaRegua({ passeio: 'balanco', rotulo: 'sentada', olhando: true, soDoMundo: true });
 }
 
 describe('spec 027 (parte 3, portão visual): as cordas do balanço de teia passam por fora de tudo', () => {
@@ -281,8 +280,12 @@ describe('spec 027 (parte 3, portão visual): as cordas do balanço de teia pass
             const a = { ...aplicarCorpo(aparenciaPadrao(modelo), corpo), cabeloEstilo, acessorio: 'nenhum' as const };
             for (const p of poses) {
               const quem = `${modelo} ${corpo} cabelo ${cabeloEstilo} (${p.nome})`;
-              const fr = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => semBracos(q) && !EH_CABELO.test(q.nome) }));
-              if (fr < rosto.f) rosto = { f: fr, quem };
+              // (o corte não muda o rosto nem o corpo, conferido no teste de baixo: um corte basta,
+              // menos na varredura inteira)
+              if (cabeloEstilo === 0 || COMPLETO) {
+                const fr = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => semBracos(q) && !EH_CABELO.test(q.nome) }));
+                if (fr < rosto.f) rosto = { f: fr, quem };
+              }
               const fc = folga(medirSentado(a, p.pose, p.gesto, { so: (q) => EH_CABELO.test(q.nome) }));
               if (fc < cabelo.f) cabelo = { f: fc, quem };
               // (o cabelo não muda os braços: um corte basta)
@@ -299,17 +302,39 @@ describe('spec 027 (parte 3, portão visual): as cordas do balanço de teia pass
       expect(cabelo.f, cabelo.quem).toBeGreaterThan(MENOR_ATE);
       expect(bracos.f, bracos.quem).toBeGreaterThan(MENOR_ATE);
     },
-    240_000,
+    COMPLETO ? 1_200_000 : 60_000,
   );
+
+  it('o corte de cabelo não mexe no rosto, no corpo nem nos braços (a régua mede eles num corte só)', () => {
+    const pose = posesDoBalanco()[0].pose;
+    for (const modelo of IDS_MODELOS)
+      for (const corpo of CORPOS) {
+        const resto = (cabeloEstilo: number) =>
+          medirSentado({ ...aplicarCorpo(aparenciaPadrao(modelo), corpo), cabeloEstilo, acessorio: 'nenhum' }, pose, false, {
+            so: (q) => !EH_CABELO.test(q.nome),
+          }).pontos;
+        const um = resto(0);
+        for (let c = 1; c < ESTILOS_CABELO; c++) expect(resto(c), `${modelo} ${corpo} cabelo ${c}`).toEqual(um);
+      }
+  });
 
   it(
     'o chapéu mais largo e o mais alto do catálogo: nenhuma aba nem capacete encostam nas cordas, no aro ou nas alças',
     () => {
       const poses = posesDoBalanco();
       const parada = poses[0];
-      // todo o catálogo parado; os 12 enfeites que mais chegam perto, com todos os gestos
-      const medidos = cabecas().map((c) => ({ c, f: folga(medirSentado(c.a, parada.pose, false, { so: semBracos })) }));
+      // o catálogo parado (a régua: cada enfeite, em cada corte, no boneco que chega mais perto das
+      // cordas, e cada boneco, corpo e corte sem enfeite; todo o catálogo, na varredura inteira);
+      // os enfeites que mais chegam perto, com os gestos
+      const regua = (c: { rotulo: string }) => c.rotulo.startsWith(`${MAIS_PERTO_DAS_CORDAS} `) || / nenhum$/.test(c.rotulo);
+      const catalogo = cabecas();
+      const medidos = (COMPLETO ? catalogo : catalogo.filter(regua)).map((c) => ({
+        c,
+        f: folga(medirSentado(c.a, parada.pose, false, { so: semBracos })),
+      }));
       medidos.sort((x, y) => x.f - y.f);
+      // (na varredura inteira, a régua confere: quem mais chega perto é o boneco dela)
+      if (COMPLETO) expect(regua(medidos[0].c), `a régua: ${medidos[0].c.rotulo}`).toBe(true);
       console.log(
         `CORDAS chapéu (parada): ${medidos.length} cabeças, ${medidos.filter((m) => m.f <= MENOR_ATE).length} encostam; a que mais chega ${medidos[0].f.toFixed(3)} (${medidos[0].c.rotulo})`,
       );
@@ -330,7 +355,7 @@ describe('spec 027 (parte 3, portão visual): as cordas do balanço de teia pass
         vistos.add(enfeite);
         return true;
       });
-      for (const m of piores.slice(0, 12)) {
+      for (const m of piores.slice(0, COMPLETO ? 12 : 6)) {
         let f = m.f;
         let quem = `${m.c.rotulo} (parada)`;
         for (const p of poses) {
@@ -346,6 +371,6 @@ describe('spec 027 (parte 3, portão visual): as cordas do balanço de teia pass
       expect(medidos[0].f, medidos[0].c.rotulo).toBeGreaterThan(MENOR_ATE);
       expect(pior.f, pior.quem).toBeGreaterThan(MENOR_ATE);
     },
-    480_000,
+    COMPLETO ? 1_800_000 : 60_000,
   );
 });

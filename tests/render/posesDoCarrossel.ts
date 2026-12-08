@@ -5,7 +5,9 @@ import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
 
 /**
  * Spec 027, parte 3: as poses de quem monta no morceguinho do carrossel, para os testes que medem
- * o boneco contra ele (`morceguinhoMontado.test.ts` e `varaoCarrossel.test.ts`).
+ * o boneco contra ele (`morceguinhoMontado.test.ts` e `varaoCarrossel.test.ts`); e, com
+ * `posesDaRegua`, a mesma régua para quem senta no balanço (`cordasBalanco.test.ts`) e no trem
+ * (`tremFolga.test.ts`).
  *
  * **A régua** (8 dez: a varredura quadro a quadro levava mais de uma hora, e esses testes entram
  * no Vitest de toda conferência):
@@ -38,28 +40,41 @@ function diferenca(a: Pose, b: Pose): number {
 
 /** As poses de quem monta: a régua (ou a varredura inteira, com `completo`). */
 export function posesDoCarrossel(completo = COMPLETO): PoseMontada[] {
+  return posesDaRegua({ passeio: 'carrossel', rotulo: 'montada', olhando: true, soDoMundo: true }, completo);
+}
+
+/**
+ * A mesma régua para os outros passeios (o balanço de teia e o trem: `cordasBalanco.test.ts` e
+ * `tremFolga.test.ts`), sentada no passeio `passeio`: `olhando`, a cabeça virando para os dois
+ * lados parada; `soDoMundo`, só os gestos da roda deste mundo (o trem mede todos).
+ */
+export function posesDaRegua(
+  o: { passeio: keyof typeof JUNTAS_PASSEIO; rotulo: string; olhando: boolean; soDoMundo: boolean },
+  completo = COMPLETO,
+): PoseMontada[] {
+  const juntas = JUNTAS_PASSEIO[o.passeio];
   const lista: PoseMontada[] = [];
   const virada = LIMITE_CABECA * FRACAO_CABECA;
   for (let t = 0; t < (completo ? 2 : 0.5); t += 0.5)
-    for (const giro of [0, -virada, virada])
+    for (const giro of o.olhando ? [0, -virada, virada] : [0])
       lista.push({
-        nome: `montada ${t}${giro ? ` olhando ${giro > 0 ? 'para um lado' : 'para o outro'}` : ''}`,
-        pose: aplicarJuntas({ ...base(t), cabecaGiro: giro }, JUNTAS_PASSEIO.carrossel, 1),
+        nome: `${o.rotulo} ${t}${giro ? ` olhando ${giro > 0 ? 'para um lado' : 'para o outro'}` : ''}`,
+        pose: aplicarJuntas({ ...base(t), cabecaGiro: giro }, juntas, 1),
         gesto: false,
       });
   // o fundo do respirar (o boneco cresce e encolhe um pouquinho): o maior e o menor
   const respiros = Array.from({ length: 81 }, (_, i) => i * 0.05).map((t) => ({ t, e: base(t).escala ?? 1 }));
   for (const r of [respiros.reduce((m, x) => (x.e > m.e ? x : m)), respiros.reduce((m, x) => (x.e < m.e ? x : m))])
-    lista.push({ nome: `montada ${r.t.toFixed(2)} (respirando)`, pose: aplicarJuntas(base(r.t), JUNTAS_PASSEIO.carrossel, 1), gesto: false });
+    lista.push({ nome: `${o.rotulo} ${r.t.toFixed(2)} (respirando)`, pose: aplicarJuntas(base(r.t), juntas, 1), gesto: false });
   const parada = lista[0].pose;
-  for (const gg of GESTOS.filter((x) => (TEMA_DO_GESTO[x.id] ?? 'noite-das-fantasias') === 'noite-das-fantasias')) {
+  for (const gg of GESTOS.filter((x) => !o.soDoMundo || (TEMA_DO_GESTO[x.id] ?? 'noite-das-fantasias') === 'noite-das-fantasias')) {
     const dur = Number.isFinite(gg.duracao) ? gg.duracao : 1.5;
     const quadros: PoseMontada[] = [];
     for (let i = 1; i * 0.1 <= dur + 1e-9; i++) {
       const f = i * 0.1;
       quadros.push({
         nome: `${gg.id} ${f.toFixed(1)}`,
-        pose: aplicarJuntas(aplicarGesto(base(f), gg.id, f), semOsBracos(JUNTAS_PASSEIO.carrossel), 1),
+        pose: aplicarJuntas(aplicarGesto(base(f), gg.id, f), semOsBracos(juntas), 1),
         gesto: true,
       });
     }
