@@ -14,6 +14,7 @@ import {
   RAIO_DO_MASTRO_BAILE,
   amigoNoPasseio,
   criarPasseiosNaTela,
+  pitchNoCarrossel,
 } from '../../src/render/baile/passeios';
 import {
   DURA_DESCER,
@@ -300,6 +301,10 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
   it('a linha da câmera montada até a criança passa por baixo da beirada do toldo e longe do mastro, no computador e no celular', () => {
     const yBeira = c.y + TOLDO_CARROSSEL - 0.6;
     const rBeira = c.beira + 0.15 + 0.25; // (com as bolinhas do babado)
+    // (portão visual da parte 3: no computador as bolinhas do babado ficavam logo acima da lente e
+    // tomavam o terço de cima da tela: perto do babado, a câmera fica bem abaixo delas)
+    const baixoBabado = yBeira - 0.1 - 0.24 * 0.75;
+    const piorBabado = new Map<number, number>();
     for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE])
       for (const zoom of [ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])
         for (let t = 0; t < VOLTA_CARROSSEL_BAILE * 2; t += 0.4) {
@@ -307,7 +312,7 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
           // (seguindo, ela fica um tico para trás do giro: as duas pontas)
           const atraso = t < VOLTA_CARROSSEL_BAILE ? 0 : (2 * Math.PI) / VOLTA_CARROSSEL_BAILE / SEGUE_NO_CARROSSEL;
           const yaw = l.yaw + INCLINA_NO_CARROSSEL - atraso;
-          const pitch = PITCH_NO_CARROSSEL_BAILE;
+          const pitch = pitchNoCarrossel(alturaPivo, zoom);
           // o pivô da órbita: nos olhos de quem está em pé, um tico acima, e o ombro à direita
           const pv = [
             l.x + Math.cos(yaw) * LADO_OMBRO,
@@ -324,8 +329,15 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
             const onde = `pivô ${alturaPivo}, zoom ${zoom}, t ${t.toFixed(1)}, ${s.toFixed(2)} atrás`;
             if (r < rBeira) expect(y, onde).toBeLessThan(yBeira - 0.12);
             expect(r, onde).toBeGreaterThan(RAIO_DO_MASTRO_BAILE);
+            // (a câmera fica uns 2,3 blocos para fora do babado: na altura dele, as bolinhas mais
+            // perto passavam pelo meio de cima da tela)
+            if (k === 40 && r < c.beira + 0.15 + 3)
+              piorBabado.set(alturaPivo, Math.min(piorBabado.get(alturaPivo) ?? Infinity, baixoBabado - y));
           }
         }
+    console.log(`BABADO: a câmera perto do babado fica abaixo dele ${[...piorBabado].map(([h, v]) => `${v.toFixed(2)} (pivô ${h})`).join(', ')}`);
+    // (na altura do celular, que passou no portão; antes, no computador, ficava 0,25 acima)
+    for (const v of piorBabado.values()) expect(v).toBeGreaterThan(0.25);
   });
 
   it('no trem, empurrar o controle nunca desce (ele dá a volta)', () => {

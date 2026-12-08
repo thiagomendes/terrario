@@ -47,6 +47,7 @@ import type { Pegada, PegadasDasMaos } from '../personagem';
 import { BEIRADA_VAGAO, janelaDeDentro } from './trem';
 import { GUIDAO_MORCEGO, alcaDoBalanco } from './brinquedos';
 import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
+import { ALTURA_PIVO_TOQUE } from '../../player/camera';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 
@@ -234,6 +235,8 @@ export interface DepsPasseios {
     definirZoom(d: number): void;
     /** O olhar com que o centro da tela passa pelo ponto (sem apontar). */
     olharPara?(x: number, y: number, z: number): { yaw: number; pitch: number };
+    /** A altura do pivô da órbita acima dos olhos (sem ela, a do celular). */
+    alturaPivo?(): number;
   };
 }
 
@@ -248,9 +251,18 @@ const VOLTA_DO_TUNEL = 1.5;
 
 /**
  * No carrossel da festa o olhar fica um pouco de cima (rad), baixo o bastante para a vista passar
- * por baixo da beirada do toldo (`TOLDO_CARROSSEL` - 0,6 do chão).
+ * por baixo da beirada do toldo (`TOLDO_CARROSSEL` - 0,6 do chão). É o do celular (o pivô da
+ * órbita em `ALTURA_PIVO_TOQUE`); com o pivô mais alto (o computador), `pitchNoCarrossel`.
  */
 export const PITCH_NO_CARROSSEL_BAILE = 0.1;
+/**
+ * Portão visual da parte 3: no computador o pivô da órbita fica 0,55 mais alto que no celular, e a
+ * câmera montada subia até as bolinhas do babado do toldo (elas tomavam o terço de cima da tela).
+ * O olhar fica mais baixo na mesma conta, e a câmera, na altura da do celular.
+ */
+export function pitchNoCarrossel(alturaPivo: number, zoom: number): number {
+  return PITCH_NO_CARROSSEL_BAILE - (alturaPivo - ALTURA_PIVO_TOQUE) / Math.max(1, zoom);
+}
 /** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
 export const RAIO_DO_MASTRO_BAILE = 0.8;
 
@@ -318,7 +330,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       // (o olhar desce pelo relógio, e não por quadro: num aparelho lento ele chega lá do mesmo jeito)
       if (viraDesde) {
         const kv = suave((t - viraDesde.em) / VIRA_NA_RODA);
-        pitch = viraDesde.pitch + (PITCH_NO_CARROSSEL_BAILE - viraDesde.pitch) * kv;
+        const alvo = pitchNoCarrossel(cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE, zoomQuer);
+        pitch = viraDesde.pitch + (alvo - viraDesde.pitch) * kv;
         if (kv >= 1) viraDesde = null;
       }
       const k = Math.min(1, dt * SEGUE_NO_CARROSSEL);
