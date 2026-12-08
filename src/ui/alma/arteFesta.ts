@@ -403,8 +403,11 @@ export const ARTE_FESTA: Record<string, string> = {
     <path d="M26 6 V22" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round"/>
     <path d="M19 16 L26 24 L33 16" fill="none" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`),
   // ---- parte 3 (T36)
-  /** n9: a vassoura-patinete (o principal do cartão). */
-  vassoura: svg(vassoura),
+  /**
+   * n9, o principal do cartão: o arco de lanternas apagado com a vassoura-patinete passando por
+   * baixo dele (portão visual da parte 3: só a vassoura, de lado, parecia um trenó).
+   */
+  vassoura: svg(`${arcoLanternas(false)}${dentro(vassoura, 15, 32, 32)}`),
   /** n9: o arco de lanternas apagado (o selo) e aceso (a bolinha e a placa do guia). */
   arcoLanternas: svg(arcoLanternas(false)),
   arcoAceso: svg(arcoLanternas(true)),
