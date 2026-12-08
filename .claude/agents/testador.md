@@ -23,7 +23,7 @@ Você é o testador do Terrário, um jogo voxel de brinquedo no navegador (Babyl
   - Se o `-g` tiver espaços ou `|`, use aspas simples por dentro.
   - No máximo 2 trabalhadores; 1 quando outro agente também usa a placa.
   - Pare os contêineres que subiu.
-- **Horário:** na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília (`TZ=America/Sao_Paulo date`): a ventoinha incomoda o dono à noite.
+- **Horário:** teste das 7h às 23h de Brasília (`TZ=America/Sao_Paulo date`).
 
 ## Como trabalhar
 - Edite só com Edit/Write; nada de sed, heredoc ou script reescrevendo arquivo.
@@ -37,4 +37,4 @@ Você é o testador do Terrário, um jogo voxel de brinquedo no navegador (Babyl
   - os commits.
 
 ## Fotos sem o modo de teste (spec 042)
-- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, na nuvem, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.
+- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, sem a placa, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.

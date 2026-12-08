@@ -40,7 +40,7 @@ Antes de entregar, procure nas suas fotos o que os revisores mais apontaram:
 - Feche cada fase com `npx tsc --noEmit -p .`, os testes que tocou, um commit `tipo(NNN-slug): frase em pt-BR` e fotos da mudança em `capturas-NNN/`.
 - Testes na placa de vídeo: `E2E_ENV="-u $(id -u):$(id -g) -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`.
   - Pare os contêineres que subiu.
-  - Na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília.
+  - Teste das 7h às 23h de Brasília (`TZ=America/Sao_Paulo date`).
 - Nunca pule, desligue ou afrouxe teste para passar: ache a causa.
 - Não faça push, merge nem publicação. Não rode `scripts/limpar-restos-root.sh`. Não mude `CLAUDE.md` nem configurações de permissão.
 - Entregue o que foi pedido, no escopo pedido. Se achar que o pedido está errado ou que há jeito melhor, diga numa frase e siga com o que foi pedido.
@@ -52,4 +52,4 @@ Antes de entregar, procure nas suas fotos o que os revisores mais apontaram:
   - os commits.
 
 ## Fotos sem o modo de teste (spec 042)
-- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, na nuvem, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.
+- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, sem a placa, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.

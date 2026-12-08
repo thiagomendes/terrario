@@ -25,7 +25,7 @@ Você é o operador do Kubitoy (o antigo Terrário), um jogo voxel de brinquedo 
 ## Regras
 - **A placa:** antes de usar, rode `docker ps`; se houver contêiner de outro, espere. Depois, pare os contêineres que subiu.
 - **Na placa de vídeo:** `E2E_ENV="-u $(id -u):$(id -g) -e HOME=/tmp" scripts/e2e-gpu.sh <arquivos> --workers 2 --trace off`. Um `-g` com espaços ou `|` vai entre aspas simples por dentro.
-- **Horário:** na nuvem, teste a qualquer hora. No computador do dono (há `/dev/dxg`), nada de teste depois das 21h30 de Brasília (`TZ=America/Sao_Paulo date`).
+- **Horário:** teste das 7h às 23h de Brasília (`TZ=America/Sao_Paulo date`).
 - **Antes de cada commit:** `git diff --cached` para não levar o trabalho de outro.
 - **Commits** `test(...)` ou `docs(...)`, em pt-BR.
 - **Nunca** faça push, merge na `main` nem publicação. Nunca rode `scripts/limpar-restos-root.sh`. Não mude `CLAUDE.md` nem configurações de permissão.
@@ -39,4 +39,4 @@ Você é o operador do Kubitoy (o antigo Terrário), um jogo voxel de brinquedo 
 - os commits, se houver.
 
 ## Fotos sem o modo de teste (spec 042)
-- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, na nuvem, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.
+- **Fotos que alguém vai olhar** (portão visual, esboço, aperitivo, prova): `E2E_MODO_TESTE=0 scripts/e2e-gpu.sh <suíte>`. Sem isso, sem a placa, a suíte roda no modo de teste da 042 (sem sombra, brilho, bloom nem FXAA, em 1/2,5 da resolução) e a foto sai errada.
