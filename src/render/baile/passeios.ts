@@ -44,7 +44,7 @@ import type { Pose } from '../../personagem/poses';
 import { CARROS_TREM, LUGARES_POR_VAGAO, carroDoTrem, vagaoDoLugar } from '../../jogo/tremBaile';
 import type { Pegada, PegadasDasMaos } from '../personagem';
 import { BEIRADA_VAGAO } from './trem';
-import { CORDAS_BALANCO, GUIDAO_MORCEGO, ladoDaCorda } from './brinquedos';
+import { GUIDAO_MORCEGO, alcaDoBalanco } from './brinquedos';
 import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -93,15 +93,17 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     beZ: 0,
   },
   // sentada na beirada do balanço, olhando para fora (T35): as pernas penduradas para a frente,
-  // os braços para baixo, do lado (sentada, as mãos fecham nas cordas, `maosNoPasseio`); o tronco
-  // fica firme, também num gesto da roda (a cabeça girando com o tronco no "dançar" chegava na
-  // corda, que passa do lado dela), e o corpo não dá o pulinho do comemorar e do pulo-estrela (a
-  // barra da saia de princesa subia até as mãos, nas cordas; revisão de 7 dez)
+  // os braços para baixo, do lado (sentada, as mãos fecham nas alças da beirada, `maosNoPasseio`);
+  // o tronco fica firme, também num gesto da roda, e o corpo não dá o pulinho do comemorar e do
+  // pulo-estrela (revisão de 7 dez: a barra da saia de princesa subia até as mãos). Portão visual
+  // da parte 3: num gesto o tronco também não se dobra e a cabeça fica no lugar, como no
+  // carrossel (na reverência o cabelo comprido caía nas alças da beirada)
   balanco: {
     pernaD: -1.2,
     pernaE: -1.2,
     corpoY: -0.24,
     semPulo: true,
+    semDobra: true,
     panoJusto: PANO_SENTADO,
     bdX: -0.6,
     beX: -0.6,
@@ -135,9 +137,9 @@ function doLugar(l: Lugar, p: readonly number[]): P3 {
  * boneco), no instante `t` do relógio do núcleo (o mesmo que põe o lugar e o brinquedo):
  * - **no carrossel:** os pegadores do guidão dourado do morceguinho (`GUIDAO_MORCEGO`), que sobe e
  *   desce com ele (no espaço do lugar, parado);
- * - **no balanço:** as duas cordas dela, uma de cada lado (`CORDAS_BALANCO`), um pouco abaixo do
- *   ombro (ela inclina junto com o balanço, `inclinaNoPasseio`, e a corda fica parada em volta
- *   dela);
+ * - **no balanço:** o alto das alças da beirada da teia, dos dois lados do quadril
+ *   (`alcaDoBalanco`; portão visual da parte 3: as cordas passam por fora de tudo; ela inclina
+ *   junto com o balanço, `inclinaNoPasseio`, e as alças ficam paradas em volta dela);
  * - **no trem:** a beirada de cima das paredes do vagão, dos dois lados (`BEIRADA_VAGAO`), com a
  *   mão por cima dela, para a frente.
  * Null: fora de um lugar.
@@ -163,13 +165,13 @@ export function maosNoPasseio(plano: PlanoBaile, s: NoPasseio, t: number): Pegad
     const lado = (sx: number): Pegada => [noLugar(l, doLugar(carro, [sx * x, y, zb - 0.4])), noLugar(l, doLugar(carro, [sx * x, y, zb + 0.7]))];
     return { E: lado(-1), D: lado(1) };
   }
-  // no balanço, nas cordas dela (retas, do assento ao aro, abrindo para fora subindo, no espaço
-  // do lugar inclinado junto)
-  const c = CORDAS_BALANCO;
-  const lado = (x: number): Pegada => [
-    [x * ladoDaCorda(c.pega), c.pega, 0],
-    [x * ladoDaCorda(c.pegaAte), c.pegaAte, 0],
-  ];
+  // no balanço, no alto das alças da beirada, do lado do quadril (no espaço do lugar inclinado
+  // junto: as alças ficam paradas em volta dela)
+  const b = plano.passeios.balanco;
+  const lado = (s: number): Pegada => {
+    const q = alcaDoBalanco(b, s);
+    return [q[1], q[2]];
+  };
   return { E: lado(-1), D: lado(1) };
 }
 

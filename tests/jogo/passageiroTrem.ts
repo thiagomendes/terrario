@@ -398,7 +398,7 @@ export function medirSentado(
 }
 
 /** O quanto a folga positiva medida em `atravessado` pode passar da verdadeira (blocos). */
-const MENOR_ATE = 0.005;
+export const MENOR_ATE = 0.005;
 
 /**
  * Revisão de 8 dez: a folga (blocos) de uma coisa fina e reta (uma corda, o varão, a haste do

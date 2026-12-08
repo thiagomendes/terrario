@@ -112,29 +112,71 @@ export const PESCOCO_MORCEGO = { c: [0, -0.27, 0.65], r: [0.14, 0.12, 0.2] } as 
  */
 export const GUIDAO_MORCEGO = { y: 0.38, z: 0.3, meia: 0.34, pegador: 0.22 } as const;
 /**
- * As cordas do balanço de teia (acerto do dono: sentada, a criança segura nas cordas): duas por
- * criança, uma de cada lado, retas do assento até o aro de corda acima das cabeças; o aro se
+ * As cordas do balanço de teia. Portão visual da parte 3 (decisão do orquestrador, 8 dez): as
+ * cordas passam por fora de tudo, e as mãos seguram a beirada da teia (`BEIRADA_BALANCO`). São três,
+ * uma entre cada dois lugares (a 60 graus de cada criança, nunca na frente do peito, do braço, da
+ * aba nem do capacete), retas da beirada de corda grossa (`pe`, do raio do balanço) até o aro de
+ * corda acima das cabeças (`topo`, do raio do balanço), abrindo para fora subindo; o aro se
  * pendura nos dois ganchos da viga. Quem senta inclina junto com o balanço (`passeios.ts`), então
- * a corda fica sempre no mesmo lugar em volta dela. `lado` é a distância da corda ao meio da
- * criança, para o lado, na altura `maos` (no alcance do braço, 0,31 do ombro); a corda abre para
- * fora subindo (`abre`, para o lado a cada bloco de altura: revisão de 7 dez, a aba do chapéu e o
- * capacete mais largos do catálogo passam por dentro dela) e fecha um pouco embaixo, no assento
- * (`ladoDaCorda`). No alto, ela chega no mesmo ponto do aro que a corda do lugar vizinho: as duas
- * terminam num nó só (abrindo mais, elas se cruzariam). `aro` é a altura do aro acima do assento, logo abaixo da viga (ele passa por
- * cima da cabeça: a cabeça vai até 1,47 parada e 1,93 no pulinho do comemorar, e o chapéu de bruxa
- * até 2,23); `raio`, a grossura da corda; as mãos fecham entre `pega` e `pegaAte` de altura. A
- * medida contra as cabeças e os chapéus do catálogo: `tests/render/cordasBalanco.test.ts`.
+ * a corda fica sempre no mesmo lugar em volta dela. `aro` é a altura do aro acima do assento, logo
+ * abaixo da viga (a cabeça vai até 1,47 parada e o chapéu de bruxa até uns 2,2); `raio`, a
+ * grossura da corda. A medida contra o catálogo: `tests/render/cordasBalanco.test.ts` (nenhuma
+ * peça encosta).
  */
-export const CORDAS_BALANCO = { lado: 0.58, maos: 0.3, abre: 0.241, aro: 2.35, raio: 0.035, pega: 0.45, pegaAte: 0.15 } as const;
+export const CORDAS_BALANCO = { pe: 0.95, topo: 1.24, aro: 2.35, raio: 0.035 } as const;
+/** O chão da plataforma do carrossel (o lilás clarinho do barbante da festa). */
+export const CHAO_CARROSSEL = '#e4d8ee';
 /** O assento: onde as cordas do balanço começam, acima do fundo (no espaço do lugar). */
 export const PE_DA_CORDA = 0.04;
 /**
- * A distância da corda do balanço ao meio de quem senta, para o lado, na altura `y` acima do
- * assento (no espaço do lugar: a corda é reta e abre para fora subindo).
+ * As três cordas do balanço, no espaço do pêndulo (o pivô na viga): do pé, na beirada, ao alto,
+ * no aro. A corda `k` fica entre o lugar `k` e o `k + 1`.
  */
-export function ladoDaCorda(y: number): number {
+export function cordasDoBalanco(b: { raio: number; corda: number }): [V3, V3][] {
   const c = CORDAS_BALANCO;
-  return c.lado + c.abre * (y - c.maos);
+  const yA = -b.corda;
+  const out: [V3, V3][] = [];
+  for (let k = 0; k < LUGARES_BALANCO; k++) {
+    const a = ((k + 0.5) * Math.PI * 2) / LUGARES_BALANCO;
+    const em = (r: number, y: number): V3 => [Math.sin(a) * r * b.raio, y, Math.cos(a) * r * b.raio];
+    out.push([em(c.pe, yA + PE_DA_CORDA), em(c.topo, yA + c.aro)]);
+  }
+  return out;
+}
+/**
+ * A beirada de corda grossa da teia (portão visual da parte 3): o raio do meio dela (do raio do
+ * balanço), a grossura e a altura do meio (do assento). Quem senta fica a `NA_BEIRADA` do meio,
+ * olhando para fora: do lado do quadril, a beirada passa um pouco à frente.
+ */
+export const BEIRADA_BALANCO = { raio: 0.97, grossura: 0.075, y: -0.02 } as const;
+/**
+ * Um ponto do alto da beirada do balanço no espaço de quem senta (os pés no lugar, olhando para
+ * +z), a `x` para o lado.
+ */
+export function naBeiradaDoBalanco(b: { raio: number }, x: number): V3 {
+  const R = BEIRADA_BALANCO.raio * b.raio;
+  return [x, BEIRADA_BALANCO.y + BEIRADA_BALANCO.grossura * 0.6, Math.sqrt(Math.max(0, R * R - x * x)) - b.raio * NA_BEIRADA];
+}
+/**
+ * As alças da beirada, onde as mãos seguram (portão visual da parte 3): sentada, o ombro fica a
+ * uns 0,49 do assento e o braço tem 0,27, então a mão não chega na beirada, que fica no assento.
+ * Por isso cada lugar tem duas alças de corda, uma do lado de cada quadril, amarradas na beirada
+ * (`de` e `ate`, para o lado) e levantando até a altura da mão (`alto`), com o alto um pouco para
+ * dentro, para perto dela (`dentro`, para o lado, e `frente`, para a frente, de cada ponta do alto).
+ */
+export const ALCA_BALANCO = { de: 0.46, ate: 0.74, alto: 0.34, dentro: [0.53, 0.63], frente: [0.12, 0.06] } as const;
+/**
+ * A alça do lado `s` (-1 a esquerda de quem senta, +1 a direita) no espaço de quem senta: o pé de
+ * trás, as duas pontas do alto (onde a mão fecha) e o pé da frente.
+ */
+export function alcaDoBalanco(b: { raio: number }, s: number): [V3, V3, V3, V3] {
+  const a = ALCA_BALANCO;
+  return [
+    naBeiradaDoBalanco(b, s * a.de),
+    [s * a.dentro[0], a.alto, a.frente[0]],
+    [s * a.dentro[1], a.alto, a.frente[1]],
+    naBeiradaDoBalanco(b, s * a.ate),
+  ];
 }
 /**
  * O aro do balanço, no espaço do pêndulo (o pivô na viga): a altura `y`, o raio `r` (passa pelo
@@ -145,7 +187,7 @@ export function ladoDaCorda(y: number): number {
  */
 export function aroDoBalanco(b: { raio: number; corda: number }): { y: number; r: number; gancho: number; alcas: [V3, V3][] } {
   const y = -b.corda + CORDAS_BALANCO.aro;
-  const r = Math.hypot(b.raio * NA_BEIRADA, ladoDaCorda(CORDAS_BALANCO.aro));
+  const r = b.raio * CORDAS_BALANCO.topo;
   const gancho = r * Math.cos(ALCA_ARO);
   const alcas: [V3, V3][] = [];
   for (const sx of [-1, 1])
@@ -263,13 +305,15 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     k.cil(P * 0.55, R - 0.12, R - 0.08, [0, P * 0.27, 0], COR.roxoEscuro, undefined, 28);
     k.cil(P * 0.45, R, R, [0, P * 0.775, 0], COR.roxo, undefined, 28);
     k.anel(2 * R, 0.07, [0, P - 0.02, 0], COR.laranja);
-    k.cil(0.03, R - 0.12, R - 0.12, [0, P + 0.01, 0], '#7a55b0', undefined, 28);
+    // (portão visual da parte 3: o chão da plataforma no lilás clarinho do barbante da festa, e não
+    // no roxo: de noite os morceguinhos lilás sumiam nele)
+    k.cil(0.03, R - 0.12, R - 0.12, [0, P + 0.01, 0], CHAO_CARROSSEL, undefined, 28);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       // (as luzinhas e as bolinhas são pequenas: poucos gomos, para caber no orçamento de triângulos)
       luz.bola(0.05, [Math.sin(a) * (R + 0.01), P * 0.62, Math.cos(a) * (R + 0.01)], '#ffcf4a', undefined, undefined, 4);
-      // as bolinhas creme no chão da plataforma, em roda
-      if (i % 2 === 0) k.bola(0.06, [Math.sin(a) * (R - 0.45), P + 0.02, Math.cos(a) * (R - 0.45)], COR.creme, [1, 0.25, 1], undefined, 4);
+      // as bolinhas laranja no chão da plataforma, em roda
+      if (i % 2 === 0) k.bola(0.06, [Math.sin(a) * (R - 0.45), P + 0.02, Math.cos(a) * (R - 0.45)], COR.laranja, [1, 0.25, 1], undefined, 4);
     }
     // o mastro do meio de listras roxas e laranja, até o toldo
     const yT = TOLDO_CARROSSEL - 0.6;
@@ -383,35 +427,44 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     luzes(luz, 'baile-balanco-luz', raizBalanco);
   }
   {
-    // as cordas e o balanço (no referencial da viga: o assento a `corda` para baixo). Acerto do
-    // dono: duas cordas por criança, retas do assento até o aro acima das cabeças, abrindo para
-    // fora subindo, e o aro pendurado nos dois ganchos da viga por quatro cordas
+    // as cordas e o balanço (no referencial da viga: o assento a `corda` para baixo). Portão
+    // visual da parte 3: três cordas, uma entre cada dois lugares, retas da beirada até o aro
+    // acima das cabeças, abrindo para fora subindo, e o aro pendurado nos dois ganchos da viga por
+    // quatro cordas
     const k = new Kit();
     const corda = '#efe3c8';
     const yA = -b.corda;
     const r = b.raio;
     const cb = CORDAS_BALANCO;
     const yAro = yA + cb.aro;
-    const pe = ladoDaCorda(PE_DA_CORDA);
-    const topo = ladoDaCorda(cb.aro);
     const aro = aroDoBalanco(b);
-    for (let i = 0; i < LUGARES_BALANCO; i++) {
-      const a = (i * Math.PI * 2) / LUGARES_BALANCO;
-      const cx = Math.sin(a) * r * NA_BEIRADA;
-      const cz = Math.cos(a) * r * NA_BEIRADA;
-      for (const s of [-1, 1]) {
-        // (o lado de quem senta, olhando para fora)
-        const em = (lado: number, y: number): V3 => [cx + s * lado * Math.cos(a), y, cz - s * lado * Math.sin(a)];
-        haste(k, em(pe, yA + PE_DA_CORDA), em(topo, yAro), cb.raio, corda, 6);
-        k.bola(0.06, em(pe, yA + PE_DA_CORDA), corda, [1, 1, 1], undefined, 5);
-        k.bola(0.055, em(topo, yAro), corda, [1, 1, 1], undefined, 5);
-      }
+    for (const [pe, alto] of cordasDoBalanco(b)) {
+      haste(k, pe, alto, cb.raio, corda, 6);
+      k.bola(0.06, pe, corda, [1, 1, 1], undefined, 5);
+      k.bola(0.055, alto, corda, [1, 1, 1], undefined, 5);
     }
     k.anel(2 * aro.r, 0.07, [0, yAro, 0], corda);
     for (const [g, ponta] of aro.alcas) haste(k, g, ponta, cb.raio, corda, 6);
+    // as duas alças de cada lugar, amarradas na beirada (as mãos seguram nelas)
+    for (let i = 0; i < LUGARES_BALANCO; i++) {
+      const a = (i * Math.PI * 2) / LUGARES_BALANCO;
+      const rs = r * NA_BEIRADA;
+      const doLugar = (p: V3): V3 => [
+        rs * Math.sin(a) + p[0] * Math.cos(a) + p[2] * Math.sin(a),
+        yA + p[1],
+        rs * Math.cos(a) - p[0] * Math.sin(a) + p[2] * Math.cos(a),
+      ];
+      for (const s of [-1, 1]) {
+        const q = alcaDoBalanco(b, s).map(doLugar);
+        for (let j = 0; j < 3; j++) haste(k, q[j], q[j + 1], cb.raio, corda, 6);
+        k.bola(0.04, q[1], corda, [1, 1, 1], undefined, 5);
+        k.bola(0.04, q[2], corda, [1, 1, 1], undefined, 5);
+      }
+    }
     // o fundo roxo, a beirada de corda grossa e a teia creme em cima (oito raios e duas voltas)
+    const bb = BEIRADA_BALANCO;
     k.cil(0.1, r, r - 0.04, [0, yA - 0.055, 0], COR.roxoEscuro, undefined, 24);
-    k.anel(2 * r - 0.06, 0.15, [0, yA - 0.02, 0], corda);
+    k.anel(2 * bb.raio * r, 2 * bb.grossura, [0, yA + bb.y, 0], corda);
     for (let i = 0; i < 4; i++) k.caixa([0.045, 0.03, 2 * r - 0.12], [0, yA + 0.005, 0], corda, 0.012, [0, (i * Math.PI) / 4, 0]);
     k.anel(1.3 * r, 0.04, [0, yA + 0.01, 0], corda);
     k.anel(0.66 * r, 0.04, [0, yA + 0.01, 0], corda);

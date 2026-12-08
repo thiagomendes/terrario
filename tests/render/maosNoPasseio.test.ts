@@ -15,11 +15,12 @@ import { normalizarAparencia, type ModeloId } from '../../src/personagem/aparenc
 import { aplicarJuntas } from '../../src/personagem/gestos';
 import type { Pose } from '../../src/personagem/poses';
 import {
+  BEIRADA_BALANCO,
   CORDAS_BALANCO,
-  PE_DA_CORDA,
+  cordasDoBalanco,
   criarBrinquedosNaTela,
   GUIDAO_MORCEGO,
-  ladoDaCorda,
+  alcaDoBalanco,
   VARAO_MORCEGO,
 } from '../../src/render/baile/brinquedos';
 import { BEIRADA_VAGAO, criarTremNaTela } from '../../src/render/baile/trem';
@@ -153,20 +154,35 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
     });
 
   for (const modelo of MODELOS)
-    it(`no balanço (${modelo}): cada mão na corda do seu lado e nenhuma corda na cabeça, nos três lugares, indo e vindo`, () => {
+    it(`no balanço (${modelo}): cada mão na beirada da teia, do lado do quadril, e nenhuma corda na cabeça, nos três lugares, indo e vindo`, () => {
       const { scene, no, sentar } = montar(modelo);
       const cb = CORDAS_BALANCO;
-      const yA = -plano.passeios.balanco.corda;
-      const rb = plano.passeios.balanco.raio * NA_BEIRADA;
-      /**
-       * As seis cordas, no espaço do pêndulo (do assento ao aro, abrindo para fora subindo), de
-       * cada lugar e lado.
-       */
-      const cordas = (i: number, s: number): [number[], number[]] => {
+      const bal = plano.passeios.balanco;
+      const yA = -bal.corda;
+      const rb = bal.raio * NA_BEIRADA;
+      /** Do espaço do lugar `i` (os pés, olhando para fora) para o do pêndulo. */
+      const doLugar = (i: number, p: readonly number[]): number[] => {
         const a = (i * Math.PI * 2) / LUGARES_BALANCO;
-        const em = (lado: number, y: number): number[] => [Math.sin(a) * rb + s * lado * Math.cos(a), y, Math.cos(a) * rb - s * lado * Math.sin(a)];
-        return [em(ladoDaCorda(PE_DA_CORDA), yA + PE_DA_CORDA), em(ladoDaCorda(cb.aro), yA + cb.aro)];
+        return [rb * Math.sin(a) + p[0] * Math.cos(a) + p[2] * Math.sin(a), yA + p[1], rb * Math.cos(a) - p[0] * Math.sin(a) + p[2] * Math.cos(a)];
       };
+      // (a pegada é o alto da alça do lado dela)
+      const beirada = (i: number, s: number): [number[], number[]] => {
+        const q = alcaDoBalanco(bal, s);
+        return [doLugar(i, q[1]), doLugar(i, q[2])];
+      };
+      // (as duas pontas da alça ficam amarradas na beirada de corda grossa, no raio dela, por
+      // cima dela)
+      for (const s of [-1, 1]) {
+        const q = alcaDoBalanco(bal, s);
+        for (const p of [doLugar(0, q[0]), doLugar(0, q[3])]) {
+          expect(Math.hypot(p[0], p[2])).toBeCloseTo(BEIRADA_BALANCO.raio * bal.raio, 6);
+          expect(p[1] - yA - BEIRADA_BALANCO.y).toBeGreaterThan(0);
+          expect(p[1] - yA - BEIRADA_BALANCO.y).toBeLessThan(BEIRADA_BALANCO.grossura);
+        }
+      }
+      /** As três cordas, no espaço do pêndulo (da beirada ao aro, abrindo para fora subindo). */
+      const todas = cordasDoBalanco(bal);
+      const cordas = (j: number): [number[], number[]] => todas[j];
       const pendulo = no('baile-balanco-pendulo');
       const cabeca = [no(`crianca-${modelo}-junta-cabeca`), no(`crianca-${modelo}-junta-topete`)].flatMap(
         (n) => n.getChildMeshes(false) as Mesh[],
@@ -179,34 +195,33 @@ describe('spec 027 (parte 3, acerto do dono): as mãos de quem vai sentado segur
           angulos.push(anguloDoBalanco(t));
           const maos = sentar(lugar('balanco', i), t);
           for (const s of [-1, 1] as const) {
-            // a mão na corda do lado dela
-            const [a, b] = cordas(i, s);
+            // a mão na beirada do lado dela
+            const [a, b] = beirada(i, s);
             const p = noNo(pendulo, maos[s < 0 ? 'E' : 'D']);
             expect(aoTrecho(p, a, b), `lugar ${i}, t ${t}, mão ${s}`).toBeLessThan(FOLGA);
           }
-          // nenhuma das seis cordas (a grossura conta) entra na caixa de uma malha da cabeça dela
+          // nenhuma das três cordas (a grossura conta) entra na caixa de uma malha da cabeça dela
           for (const m of cabeca) {
             if (!m.isEnabled() || !m.isVisible) continue;
             m.computeWorldMatrix(true);
             const bb = m.getBoundingInfo().boundingBox;
             const doNo = Matrix.Invert(m.getWorldMatrix());
-            for (let j = 0; j < 3; j++)
-              for (const s of [-1, 1]) {
-                const [a, b] = cordas(j, s);
-                for (let u = 0; u <= 1; u += 1 / 60) {
-                  const pm = Vector3.TransformCoordinates(
-                    new Vector3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u),
-                    pendulo.getWorldMatrix(),
-                  );
-                  const q = Vector3.TransformCoordinates(pm, doNo);
-                  const fora = new Vector3(
-                    Math.max(bb.minimum.x - q.x, 0, q.x - bb.maximum.x),
-                    Math.max(bb.minimum.y - q.y, 0, q.y - bb.maximum.y),
-                    Math.max(bb.minimum.z - q.z, 0, q.z - bb.maximum.z),
-                  );
-                  folgaCabeca = Math.min(folgaCabeca, fora.length() - cb.raio);
-                }
+            for (let j = 0; j < LUGARES_BALANCO; j++) {
+              const [a, b] = cordas(j);
+              for (let u = 0; u <= 1; u += 1 / 60) {
+                const pm = Vector3.TransformCoordinates(
+                  new Vector3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u),
+                  pendulo.getWorldMatrix(),
+                );
+                const q = Vector3.TransformCoordinates(pm, doNo);
+                const fora = new Vector3(
+                  Math.max(bb.minimum.x - q.x, 0, q.x - bb.maximum.x),
+                  Math.max(bb.minimum.y - q.y, 0, q.y - bb.maximum.y),
+                  Math.max(bb.minimum.z - q.z, 0, q.z - bb.maximum.z),
+                );
+                folgaCabeca = Math.min(folgaCabeca, fora.length() - cb.raio);
               }
+            }
           }
         }
       expect(folgaCabeca, 'da corda até a cabeça').toBeGreaterThan(0.005);
