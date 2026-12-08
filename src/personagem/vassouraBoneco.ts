@@ -169,3 +169,14 @@ export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar): 
   alvo.bracoD = mistura(alvo.bracoD, [-1.05, 0, 0.1]);
   alvo.bracoE = mistura(alvo.bracoE, [-1.05, 0, -0.1]);
 }
+
+/**
+ * O desenho da vassoura que o boneco usa: as peças, a pose (com o alto do quadril do modelo) e
+ * onde as mãos fecham. No jogo é sempre o de cima; só o esboço das alternativas da parte 3
+ * (`?esboco=027alt`, `src/esboco/passeiosAlternativas.ts`) troca, para o dono escolher.
+ */
+export const DESENHO_VASSOURA: {
+  pecas: () => Peca[];
+  pose: (alvo: RotacoesPose, pose: Pose, e: EstadoAndar, quadril: number) => void;
+  guidao: { E: readonly [number, number, number]; D: readonly [number, number, number]; folga: number };
+} = { pecas: pecasDaVassoura, pose: poseNaVassoura, guidao: VASSOURA.guidao };

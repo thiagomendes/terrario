@@ -336,7 +336,8 @@
         "src/personagem/bonecoFesta.ts",
         "src/personagem/bonecoPeludo.ts",
         "src/personagem/abraco.ts",
-        "src/esboco/fantasiasDentro.ts"
+        "src/esboco/fantasiasDentro.ts",
+        "src/esboco/passeiosAlternativas.ts"
       ],
       "suites": [
         "abraco-027.spec.ts",
@@ -347,6 +348,7 @@
         "torre-027b-de-verdade.spec.ts",
         "festa-027b.spec.ts",
         "esboco-027b.spec.ts",
+        "esboco-027alt.spec.ts",
         "bento-pelo-027.spec.ts",
         "bichos-027.spec.ts",
         "brinquedos-027.spec.ts",

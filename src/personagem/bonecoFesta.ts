@@ -238,6 +238,12 @@ export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): voi
   }
 }
 
+/**
+ * O desenho do lençol que a fantasia usa. No jogo é sempre o de cima; só o esboço das alternativas
+ * da parte 3 (`?esboco=027alt`, `src/esboco/passeiosAlternativas.ts`) troca, para o dono escolher.
+ */
+export const DESENHO_LENCOL: { capuz: (pecas: Peca[], m: MedidasBoneco, cor: string) => void } = { capuz: lencolDeCapuz };
+
 // ------------------------------------------------------------------ a gola alta
 
 /**

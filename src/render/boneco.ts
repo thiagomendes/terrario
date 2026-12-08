@@ -42,7 +42,7 @@ import {
   poseNoBrinquedo,
 } from '../personagem/brinquedoAndar';
 import { SAIA_DA_ROUPA, medidaDaPerna, pernaNoPedal, type MedidaPerna } from '../personagem/joelho';
-import { VASSOURA, VASSOURA_NA_MAO, avancarVassoura, pecasDaVassoura, poseNaVassoura } from '../personagem/vassouraBoneco';
+import { DESENHO_VASSOURA, VASSOURA_NA_MAO, avancarVassoura } from '../personagem/vassouraBoneco';
 import type { ModoVassoura } from '../jogo/vassoura';
 
 /**
@@ -650,7 +650,7 @@ export function criarBoneco(
     noPecasVassoura = new TransformNode(`${prefixo}-vassoura-pecas`, scene);
     noPecasVassoura.parent = noVassoura;
     const grupos = new Map<string, { material: StandardMaterial; dados: VertexData[] }>();
-    for (const p of pecasDaVassoura()) {
+    for (const p of DESENHO_VASSOURA.pecas()) {
       const cv = !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1 ? mats.corVertice(brilhoDaPeca(p)) : null;
       const material = cv ?? materialDaPeca(scene, mats, p);
       const k = `${material.uniqueId}|${tiposDaPeca(p, !!cv)}`;
@@ -692,7 +692,7 @@ export function criarBoneco(
       pecas.position.setAll(0);
     } else {
       // na mão esquerda, presa pelo meio da barra do guidão
-      const [, yBar, zBar] = VASSOURA.guidao.D;
+      const [, yBar, zBar] = DESENHO_VASSOURA.guidao.D;
       no.parent = juntas.maoE;
       no.position.set(...VASSOURA_NA_MAO.pos);
       no.rotation.set(...VASSOURA_NA_MAO.giro);
@@ -1433,7 +1433,7 @@ export function criarBoneco(
       vassoura === 'pes' && !montado && !deSkate && Math.min(alvo.pernaD[0], alvo.pernaE[0]) > -0.9;
     if (naVassoura) {
       if (extras) avancarVassoura(andarVassoura, dt, (extras.vista?.passada ?? 0) * VEL_ANDAR_BONECO);
-      poseNaVassoura(alvo, pose, andarVassoura);
+      DESENHO_VASSOURA.pose(alvo, pose, andarVassoura, quadrilDoPlano);
     }
     // spec 036: o tesouro da mão esquerda (a varinha, o guarda-chuva, a pipa): o braço segura no
     // alto, menos durante um gesto (o gesto manda no braço). Na vassoura, ele fica guardado
@@ -1471,7 +1471,7 @@ export function criarBoneco(
     if (montado && andarVestido)
       maosNoGuidao(GUIDAO[andarVestido as keyof typeof GUIDAO], 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
     // spec 027 (T32): na vassoura, as duas mãos fecham nos pegadores do cabo
-    if (naVassoura) maosNoGuidao(VASSOURA.guidao, 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
+    if (naVassoura) maosNoGuidao(DESENHO_VASSOURA.guidao,1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
     // spec 027 (parte 3, acerto do dono): sentada num passeio da festa, as mãos onde seguram (a
     // pegada entra e sai devagar: o gesto da roda e o sentar não dão tranco nos braços)
     pesoPegada += ((querPegar ? 1 : 0) - pesoPegada) * k;
