@@ -63,9 +63,24 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
     e.definirClima?.('limpo');
     (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar();
     // a câmera das fotos e dos vídeos: solta, num lugar e olhando um ponto
-    const w = window as unknown as { __cam: { p: number[]; a: number[]; fov: number } | null };
+    // (`segue`: a câmera de fora que acompanha a criança girando no carrossel, a cada quadro: do
+    // meio `c` para ela, a `longe` do meio e na altura `y`, olhando `ay` acima dos pés dela;
+    // desenhando por software, entre ler onde ela está e o quadro sair, o carrossel girava e ela
+    // ficava atrás do mastro)
+    const w = window as unknown as {
+      __cam: { p: number[]; a: number[]; fov: number; segue?: { c: [number, number]; longe: number; y: number; ay: number } } | null;
+      __encaixar: boolean;
+    };
     w.__cam = null;
+    w.__encaixar = false;
     const scene = e.cenaBabylon!();
+    // a câmera do jogo nas fotos a bordo: num aparelho, a 30 quadros por segundo, ela acompanha a
+    // criança girando; desenhando por software, um quadro a cada poucos segundos, ela fica para
+    // trás (até 1,5 bloco, o atraso máximo) e a criança saía na beira da tela. Com `__encaixar`, a
+    // cada quadro ela vai direto para a criança (o olhar continua o do jogo)
+    (scene.getEngine() as unknown as { onEndFrameObservable: { add(f: () => void): void } }).onEndFrameObservable.add(() => {
+      if (w.__encaixar) e.encaixarCamera?.();
+    });
     scene.onBeforeCameraRenderObservable.add((cam) => {
       const f = w.__cam;
       if (!f) return;
@@ -76,9 +91,17 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
         getViewMatrix(f: boolean): unknown;
       };
       c.fov = f.fov;
-      c.position.set(f.p[0], f.p[1], f.p[2]);
+      let [pp, aa] = [f.p, f.a];
+      if (f.segue) {
+        const q = e.jogadorPes!();
+        const s = f.segue;
+        const d = Math.hypot(q[0] - s.c[0], q[2] - s.c[1]) || 1;
+        pp = [s.c[0] + ((q[0] - s.c[0]) / d) * s.longe, s.y, s.c[1] + ((q[2] - s.c[1]) / d) * s.longe];
+        aa = [q[0], q[1] + s.ay, q[2]];
+      }
+      c.position.set(pp[0], pp[1], pp[2]);
       const alvo = c.position.clone();
-      alvo.set(f.a[0], f.a[1], f.a[2]);
+      alvo.set(aa[0], aa[1], aa[2]);
       c.setTarget(alvo);
       c.getViewMatrix(true);
       scene.updateTransformMatrix(true);
@@ -393,9 +416,19 @@ for (const tela of FOTOS)
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
     await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
     await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
-    await foto('carrossel-a-bordo-dia', 4000);
+    const encaixar = (v: boolean) => page.evaluate((v) => ((window as unknown as { __encaixar: boolean }).__encaixar = v), v);
+    // (e espera uns quadros desenhados depois de encaixar: o olhar do jogo segue pelo relógio)
+    const quadros = (n: number) =>
+      page.evaluate(async (n) => {
+        for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r));
+      }, n);
+    await encaixar(true);
+    await quadros(3);
+    await foto('carrossel-a-bordo-dia', 2500);
     await page.evaluate((h) => (window.__brumaluz!.hora = h), NOITE);
-    await foto('carrossel-a-bordo-noite', 2500);
+    await quadros(2);
+    await foto('carrossel-a-bordo-noite', 1500);
+    await encaixar(false);
     for (const [h, nome] of [
       [DIA, 'dia'],
       [NOITE, 'noite'],
@@ -409,8 +442,16 @@ for (const tela of FOTOS)
       // (portão visual da parte 3: a 7 blocos e 3 de altura, a câmera de teste caía dentro da
       // lanterna de um poste do gramado e a foto saía tampada. Mais perto e mais alta, acima das
       // lanternas; a câmera a bordo do jogo é conferida na lente, em "a câmera montada")
-      await camera([c.x + (dx / d) * 6 * longe, y + 4.4, c.z + (dz / d) * 6 * longe], [p[0], p[1] + 0.7, p[2]], 0.9);
-      await foto(`carrossel-${nome}`, 800);
+      // (e a cada quadro, atrás dela: `segue`)
+      await page.evaluate(
+        ({ p, a, s }) => ((window as unknown as { __cam: unknown }).__cam = { p, a, fov: 0.9, segue: s }),
+        {
+          p: [c.x + (dx / d) * 6 * longe, y + 4.4, c.z + (dz / d) * 6 * longe],
+          a: [p[0], p[1] + 0.7, p[2]],
+          s: { c: [c.x, c.z] as [number, number], longe: 6 * longe, y: y + 4.4, ay: 0.7 },
+        },
+      );
+      await foto(`carrossel-${nome}`, 2500);
       await camera(null);
     }
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
@@ -432,9 +473,13 @@ for (const tela of FOTOS)
       await camera(null);
     }
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
-    await foto('balanco-a-bordo-dia', 2500);
+    await encaixar(true);
+    await quadros(3);
+    await foto('balanco-a-bordo-dia', 1500);
     await page.evaluate((h) => (window.__brumaluz!.hora = h), NOITE);
-    await foto('balanco-a-bordo-noite', 2500);
+    await quadros(2);
+    await foto('balanco-a-bordo-noite', 1500);
+    await encaixar(false);
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
     await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
@@ -662,10 +707,12 @@ for (const tela of FOTOS_FANTASIAS)
       console.log(`FOTO ${pasta}/${nome}`);
     };
     /** Sentada, uma foto de cada fantasia (`rumo`, `a` e `d` da câmera presa ao lugar). */
-    const fotos = async (passeio: string, rumo: V3, a: V3, d: number) => {
+    // (`chapeu`: o `a` e o `d` da Bruxinha, com o chapéu alto inteiro na foto)
+    const fotos = async (passeio: string, rumo: V3, a: V3, d: number, chapeu?: [V3, number]) => {
       for (const [nome, ap] of fantasias) {
         await vestir(ap);
-        await perto(rumo, a, d);
+        if (nome === 'bruxinha' && chapeu) await perto(rumo, chapeu[0], chapeu[1]);
+        else await perto(rumo, a, d);
         await foto(`${passeio}-${nome}`, 2500);
       }
       await perto(null);
@@ -676,7 +723,9 @@ for (const tela of FOTOS_FANTASIAS)
     await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
     await sentarNo(page, 1);
     // (baixa: mais alta, a câmera entrava no babado do toldo)
-    await fotos('carrossel', [1, 0.3, 0.75], [0, 0.3, 0.45], 2.2);
+    // (portão visual da parte 3: a Bruxinha mais longe e mirando mais alto, com o chapéu inteiro,
+    // e a câmera ainda abaixo do babado)
+    await fotos('carrossel', [1, 0.3, 0.75], [0, 0.3, 0.45], 2.2, [[0, 1, 0.45], 2.6]);
     await descerDo(page);
 
     // sentada na teia do balanço: de frente e de lado, as cordas e o aro
@@ -704,10 +753,13 @@ for (const tela of FOTOS_FANTASIAS)
         const t0 = await page.evaluate(() => window.__brumaluz!.baileReplica!().tempo(performance.now() / 1000)!);
         const tun = tunelDoTrem(trem as never);
         const gx = (tun.x0 + tun.x1) / 2 - 1.7;
+        // (desta volta, a passagem mais perto de agora, antes ou depois: desenhando por software, a
+        // foto anterior às vezes sai com o trem já depois do túnel)
         let alvo: number | null = null;
-        for (let tt = t0; tt < t0 + 30 && alvo === null; tt += 0.02) {
+        for (let tt = t0 - 30; tt < t0 + 30; tt += 0.02) {
           const l = lugarNoTrem(trem as never, s.i, tt, s.vez);
-          if (Math.abs(l.z - tun.z) < 0.5 && l.x > gx && l.x < gx + 0.9) alvo = tt;
+          if (Math.abs(l.z - tun.z) < 0.5 && l.x > gx && l.x < gx + 0.9 && (alvo === null || Math.abs(tt - t0) < Math.abs(alvo - t0)))
+            alvo = tt;
         }
         expect(alvo, 'a passagem pela janelinha de dentro').not.toBeNull();
         await page.evaluate((a) => {
@@ -715,7 +767,8 @@ for (const tela of FOTOS_FANTASIAS)
           (window as unknown as { __tempoReal: unknown }).__tempoReal = r.tempo;
           r.tempo = () => a;
         }, alvo!);
-        await perto([0.35, 0.55, 1], [0, 0.9, 0], 1.6);
+        // (mirando a cabeça, mais longe pela frente do vagão: o chapéu inteiro, e não só o rosto)
+        await perto([0.25, 0.5, 1], [0, 1.3, 0], 2.2);
         await foto('trem-bruxinha-tunel', 3000);
         await perto(null);
         await page.evaluate(() => {

@@ -934,6 +934,11 @@ export interface EstadoDepuracao {
   interagir?: (acao: AcaoInteracao) => boolean;
   selecionarSlot?: (i: number) => void;
   apontar?: (yaw: number, pitch: number) => void;
+  /**
+   * Spec 027, parte 3 (fotos): a câmera que segue o boneco vai direto para ele no próximo quadro
+   * (desenhando por software, um quadro a cada poucos segundos, ela fica para trás de quem anda).
+   */
+  encaixarCamera?: () => void;
   bloco?: (x: number, y: number, z: number) => number;
   meta?: (x: number, y: number, z: number) => number;
   /**
@@ -5272,6 +5277,7 @@ export function criarCena(
     window.dispatchEvent(new CustomEvent('brumaluz:slot', { detail: { semNome: true } }));
   };
   estado.apontar = (yaw, pitch) => controle.apontar(yaw, pitch);
+  estado.encaixarCamera = () => orbita.encaixar();
   estado.teleportar = (x, z, yFixo) => {
     const j = controle.jogador;
     // spec 039 (T06): quem vai para outro lugar de uma vez larga o móvel (o núcleo levanta junto)

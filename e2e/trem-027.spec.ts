@@ -82,9 +82,17 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, video?: str
     e.definirClima?.('limpo');
     (window as unknown as { __almaUi?: { hud: { fechar(): void } } }).__almaUi?.hud.fechar();
     // a câmera das fotos e do vídeo de cima: solta, num lugar e olhando um ponto
-    const w = window as unknown as { __camTrem: { p: number[]; a: number[]; fov: number } | null };
+    const w = window as unknown as { __camTrem: { p: number[]; a: number[]; fov: number } | null; __encaixar: boolean };
     w.__camTrem = null;
+    w.__encaixar = false;
     const scene = e.cenaBabylon!();
+    // a câmera do jogo nas fotos a bordo: num aparelho ela acompanha o trem; desenhando por
+    // software, um quadro a cada poucos segundos, ela fica para trás (até 1,5 bloco, o atraso
+    // máximo), e no túnel caía fora do vão, longe da criança. Com `__encaixar`, a cada quadro ela vai
+    // direto para a criança (o olhar continua o do jogo)
+    (scene.getEngine() as unknown as { onEndFrameObservable: { add(f: () => void): void } }).onEndFrameObservable.add(() => {
+      if (w.__encaixar) e.encaixarCamera?.();
+    });
     scene.onBeforeCameraRenderObservable.add((cam) => {
       const f = w.__camTrem;
       if (!f) return;
@@ -570,6 +578,7 @@ for (const tela of FOTOS)
       for (let tentativa = 0; tentativa < 6; tentativa++) {
         await page.evaluate((h) => (window.__brumaluz!.hora = h), hora);
         await sentar();
+        await page.evaluate(() => ((window as unknown as { __encaixar: boolean }).__encaixar = true));
         let valeu = true;
         if (x0 === x1) await foto(nome, 1200);
         else {
@@ -584,6 +593,7 @@ for (const tela of FOTOS)
             await retomar();
           }
         }
+        await page.evaluate(() => ((window as unknown as { __encaixar: boolean }).__encaixar = false));
         await fimDaVolta();
         if (valeu) return;
       }
