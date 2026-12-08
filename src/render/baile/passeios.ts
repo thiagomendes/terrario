@@ -237,6 +237,8 @@ export interface DepsPasseios {
     olharPara?(x: number, y: number, z: number): { yaw: number; pitch: number };
     /** A altura do pivô da órbita acima dos olhos (sem ela, a do celular). */
     alturaPivo?(): number;
+    /** Baixa a vista inteira `k` vezes a distância da câmera (0 volta), suave. */
+    baixarVista?(k: number): void;
   };
 }
 
@@ -258,16 +260,19 @@ const VOLTA_DO_TUNEL = 1.5;
 /**
  * No carrossel da festa o olhar fica um pouco de cima (rad), baixo o bastante para a vista passar
  * por baixo da beirada do toldo (`TOLDO_CARROSSEL` - 0,6 do chão). É o do celular (o pivô da
- * órbita em `ALTURA_PIVO_TOQUE`); com o pivô mais alto (o computador), `pitchNoCarrossel`.
+ * órbita em `ALTURA_PIVO_TOQUE`); com o pivô mais alto (o computador), a vista baixa
+ * (`vistaNoCarrossel`).
  */
 export const PITCH_NO_CARROSSEL_BAILE = 0.1;
 /**
  * Portão visual da parte 3: no computador o pivô da órbita fica 0,55 mais alto que no celular, e a
- * câmera montada subia até as bolinhas do babado do toldo (elas tomavam o terço de cima da tela).
- * O olhar fica mais baixo na mesma conta, e a câmera, na altura da do celular.
+ * câmera montada subia até as bolinhas do babado do toldo (elas tomavam o terço de cima da tela);
+ * olhando mais para cima, para ficar abaixo delas, o toldo enchia a tela e a criança ia para baixo,
+ * atrás do varão. Montada no carrossel, a vista inteira (a câmera e o ponto olhado) baixa essa
+ * diferença (`baixarVista`, em vezes a distância): com o mesmo olhar, o enquadramento do celular.
  */
-export function pitchNoCarrossel(alturaPivo: number, zoom: number): number {
-  return PITCH_NO_CARROSSEL_BAILE - (alturaPivo - ALTURA_PIVO_TOQUE) / Math.max(1, zoom);
+export function vistaNoCarrossel(alturaPivo: number, zoom: number): number {
+  return Math.max(0, alturaPivo - ALTURA_PIVO_TOQUE) / Math.max(1, zoom);
 }
 /** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
 export const RAIO_DO_MASTRO_BAILE = 0.8;
@@ -315,9 +320,13 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     /** Para onde olhava ao sair (do rumo do trem, e o pitch): a volta começa daqui. */
     de?: [number, number];
   } | null = null;
+  /** No computador, montada no carrossel, a vista está baixada (`vistaNoCarrossel`). */
+  let vistaBaixa = false;
   const devolverZoom = () => {
     if (zoomAntes !== null) d.camera?.definirZoom(zoomAntes);
     zoomAntes = null;
+    if (vistaBaixa) d.camera?.baixarVista?.(0);
+    vistaBaixa = false;
     viraDesde = null;
     noTunel = null;
   };
@@ -336,8 +345,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       // (o olhar desce pelo relógio, e não por quadro: num aparelho lento ele chega lá do mesmo jeito)
       if (viraDesde) {
         const kv = suave((t - viraDesde.em) / VIRA_NA_RODA);
-        const alvo = pitchNoCarrossel(cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE, zoomQuer);
-        pitch = viraDesde.pitch + (alvo - viraDesde.pitch) * kv;
+        pitch = viraDesde.pitch + (PITCH_NO_CARROSSEL_BAILE - viraDesde.pitch) * kv;
         if (kv >= 1) viraDesde = null;
       }
       const k = 1 - Math.exp(-dt * SEGUE_NO_CARROSSEL);
@@ -367,6 +375,12 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     if (Math.abs(zoom - zoomPosto) > 1e-3) {
       cam.definirZoom(zoom);
       zoomPosto = cam.zoom();
+    }
+    // (no computador: a vista baixa até a altura da do celular; no celular, nada muda)
+    const vista = vistaNoCarrossel(cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE, zoomPosto);
+    if (vista > 0 && cam.baixarVista) {
+      cam.baixarVista(vista);
+      vistaBaixa = true;
     }
   };
   /**

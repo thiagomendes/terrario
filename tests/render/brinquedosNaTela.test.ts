@@ -14,7 +14,7 @@ import {
   RAIO_DO_MASTRO_BAILE,
   amigoNoPasseio,
   criarPasseiosNaTela,
-  pitchNoCarrossel,
+  vistaNoCarrossel,
 } from '../../src/render/baile/passeios';
 import {
   DURA_DESCER,
@@ -24,7 +24,7 @@ import {
   SEGURAR_PARA_SAIR,
   ZOOM_NO_CARROSSEL,
 } from '../../src/render/vila/passeio';
-import { ALTURA_PIVO, ALTURA_PIVO_TOQUE, LADO_OMBRO, ZOOM_TOQUE_EM_PE } from '../../src/player/camera';
+import { ALTURA_PIVO, ALTURA_PIVO_TOQUE, LADO_OMBRO, ZOOM_PADRAO, ZOOM_TOQUE_EM_PE } from '../../src/player/camera';
 import { ALTURA_OLHOS } from '../../src/player/fisica';
 import { criarAnimador } from '../../src/player/animacao';
 import { aplicarJuntas, fazerGesto, gestoDoAnimador } from '../../src/personagem/gestos';
@@ -303,6 +303,55 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     expect(Math.abs(dif(cam.yaw, l4.yaw + INCLINA_NO_CARROSSEL))).toBeLessThan(0.15);
   });
 
+  it('no computador (o pivô mais alto), montada no carrossel a vista baixa até a do celular e volta ao descer; no celular, nada', () => {
+    for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE]) {
+      const cam = { yaw: 0.3, pitch: 0.55, zoom: ZOOM_PADRAO, mexeu: -100, vista: 0, chamadas: 0 };
+      const m = { vista: null as PasseiosVista | null, tn: 50, t: 10, jogador: { x: c.x + c.beira + 1, y: c.y, z: c.z } };
+      const p = criarPasseiosNaTela({
+        plano,
+        voce: 'ana',
+        vista: () => m.vista,
+        tempoNucleo: () => m.tn,
+        jogador: m.jogador,
+        camera: {
+          yaw: () => cam.yaw,
+          pitch: () => cam.pitch,
+          apontar: (y, q) => {
+            cam.yaw = y;
+            cam.pitch = q;
+          },
+          mexeuEm: () => cam.mexeu,
+          zoom: () => cam.zoom,
+          definirZoom: (z) => void (cam.zoom = z),
+          alturaPivo: () => alturaPivo,
+          baixarVista: (k) => {
+            cam.vista = k;
+            cam.chamadas++;
+          },
+        },
+      });
+      const andar = (s: number) => {
+        for (let k = 0; k < Math.round(s / 0.05); k++) {
+          m.t += 0.05;
+          m.tn += 0.05;
+          p.quadro(m.t);
+        }
+      };
+      m.vista = { s: { ana: [CARROSSEL_BAILE, 3, m.tn, 0] } };
+      andar(DURA_SENTAR + 2.5);
+      expect(p.noLugar()).toBe(true);
+      // o olhar é o do celular, e o pivô de verdade (com a vista baixada), na altura do do celular
+      expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 2);
+      expect(alturaPivo - cam.vista * cam.zoom).toBeCloseTo(ALTURA_PIVO_TOQUE, 6);
+      if (alturaPivo === ALTURA_PIVO_TOQUE) expect(cam.chamadas).toBe(0);
+      // desceu: a vista volta
+      m.vista = { s: {} };
+      andar(DURA_DESCER + 0.2);
+      expect(p.noLugar()).toBe(false);
+      expect(cam.vista).toBe(0);
+    }
+  });
+
   it('a linha da câmera montada até a criança passa por baixo da beirada do toldo e longe do mastro, no computador e no celular', () => {
     const yBeira = c.y + TOLDO_CARROSSEL - 0.6;
     const rBeira = c.beira + 0.15 + 0.25; // (com as bolinhas do babado)
@@ -317,11 +366,12 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
           // (seguindo, ela fica um tico para trás do giro: as duas pontas)
           const atraso = t < VOLTA_CARROSSEL_BAILE ? 0 : (2 * Math.PI) / VOLTA_CARROSSEL_BAILE / SEGUE_NO_CARROSSEL;
           const yaw = l.yaw + INCLINA_NO_CARROSSEL - atraso;
-          const pitch = pitchNoCarrossel(alturaPivo, zoom);
-          // o pivô da órbita: nos olhos de quem está em pé, um tico acima, e o ombro à direita
+          const pitch = PITCH_NO_CARROSSEL_BAILE;
+          // o pivô da órbita: nos olhos de quem está em pé, um tico acima, e o ombro à direita; no
+          // computador, a vista inteira baixa `vistaNoCarrossel` vezes a distância
           const pv = [
             l.x + Math.cos(yaw) * LADO_OMBRO,
-            l.y + ALTURA_OLHOS + alturaPivo,
+            l.y + ALTURA_OLHOS + alturaPivo - vistaNoCarrossel(alturaPivo, zoom) * zoom,
             l.z - Math.sin(yaw) * LADO_OMBRO,
           ];
           const f = [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];

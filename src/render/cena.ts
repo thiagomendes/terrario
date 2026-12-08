@@ -3050,8 +3050,10 @@ export function criarCena(
           definirZoom: (d) => void orbita.definirZoom(d),
           // (portão visual da parte 3: no trem, na passagem do túnel, o fantasminha da janela)
           olharPara: (x, y, z) => olharPara(x, y, z),
-          // (e no carrossel, o olhar pela altura do pivô: no computador ele é mais alto)
+          // (e no carrossel, a vista pela altura do pivô: no computador ele é mais alto, e a vista
+          // baixa até a do celular)
           alturaPivo: () => orbita.alturaPivo(),
+          baixarVista: (k) => orbita.baixarVista(k),
         },
       })
     : null;

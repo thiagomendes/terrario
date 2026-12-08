@@ -271,7 +271,7 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
         const conta = (m: Malha) =>
           m.isEnabled() && m.isVisible && m.visibility > 0.5 && !m.name.startsWith('personagem') && (m.material?.alpha ?? 1) > 0.99;
         const quadro = () => new Promise<number>((r) => requestAnimationFrame(r));
-        const amostras: { lente: number; perto: string; tapa: string | null; fora: number }[] = [];
+        const amostras: { lente: number; perto: string; tapa: string | null; fora: number; cabeca: number; quadril: number }[] = [];
         const ini = performance.now();
         while (performance.now() - ini < 8_000) {
           await quadro();
@@ -316,8 +316,21 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
             if (h?.hit && h.distance < d - 0.45) tapas.push(`${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
           }
           const tapa = tapas.length >= 2 ? tapas.join('; ') : null;
+          // (onde a cabeça e o quadril dela ficam na tela: a cabeça fora do terço de baixo e o
+          // quadril acima da barra; no computador ela ia para baixo, atrás do varão, e o toldo
+          // enchia a tela)
+          const cab = e.telaDoPonto!(p[0], p[1] + 1.3, p[2]);
+          const quadril = e.telaDoPonto!(p[0], p[1] + 0.55, p[2]);
+          const barra = document.querySelector('.barra')?.getBoundingClientRect();
           // (quanto a lente fica do lado de fora da beirada do toldo, com o babado)
-          amostras.push({ lente, perto, tapa, fora: Math.hypot(o[0] - c.x, o[2] - c.z) - (c.beira + 0.15) });
+          amostras.push({
+            lente,
+            perto,
+            tapa,
+            fora: Math.hypot(o[0] - c.x, o[2] - c.z) - (c.beira + 0.15),
+            cabeca: cab ? cab.y / innerHeight : 1,
+            quadril: quadril && barra ? barra.top - quadril.y : -1,
+          });
         }
         return amostras;
       },
@@ -326,8 +339,12 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     const tapados = r.filter((a) => a.tapa).map((a) => a.tapa);
     const naLente = r.filter((a) => a.lente < PERTO_DA_LENTE).map((a) => `${a.perto} a ${a.lente.toFixed(2)}`);
     console.log(
-      `CARROSSEL-LENTE ${tela} ${JSON.stringify({ quadros: r.length, menor: Math.min(...r.map((a) => a.lente)).toFixed(2), fora: Math.min(...r.map((a) => a.fora)).toFixed(2), tapados: tapados.length, naLente: naLente.length, exemplos: [...tapados.slice(0, 4), ...naLente.slice(0, 4)] })}`,
+      `CARROSSEL-LENTE ${tela} ${JSON.stringify({ quadros: r.length, menor: Math.min(...r.map((a) => a.lente)).toFixed(2), fora: Math.min(...r.map((a) => a.fora)).toFixed(2), cabeca: Math.max(...r.map((a) => a.cabeca)).toFixed(2), quadril: Math.min(...r.map((a) => a.quadril)).toFixed(0), tapados: tapados.length, naLente: naLente.length, exemplos: [...tapados.slice(0, 4), ...naLente.slice(0, 4)] })}`,
     );
+    // a criança no meio da tela: a cabeça até 56% da altura (medido: 0,50 nas três telas; antes, no
+    // computador, 0,61) e o quadril acima da barra
+    expect(Math.max(...r.map((a) => a.cabeca))).toBeLessThan(0.56);
+    expect(Math.min(...r.map((a) => a.quadril))).toBeGreaterThan(0);
     expect(r.length).toBeGreaterThan(3);
     expect(tapados).toEqual([]);
     expect(naLente).toEqual([]);
@@ -377,6 +394,8 @@ for (const tela of FOTOS)
     await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
     await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
     await foto('carrossel-a-bordo-dia', 4000);
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), NOITE);
+    await foto('carrossel-a-bordo-noite', 2500);
     for (const [h, nome] of [
       [DIA, 'dia'],
       [NOITE, 'noite'],
@@ -414,6 +433,9 @@ for (const tela of FOTOS)
     }
     await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
     await foto('balanco-a-bordo-dia', 2500);
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), NOITE);
+    await foto('balanco-a-bordo-noite', 2500);
+    await page.evaluate((h) => (window.__brumaluz!.hora = h), DIA);
     await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
     // de perto: o morceguinho de montar (o que passa agora mais perto do sul, de fora e de lado,
