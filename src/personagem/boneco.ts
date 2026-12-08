@@ -1307,8 +1307,9 @@ export function rotacoesDaPose(pose: Pose, olhar: number, segurando: boolean): R
     escala: pose.escala ?? 1,
     corpo: [pose.corpoX ?? 0, 0, pose.corpoZ ?? 0],
     tronco: [pose.troncoX ?? 0, pose.troncoY ?? 0, pose.troncoZ ?? 0],
-    pernaD: [pose.pernaDireita, 0, 0],
-    pernaE: [pose.pernaEsquerda, 0, 0],
+    // (as pernas abertas: z positivo leva a direita, em +x, para fora; a esquerda, z negativo)
+    pernaD: [pose.pernaDireita, 0, pose.pernasAbre ?? 0],
+    pernaE: [pose.pernaEsquerda, 0, -(pose.pernasAbre ?? 0)],
     // segurando algo, o antebraço fica um pouco à frente; "abre" positivo leva o braço para
     // fora (o direito fica em +x: z positivo o afasta do corpo; o esquerdo, em −x, z negativo)
     bracoD: [

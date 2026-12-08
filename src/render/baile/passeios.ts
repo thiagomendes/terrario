@@ -79,9 +79,12 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
   // reverência a cabeça entrava no varão; revisão de 8 dez). A cabeça fica parada, um tico para
   // cima (olhando para a frente, por cima do morceguinho): balançando no respirar, o queixo, a
   // barba e a beirada do lençol chegavam na haste do guidão
+  // Portão da parte 3 (M1): as pernas um tico abertas, uma de cada lado do corpo do morceguinho
+  // (juntas, as duas entravam inteiras nele); `tests/render/morceguinhoMontado.test.ts` mede
   carrossel: {
     pernaD: -0.5,
     pernaE: -0.5,
+    pernasAbre: 0.3,
     corpoY: -0.3,
     cabX: -0.06,
     semPulo: true,
@@ -196,11 +199,12 @@ export function inclinarBoneco(raiz: TransformNode, yaw: number, th: number): vo
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */
 export function semOsBracos(j: Juntas): Juntas {
-  const { pernaD, pernaE, corpoY, cabX, troncoY, troncoZ, semPulo, semDobra, panoJusto } = j;
+  const { pernaD, pernaE, corpoY, cabX, troncoY, troncoZ, semPulo, semDobra, panoJusto, pernasAbre } = j;
   return {
     pernaD,
     pernaE,
     corpoY,
+    ...(pernasAbre !== undefined ? { pernasAbre } : {}),
     ...(cabX !== undefined ? { cabX } : {}),
     ...(panoJusto !== undefined ? { panoJusto } : {}),
     ...(troncoY !== undefined ? { troncoY } : {}),

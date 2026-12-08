@@ -11,11 +11,12 @@
 import { CreateSphereVertexData } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { dadosPlaca } from '../formas';
-import type { Pecas, V3 } from '../solidos';
+import { caixa as caixaSolida, type Pecas, type V3 } from '../solidos';
 import { perfilEstrela, Ref, type Desenho } from '../vila/ref';
 import type { PecaBaile } from '../../world/noiteFantasias';
 import type { PecaVila } from '../../world/vilaNeon';
 import { SURPRESAS_NA_BANCADA } from '../../jogo/compra';
+import { CORES_VASSOURA } from '../../personagem/vassouraBoneco';
 
 export const CORES = {
   // (o roxo, o roxo-escuro e o ferro de brinquedo um tom acima do esboço: a porta da loja e o
@@ -785,15 +786,71 @@ function janelinha(r: Ref, n: number): void {
   }
 }
 
-/** O porta-vassouras da varanda: o suporte de madeira com duas vassouras de brinquedo. */
+/**
+ * O porta-vassouras da varanda: o suporte de madeira com duas vassouras de brinquedo, em pé, no
+ * desenho da vassoura de montar (a alternativa `A` do dono, 8 dez: `vassouraBoneco.ts`): o cabo
+ * comprido com a bolinha escura na ponta e o lacinho laranja perto dela, e a palha cheia embaixo,
+ * em duas voltas de varetas abrindo para o chão, presa por duas amarras roxas.
+ */
+/**
+ * Uma vareta quadrada de `a` a `b`, como `Ref.barra`, mas sem espelhar a caixa: a base de lá,
+ * (p, u, u×p), espelha a caixa e vira as faces para dentro, e a vareta sai desbotada, como se fosse
+ * transparente. Aqui a base é (p, u, p×u), que só gira.
+ */
+function vareta(r: Ref, a: V3, b: V3, lado: number, cor: string): void {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const L = Math.hypot(d[0], d[1], d[2]) || 1e-6;
+  const u = d.map((v) => v / L);
+  let p = Math.abs(u[0]) > 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const dot = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+  p = p.map((v, i) => v - dot * u[i]);
+  const lp = Math.hypot(p[0], p[1], p[2]);
+  p = p.map((v) => v / lp);
+  const q = [p[1] * u[2] - p[2] * u[1], p[2] * u[0] - p[0] * u[2], p[0] * u[1] - p[1] * u[0]];
+  const vd = caixaSolida(-lado / 2, lado / 2, 0, L, -lado / 2, lado / 2, 0, 0, cor, 1);
+  const P = vd.positions as number[];
+  const N = vd.normals as number[];
+  for (let i = 0; i < P.length; i += 3) {
+    const [x, y, z] = [P[i], P[i + 1], P[i + 2]];
+    const [n0, n1, n2] = [N[i], N[i + 1], N[i + 2]];
+    for (let e = 0; e < 3; e++) {
+      P[i + e] = a[e] + x * p[e] + y * u[e] + z * q[e];
+      N[i + e] = n0 * p[e] + n1 * u[e] + n2 * q[e];
+    }
+  }
+  r.por(vd);
+}
+
 function portaVassouras(r: Ref): void {
+  const V = CORES_VASSOURA;
   r.caixa(0.9, 0.12, 0.3, 0, 0, -0.3, CORES.madeiraEscura, 0.03);
   r.caixa(0.9, 0.14, 0.12, 0, 1.6, -0.42, CORES.madeira, 0.03);
   for (const s of [-1, 1]) r.caixa(0.1, 1.74, 0.1, s * 0.42, 0, -0.42, CORES.madeiraEscura, 0.02);
   for (const x of [-0.2, 0.2]) {
-    r.barra([x, 0.6, -0.32], [x, 1.85, -0.36], 0.07, CORES.madeira);
-    for (const dx of [-0.08, 0, 0.08]) r.barra([x + dx * 1.4, 0.05, -0.3], [x + dx * 0.6, 0.66, -0.32], 0.12, '#e8b850');
-    r.barra([x - 0.13, 0.6, -0.32], [x + 0.13, 0.6, -0.32], 0.09, x < 0 ? CORES.roxo : CORES.laranja);
+    const z = -0.32;
+    // o cabo comprido, a bolinha escura na ponta e o lacinho laranja logo abaixo dela
+    vareta(r, [x, 0.55, z], [x, 1.92, z - 0.03], 0.07, V.madeira);
+    r.caixa(0.11, 0.1, 0.11, x, 1.9, z - 0.03, V.madeiraEsc, 0.04);
+    for (const s of [-1, 1]) vareta(r, [x, 1.74, z - 0.02], [x + s * 0.1, 1.68 + 0.04, z - 0.02], 0.06, V.laranja);
+    r.caixa(0.08, 0.07, 0.1, x, 1.7, z - 0.02, V.laranjaEsc, 0.025);
+    // a palha cheia: a volta de dentro e a de fora, abrindo para o chão (as cores alternadas)
+    const cores = [V.palhaEsc, V.palha, V.palhaClara];
+    for (const [n, raio, abre] of [
+      [5, 0.03, 0.09],
+      [8, 0.06, 0.16],
+    ] as const)
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (n === 8 ? 0.3 : 0);
+        const ca = Math.cos(a);
+        const sa = Math.sin(a) * 0.55;
+        vareta(r, [x + ca * raio, 0.62, z + sa * raio], [x + ca * (raio + abre), 0.04, z + sa * (raio + abre)], 0.07, cores[(i + n) % 3]);
+      }
+    // as duas amarras roxas, por fora da palha (a volta inteira, e não só os cantinhos)
+    for (const [y, l] of [
+      [0.56, 0.26],
+      [0.44, 0.32],
+    ] as const)
+      r.caixa(l, 0.06, l * 0.66, x, y, z, V.roxo, 0.025);
   }
 }
 

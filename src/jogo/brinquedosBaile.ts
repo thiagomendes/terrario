@@ -25,10 +25,16 @@ export const MORCEGOS_CARROSSEL = 8;
 /** Uma volta a cada tantos segundos; o morceguinho sobe e desce a cada tantos, tanto (blocos). */
 export const VOLTA_CARROSSEL_BAILE = 16;
 export const SOBE_DESCE_MORCEGO = 3.2;
-export const ALTURA_SOBE_DESCE_MORCEGO = 0.3;
-/** O alto da plataforma (do chão) e o assento do morceguinho embaixo (os pés, do chão). */
+export const ALTURA_SOBE_DESCE_MORCEGO = 0.15;
+/**
+ * O alto da plataforma (do chão) e o assento do morceguinho embaixo (os pés, do chão). Portão
+ * visual da parte 3 (8 dez): o morceguinho subiu no varão (era 0,75, subindo 0,3), como bichinho de
+ * carrossel, com o corpo e a barriga à vista embaixo de quem monta, e não mais com os pés e a
+ * cabeça rentes ao chão; o alto de cima ficou onde era (1,05), para a câmera de quem monta seguir
+ * por baixo da beirada do toldo.
+ */
 export const PLATAFORMA_CARROSSEL = 0.3;
-export const ASSENTO_MORCEGO = 0.75;
+export const ASSENTO_MORCEGO = 0.9;
 /** Até onde (blocos, da beira) a criança alcança o carrossel para sentar. */
 export const ALCANCE_CARROSSEL = 3;
 /**

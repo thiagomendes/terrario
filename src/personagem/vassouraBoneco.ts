@@ -1,22 +1,24 @@
 /**
- * Spec 027, parte 3 (T32): a vassoura-patinete no boneco. Só dados e contas: o desenho
+ * Spec 027, parte 3 (T32): a vassoura de bruxa no boneco. Só dados e contas: o desenho
  * (`render/boneco.ts`) monta as peças uma vez, quando a criança pega a vassoura, num nó próprio
  * debaixo dos pés (na junta `prancha`, como o brinquedo de andar da 036); pegar e guardar só
  * acendem e apagam esse nó e trocam a pose (o boneco nunca é refeito, nem o dos amigos).
  *
- * O modelo é o do esboço aprovado (`src/esboco/fantasiasPasseios.ts`, dono, 20 nov), no traço das
- * peças do boneco:
- * - **o cabo de madeira em pé é o guidão**, com a barra e os pegadores roxos de ponta lilás, e o
- *   lacinho laranja no meio do cabo;
- * - **a palha deitada é o deque** onde vai um pé, com os fiapos em relevo e as duas amarras roxas;
- *   a ponta da palha abre atrás, em tufos, um tico levantada (não arrasta);
- * - **as rodinhas ficam escondidas** debaixo da palha (só o friso escuro aparece).
+ * O desenho é a alternativa `A` que o dono escolheu em 8 dez (as fotos em
+ * `capturas-027/parte3/alternativas/`): a criança vai **montada, voando baixinho**, numa vassoura
+ * de cabo comprido e palha cheia, no traço das peças do boneco:
+ * - **o cabo de madeira** passa quase deitado debaixo dela e, na frente da barriga, entorta para
+ *   cima até as mãos e a ponta (o braço do boneco não dobra: reto, o cabo teria de subir uns 35
+ *   graus para chegar nas mãos, e a palha bateria no chão), com a bolinha na ponta e o lacinho
+ *   laranja perto dela;
+ * - **a palha** abre atrás em três voltas de varetas de bloquinho, presas por duas amarras roxas.
  *
- * A pose: um pé no deque, o outro levantado atrás dando impulso (a cada 1,2 s, andando), as mãos
- * no guidão e o corpo um tico para a frente. Parada, o pé de trás descansa, ainda no ar.
+ * A pose: sentada no cabo, as pernas para a frente e um tico abertas (de um lado e do outro do
+ * cabo), balançando devagar andando; o tronco um tico para a frente e a cabeça olhando para a
+ * frente; as mãos fecham no cabo, na dobra de cima.
  *
  * Na mão (dentro das casas, voando, nadando e sentada), o mesmo nó vai para a mão esquerda, menor,
- * pendurado pelo guidão (`VASSOURA_NA_MAO`).
+ * presa pelo cabo onde as mãos fecham (`VASSOURA_NA_MAO`), deitada ao lado da perna.
  */
 import type { Junta, Peca, RotacoesPose } from './boneco';
 import type { Pose } from './poses';
@@ -26,117 +28,183 @@ import type { EstadoAndar } from './brinquedoAndar';
 type V3 = [number, number, number];
 
 const J: Junta = 'prancha';
-const PALHA = '#e6bd52';
-const PALHA_ESC = '#cf9f38';
-const MADEIRA = '#9a6a3a';
-const ROXO = '#6a3e9c';
-const PEGADOR = '#5e3488';
-const LILAS = '#b9a0e0';
-const LARANJA = '#ef8a2c';
-const LARANJA_ESC = '#c8621a';
-const FRISO = '#2e2a36';
-const RODINHA = '#3a3644';
+export const CORES_VASSOURA = {
+  palha: '#e6bd52',
+  palhaEsc: '#cf9f38',
+  palhaClara: '#f0cf72',
+  madeira: '#9a6a3a',
+  madeiraEsc: '#7d5430',
+  roxo: '#6a3e9c',
+  laranja: '#ef8a2c',
+  laranjaEsc: '#c8621a',
+} as const;
+const VC = CORES_VASSOURA;
 
 /**
- * As medidas (no espaço da prancha, antes da escala do boneco, como os brinquedos da 036):
- * - `deque`: o alto da palha, onde o pé pisa (o corpo sobe isto na pose);
- * - `guidao`: onde as mãos fecham (os pegadores), e a `folga` da mão até eles;
- * - `impulso`: o ciclo do pé de trás andando (s).
+ * A altura do cabo debaixo de quem monta (no espaço da prancha, antes da escala do boneco):
+ * voando baixinho, os pés longe do chão.
+ */
+const ASSENTO = 0.6;
+/**
+ * O cabo, ponto a ponto (no espaço da prancha): onde a palha amarra (`tras`), a dobra debaixo da
+ * barriga, a dobra das mãos e a ponta. Quase deitado debaixo dela (a palha voa reta atrás, longe
+ * do chão) e entortado para cima na frente.
+ */
+export const CABO_VASSOURA = {
+  // (a amarra bem atrás do assento: a palha sai de trás da saia, e não de dentro dela)
+  tras: [0, ASSENTO - 0.08, -0.38] as V3,
+  dobra: [0, ASSENTO - 0.034, 0.05] as V3,
+  maos: [0, ASSENTO + 0.12, 0.24] as V3,
+  ponta: [0, ASSENTO + 0.23, 0.43] as V3,
+  /** A grossura do cabo (o raio). */
+  raio: 0.034,
+} as const;
+/** A palha: o comprimento das varetas (para trás da amarra), o quanto a volta de fora abre e a grossura. */
+export const PALHA_VASSOURA = { comp: 0.5, abre: 0.18, raio: 0.04 } as const;
+
+/**
+ * As medidas (no espaço da prancha, antes da escala do boneco):
+ * - `assento`: o alto do cabo, onde ela senta (o fundo do quadril fica nele);
+ * - `guidao`: onde as mãos fecham (no cabo, na dobra de cima), e a `folga` da mão até lá;
+ * - `perna`, `abre` e `tronco`: a pose (rad) das pernas para a frente, delas abertas para os lados
+ *   (o cabo passa entre elas) e do tronco para a frente;
+ * - `balanca`: o tanto que as pernas balançam andando, e o ritmo (rad/s).
  */
 export const VASSOURA = {
-  deque: 0.135,
-  guidao: { E: [-0.2, 0.71, 0.27] as V3, D: [0.2, 0.71, 0.27] as V3, folga: 0.07 },
-  impulso: 1.2,
+  assento: ASSENTO,
+  guidao: {
+    // (o punho por cima do cabo: a mãozinha fecha nele por cima)
+    E: [-0.06, CABO_VASSOURA.maos[1] + 0.06, CABO_VASSOURA.maos[2] + 0.01] as V3,
+    D: [0.06, CABO_VASSOURA.maos[1] + 0.06, CABO_VASSOURA.maos[2] + 0.01] as V3,
+    folga: 0.05,
+  },
+  perna: -0.72,
+  abre: 0.34,
+  tronco: 0.36,
+  balanca: { tanto: 0.06, ritmo: 2.4 },
+  /** O quanto a capa voa para trás a mais, com o vento da vassoura (rad). */
+  capaNoVento: 0.3,
+  /** A largura da barra larga do pano (o vestido de baile, o lençol), como sentada nos passeios. */
+  pano: 0.5,
 } as const;
 
 /**
- * A vassoura na mão esquerda (no espaço da mão, antes da escala do boneco), como a criança leva o
- * patinete pelo guidão: o meio da barra fica na palma, a vassoura menor, pendurada ao lado da
- * perna, com a palha para trás e um tico acima do chão. (A esquerda: a direita segura o bloco e a
- * ferramenta, e a varinha da esquerda se guarda na vassoura.)
+ * A vassoura na mão esquerda (no espaço da mão, antes da escala do boneco), como a criança leva a
+ * vassoura pelo cabo: o ponto das mãos fica na palma, a vassoura menor, deitada ao lado da perna,
+ * com a palha para trás. (A esquerda: a direita segura o bloco e a ferramenta, e a varinha da
+ * esquerda se guarda na vassoura.)
  */
 export const VASSOURA_NA_MAO = {
   escala: 0.5,
-  /** Onde o meio da barra fica na mão (um tico para fora: a palha não entra na perna). */
+  /** Onde o ponto das mãos fica na mão (um tico para fora: a palha não entra na perna). */
   pos: [-0.05, 0, 0] as V3,
   /** O giro (x, y, z) do nó na mão. */
   giro: [0, 0, 0] as V3,
 };
 
 /** Um tubo (cilindro) de `a` até `b`, como as peças da 036. */
-function tubo(P: Pecas, nome: string, a: V3, b: V3, r1: number, r2: number, cor: string): void {
+function tubo(P: Pecas, nome: string, a: V3, b: V3, r1: number, r2: number, cor: string, lados?: number): void {
   const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const l = Math.hypot(d[0], d[1], d[2]);
   const n: V3 = [d[0] / l, d[1] / l, d[2] / l];
   const rz = -Math.asin(Math.max(-1, Math.min(1, n[0])));
   const rx = Math.atan2(n[2], n[1]);
-  P.cone(nome, J, undefined, l, r1, r2, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], cor, { rot: [rx, 0, rz] });
+  P.cone(nome, J, undefined, l, r1, r2, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], cor, {
+    rot: [rx, 0, rz],
+    ...(lados ? { lados } : {}),
+  });
+}
+
+/** O rumo do cabo de trás (da amarra para a frente), em que a palha se alinha. */
+function rumoDaPalha(): V3 {
+  const { tras, dobra } = CABO_VASSOURA;
+  const d: V3 = [dobra[0] - tras[0], dobra[1] - tras[1], dobra[2] - tras[2]];
+  const L = Math.hypot(...d);
+  return [d[0] / L, d[1] / L, d[2] / L];
+}
+
+/**
+ * As varetas da palha (de onde saem, na amarra, até a ponta), em três voltas em volta do eixo do
+ * cabo de trás, abrindo como um leque redondo. Os testes medem por elas.
+ */
+export function varetasDaVassoura(): { a: V3; c: V3; raio: number; cor: string }[] {
+  const { tras } = CABO_VASSOURA;
+  const n = rumoDaPalha();
+  // dois lados perpendiculares ao cabo (o x do mundo e o "para cima" do cabo)
+  const ly: V3 = [0, n[2], -n[1]];
+  const em = (t: number, a: number, b: number): V3 => [
+    tras[0] + n[0] * t + a,
+    tras[1] + n[1] * t + ly[1] * b,
+    tras[2] + n[2] * t + ly[2] * b,
+  ];
+  const voltas: [number, number, number][] = [
+    // (quantas, raio na amarra, o quanto abre)
+    [5, 0.0, 0.45],
+    [9, 0.05, 0.8],
+    [13, 0.085, 1],
+  ];
+  const out: { a: V3; c: V3; raio: number; cor: string }[] = [];
+  let i = 0;
+  for (const [q, r0, fator] of voltas)
+    for (let j = 0; j < q; j++) {
+      const ang = (j / q) * Math.PI * 2 + (q === 9 ? 0.3 : 0);
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const r1 = r0 + PALHA_VASSOURA.abre * fator;
+      const comp = PALHA_VASSOURA.comp * (0.92 + 0.08 * Math.cos(ang * 3 + q));
+      const cor = i % 3 === 0 ? VC.palhaEsc : i % 3 === 1 ? VC.palha : VC.palhaClara;
+      i++;
+      out.push({ a: em(0.02, ca * r0, sa * r0 * 0.85), c: em(-comp, ca * r1, sa * r1 * 0.85), raio: PALHA_VASSOURA.raio, cor });
+    }
+  return out;
+}
+
+/** O cabo, pedaço a pedaço (do meio da palha até a ponta): o desenho e os testes. */
+export function pedacosDoCabo(): [V3, V3][] {
+  const { tras, dobra, maos, ponta } = CABO_VASSOURA;
+  const n = rumoDaPalha();
+  const meioDaPalha: V3 = [tras[0] - n[0] * 0.12, tras[1] - n[1] * 0.12, tras[2] - n[2] * 0.12];
+  return [
+    [meioDaPalha, tras],
+    [tras, dobra],
+    [dobra, maos],
+    [maos, ponta],
+  ];
 }
 
 /** As peças da vassoura (todas na junta `prancha`; o desenho põe num nó próprio). */
 export function pecasDaVassoura(): Peca[] {
   const lista: Peca[] = [];
   const P = new Pecas(lista);
-  const topo = VASSOURA.deque;
-  const base = 0.048;
-  const h = topo - base;
-  // o friso escuro das rodinhas escondidas (rente ao chão, quase todo debaixo da palha)
-  P.caixa('vassoura-friso', J, undefined, [0.26, 0.045, 0.52], [0, 0.035, 0.02], FRISO, 0.017);
-  for (const z of [-0.17, 0.21])
-    for (const x of [-0.1, 0.1])
-      P.cone(`vassoura-rodinha${x}${z}`, J, undefined, 0.045, 0.03, 0.03, [x, 0.03, z], RODINHA, { rot: [0, 0, Math.PI / 2], lados: 10 });
-  // o deque: a palha deitada e achatada (onde vai o pé), com os fiapos em relevo dos lados
-  P.caixa('vassoura-deque', J, undefined, [0.31, h, 0.56], [0, base + h / 2, 0.02], PALHA, 0.03);
+  const { tras, dobra, maos, ponta, raio } = CABO_VASSOURA;
+  // o cabo torto: os pedaços retos com a bolinha em cada dobra, e a bolinha mais escura na ponta
+  pedacosDoCabo().forEach(([a, b], k) => tubo(P, `vassoura-cabo${k}`, a, b, raio, raio - 0.002, VC.madeira));
+  [dobra, maos].forEach((p, k) => P.bola(`vassoura-dobra${k}`, J, undefined, raio + 0.001, p, VC.madeira));
+  P.bola('vassoura-ponta', J, undefined, 0.044, ponta, VC.madeiraEsc);
+  // o lacinho laranja perto da ponta (dos dois lados do cabo)
+  const u = 0.35;
+  const laco: V3 = [0, maos[1] + (ponta[1] - maos[1]) * u + 0.035, maos[2] + (ponta[2] - maos[2]) * u];
   for (const s of [-1, 1])
-    for (let i = 0; i < 3; i++)
-      P.caixa(`vassoura-fiapo${s}${i}`, J, undefined, [0.011, 0.011, 0.52], [s * 0.157, 0.065 + i * 0.022, 0.02], PALHA_ESC, 0.004);
-  // a ponta da palha abre atrás, em tufos (um tico levantada: não arrasta no chão)
-  for (let i = 0; i < 7; i++) {
-    const f = (i - 3) / 3;
-    // (os de fora abrem para fora: o giro leva a ponta de trás para o lado de cada um)
-    const giro = -f * 0.32;
-    const comp = 0.3 - Math.abs(f) * 0.05;
-    const z = -0.26 - (comp / 2) * Math.cos(giro);
-    const x = f * 0.1 - (comp / 2) * Math.sin(giro);
-    P.caixa(`vassoura-tufo${i}`, J, undefined, [0.065, 0.065, comp], [x, 0.083 + Math.abs(f) * 0.009, z], i % 2 ? PALHA_ESC : PALHA, 0.026, {
-      rot: [0.12, giro, 0],
+    P.bola(`vassoura-laco${s}`, J, undefined, 0.045, [s * 0.045, laco[1], laco[2]], VC.laranja, [1.2, 0.8, 0.5], {
+      rot: [0, Math.PI / 2, s * 0.35],
     });
-  }
-  // as amarras roxas da palha (uma atrás do pé, uma na frente)
-  for (const z of [-0.235, 0.245]) P.caixa(`vassoura-amarra${z}`, J, undefined, [0.34, h + 0.026, 0.044], [0, base + h / 2, z], ROXO, 0.017);
-  // na frente, a palha afina no pescoço (como numa vassoura) e o cabo sai dele
-  P.cone('vassoura-pescoco', J, undefined, 0.12, 0.11, 0.052, [0, 0.087, 0.34], PALHA, { rot: [Math.PI / 2, 0, 0] });
-  P.cone('vassoura-anel', J, undefined, 0.035, 0.062, 0.062, [0, 0.087, 0.385], ROXO, { rot: [Math.PI / 2, 0, 0] });
-  // o cabo de madeira em pé (o guidão): sai do pescoço, dobra para cima e inclina para quem anda
-  const pe: V3 = [0, 0.087, 0.435];
-  P.cone('vassoura-cabo-pe', J, undefined, 0.07, 0.035, 0.035, [0, 0.087, 0.415], MADEIRA, { rot: [Math.PI / 2, 0, 0] });
-  P.bola('vassoura-cotovelo', J, undefined, 0.039, pe, MADEIRA);
-  const [, yBar, zBar] = VASSOURA.guidao.D;
-  const xm = VASSOURA.guidao.D[0];
-  tubo(P, 'vassoura-cabo', pe, [0, yBar, zBar], 0.035, 0.031, MADEIRA);
-  // o lacinho laranja no meio do cabo
-  const meio: V3 = [0, pe[1] + (yBar - pe[1]) * 0.55, pe[2] + (zBar - pe[2]) * 0.55];
-  for (const s of [-1, 1])
-    P.bola(`vassoura-laco${s}`, J, undefined, 0.044, [s * 0.044, meio[1], meio[2] + 0.026], LARANJA, [1.2, 0.8, 0.5], { rot: [0, 0, s * 0.35] });
-  P.bola('vassoura-laco-no', J, undefined, 0.023, [0, meio[1], meio[2] + 0.04], LARANJA_ESC);
-  // a barra do guidão e os pegadores roxos (onde as mãos fecham), de ponta lilás
-  P.cone('vassoura-barra', J, undefined, 2 * xm + 0.1, 0.03, 0.03, [0, yBar, zBar], MADEIRA, { rot: [0, 0, Math.PI / 2] });
-  P.bola('vassoura-barra-no', J, undefined, 0.039, [0, yBar, zBar], MADEIRA);
-  for (const s of [-1, 1]) {
-    // (a pega é curta e fina, toda dentro da mãozinha; só a ponta lilás aparece do lado de fora)
-    P.cone(`vassoura-pegador${s}`, J, undefined, 0.105, 0.035, 0.035, [s * (xm + 0.015), yBar, zBar], PEGADOR, { rot: [0, 0, Math.PI / 2] });
-    P.bola(`vassoura-ponta${s}`, J, undefined, 0.037, [s * (xm + 0.085), yBar, zBar], LILAS, [0.7, 1, 1]);
-  }
+  P.bola('vassoura-laco-no', J, undefined, 0.024, laco, VC.laranjaEsc);
+  // a palha: três voltas de varetas abrindo para trás
+  varetasDaVassoura().forEach((v, i) => tubo(P, `vassoura-fiapo${i}`, v.a, v.c, v.raio, v.raio * 0.75, v.cor, 4));
+  // as duas amarras roxas
+  const n = rumoDaPalha();
+  for (const [t, r] of [
+    [-0.02, 0.105],
+    [-0.12, 0.13],
+  ] as const)
+    P.cone(`vassoura-amarra${t}`, J, undefined, 0.045, r, r, [tras[0] + n[0] * t, tras[1] + n[1] * t, tras[2] + n[2] * t], VC.roxo, {
+      rot: [Math.atan2(n[2], n[1]), 0, 0],
+      lados: 10,
+    });
   // desempenho (como os brinquedos da 036): a vassoura inteira num brilho só, uma malha por cor
   // no vértice
   for (const p of lista) p.brilho = 0.45;
   return lista;
-}
-
-/** O impulso do pé de trás (0 a 1): a cada 1,2 s, andando, ele desce um tico e volta. */
-export function impulsoVassoura(e: EstadoAndar): number {
-  const c = (e.t / VASSOURA.impulso) % 1;
-  return (c < 0.32 ? Math.sin((c / 0.32) * Math.PI) : 0) * e.andando;
 }
 
 /** Um quadro da vassoura: o tempo e o andar (0 a 1, suavizado) pela velocidade da criança. */
@@ -148,24 +216,33 @@ export function avancarVassoura(e: EstadoAndar, dt: number, vel: number): void {
 }
 
 /**
- * A pose na vassoura (muda `alvo` no lugar): o corpo na altura do deque, a perna direita no deque
- * e a esquerda levantada atrás (o impulso andando; parada, descansa mais baixo, ainda no ar), o
- * tronco firme um tico para a frente e os braços para a frente (as mãos fecham no guidão depois,
- * no desenho). Durante um gesto, o gesto manda nos braços.
+ * A pose na vassoura (muda `alvo` no lugar): o fundo do quadril em cima do cabo (`quadril`, o alto
+ * do quadril do modelo), as pernas para a frente e um tico abertas (andando, balançam devagar,
+ * como quem voa), o tronco um tico para a frente, a cabeça desfazendo quase todo o inclinar (olha
+ * para a frente, e não para o chão) e os braços para a frente (as mãos fecham no cabo depois, no
+ * desenho). Durante um gesto, o gesto manda nos braços.
  */
-export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar): void {
-  const desce = impulsoVassoura(e);
-  alvo.corpoY = VASSOURA.deque;
+export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar, quadril: number): void {
+  alvo.corpoY = VASSOURA.assento + 0.12 - quadril;
   alvo.escala = 1;
-  const atras = 1.3 - desce * 0.45;
-  const pernaE = atras * e.andando + 0.55 * (1 - e.andando);
-  alvo.pernaD = [0.02, 0, 0];
-  alvo.pernaE = [pernaE, 0, 0];
-  alvo.tronco = [0.06 + desce * 0.04, 0, 0];
+  const vai = Math.sin(e.t * VASSOURA.balanca.ritmo) * VASSOURA.balanca.tanto * e.andando;
+  alvo.pernaD = [VASSOURA.perna + vai, 0, VASSOURA.abre];
+  alvo.pernaE = [VASSOURA.perna - vai, 0, -VASSOURA.abre];
+  alvo.tronco = [VASSOURA.tronco, 0, 0];
   alvo.corpo = [0, 0, 0];
+  alvo.cabeca = [-VASSOURA.tronco * 0.85, alvo.cabeca[1], alvo.cabeca[2]];
+  // o pano como de quem vai sentada (a conta de `rotacoesDaPose` não vê as pernas daqui): a saia
+  // deita para a frente por cima das coxas, a barra larga estreita (como nos passeios da festa: a
+  // palha não fica por dentro do vestido de baile nem do lençol) e a capa voa para trás, com o
+  // vento da vassoura, longe da palha
+  const sentado = Math.min(1, -VASSOURA.perna / 1.2);
+  alvo.capa = [0.08 + 0.9 * sentado + VASSOURA.capaNoVento + 0.04 * Math.sin(e.t * 3.1), 0, alvo.capa[2]];
+  alvo.saia = [-0.75 * sentado, 0, alvo.saia[2]];
+  alvo.saiaEscala = [1 + 0.2 * sentado, 1 - 0.15 * sentado, 1 + 0.2 * sentado];
+  alvo.pano = VASSOURA.pano;
   const w = 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3));
   if (w <= 0) return;
   const mistura = (a: V3, b: V3): V3 => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w];
-  alvo.bracoD = mistura(alvo.bracoD, [-1.05, 0, 0.1]);
-  alvo.bracoE = mistura(alvo.bracoE, [-1.05, 0, -0.1]);
+  alvo.bracoD = mistura(alvo.bracoD, [-0.9, 0, 0.05]);
+  alvo.bracoE = mistura(alvo.bracoE, [-0.9, 0, -0.05]);
 }

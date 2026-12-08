@@ -71,46 +71,88 @@ function aboboraSaltitante(): PecaCriatura[] {
 }
 
 /**
- * Morceguinho lilás de barriga creme (de noite não some no céu roxo): asas grandes e redondas,
- * abertas, com a borda lilás clara; os pezinhos no chão quando pousa, e voa baixinho (o jeito de
- * andar flutua).
+ * A asa do morceguinho bicho (do lado direito, de frente, no plano x-y), no desenho do morceguinho
+ * de montar do carrossel (a alternativa `A` do dono, 8 dez: `render/baile/morceguinho.ts`): o
+ * braço do corpo ao pulso, três dedos do pulso às pontas e a membrana em gomos, um ao longo de cada
+ * dedo (a beira entra entre as pontas, como a barra recortada da asa de montar).
+ */
+const ASA_BICHO = {
+  raiz: [0.07, 0.2] as [number, number],
+  pulso: [0.25, 0.29] as [number, number],
+  pontas: [
+    [0.47, 0.2],
+    [0.42, 0.04],
+    [0.27, -0.02],
+  ] as [number, number][],
+};
+
+/**
+ * Morceguinho lilás de barriga creme, no desenho do morceguinho de montar do carrossel (a
+ * alternativa `A` do dono, 8 dez): as orelhonas largas abrindo para o lado, com o miolo clarinho;
+ * a carinha com os olhos dos bichos do jogo, o focinho clarinho e o sorriso; as asas de membrana
+ * com o braço e os três dedos escuros (o desenho dos dedos é o que separa a asa do fundo de noite:
+ * antes, a borda clara). Os pezinhos no chão quando pousa, e voa baixinho (o jeito de andar
+ * flutua).
  */
 function morceguinho(): PecaCriatura[] {
   const corpo = '#9b80d6';
-  const asa = '#8a6dc9';
-  // T12: a borda das asas bem clara (de longe, de noite, o contorno do morceguinho se lê no céu
-  // roxo e no chão: antes ele virava uma mancha roxa)
-  const borda = '#ece2ff';
+  const membrana = '#8466c8';
+  const dedo = '#5b4296';
   // (do tamanho do esboço: a régua da largura do papel coelho não deixa crescer mais)
   const b = bicho(1.3);
-  for (const s of [-1, 1]) b.bola(0.025, '#6b52a8', [1, 0.8, 1.2], [s * 0.035, 0.02, 0.02]);
+  for (const s of [-1, 1]) b.bola(0.025, dedo, [1, 0.8, 1.2], [s * 0.035, 0.02, 0.02]);
   b.bola(0.1, corpo, [1, 1.1, 0.9], [0, 0.13, 0]);
   b.bola(0.075, COR_BAILE.creme, [1, 1.2, 0.55], [0, 0.12, 0.06]);
+  const { raiz, pulso, pontas } = ASA_BICHO;
   for (const s of [-1, 1]) {
     const papel = s > 0 ? 'asa0' : 'asa1';
-    // T12: a asa maior e mais aberta, em leque: a membrana redonda, a borda clara que sobra em
-    // volta dela (por baixo e pela ponta) e o bracinho por cima
-    b.bola(0.215, borda, [1.06, 0.64, 0.12], [s * 0.27, 0.15, -0.014], { papel });
-    b.bola(0.19, asa, [1, 0.6, 0.14], [s * 0.26, 0.175, -0.01], { papel });
-    b.caixa([0.42, 0.026, 0.026], [s * 0.26, 0.27, 0], '#6b52a8', 0.013, { papel, rot: [0, 0, s * 0.12] });
+    // a membrana: um gomo achatado ao longo de cada dedo (largo perto do pulso) e o do meio, entre
+    // o último dedo e o corpo
+    for (const [x, y] of pontas) {
+      const dx = x - pulso[0];
+      const dy = y - pulso[1];
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      b.bola(1, membrana, [len / 2 + 0.02, 0.06, 0.014], [s * (pulso[0] + dx / 2), pulso[1] + dy / 2, -0.012], { papel, rot: [0, 0, s * ang] });
+    }
+    b.bola(1, membrana, [0.1, 0.09, 0.014], [s * 0.16, 0.17, -0.012], { papel });
+    // o braço e os três dedos, escuros, por cima da membrana, e a garrinha redonda do pulso
+    const ossos: [[number, number], [number, number], number][] = [[raiz, pulso, 0.013], ...pontas.map((p) => [pulso, p, 0.01] as [[number, number], [number, number], number])];
+    for (const [a, c, r] of ossos) {
+      const dx = c[0] - a[0];
+      const dy = c[1] - a[1];
+      b.caixa([Math.hypot(dx, dy), 2 * r, 2 * r], [s * (a[0] + dx / 2), a[1] + dy / 2, 0.004], dedo, r, {
+        papel,
+        rot: [0, 0, s * Math.atan2(dy, dx)],
+      });
+    }
+    b.bola(0.018, dedo, [1, 1, 1], [s * pulso[0], pulso[1], 0.006], { papel });
   }
   b.grupo([0, 0.27, 0.01], 'cabeca');
   b.bola(0.1, corpo, [1.12, 1, 1], [0, 0, 0]);
   for (const s of [-1, 1]) {
-    // as orelhinhas de ponta redonda (um losango meio enterrado: só a ponta de cima aparece)
-    b.caixa([0.09, 0.09, 0.035], [s * 0.065, 0.075, -0.01], corpo, 0.014, { rot: [0, 0, Math.PI / 4 - s * 0.2] });
-    b.caixa([0.045, 0.045, 0.02], [s * 0.065, 0.085, 0.01], '#ffb3c1', 0.008, { rot: [0, 0, Math.PI / 4 - s * 0.2] });
+    // as orelhonas de morcego: largas, abrindo para o lado, com o miolo clarinho na frente e atrás
+    // (de costas não vira um palito roxo)
+    // (um losango de cantos redondos, a ponta para fora, como a orelhona do de montar; a ponta
+    // de baixo fica dentro da cabeça)
+    const rot: [number, number, number] = [0, s * 0.38, Math.PI / 4 - s * 0.72];
+    b.caixa([0.1, 0.1, 0.022], [s * 0.098, 0.088, -0.016], corpo, 0.026, { rot });
+    b.caixa([0.058, 0.058, 0.008], [s * 0.104, 0.094, -0.003], '#e3cef8', 0.018, { rot });
+    b.caixa([0.058, 0.058, 0.008], [s * 0.1, 0.09, -0.029], '#b49ce6', 0.018, { rot });
   }
-  // T12: os olhinhos claros (o disco creme atrás da bolinha escura: de longe, dois pontinhos de
-  // luz na carinha)
-  for (const s of [-1, 1]) b.bola(0.034, COR_BAILE.creme, [1, 1.05, 0.35], [s * 0.042, 0.012, 0.088]);
-  b.olhos(0.01, 0.09, 0.042, 0.026);
+  // a carinha: os olhos de bolinha com o brilho e as bochechas, o focinho clarinho com o
+  // narizinho e o sorriso (sem presa)
+  b.olhos(0.014, 0.082, 0.04, 0.027);
+  b.bola(0.024, '#b49ce6', [1.3, 0.8, 0.7], [0, -0.016, 0.084]);
+  b.bola(0.009, '#4a2347', [1.5, 0.9, 0.6], [0, -0.01, 0.1]);
   for (const [x, y] of [
-    [-0.022, -0.03],
-    [0, -0.04],
-    [0.022, -0.03],
+    [-0.024, -0.042],
+    [-0.012, -0.05],
+    [0, -0.053],
+    [0.012, -0.05],
+    [0.024, -0.042],
   ])
-    b.bola(0.011, '#4a2a5a', [1.3, 1, 0.5], [x, y, 0.1]);
+    b.bola(0.008, '#4a2347', [1.3, 1, 0.5], [x, y, 0.094]);
   return b.fim().pecas;
 }
 

@@ -275,10 +275,23 @@ export function medirSentado(
     asas = girosDaAsa,
     so,
     volta = 3,
-  }: { vassoura?: boolean; tesouro?: boolean; asas?: (s: number) => V3[]; so?: (p: Peca) => boolean; volta?: number } = {},
+    ajustar,
+  }: {
+    vassoura?: boolean;
+    tesouro?: boolean;
+    asas?: (s: number) => V3[];
+    so?: (p: Peca) => boolean;
+    volta?: number;
+    /**
+     * Parte 3 (M1): muda os giros depois da pose, como o desenho faz (montada na vassoura, a pose
+     * da vassoura escreve os giros direto: `poseNaVassoura`). Recebe o plano (o alto do quadril).
+     */
+    ajustar?: (r: ReturnType<typeof rotacoesDaPose>, plano: PlanoBoneco) => void;
+  } = {},
 ): MedidaSentado {
   const plano = planoBoneco(a);
   const r = rotacoesDaPose(pose, 0, false);
+  ajustar?.(r, plano);
   const giros: GirosJuntas = {
     corpo: r.corpo,
     tronco: r.tronco,
@@ -324,13 +337,27 @@ export function medirSentado(
   // que estão longe; as asas, pelos pontos delas)
   const deVolta = (q: V3): V3 => [q[0] / k, q[1] / k - r.corpoY, q[2] / k];
   const distancias: { min: V3; max: V3; f: (b: V3) => number }[] = [];
-  const daAsa: V3[] = [];
+  // (os pontos das asas, por peça, com a caixa de cada uma: parte 3, 8 dez, as asas de borboleta
+  // têm milhares de pontos, e cada conta de distância passava por todos)
+  const daAsa: { min: V3; max: V3; pts: V3[] }[] = [];
   for (const p of pecas) {
     if (p.subjunta && NOS_GIRADOS[p.subjunta.nome] !== undefined && !p.subjunta.pai) {
+      // (de 32 em 32 pontos seguidos, que ficam perto uns dos outros)
+      let g = { min: [Infinity, Infinity, Infinity] as V3, max: [-Infinity, -Infinity, -Infinity] as V3, pts: [] as V3[] };
       for (const q of pontosDaAsa(plano, p, giros, escalas, nos, asas)) {
-        pontos.push(no(q));
-        daAsa.push(no(q));
+        const a = no(q);
+        pontos.push(a);
+        g.pts.push(a);
+        for (let e = 0; e < 3; e++) {
+          g.min[e] = Math.min(g.min[e], a[e]);
+          g.max[e] = Math.max(g.max[e], a[e]);
+        }
+        if (g.pts.length === 32) {
+          daAsa.push(g);
+          g = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], pts: [] };
+        }
       }
+      if (g.pts.length) daAsa.push(g);
       continue;
     }
     if (p.subjunta) {
@@ -371,27 +398,40 @@ export function medirSentado(
     naCaixa(no(p.min.map((v) => v - FOLGA_DA_CAIXA) as V3));
     naCaixa(no(p.max.map((v) => v + FOLGA_DA_CAIXA) as V3));
   }
+  let longes = new Float64Array(distancias.length);
   const distancia = (q: V3): number => {
     const b = deVolta(q);
-    // (a caixa é a dos pontos da superfície: a folga cobre a curva entre um ponto e outro. Das
-    // mais perto para as mais longe: a primeira peça medida já pula quase todas as outras)
-    const ordem = distancias.map((p) => {
+    // (a caixa é a dos pontos da superfície: a folga cobre a curva entre um ponto e outro. A peça
+    // mais perto primeiro: ela já pula quase todas as outras. Parte 3, 8 dez: sem ordenar todas a
+    // cada ponto, que era o grosso do tempo nas peças de muitos pedaços, como as asas de
+    // borboleta; a conta dá o mesmo, porque a peça pulada fica a pelo menos `longe` do ponto)
+    const n = distancias.length;
+    if (longes.length < n) longes = new Float64Array(n);
+    let primeira = -1;
+    for (let i = 0; i < n; i++) {
+      const p = distancias[i];
       let fora = 0;
       for (let e = 0; e < 3; e++) {
         const v = Math.max(p.min[e] - b[e], b[e] - p.max[e], 0);
         fora += v * v;
       }
       // (dentro da caixa, a peça pode estar mais funda que qualquer outra: mede sempre)
-      return { p, longe: fora > 0 ? Math.sqrt(fora) - FOLGA_DA_CAIXA : -Infinity };
-    });
-    ordem.sort((x, y) => x.longe - y.longe);
-    let d = Infinity;
-    for (const { p, longe } of ordem) {
-      if (longe >= d) break;
-      d = Math.min(d, p.f(b));
+      longes[i] = fora > 0 ? Math.sqrt(fora) - FOLGA_DA_CAIXA : -Infinity;
+      if (primeira < 0 || longes[i] < longes[primeira]) primeira = i;
     }
+    let d = primeira < 0 ? Infinity : distancias[primeira].f(b);
+    for (let i = 0; i < n; i++) if (i !== primeira && longes[i] < d) d = Math.min(d, distancias[i].f(b));
     d *= k;
-    for (const a of daAsa) d = Math.min(d, Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]));
+    for (const g of daAsa) {
+      let fora = 0;
+      for (let e = 0; e < 3; e++) {
+        const v = Math.max(g.min[e] - q[e], q[e] - g.max[e], 0);
+        fora += v * v;
+      }
+      // (a caixa toda mais longe que a menor distância: nenhum ponto dela muda a conta)
+      if (fora >= d * d) continue;
+      for (const a of g.pts) d = Math.min(d, Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]));
+    }
     return d;
   };
   return { alto, pontos, distancia, caixa };

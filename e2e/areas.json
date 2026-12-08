@@ -340,6 +340,7 @@
       ],
       "suites": [
         "abraco-027.spec.ts",
+        "desenhos-027p3.spec.ts",
         "dentro-027b-fotos.spec.ts",
         "dentro-027b.spec.ts",
         "festa-027b-fotos.spec.ts",

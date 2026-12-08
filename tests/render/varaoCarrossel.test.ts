@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import '../../src/temas/todos';
-import { GESTOS, TEMA_DO_GESTO, aplicarGesto, aplicarJuntas } from '../../src/personagem/gestos';
-import { calcularPose, type Pose } from '../../src/personagem/poses';
-import { FRACAO_CABECA, LIMITE_CABECA } from '../../src/personagem/vida';
 import { CABECA_MORCEGO, GUIDAO_MORCEGO, PESCOCO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
-import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
+import { pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
 import { atravessado, cabecas, corpos, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
+import { COMPLETO, posesDoCarrossel } from './posesDoCarrossel';
+import { aparenciaPadrao, aplicarCorpo, type Corpo, type ModeloId } from '../../src/personagem/aparencia';
 
 /**
  * Spec 027, parte 3 (revisão de 8 dez): o varão do morceguinho, a haste do guidão e a cabeça do
@@ -14,14 +13,29 @@ import { atravessado, cabecas, corpos, medirSentado, type MedidaSentado } from '
  * lençol do fantasminha entravam na cabeça do morceguinho.
  *
  * - **O varão e a haste** (decisão do orquestrador: longe do pior enfeite, com folga): nenhuma
- *   peça encosta, no catálogo inteiro parado (cabeças e o que vai no corpo) e, nos 12 enfeites que
- *   mais chegam perto, com a cabeça virando e balançando e em cada gesto da roda (os braços ficam
+ *   peça encosta, no catálogo parado (cabeças e o que vai no corpo) e, nos enfeites que mais
+ *   chegam perto, com a cabeça virando e em cada gesto da roda (os braços ficam
  *   de fora: as mãos seguram o guidão). O medidor conta a peça furada inteira (`atravessado`).
  * - **A cabeça, o pescoço e as orelhinhas do morceguinho** (bolas): os pontos finos de cada peça
  *   de quem monta (24 por volta) não entram neles mais que o teto do pano (6 cm), e o corpo e o
  *   rosto ficam longe.
+ *
+ * **A régua** (8 dez: as duas medidas levavam quase 5 minutos, e entram no Vitest de toda
+ * conferência): as poses são as de `posesDoCarrossel.ts` (parada olhando para a frente e para os
+ * lados, e os quadros-chave de cada gesto); parado, cada enfeite em cada modelo e corpo com o
+ * cabelo do próprio modelo, e cada cabelo sem enfeite (o cabelo que fica por baixo do chapéu e da
+ * fantasia não chega no varão nem na cabeça do morceguinho); os `PIORES` enfeites passam por todas
+ * as poses. A varredura inteira (todo cabelo com todo enfeite, os 12 piores, cada quadro) roda à
+ * parte com `CARROSSEL_COMPLETO=1`.
  */
 type V3 = [number, number, number];
+/** Quantos enfeites, dos que mais chegam perto parados, passam por todas as poses. */
+const PIORES = COMPLETO ? 12 : 6;
+/** O cabelo do próprio modelo, no corpo do rótulo (`modelo corpo cabelo N enfeite`). */
+function cabeloDoModelo(rotulo: string): number {
+  const [modelo, corpo] = rotulo.split(' ');
+  return aplicarCorpo(aparenciaPadrao(modelo as ModeloId), corpo as Corpo).cabeloEstilo;
+}
 const semBracos = (p: { junta: string }) => !['bracoD', 'bracoE', 'maoD', 'maoE'].includes(p.junta);
 const g = GUIDAO_MORCEGO;
 
@@ -34,8 +48,18 @@ const EIXOS: { nome: string; a: V3; c: V3; raio: number }[] = [
 const BOLAS: { nome: string; c: V3; r: V3 }[] = [
   { nome: 'cabeça', c: [0, CABECA_MORCEGO.y, CABECA_MORCEGO.z], r: [0.28, 0.25, 0.25] },
   { nome: 'pescoço', c: [...PESCOCO_MORCEGO.c] as V3, r: [...PESCOCO_MORCEGO.r] as V3 },
-  ...[-1, 1].map((s) => ({ nome: 'orelha', c: [s * 0.16, CABECA_MORCEGO.y + 0.2, CABECA_MORCEGO.z - 0.02] as V3, r: [0.11, 0.11, 0.06] as V3 })),
+  ...[-1, 1].map((s) => orelhona(s)),
 ];
+/**
+ * A orelhona de um lado (parte 3: a alternativa `A`, larga e aberta para o lado), como a bola
+ * achatada da caixa dos pontos do contorno dela.
+ */
+function orelhona(s: number): { nome: string; c: V3; r: V3 } {
+  const ps = pontosDasOrelhonas(CABECA_MORCEGO).filter((p) => Math.sign(p[0]) === s);
+  const c = [0, 1, 2].map((e) => (Math.min(...ps.map((p) => p[e])) + Math.max(...ps.map((p) => p[e]))) / 2) as V3;
+  const r = [0, 1, 2].map((e) => (Math.max(...ps.map((p) => p[e])) - Math.min(...ps.map((p) => p[e]))) / 2) as V3;
+  return { nome: 'orelha', c, r };
+}
 /** Quanto um ponto entra numa bola achatada (blocos; negativo: fora). */
 function entra(p: V3, b: { c: V3; r: V3 }): number {
   const a = [(p[0] - b.c[0]) / b.r[0], (p[1] - b.c[1]) / b.r[1], (p[2] - b.c[2]) / b.r[2]];
@@ -43,30 +67,6 @@ function entra(p: V3, b: { c: V3; r: V3 }): number {
   const k0 = Math.hypot(a[0], a[1], a[2]);
   const k1 = Math.hypot(q[0], q[1], q[2]);
   return k1 > 0 ? -(k0 * (k0 - 1)) / k1 : Math.min(...b.r);
-}
-
-function posesDoCarrossel(): { nome: string; pose: Pose; gesto: boolean }[] {
-  const base = (tempo: number) =>
-    calcularPose({ andando: false, correndo: false, noAr: false, minerando: false, colocando: false, tempo });
-  const lista: { nome: string; pose: Pose; gesto: boolean }[] = [];
-  const virada = LIMITE_CABECA * FRACAO_CABECA;
-  for (let t = 0; t < 2; t += 0.5)
-    for (const giro of [0, -virada, virada])
-      lista.push({
-        nome: `montada ${t}${giro ? ` olhando ${giro > 0 ? 'para um lado' : 'para o outro'}` : ''}`,
-        pose: aplicarJuntas({ ...base(t), cabecaGiro: giro }, JUNTAS_PASSEIO.carrossel, 1),
-        gesto: false,
-      });
-  for (const gg of GESTOS.filter((x) => (TEMA_DO_GESTO[x.id] ?? 'noite-das-fantasias') === 'noite-das-fantasias')) {
-    const dur = Number.isFinite(gg.duracao) ? gg.duracao : 1.5;
-    for (let f = 0.1; f <= dur; f += 0.1)
-      lista.push({
-        nome: `${gg.id} ${f.toFixed(1)}`,
-        pose: aplicarJuntas(aplicarGesto(base(f), gg.id, f), semOsBracos(JUNTAS_PASSEIO.carrossel), 1),
-        gesto: true,
-      });
-  }
-  return lista;
 }
 
 /** A menor folga do varão e da haste (blocos, sem a grossura deles), e de qual. */
@@ -91,7 +91,7 @@ function entraNasBolas(med: MedidaSentado): { f: number; onde: string } {
 
 describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morceguinho longe de quem monta', () => {
   const poses = posesDoCarrossel();
-  const lista = [...cabecas(), ...corpos()];
+  const lista = [...(COMPLETO ? cabecas() : cabecas().filter((c) => c.a.cabeloEstilo === cabeloDoModelo(c.rotulo) || / nenhum$/.test(c.rotulo))), ...corpos()];
   const vistos = new Set<string>();
   const enfeite = (rotulo: string) => rotulo.replace(/^.* cabelo \d+ /, '');
 
@@ -105,7 +105,7 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
       vistos.clear();
       const piores = medidos.filter((m) => !vistos.has(enfeite(m.c.rotulo)) && vistos.add(enfeite(m.c.rotulo)));
       let pior = { f: medidos[0].f, quem: `${medidos[0].c.rotulo} (parada, ${medidos[0].onde})` };
-      for (const m of piores.slice(0, 12)) {
+      for (const m of piores.slice(0, PIORES)) {
         let f = m.f;
         let quem = `${m.c.rotulo} (parada, ${m.onde})`;
         for (const p of poses) {
@@ -137,10 +137,10 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
         if (r.f > resto.f) resto = { f: r.f, quem: `${c.rotulo} (parada, ${r.onde})` };
         medidos.push({ c, f: Math.max(p.f, r.f) });
       }
-      // (os 12 enfeites que mais chegam perto, com todas as poses)
+      // (os enfeites que mais chegam perto, com todas as poses)
       medidos.sort((x, y) => y.f - x.f);
       vistos.clear();
-      for (const m of medidos.filter((x) => !vistos.has(enfeite(x.c.rotulo)) && vistos.add(enfeite(x.c.rotulo))).slice(0, 12))
+      for (const m of medidos.filter((x) => !vistos.has(enfeite(x.c.rotulo)) && vistos.add(enfeite(x.c.rotulo))).slice(0, PIORES))
         for (const p of poses) {
           const a = entraNasBolas(medirSentado(m.c.a, p.pose, p.gesto, { so: (q) => semBracos(q) && EH_PANO.test(q.nome), volta: 12 }));
           const b = entraNasBolas(medirSentado(m.c.a, p.pose, p.gesto, { so: (q) => semBracos(q) && !EH_PANO.test(q.nome), volta: 12 }));

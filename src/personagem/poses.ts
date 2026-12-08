@@ -119,6 +119,12 @@ export interface Pose {
    */
   panoJusto?: number;
   /**
+   * Spec 027 (parte 3, M1): as pernas abertas para os lados (rad, cada uma para o seu lado; sem
+   * nada, 0). Montada no morceguinho do carrossel, uma de cada lado do corpo dele
+   * (`Juntas.pernasAbre`).
+   */
+  pernasAbre?: number;
+  /**
    * Peso do gesto em curso (0..1, spec 015): o braço e a cabeça deixam de seguir o sobe e
    * desce da câmera (apontar e chamar não caem quando a criança olha para baixo).
    */

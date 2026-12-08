@@ -125,6 +125,16 @@ export const MUDA_NA_PARTE_3: readonly { o_que: string; motivo: string }[] = [
       'T32 a T36: vão para o pacote de vozes, o índice e a trilha (`src/audio/`), que não entram neste hash, como os da T31; as vozes dos bichos do tema (`vozes`) continuam no hash',
   },
   {
+    o_que: 'as criaturas: o desenho do morceguinho bicho (as orelhonas e a asa de dedos)',
+    motivo:
+      'portão da parte 3 (o dono escolheu a alternativa A do morceguinho de montar em 8 dez; o orquestrador decidiu levar a mesma orelha e a mesma asa ao bicho, para os dois morceguinhos do mundo serem o mesmo bicho): só o desenho do papel `coelho`; as caixas de colisão, o movimento e as vozes não mudam. Os hashes `criaturas` e `resto` (que lê o tema inteiro) são regravados de propósito',
+  },
+  {
+    o_que: 'o morceguinho bicho voando mais alto, e as perninhas da abóbora andante escuras',
+    motivo:
+      'portão da parte 3 (8 dez, itens pequenos): o morceguinho bicho parecia pousado no chão, longe do carrossel, e ganhou `voa` no movimento (a altura do voo, de 0,5 a 1,1 bloco do chão); as perninhas da abóbora, da cor do gramado, sumiam e ela parecia flutuar (`PERNAS_ABOBORA`). Os hashes `movimento`, `criaturas` e `resto` são regravados de propósito; as caixas de colisão e as vozes não mudam',
+  },
+  {
     o_que: 'o `resto` do tema, se a parte 3 der um campo novo ao tema',
     motivo:
       'nenhum campo novo é esperado (a vassoura é um campo da aparência, e não do tema); se vier, o `resto` é regravado de propósito, dizendo o campo',
@@ -226,13 +236,20 @@ const ESPERADO: Hashes = {
   emissivos: '98a32cdc9f6a5e29',
   ceu: '79fc1f280d7d24ab',
   quadrosCeu: 'cbf44b22558945de',
-  criaturas: '40e3c16383efb8eb',
-  movimento: 'dacd063760735de4',
+  // (regravado de propósito na parte 3: o morceguinho bicho com a orelha e a asa do de montar, e
+  // as perninhas escuras da abóbora, `MUDA_NA_PARTE_3`; era 40e3c16383efb8eb, e c6d483b1f06e2204
+  // só com o morceguinho)
+  criaturas: 'cb5dd2faa6791494',
+  // (regravado de propósito na parte 3: o `voa` do morceguinho bicho, `MUDA_NA_PARTE_3`; era
+  // dacd063760735de4)
+  movimento: '81880267701713ec',
   vozes: 'c3f0935da623a647',
   mundo: '7aee8a78a6d0dbfb',
   textos: '6d8113e6a588dd2b',
   exclusivos: '8925f85086a0780c',
-  resto: 'a7cc134c78dca6d4',
+  // (o `resto` lê o tema inteiro, com as criaturas dentro: regravado junto, pelos mesmos motivos;
+  // era a7cc134c78dca6d4, e 2d2e829ae723270e só com o morceguinho)
+  resto: 'fa13e12e478781f2',
 };
 
 async function sha(partes: (Uint8Array | Uint8ClampedArray | string)[]): Promise<string> {

@@ -7,7 +7,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { criarBoneco, definirMundoDaVassoura } from '../../src/render/boneco';
 import { normalizarAparencia } from '../../src/personagem/aparencia';
 import { planoBoneco } from '../../src/personagem/boneco';
-import { VASSOURA, pecasDaVassoura } from '../../src/personagem/vassouraBoneco';
+import { CABO_VASSOURA, VASSOURA, pecasDaVassoura, varetasDaVassoura } from '../../src/personagem/vassouraBoneco';
 import type { Pose } from '../../src/personagem/poses';
 import '../../src/temas/todos';
 
@@ -155,37 +155,50 @@ describe('a vassoura no boneco (T32)', () => {
     scene.dispose();
   });
 
-  it('o pé de trás: andando, levantado atrás no impulso; parada, descansa mais baixo (ainda no ar)', () => {
+  it('montada: as pernas para a frente, abertas dos dois lados do cabo; andando, balançam devagar (parada, quietas)', () => {
     definirMundoDaVassoura(true);
     const { scene, b } = montar({ ...BRUXA, vassoura: true });
-    const perna = scene.getTransformNodeByName('personagem-junta-pernaE')!;
-    const frente = scene.getTransformNodeByName('personagem-junta-pernaD')!;
+    const pernaE = scene.getTransformNodeByName('personagem-junta-pernaE')!;
+    const pernaD = scene.getTransformNodeByName('personagem-junta-pernaD')!;
     const vista = (passada: number) => ({ tempo: 0, passada, golpe: null, colocar: null, noAr: 0, comer: null });
     const quadros = (passada: number, n: number) => {
+      let menor = Infinity;
       let maior = -Infinity;
       for (let i = 0; i < n; i++) {
         b.aplicarPose(emPe(), { dt: 1 / 30, olhar: 0, vista: vista(passada) });
-        maior = Math.max(maior, perna.rotation.x);
+        menor = Math.min(menor, pernaD.rotation.x);
+        maior = Math.max(maior, pernaD.rotation.x);
       }
-      return maior;
+      return maior - menor;
     };
-    // andando 3 s: o pé de trás bem levantado (perto de 1,3 rad), e o da frente firme no deque
-    expect(quadros(1, 90)).toBeGreaterThan(1.1);
-    expect(Math.abs(frente.rotation.x)).toBeLessThan(0.1);
-    // parada: desce para ~0,55 rad (ainda atrás, no ar)
+    // parada: as duas para a frente, quietas, e abertas (cada uma para o seu lado)
     quadros(0, 90);
-    expect(perna.rotation.x).toBeGreaterThan(0.4);
-    expect(perna.rotation.x).toBeLessThan(0.7);
+    for (const p of [pernaE, pernaD]) expect(p.rotation.x).toBeCloseTo(VASSOURA.perna, 2);
+    expect(pernaD.rotation.z).toBeCloseTo(VASSOURA.abre, 2);
+    expect(pernaE.rotation.z).toBeCloseTo(-VASSOURA.abre, 2);
+    // andando 3 s: balançam devagar (nada de pedalar)
+    const balanco = quadros(1, 90);
+    expect(balanco).toBeGreaterThan(0.04);
+    expect(balanco).toBeLessThan(2.5 * VASSOURA.balanca.tanto);
     scene.dispose();
   });
 
-  it('na vassoura, o corpo sobe para o deque e as mãos fecham nos pegadores do cabo', () => {
+  it('a pé, as pernas não abrem (o giro para o lado só existe montada)', () => {
+    const { scene, b } = montar();
+    b.aplicarPose(emPe());
+    for (const n of ['pernaE', 'pernaD']) expect(scene.getTransformNodeByName(`personagem-junta-${n}`)!.rotation.z).toBe(0);
+    scene.dispose();
+  });
+
+  it('na vassoura, o fundo do quadril senta no cabo e as mãos fecham no cabo, na dobra de cima', () => {
     definirMundoDaVassoura(true);
     const { scene, b } = montar({ ...BRUXA, vassoura: true });
     b.posicionar(0, 0, 0, 0);
     b.aplicarPose(emPe());
     const corpo = scene.getTransformNodeByName('personagem-junta-corpo')!;
-    expect(corpo.position.y).toBeCloseTo(VASSOURA.deque, 6);
+    // (o corpo sobe até o fundo do quadril ficar no alto do cabo)
+    expect(corpo.position.y).toBeGreaterThan(VASSOURA.assento - 0.3);
+    expect(corpo.position.y).toBeLessThan(VASSOURA.assento);
     const prancha = scene.getTransformNodeByName('personagem-junta-prancha')!;
     const mundo = (n: TransformNode) => {
       for (let p: TransformNode | null = n; p; p = p.parent as TransformNode | null) p.computeWorldMatrix(true);
@@ -209,16 +222,22 @@ describe('a vassoura no boneco (T32)', () => {
     scene.dispose();
   });
 
-  it('as peças: o deque no alto certo, os pegadores na barra e nada abaixo do chão', () => {
+  it('as peças: o cabo debaixo do assento, as mãos no cabo, a palha atrás e tudo longe do chão (voando baixinho)', () => {
     const ps = pecasDaVassoura();
     expect(ps.every((p) => p.junta === 'prancha')).toBe(true);
-    const deque = ps.find((p) => p.nome === 'vassoura-deque')!;
-    expect(deque.pos[1] + deque.tamanho[1] / 2).toBeCloseTo(VASSOURA.deque, 6);
-    for (const s of [-1, 1]) {
-      const peg = ps.find((p) => p.nome === `vassoura-pegador${s}`)!;
-      expect(peg.pos[1]).toBeCloseTo(VASSOURA.guidao.D[1], 6);
-      expect(Math.abs(peg.pos[0] - VASSOURA.guidao[s < 0 ? 'E' : 'D'][0])).toBeLessThan(0.03);
+    // o cabo passa debaixo de quem monta, no alto do assento
+    const { dobra, maos, raio } = CABO_VASSOURA;
+    expect(Math.abs(dobra[1] + raio - VASSOURA.assento)).toBeLessThan(0.01);
+    // as mãos fecham no cabo (o punho por cima dele, um de cada lado: a mãozinha em volta)
+    for (const lado of ['E', 'D'] as const) {
+      const g = VASSOURA.guidao[lado];
+      expect(Math.hypot(g[0] - maos[0], g[1] - maos[1], g[2] - maos[2]), lado).toBeLessThan(0.1);
     }
-    for (const p of ps) expect(p.pos[1], p.nome).toBeGreaterThan(0);
+    // a palha cheia atrás (três voltas de varetas) e nada abaixo de um palmo do chão
+    const varetas = varetasDaVassoura();
+    expect(varetas.length).toBe(27);
+    for (const v of varetas) expect(Math.max(v.a[2], v.c[2]), 'palha atrás').toBeLessThan(0);
+    for (const v of varetas) expect(Math.min(v.a[1], v.c[1]) - v.raio, 'palha longe do chão').toBeGreaterThan(0.2);
+    for (const p of ps) expect(p.pos[1], p.nome).toBeGreaterThan(0.2);
   });
 });
