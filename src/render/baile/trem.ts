@@ -133,10 +133,10 @@ export interface TremNaTela {
   /** T36: onde está (no mundo) o fantasminha mais perto de (x, z): a mãozinha da dica toca nele. */
   fantasminhaPerto(x: number, z: number): V3 | null;
   /**
-   * T36 (portão visual da parte 3): onde está (no mundo) o fantasminha da janelinha de dentro, o
-   * que olha para quem vai no trem: a mãozinha da dica toca nele, e a câmera a bordo olha para ele.
+   * T36 (portão visual da parte 3): onde a mãozinha da dica toca no fantasminha da saída do túnel,
+   * o que olha para quem vai no trem (no mundo): na barra do lençol, embaixo da carinha.
    */
-  fantasminhaDaJanela(): V3 | null;
+  fantasminhaDaSaida(): V3 | null;
   /** Testes e fotos: o que está desenhado e onde. */
   estado(): {
     visivel: boolean;
@@ -149,6 +149,11 @@ export interface TremNaTela {
     /** T36: os fantasminhas que estão acenando de volta agora (o tchau). */
     respondendo: number[];
     malhas: number;
+    /**
+     * O fantasminha da saída (n10): a carinha (o meio e os quatro cantos), para onde ele olha e a
+     * ponta do bracinho do aceno, no mundo.
+     */
+    saida: { carinha: V3[]; olha: V3; braco: V3 } | null;
   };
   descartar(): void;
 }
@@ -280,28 +285,114 @@ const TIRA_JANELA = 0.05;
  */
 export const ARRUELA_JANELA = { de: JR + 0.005, ate: JR + 0.08, esp: 0.012, gomos: 24 } as const;
 /**
- * O fantasminha da janelinha de dentro: o pé dele `meio` abaixo do meio da janela (ele fica no
- * meio dela, e a metade de trás passa inteira pelo vão, sem tábua) e `dentro` da parede para
- * dentro do túnel (mais para dentro, o braço de quem passa no trem chegaria nele).
+ * O fantasminha da saída do túnel (o da n10): logo depois da boca de saída, flutuando por cima
+ * da cerquinha, de frente para o trem que vem lá de dentro.
+ * - `lado`: do lado do miolo do laço (-z). A câmera a bordo passa um tico para o outro lado do
+ *   trilho, e por isso o vê pelo vão da boca sem a beirada da parede na frente.
+ * - `fora`: o meio dele fica isso para fora da boca de saída (`x0`), pelo trilho.
+ * - `dz`: o meio dele fica isso do meio do trilho para o lado, na linha da cerquinha. Mais para
+ *   dentro, o braço de quem passa no trem chegaria nele (a prova "FOLGA" de `tremFolga.test.ts`).
+ * - `pe`: o pé dele, do trilho para cima: a carinha na altura da cabeça de quem passa sentado. Mais
+ *   baixo, a cabeça da criança o tapava na tela em pé (a câmera vai atrás dela, de cima).
+ * - `vira`: de frente para a boca (+x), virado isso (rad) para o trilho.
+ *
+ * (Portão visual da parte 3, n10. Antes ele ficava numa janelinha da parede de dentro do túnel:
+ * a câmera vai atrás da criança, pela linha do trilho, e via a janela quase de lado; da carinha
+ * sobrava uma faixa branca. Na saída, ele fica bem na frente da câmera, de cara, com a boca
+ * clarinha atrás.)
  */
-export const FANTASMA_NA_JANELA = { meio: 0.33, dentro: 0.02, giro: 0.9 } as const;
-/*
- * (`giro`, rad: portão visual da parte 3, G2. De frente para o trilho, quem vem no trem com a
- * câmera atrás via o fantasminha de lado, só o perfil na janela. Ele fica virado para o lado de onde
- * o trem vem, +x: a criança e a câmera chegando veem o rosto dele.)
- */
-/** O fantasminha da janelinha de dentro é o último da lista dos fantasminhas do túnel. */
-const DA_JANELA = 4;
+export const FANTASMA_DA_SAIDA = { lado: -1, fora: 1.8, dz: 1.45, pe: 1.9, vira: 0.6 } as const;
+/** O lado do miolo do laço, a partir do túnel (z): o que se vê do gramado e da estação. */
+const MIOLO = -1;
+/** O giro (y) do fantasminha da saída: de frente para a boca (+x), virado `vira` para o trilho. */
+const GIRO_DA_SAIDA = Math.PI / 2 + FANTASMA_DA_SAIDA.lado * FANTASMA_DA_SAIDA.vira;
+/** O ombro do aceno do fantasminha da saída: o do lado do trilho (0: o da direita dele, +x). */
+const OMBRO_DA_SAIDA = FANTASMA_DA_SAIDA.lado > 0 ? 0 : 1;
+/** A escala do fantasminha da saída (um tico maior que os das janelinhas). */
+export const ESCALA_DA_SAIDA = 0.95;
 /**
- * O meio da janelinha de dentro do túnel (mundo), a do fantasminha que olha para quem passa no
- * trem (a n10): a câmera a bordo olha para cá na passagem (portão visual da parte 3).
+ * O aceno do fantasminha da saída (o giro do ombro de dentro, em z: 0 é o braço para cima): mais
+ * em pé que o dos outros, para a mãozinha de pano não chegar em quem passa no trem. `meio ± amplo`
+ * no aceno de sempre, e `tchau ± amplo` no tchau respondido (mais depressa).
  */
-export function janelaDeDentro(p: PlanoTrem): V3 {
+export const ACENO_DA_SAIDA = { meio: -0.1, amplo: 0.25, tchau: -0.2 } as const;
+/**
+ * A carinha do fantasminha (no desenho dele, antes da escala): o meio dos olhos, das bochechas e
+ * da boca, e o quanto ela tem de largura e de altura.
+ */
+export const CARINHA = { y: 0.575, frente: 0.27, largura: 0.42, altura: 0.2 } as const;
+/** O braço do desenho do fantasminha: o ombro (x de cada lado, y, z) e o comprimento até a ponta. */
+const OMBRO_FANTASMA = { x: 0.25, y: 0.45, z: 0.05, ponta: 0.22 } as const;
+/** A frente da barra do lençol, no desenho do fantasminha (embaixo da carinha). */
+const BARRA_FANTASMA: V3 = [0, 0.14, 0.17];
+/** O fantasminha da saída é o último da lista dos fantasminhas do túnel. */
+const DA_SAIDA = 3;
+/**
+ * Onde fica o fantasminha da saída do túnel (mundo; o meio dele, parado), o que olha para quem
+ * passa no trem (a n10): a câmera a bordo vira um tico para cá na passagem.
+ */
+export function fantasminhaDaSaida(p: PlanoTrem): V3 {
   const t = tunelDoTrem(p);
-  return [(t.x0 + t.x1) / 2 + JANELAS[0], p.trilho.y + JY, t.z - TUNEL_TREM.raio + FANTASMA_NA_JANELA.dentro];
+  const { lado, fora, dz, pe } = FANTASMA_DA_SAIDA;
+  return [t.x0 - fora, p.trilho.y + pe + 0.33, t.z + lado * dz];
 }
 /** T36: quanto tempo (s) o fantasminha acena de volta o tchau. */
 export const RESPOSTA_TCHAU = 1.6;
+/** O quanto os fantasminhas flutuam (para cima e para baixo) e o pulinho do tchau respondido. */
+const FLUTUA = 0.06;
+const PULINHO = 0.14;
+
+/**
+ * O fantasminha da saída no corte do trilho (a prova "FOLGA", `tremFolga.test.ts`): pontos da
+ * casca do lençol e do bracinho do aceno, em todo o vaivém do aceno, do tchau e do giro, com o
+ * quanto cada um fica do meio do trilho para o lado dele (`dz`) e a altura dele acima do trilho,
+ * de `dy0` (lá embaixo na flutuação) a `dy1` (lá em cima, com o pulinho).
+ */
+export function silhuetaDaSaida(): { dz: number; dy0: number; dy1: number }[] {
+  const desenho = fantasminhaAcenando();
+  let base = Infinity;
+  for (const q of desenho) base = Math.min(base, q.p[1] - q.t[1] / 2);
+  const { lado, dz: dz0, pe } = FANTASMA_DA_SAIDA;
+  const giro = GIRO_DA_SAIDA;
+  const esc = ESCALA_DA_SAIDA;
+  const J = ACENO_DA_SAIDA;
+  // (os pontos de um elipsoide de tamanho t no meio c, por 6 x 12 direções)
+  const casca = (c: V3, t: V3, giroOmbro: number | null): V3[] => {
+    const r: V3[] = [];
+    for (let i = 0; i <= 6; i++)
+      for (let j = 0; j < 12; j++) {
+        const a = (i / 6) * Math.PI;
+        const b = (j / 12) * Math.PI * 2;
+        let q: V3 = [c[0] + (Math.sin(a) * Math.cos(b) * t[0]) / 2, c[1] + (Math.cos(a) * t[1]) / 2, c[2] + (Math.sin(a) * Math.sin(b) * t[2]) / 2];
+        if (giroOmbro !== null) {
+          // (o braço: do ombro, girado em z)
+          const [x, y] = [q[0], q[1]];
+          q = [OMBRO_FANTASMA.x + x * Math.cos(giroOmbro) - y * Math.sin(giroOmbro), OMBRO_FANTASMA.y + x * Math.sin(giroOmbro) + y * Math.cos(giroOmbro), OMBRO_FANTASMA.z + q[2]];
+        }
+        r.push(q);
+      }
+    return r;
+  };
+  const pontos: V3[] = desenho.flatMap((q) => casca(q.p, q.t, null));
+  // o bracinho do lado do trilho (o do aceno) em todo o vaivém (o outro fica do lado de fora); o
+  // da esquerda dele (o ombro 1) é o da direita espelhado
+  const espelho = OMBRO_DA_SAIDA === 1 ? -1 : 1;
+  for (const [m, a] of [
+    [J.meio, J.amplo],
+    [J.tchau, J.amplo],
+  ])
+    for (let k = 0; k <= 8; k++)
+      for (const [x, y, z] of casca([0, 0.1, 0], [0.128, 0.248, 0.128], m - a + (2 * a * k) / 8)) pontos.push([espelho * x, y, z]);
+  const r: { dz: number; dy0: number; dy1: number }[] = [];
+  for (const g of [giro - 0.12, giro, giro + 0.12])
+    for (const [x, y, z] of pontos) {
+      // (o giro em y, como o do Babylon: x local vai para (cos, -sen), z local para (sen, cos))
+      const wz = (-x * Math.sin(g) + z * Math.cos(g)) * esc;
+      const dy = pe + (y - base) * esc;
+      r.push({ dz: dz0 + lado * wz, dy0: dy - FLUTUA, dy1: dy + FLUTUA + PULINHO });
+    }
+  return r;
+}
 
 export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesTremNaTela): TremNaTela {
   const p = plano.passeios.trem;
@@ -653,19 +744,23 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     const topo = aboboraSorridente('baile-trem-tunel-abobora', 0.75, laco);
     topo.position.set(x1, Y + HP + RA + 0.22 + 0.4 * 0.75, zc);
     topo.rotation.y = Math.PI / 2;
-    // os fantasminhas: dois nas janelinhas de fora (de frente para quem olha do gramado), um em
-    // cada boca, espiando do lado, e um na janelinha de dentro (quem vai no trem vê o rosto: no
-    // meio da janela, sem tábua na frente nem atravessando; portão visual da parte 3)
+    // os fantasminhas (portão visual da parte 3):
+    // - um em cada janelinha da parede do miolo, a que se vê do gramado e da estação, de cara para
+    //   quem olha de lá (na parede de fora do laço, as janelinhas ficam abertas, e quem vai no trem
+    //   vê as árvores por elas);
+    // - um na boca de entrada, espiando do lado, para quem olha de fora;
+    // - e o da saída (`DA_SAIDA`, o da n10), espiando pela beirada da boca de saída, de frente
+    //   para o trem que vem lá de dentro.
     const desenho = fantasminhaAcenando();
     let base = Infinity;
     for (const q of desenho) base = Math.min(base, q.p[1] - q.t[1] / 2);
     const meio = TUNEL_TREM.comprimento / 2;
+    const S = FANTASMA_DA_SAIDA;
     const lugares: [number, number, number, number, number][] = [
-      [xm0 + 1.7, JY - 0.42, zc + RA + 0.1, 0, 0.82],
-      [xm0 - 1.7, JY - 0.42, zc + RA + 0.1, 0.2, 0.82],
-      [xm0 + meio + 0.45, 0.25, zc - RA - 0.25, Math.PI / 2 + 0.5, 0.95],
-      [xm0 - meio - 0.45, 0.3, zc + RA + 0.3, -Math.PI / 2 + 0.35, 0.95],
-      [xm0 + JANELAS[0], JY - FANTASMA_NA_JANELA.meio, zc - RA + FANTASMA_NA_JANELA.dentro, FANTASMA_NA_JANELA.giro, 0.82],
+      [xm0 + JANELAS[1], JY - 0.36, zc + MIOLO * (RA + 0.18), Math.PI - 0.15, 0.82],
+      [xm0 + JANELAS[0], JY - 0.36, zc + MIOLO * (RA + 0.2), Math.PI + 0.15, 0.82],
+      [xm0 + meio + 0.45, 0.25, zc + MIOLO * (RA + 0.25), Math.PI / 2 + 0.5, 0.95],
+      [xm0 - meio - S.fora, S.pe, zc + S.lado * S.dz, GIRO_DA_SAIDA, ESCALA_DA_SAIDA],
     ];
     lugares.forEach(([x, y, z, giro, esc], i) => {
       // (o lençol redondinho como sempre; o rosto e a barra com menos gomos)
@@ -682,7 +777,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       const ombros = [1, -1].map((s) => {
         const ombro = new TransformNode(`baile-trem-fantasminha${i}-ombro${s}`, scene);
         ombro.parent = m.raiz;
-        ombro.position.set(s * 0.25, 0.45, 0.05);
+        ombro.position.set(s * OMBRO_FANTASMA.x, OMBRO_FANTASMA.y, OMBRO_FANTASMA.z);
         const b = CreateSphere(`baile-trem-fantasminha${i}-braco${s}`, { diameter: 0.16, segments: 8 }, scene);
         b.parent = ombro;
         b.scaling.set(0.8, 1.55, 0.8);
@@ -851,6 +946,35 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     });
     return k;
   };
+  /** Um ponto do desenho do fantasminha da saída, no mundo (como está agora). */
+  const pontoDaSaida = (q: V3, no?: TransformNode): V3 | null => {
+    const f = fantasminhas[DA_SAIDA];
+    if (!f) return null;
+    const v = Vector3.TransformCoordinates(new Vector3(q[0], q[1], q[2]), (no ?? f.m.raiz).computeWorldMatrix(true));
+    return [v.x, v.y, v.z];
+  };
+  /**
+   * Testes e fotos (portão visual da parte 3, n10): a carinha do fantasminha da saída (o meio e os
+   * quatro cantos: embaixo à esquerda, embaixo à direita, em cima à esquerda, em cima à direita),
+   * para onde ela olha, e a ponta do bracinho de dentro, o do aceno.
+   */
+  const saidaNoMundo = () => {
+    const f = fantasminhas[DA_SAIDA];
+    if (!f) return null;
+    const { y, frente, largura, altura } = CARINHA;
+    const carinha = [
+      [0, y, frente],
+      [-largura / 2, y - altura / 2, frente],
+      [largura / 2, y - altura / 2, frente],
+      [-largura / 2, y + altura / 2, frente],
+      [largura / 2, y + altura / 2, frente],
+    ].map((q) => pontoDaSaida(q as V3)!);
+    const o = pontoDaSaida([0, y, 0])!;
+    const c = carinha[0];
+    const n = Math.hypot(c[0] - o[0], c[1] - o[1], c[2] - o[2]);
+    const olha = [(c[0] - o[0]) / n, (c[1] - o[1]) / n, (c[2] - o[2]) / n] as V3;
+    return { carinha, olha, braco: pontoDaSaida([0, OMBRO_FANTASMA.ponta, 0], f.ombros[OMBRO_DA_SAIDA])! };
+  };
   const ligar = (sim: boolean) => {
     for (const r of raizes) if (r.isEnabled() !== sim) r.setEnabled(sim);
     for (const h of halos) if (h.isEnabled() !== sim) h.setEnabled(sim);
@@ -925,27 +1049,33 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         // T36: o tchau respondido: os dois bracinhos lá em cima, depressa, e um pulinho manso
         const falta = q.resp - t;
         const resp = falta > 0 && falta <= RESPOSTA_TCHAU ? 1 - falta / RESPOSTA_TCHAU : -1;
-        const pulo = resp >= 0 ? Math.sin(resp * Math.PI) * 0.14 : 0;
-        r.position.set(q.x, q.y + Math.sin(t * 1.8 + q.f) * 0.06 + pulo - q.base, q.z);
+        const pulo = resp >= 0 ? Math.sin(resp * Math.PI) * PULINHO : 0;
+        r.position.set(q.x, q.y + Math.sin(t * 1.8 + q.f) * FLUTUA + pulo - q.base, q.z);
         r.rotation.y = q.giro + Math.sin(t * 0.9 + q.f) * 0.12;
+        // (o da saída acena com o bracinho do lado do trilho, mais em pé: `ACENO_DA_SAIDA`; o
+        // ombro 1 é o 0 espelhado, e gira para o outro lado)
+        const daSaida = k === DA_SAIDA;
+        const J = ACENO_DA_SAIDA;
+        const [w, o] = daSaida && OMBRO_DA_SAIDA === 1 ? [1, 0] : [0, 1];
+        const sg = w === 0 ? 1 : -1;
         if (resp >= 0) {
           respondendo.push(k);
           const vai = Math.sin(t * 13 + q.f);
-          q.ombros[0].rotation.z = -0.6 + vai * 0.5;
-          q.ombros[1].rotation.z = 0.6 - vai * 0.5;
+          q.ombros[w].rotation.z = sg * (daSaida ? J.tchau + vai * J.amplo : -0.6 + vai * 0.5);
+          q.ombros[o].rotation.z = -sg * (-0.6 + vai * 0.5);
           return;
         }
         const acena = Math.sin(t * ritmo + q.f);
-        q.ombros[0].rotation.z = -0.45 + acena * (acenoForte ? 0.5 : 0.38);
-        q.ombros[1].rotation.z = 2.45 + Math.sin(t * 2 + q.f) * 0.08;
+        q.ombros[w].rotation.z = sg * (daSaida ? J.meio + acena * J.amplo : -0.45 + acena * (acenoForte ? 0.5 : 0.38));
+        q.ombros[o].rotation.z = -sg * (-2.45 - Math.sin(t * 2 + q.f) * 0.08);
       });
     },
     responder(x, z, t) {
       const k = maisPerto(x, z);
       if (k >= 0) fantasminhas[k].resp = t + RESPOSTA_TCHAU;
-      // (portão visual da parte 3: e o da janelinha de dentro, o que olha para quem vai no trem, a
-      // mãozinha da dica toca e a câmera a bordo segue; o mais perto podia ser outro)
-      if (fantasminhas[DA_JANELA]) fantasminhas[DA_JANELA].resp = t + RESPOSTA_TCHAU;
+      // (portão visual da parte 3: e o da saída, o que olha para quem vai no trem e em que a
+      // mãozinha da dica toca; o mais perto podia ser outro)
+      if (fantasminhas[DA_SAIDA]) fantasminhas[DA_SAIDA].resp = t + RESPOSTA_TCHAU;
     },
     fantasminhaPerto(x, z) {
       const k = maisPerto(x, z);
@@ -953,10 +1083,10 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       const r = fantasminhas[k].m.raiz;
       return [r.position.x, r.position.y + fantasminhas[k].base + 0.5, r.position.z];
     },
-    fantasminhaDaJanela() {
-      const q = fantasminhas[DA_JANELA];
-      if (!q) return null;
-      return [q.m.raiz.position.x, q.m.raiz.position.y + q.base + 0.5, q.m.raiz.position.z];
+    fantasminhaDaSaida() {
+      // (portão visual da parte 3, n10: a ponta do dedo na barra do lençol, embaixo da carinha; a
+      // mãozinha fica pendurada para baixo do dedo e nunca tapa a carinha)
+      return pontoDaSaida(BARRA_FANTASMA);
     },
     estado() {
       return {
@@ -968,6 +1098,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         acenoForte,
         respondendo: [...respondendo],
         malhas: todas.length,
+        saida: saidaNoMundo(),
       };
     },
     descartar() {

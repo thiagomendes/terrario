@@ -3539,9 +3539,9 @@ export function criarCena(
     const w = naJanelaAgora();
     if (!w) return null;
     const j = controle.jogador;
-    // (portão visual da parte 3: a mãozinha toca no fantasminha da janelinha de dentro, o que olha
-    // para ela e que a câmera a bordo segue na passagem; o mais perto podia ser um de costas)
-    const ponto = tremNaTela?.fantasminhaDaJanela() ?? tremNaTela?.fantasminhaPerto(j.x, j.z);
+    // (portão visual da parte 3: a mãozinha toca no fantasminha da saída do túnel, o que olha para
+    // ela, bem na frente da câmera a bordo na passagem; o mais perto podia ser um de costas)
+    const ponto = tremNaTela?.fantasminhaDaSaida() ?? tremNaTela?.fantasminhaPerto(j.x, j.z);
     return ponto ? { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez, aVista: aVistaDaLente(ponto) } : null;
   };
   /**

@@ -5,6 +5,7 @@ import { CARROS_TREM, ESPERA_TREM, TUNEL_TREM, folgaNoTunel } from '../../src/jo
 import { criarAnimador } from '../../src/player/animacao';
 import { cabecas, corpos, girosDaAsa, medirSentado, posesSentado } from './passageiroTrem';
 import { COMPLETO, posesDaRegua } from '../render/posesDoCarrossel';
+import { silhuetaDaSaida } from '../../src/render/baile/trem';
 
 /**
  * O boneco e corpo mais alto com os enfeites da cabeça (a varredura inteira de 8 dez: o mais alto
@@ -106,22 +107,41 @@ describe('spec 027 (T34): FOLGA, o passageiro mais alto possível no túnel do t
         if (f.teto < pior.teto) pior = { ...pior, teto: f.teto, quemTeto: rotulo };
         if (f.casca < pior.casca) pior = { ...pior, casca: f.casca, quemCasca: rotulo };
       };
+      // (e o fantasminha da saída do túnel, espiando pela beirada da boca: a menor folga de quem
+      // passa até ele, de lado, na altura de cada ponto dele)
+      // (o lado mais para dentro dele em cada fatia de 1 cm de altura)
+      const FATIA = 0.01;
+      const fatias = new Map<number, number>();
+      for (const g of silhuetaDaSaida())
+        for (let k = Math.floor(g.dy0 / FATIA); k <= Math.floor(g.dy1 / FATIA); k++) fatias.set(k, Math.min(fatias.get(k) ?? Infinity, g.dz));
+      let folgaFantasma = { d: Infinity, quem: '' };
+      const anotaFantasma = (rotulo: string, pontos: Ponto[]) => {
+        for (const [x, y] of pontos) {
+          const dz = fatias.get(Math.floor((CARROS_TREM.assento + y) / FATIA));
+          if (dz !== undefined && dz - Math.abs(x) < folgaFantasma.d)
+            folgaFantasma = { d: dz - Math.abs(x), quem: `${rotulo}, a ${(CARROS_TREM.assento + y).toFixed(2)} do trilho` };
+        }
+      };
       for (const m of medidos) anota(`${m.c.rotulo} (sentado)`, m);
       for (const c of piores.values())
         for (const p of poses)
-          for (const vassoura of [false, true])
-            anota(
-              `${c.rotulo} (${p.nome}${vassoura ? ', vassoura' : ''})`,
-              folgas(medirSentado(c.a, p.pose, p.gesto, { vassoura }).pontos as Ponto[]),
-            );
+          for (const vassoura of [false, true]) {
+            const rotulo = `${c.rotulo} (${p.nome}${vassoura ? ', vassoura' : ''})`;
+            const pontos = medirSentado(c.a, p.pose, p.gesto, { vassoura }).pontos as Ponto[];
+            anota(rotulo, folgas(pontos));
+            anotaFantasma(rotulo, pontos);
+          }
       // as linhas "FOLGA" (a prova do esboço, agora com o catálogo inteiro)
       console.log(
         `FOLGA teto ${pior.teto.toFixed(3)} (${pior.quemTeto}); o teto no meio a ${(TUNEL_TREM.parede + TUNEL_TREM.raio).toFixed(2)}, o assento a ${CARROS_TREM.assento}`,
       );
       console.log(`FOLGA parede ${pior.casca.toFixed(3)} (${pior.quemCasca})`);
       console.log(`FOLGA medidos ${medidos.length} aparências paradas e ${piores.size} com ${poses.length} poses`);
+      console.log(`FOLGA fantasminha da saída ${folgaFantasma.d.toFixed(3)} (${folgaFantasma.quem})`);
       expect(pior.teto).toBeGreaterThanOrEqual(0.5);
       expect(pior.casca).toBeGreaterThan(0.1);
+      // (o bracinho e o lençol dele nunca chegam em quem passa)
+      expect(folgaFantasma.d).toBeGreaterThan(0.02);
     },
     COMPLETO ? 1_200_000 : 60_000,
   );

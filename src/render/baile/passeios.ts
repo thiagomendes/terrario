@@ -16,7 +16,7 @@
  * A câmera continua da criança (a câmera a bordo, sem raspar no túnel, é da T34). No carrossel ela
  * vai junto do morceguinho, atrás e do lado de fora, olhando ao longo da volta (como o carrossel da
  * Vila), mais baixa, para a vista passar por baixo do toldo, que aqui é baixo. No trem, na passagem
- * do túnel, ela segue o fantasminha da janelinha de dentro (a n10) e depois volta.
+ * do túnel, ela olha para o fantasminha da saída do túnel (a n10) e depois volta.
  */
 import {
   DURA_DESCER,
@@ -44,7 +44,7 @@ import { aplicarJuntas, type Juntas } from '../../personagem/gestos';
 import type { Pose } from '../../personagem/poses';
 import { CARROS_TREM, LUGARES_POR_VAGAO, carroDoTrem, naJanelaDoTunel, vagaoDoLugar } from '../../jogo/tremBaile';
 import type { Pegada, PegadasDasMaos } from '../personagem';
-import { BEIRADA_VAGAO, janelaDeDentro } from './trem';
+import { BEIRADA_VAGAO, fantasminhaDaSaida } from './trem';
 import { GUIDAO_MORCEGO, alcaDoBalanco } from './brinquedos';
 import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
 import { ALTURA_PIVO_TOQUE } from '../../player/camera';
@@ -256,21 +256,20 @@ export const ENTRA_NO_TUNEL = 0.8;
 /**
  * Portão visual da parte 3: na passagem do túnel a câmera fica atrás da criança, pela linha do
  * trilho, e olha um tico de cima (rad): ela sobe no arco do túnel, e a criança e o fantasminha da
- * janelinha (mais longe, mais acima na tela) ficam à vista. Virada para a janelinha (de lado), o
+ * saída (mais longe, mais acima na tela) ficam à vista. Virada para a janelinha (de lado), o
  * túnel estreito deixava a câmera a um palmo da criança, transparente, um véu na lente. Deitada,
  * um tico mais de cima: na tela baixa, o fantasminha descia para a barra e a mãozinha não cabia.
  */
 export const PITCH_NO_TUNEL = { emPe: 0.3, deitada: 0.5 } as const;
 /**
- * Até quanto (rad, do rumo do trem) a câmera vira para o lado da janelinha, com o fantasminha
+ * Até quanto (rad, do rumo do trem) a câmera vira para o lado do fantasminha da saída, com ele
  * ainda na frente (passado ele, volta para a linha do trilho): mais que isso, a câmera encosta na
  * parede do túnel e chega perto da criança. Em pé e deitada, pela área visível. (Portão visual da
- * parte 3, a n10, medido na placa em `voltas-027.spec.ts` e em `tremNaTela.test.ts`: em pé, com
- * -0,1, na tela estreita, o fantasminha corria para a beira esquerda e ficava à vista só 1 s; com
- * -0,05, 2 s. Deitada e no computador, com -0,05, a viga do túnel e a cabeça grande da criança o
- * tapavam em 1,5 s; com -0,1, mais de 2 s.)
+ * parte 3, a n10, medido em `tremNaTela.test.ts`, com o fantasminha na saída: em pé, sem virar,
+ * a cabeça da criança o tapava no meio da passagem, e ele ficava inteiro à vista 1,7 s; com 0,12,
+ * 2,4 s. Mais que 0,25, a criança saía da tela estreita.)
  */
-export const VIRA_NO_TUNEL = { emPe: -0.05, deitada: -0.15 } as const;
+export const VIRA_NO_TUNEL = { emPe: 0.12, deitada: 0.05 } as const;
 /** O fantasminha a esta distância na frente dela (blocos) ou mais: a câmera vira inteira para ele. */
 const VIRA_INTEIRA_A = 2;
 /** Depois da passagem, quanto tempo (s) a câmera leva para voltar para onde olhava. */
@@ -405,8 +404,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
   /**
    * Portão visual da parte 3 (a n10): no trem, na passagem do túnel, a câmera vai devagar para trás
    * da criança, pela linha do trilho, olhando um tico de cima (`PITCH_NO_TUNEL`), e vira um pouco
-   * para o lado da janelinha de dentro enquanto o fantasminha está na frente (`VIRA_NO_TUNEL`): a
-   * criança inteira embaixo e o fantasminha mais longe, mais acima, com a mãozinha da dica nele.
+   * enquanto o fantasminha da saída está na frente (`VIRA_NO_TUNEL`): a criança inteira embaixo e
+   * o fantasminha mais longe, mais acima, com a mãozinha da dica nele.
    * Acabada a passagem, volta para onde olhava (do rumo do trem). Se a criança arrasta o dedo, a
    * câmera é dela até o fim da passagem.
    */
@@ -435,7 +434,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       if (k >= 1) noTunel = null;
       return;
     }
-    const [gx, , gz] = janelaDeDentro(trem);
+    const [gx, , gz] = fantasminhaDaSaida(trem);
     // (o fantasminha na frente dela e de que lado; passado ele, a câmera volta para o trilho)
     const sy = Math.sin(l.yaw);
     const cy = Math.cos(l.yaw);

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 
 /**
@@ -164,6 +164,25 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
       if (!pegou) return;
       g.__congelar = null;
       g.__congelado = true;
+      // (portão visual da parte 3, n10: a carinha do fantasminha da saída neste quadro, em px² na
+      // tela, e quanto da mãozinha da dica cai em cima dela)
+      const saida = e.baileTrem?.()?.saida;
+      if (saida) {
+        const cs = saida.carinha.slice(1).map((q) => e.telaDoPonto?.(q[0], q[1], q[2]) ?? null);
+        const ok4 = cs.every((t) => !!t);
+        const [a, b, c2, d] = cs as { x: number; y: number }[];
+        const area = ok4 ? Math.abs((a.x * b.y - b.x * a.y + b.x * d.y - d.x * b.y + d.x * c2.y - c2.x * d.y + c2.x * a.y - a.x * c2.y) / 2) : 0;
+        const mao = document.querySelector<HTMLElement>('[data-dica-toque].guia-mao.mostra')?.getBoundingClientRect();
+        let sobre = 0;
+        if (ok4 && mao) {
+          const xs = cs.map((t) => t!.x);
+          const ys = cs.map((t) => t!.y);
+          const lw = Math.min(mao.right, Math.max(...xs)) - Math.max(mao.left, Math.min(...xs));
+          const lh = Math.min(mao.bottom, Math.max(...ys)) - Math.max(mao.top, Math.min(...ys));
+          sobre = lw > 0 && lh > 0 ? lw * lh : 0;
+        }
+        (window as unknown as { __carinha?: unknown }).__carinha = { area: Math.round(area), maoSobre: Math.round(sobre), comMao: !!mao };
+      }
       const cv = motor.getRenderingCanvas();
       const copia = document.createElement('canvas');
       copia.width = cv.width;
@@ -318,8 +337,8 @@ for (const tela of ['empe', 'deitado'] as const)
     expect(await page.locator('.dica-toque.mostra').count()).toBe(0);
     await tocarNaTela(page);
     // na hora, na tela: o fantasminha acena de volta; o núcleo conta o embarque
-    // (portão visual da parte 3: e é o da janelinha de dentro, o que olha para ela, o 4)
-    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileTrem!()!.respondendo), { timeout: 3_000, intervals: [30] }).toContain(4);
+    // (portão visual da parte 3: e é o da saída do túnel, de frente para o trem, o 3)
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileTrem!()!.respondendo), { timeout: 3_000, intervals: [30] }).toContain(3);
     await expect
       .poll(async () => (await eventos(page)).filter((e) => e.e === 'baileTchau' && e.conta).length, { timeout: 10_000 })
       .toBe(1);
@@ -485,8 +504,9 @@ for (const tela of FOTOS)
       page.evaluate(({ p, a, fov }) => ((window as unknown as { __camVoltas: unknown }).__camVoltas = p ? { p, a, fov } : null), { p, a, fov });
     const congelar = async (o: 'arco' | 'tchau' | 'dica') => {
       await page.evaluate((o) => {
-        const g = window as unknown as { __congelar: string | null; __congelado: boolean };
+        const g = window as unknown as { __congelar: string | null; __congelado: boolean; __carinha?: unknown };
         g.__congelado = false;
+        g.__carinha = null;
         g.__congelar = o;
       }, o);
     };
@@ -598,9 +618,15 @@ for (const tela of FOTOS)
     if (!dica) console.log(`QUADROS NA PASSAGEM (${tela}):\n${await naPassagemLog()}`);
     expect(dica, 'n10-dica').toBe(true);
     await foto('n10-dica', 200);
+    // (portão visual da parte 3, n10: a carinha à vista na foto, e a mãozinha nunca em cima dela)
+    const carinha = () => page.evaluate(() => (window as unknown as { __carinha?: { area: number; maoSobre: number; comMao: boolean } }).__carinha ?? null);
+    const naDica = await carinha();
+    console.log(`CARINHA n10-dica (${tela}): ${JSON.stringify(naDica)}`);
+    expect(naDica?.area ?? 0, 'a carinha na foto da dica').toBeGreaterThan(40);
+    expect(naDica?.maoSobre, 'a mãozinha em cima da carinha').toBe(0);
     await retomar();
     // (o aceno: pela câmera a bordo; se em 2 voltas nenhum quadro pegar o fantasminha acenando à
-    // vista, de fora, do lado das janelas do túnel, com o trem passando)
+    // vista, de fora, de frente para ele, do outro lado do trilho e por cima do trem)
     const { tunel, trilho } = await page.evaluate(
       () =>
         window.__brumaluz!.baile!()!.passeios.trem as unknown as {
@@ -616,8 +642,8 @@ for (const tela of FOTOS)
       if (volta === 2) {
         const q = await page.evaluate(() => window.__brumaluz!.baileTchau?.()?.ponto ?? null);
         const lado = q && q[2] < zt ? -1 : 1;
-        const xm = (tunel.x0 + tunel.x1) / 2;
-        await camera([xm + 2, trilho.y + 3, zt + lado * 7 * (tela === 'empe' ? 1.6 : 1)], [xm, trilho.y + 1.2, zt]);
+        const alvo: V3 = q ? [q[0], q[1] + 0.3, q[2]] : [tunel.x0 - 1.8, trilho.y + 2.3, zt];
+        await camera([tunel.x0 - 0.5, trilho.y + 4.5, zt - lado * 5.5 * (tela === 'empe' ? 1.4 : 1)], alvo);
         deFora = true;
       }
       await congelar('tchau');
@@ -632,6 +658,10 @@ for (const tela of FOTOS)
     if (!aceno) console.log(`QUADROS NA PASSAGEM (${tela}):\n${await naPassagemLog()}`);
     expect(aceno, 'n10-tchau').toBe(true);
     await foto(deFora ? 'n10-tchau-de-fora' : 'n10-tchau', 200);
+    const noTchau = await carinha();
+    console.log(`CARINHA n10-tchau (${tela}): ${JSON.stringify(noTchau)}`);
+    expect(noTchau?.area ?? 0, 'a carinha na foto do tchau').toBeGreaterThan(40);
+    writeFileSync(`${pasta}/n10-carinha.json`, JSON.stringify({ dica: naDica, tchau: noTchau }, null, 2));
     await retomar();
     await camera(null);
     await page.context().close();
