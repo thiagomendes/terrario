@@ -27,13 +27,20 @@ export const COR_BAILE = {
   ouro: '#ffd45a',
 } as const;
 
+/**
+ * As perninhas da abóbora saltitante (portão visual da parte 3): verde-oliva, de longe elas
+ * sumiam na grama e no lilás da calçada, e a abóbora parecia flutuar no ar; em marrom escuro,
+ * com os pezinhos mais escuros ainda, elas se leem até o chão.
+ */
+export const PERNAS_ABOBORA = { perna: '#5a3520', pe: '#33200f' } as const;
+
 /** Abóbora saltitante: a abóbora de brinquedo com perninhas curtas e a carinha sorrindo. */
 function aboboraSaltitante(): PecaCriatura[] {
   const b = bicho(1.1);
   for (const s of [-1, 1]) {
     const papel = s > 0 ? 'perna0' : 'perna1';
-    b.caixa([0.06, 0.14, 0.06], [s * 0.085, 0.07, 0], COR_BAILE.oliva, 0.03, { papel });
-    b.bola(0.045, COR_BAILE.olivaEscuro, [1, 0.65, 1.4], [s * 0.085, 0.02, 0.03], { papel });
+    b.caixa([0.07, 0.14, 0.07], [s * 0.085, 0.07, 0], PERNAS_ABOBORA.perna, 0.03, { papel });
+    b.bola(0.05, PERNAS_ABOBORA.pe, [1, 0.65, 1.4], [s * 0.085, 0.02, 0.03], { papel });
   }
   // (3ª rodada do portão da parte 2: um laranja mais claro, com um tico de luz própria: de noite, na
   // calçada, a abóbora escura de perninhas lia como um bichinho marrom)
@@ -215,8 +222,10 @@ export const CRIATURAS_FANTASIAS: Record<TipoCriatura, PecaCriatura[]> = {
 export const MOVIMENTO_FANTASIAS: Record<TipoCriatura, MovimentoCriatura> = {
   // a abóbora vai aos pulinhos, gingando
   cervo: { saltita: 0.16, flutua: 0, ginga: 0.16 },
-  // o morceguinho voa baixinho, batendo as asas
-  coelho: { saltita: 0.05, flutua: 0.2, ginga: 0.1 },
+  // o morceguinho voa baixinho, batendo as asas (portão visual da parte 3: a 0,1 do chão, no
+  // baixo do sobe e desce, de asa aberta, ele parecia caído na grama; voando meio bloco mais
+  // alto, fica sempre no ar, abaixo da cabeça de uma criança)
+  coelho: { saltita: 0.05, flutua: 0.2, ginga: 0.1, voa: 0.5 },
   peixe: { saltita: 0, flutua: 0, ginga: 0.12 },
   // o fantasminha flutua devagarinho
   espectro: { saltita: 0, flutua: 0.1, ginga: 0.06 },

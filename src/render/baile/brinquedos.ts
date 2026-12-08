@@ -257,11 +257,19 @@ function morcegoDeMontar(k: Kit): void {
   }
 }
 const COR_CREME = COR.creme;
+/**
+ * Quanto o balanço de teia escurece de noite (as outras peças escurecem 0,38): as duas
+ * lanterninhas da viga alumiam ele, e a teia e as cordas creme não ficam cinza (portão visual da
+ * parte 3).
+ */
+export const LUZ_NO_BALANCO = 0.12;
 
 export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesBrinquedosNaTela): BrinquedosNaTela {
   const { carrossel: c, balanco: b } = plano.passeios;
   const pl = criarPlasticos(scene, 'baile-brinquedos');
   const matCorpo = pl.corVertice(0.3) ?? pl.cor('#ffffff', 0.3);
+  /** O balanço e as cordas, alumiados pelas lanterninhas da viga (escurecem menos de noite). */
+  const plNinho = criarPlasticos(scene, 'baile-balanco-ninho');
   const paleta = criarPaletaLuz(scene, 'baile-brinquedos-luz');
   const todas: Mesh[] = [];
   const corpo = (k: Kit, nome: string, pai: TransformNode): Mesh => {
@@ -470,7 +478,10 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     k.anel(1.3 * r, 0.04, [0, yA + 0.01, 0], corda);
     k.anel(0.66 * r, 0.04, [0, yA + 0.01, 0], corda);
     k.bola(0.07, [0, yA + 0.01, 0], corda, [1, 0.5, 1]);
-    corpo(k, 'baile-balanco-ninho', pendulo);
+    // (portão visual da parte 3: de noite, com a luz das peças, a teia e as cordas creme ficavam
+    // cinza. As duas lanterninhas da viga alumiam o balanço: ele escurece menos que o resto, num
+    // material só dele, na mesma malha, sem desenho a mais)
+    corpo(k, 'baile-balanco-ninho', pendulo).material = plNinho.corVertice(0.3) ?? matCorpo;
   }
 
   // ---------------------------------------------------------------- só com o chão desenhado
@@ -509,6 +520,7 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       if (Math.abs(luzPecas - luzAtual) > 0.01) {
         luzAtual = luzPecas;
         pl.definirLuz(luzPecas);
+        plNinho.definirLuz(1 - LUZ_NO_BALANCO * noite);
       }
       const tn = tNucleo ?? 0;
       // a roda gira pelo relógio do mundo; cada morceguinho sobe e desce no varão dele (a mesma
@@ -532,6 +544,7 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       raizBalanco.dispose();
       paleta.descartar();
       pl.descartar();
+      plNinho.descartar();
     },
   };
 }

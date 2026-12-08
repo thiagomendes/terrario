@@ -6,6 +6,7 @@ import { textosOriginais } from '../../src/temas/originais';
 import { NOMES_TEMAS } from '../../src/ui/abaFantasias';
 import { nomeSugerido } from '../../src/cliente/identidade';
 import { estiloSeguro } from '../../src/world/estiloSeguro';
+import { COR_BAILE, CRIATURAS_FANTASIAS, PERNAS_ABOBORA } from '../../src/temas/noite-das-fantasias/criaturas';
 
 /**
  * Spec 027 (T01): a Noite das Fantasias registrada como o sexto mundo. Nenhuma palavra em
@@ -86,6 +87,30 @@ describe('spec 027: a Noite das Fantasias registrada', () => {
     expect(estiloSeguro(t.mundo)).toEqual(t.mundo);
     // a noite nunca escura de verdade: o piso de luz da noite bem acima do da Vila Neon (0,3)
     expect(t.ceu.pisoNoite ?? 1).toBeGreaterThan(0.3);
+  });
+
+  it('o morceguinho voa sempre no ar (nunca rente à grama, onde parecia caído), abaixo da cabeça da criança', () => {
+    const m = t.movimento.coelho;
+    // (o desenho de pés no chão; a tela sobe ele `voa` mais o sobe e desce do `flutua`, de 0,5 a
+    // 2,5 vezes o `flutua`, em `render/criaturas.ts`)
+    const baixo = (m.voa ?? 0) + m.flutua * 0.5;
+    const alto = (m.voa ?? 0) + m.flutua * 2.5;
+    expect(baixo).toBeGreaterThanOrEqual(0.5);
+    expect(alto).toBeLessThanOrEqual(1.1);
+  });
+
+  it('as perninhas da abóbora saltitante se leem na grama e na calçada (antes ela parecia flutuar)', () => {
+    const lum = (h: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const contraste = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    // (a calçada lilás e a grama clara do baile)
+    for (const chao of [COR_BAILE.lilas, COR_BAILE.olivaClaro])
+      for (const cor of [PERNAS_ABOBORA.perna, PERNAS_ABOBORA.pe]) expect(contraste(cor, chao), `${cor} em ${chao}`).toBeGreaterThan(3);
+    // (e as pernas de verdade no desenho, nas duas cores)
+    const cores = new Set(CRIATURAS_FANTASIAS.cervo.filter((p) => p.papel === 'perna0' || p.papel === 'perna1').map((p) => p.cor));
+    expect([...cores].sort()).toEqual([PERNAS_ABOBORA.perna, PERNAS_ABOBORA.pe].sort());
   });
 
   it('o nome sugerido termina com "da Festa"', () => {

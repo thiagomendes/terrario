@@ -7,7 +7,7 @@ import '../../src/temas/todos';
 import { obterTema } from '../../src/temas';
 import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
-import { criarBrinquedosNaTela } from '../../src/render/baile/brinquedos';
+import { LUZ_NO_BALANCO, criarBrinquedosNaTela } from '../../src/render/baile/brinquedos';
 import {
   JUNTAS_PASSEIO,
   PITCH_NO_CARROSSEL_BAILE,
@@ -124,6 +124,25 @@ describe('spec 027 (T35): o carrossel de morcegos e o balanço de teia na tela',
     expect(scene.meshes.length).toBe(antes);
     expect(scene.transformNodes.length).toBe(nos);
     expect(br.estado().malhas).toBeLessThanOrEqual(8);
+    br.descartar();
+  });
+
+  it('de noite, a teia e as cordas do balanço (alumiadas pelas lanterninhas) escurecem menos que o resto, sem malha a mais', () => {
+    const { scene } = cena();
+    const br = criarBrinquedosNaTela(scene, plano, { temMalha: () => true });
+    br.quadro({ tNucleo: 0, noite: 1 });
+    const luzDe = (nome: string) => {
+      const m = scene.getMeshByName(nome)!.material as unknown as { pluginManager?: { getPlugin(n: string): { luz?: number } | null } };
+      return m.pluginManager?.getPlugin('Plastico')?.luz;
+    };
+    const ninho = luzDe('baile-balanco-ninho');
+    const portico = luzDe('baile-balanco-portico');
+    // (a luz no uniforme do plástico: o pórtico de madeira escurece 0,38, o balanço só LUZ_NO_BALANCO)
+    expect(portico).toBeCloseTo(0.62, 2);
+    expect(ninho).toBeCloseTo(1 - LUZ_NO_BALANCO, 2);
+    expect(ninho! - portico!).toBeGreaterThan(0.2);
+    // (o balanço continua uma malha só, no mesmo pêndulo)
+    expect(scene.meshes.filter((m) => m.name === 'baile-balanco-ninho')).toHaveLength(1);
     br.descartar();
   });
 
