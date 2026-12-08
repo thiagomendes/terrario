@@ -72,12 +72,21 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     beZ: -0.2,
   },
   // montada no morceguinho (T35): as pernas abertas para baixo, os braços para a frente (as
-  // juntas do cavalinho da Vila; sentada, as mãos fecham no guidão, `maosNoPasseio`)
+  // juntas do cavalinho da Vila; sentada, as mãos fecham no guidão, `maosNoPasseio`). Num gesto
+  // da roda só os braços fazem o gesto: o tronco não se dobra nem gira e o corpo não pula (na
+  // reverência a cabeça entrava no varão; revisão de 8 dez). A cabeça fica parada, um tico para
+  // cima (olhando para a frente, por cima do morceguinho): balançando no respirar, o queixo, a
+  // barba e a beirada do lençol chegavam na haste do guidão
   carrossel: {
     pernaD: -0.5,
     pernaE: -0.5,
     corpoY: -0.3,
+    cabX: -0.06,
+    semPulo: true,
+    semDobra: true,
     panoJusto: PANO_SENTADO,
+    troncoY: 0,
+    troncoZ: 0,
     bdX: -1.3,
     beX: -1.3,
     bdZ: 0,
@@ -183,15 +192,17 @@ export function inclinarBoneco(raiz: TransformNode, yaw: number, th: number): vo
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */
 export function semOsBracos(j: Juntas): Juntas {
-  const { pernaD, pernaE, corpoY, troncoY, troncoZ, semPulo, panoJusto } = j;
+  const { pernaD, pernaE, corpoY, cabX, troncoY, troncoZ, semPulo, semDobra, panoJusto } = j;
   return {
     pernaD,
     pernaE,
     corpoY,
+    ...(cabX !== undefined ? { cabX } : {}),
     ...(panoJusto !== undefined ? { panoJusto } : {}),
     ...(troncoY !== undefined ? { troncoY } : {}),
     ...(troncoZ !== undefined ? { troncoZ } : {}),
     ...(semPulo ? { semPulo } : {}),
+    ...(semDobra ? { semDobra } : {}),
   };
 }
 

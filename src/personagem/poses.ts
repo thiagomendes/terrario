@@ -105,6 +105,13 @@ export interface Pose {
    */
   puloDoGesto?: number;
   /**
+   * Spec 027 (revisão de 8 dez): quanto o gesto da roda dobrou o tronco para a frente agora
+   * (`troncoX`) e a cabeça junto (`cabeca`), para quem monta no carrossel tirar
+   * (`Juntas.semDobra`).
+   */
+  dobraDoGesto?: number;
+  cabecaDoGesto?: number;
+  /**
    * Spec 027 (revisão de 8 dez): a largura do pano comprido (a saia e o lençol do fantasminha),
    * de 0 a 1 (sem nada: 1, a largura de sempre). Sentada num passeio da festa ele assenta mais
    * estreito (`Juntas.panoJusto`), por dentro das paredes do vagão, das cordas e da cabeça do

@@ -229,6 +229,11 @@ export interface MedidaSentado {
    * aba do chapéu), os pontos da superfície podem ficar todos longe dela: esta conta não.
    */
   distancia(q: V3): number;
+  /**
+   * Revisão de 8 dez: a caixa do boneco inteiro (a das peças, com a folga): fora dela, a
+   * distância é maior que a folga. A dos pontos é menor que a peça larga (a aba do chapéu).
+   */
+  caixa: { min: V3; max: V3 };
 }
 
 /**
@@ -236,6 +241,12 @@ export interface MedidaSentado {
  * curva entre um ponto e outro sai um pouco da caixa. Só serve para pular as peças longe.
  */
 const FOLGA_DA_CAIXA = 0.05;
+/**
+ * Revisão de 8 dez: a caixa de cada peça sai de uma volta mais fina que a dos pontos (24 giros
+ * num cilindro, e não 6). Com 6, a aba larga de um chapéu (meia largura 0,74) ficava 10 cm
+ * maior que a caixa, mais que a folga, e a distância pulava a aba onde ela estava.
+ */
+const VOLTA_DA_CAIXA = 12;
 
 /** A malha do pano estreitada em x e z (a mesma cópia para o mesmo fator: os triângulos guardados). */
 const ESTREITAS = new WeakMap<object, Map<number, NonNullable<Peca['malha']>>>();
@@ -342,10 +353,24 @@ export function medirSentado(
     }
     const m = medirPeca(plano, p, giros, volta, escalas);
     for (const q of m.pontos) pontos.push(no(q));
-    distancias.push({ min: m.min, max: m.max, f: m.distancia });
+    const caixa = p.forma === 'caixa' || p.forma === 'malha' ? m : medirPeca(plano, p, giros, VOLTA_DA_CAIXA, escalas);
+    distancias.push({ min: caixa.min, max: caixa.max, f: m.distancia });
   }
   let alto = -Infinity;
   for (const q of pontos) alto = Math.max(alto, q[1]);
+  // (a caixa do boneco inteiro: a das peças, com a folga, e os pontos)
+  const caixa = { min: [Infinity, Infinity, Infinity] as V3, max: [-Infinity, -Infinity, -Infinity] as V3 };
+  const naCaixa = (q: V3) => {
+    for (let e = 0; e < 3; e++) {
+      caixa.min[e] = Math.min(caixa.min[e], q[e]);
+      caixa.max[e] = Math.max(caixa.max[e], q[e]);
+    }
+  };
+  for (const q of pontos) naCaixa(q);
+  for (const p of distancias) {
+    naCaixa(no(p.min.map((v) => v - FOLGA_DA_CAIXA) as V3));
+    naCaixa(no(p.max.map((v) => v + FOLGA_DA_CAIXA) as V3));
+  }
   const distancia = (q: V3): number => {
     const b = deVolta(q);
     // (a caixa é a dos pontos da superfície: a folga cobre a curva entre um ponto e outro. Das
@@ -369,5 +394,55 @@ export function medirSentado(
     for (const a of daAsa) d = Math.min(d, Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]));
     return d;
   };
-  return { alto, pontos, distancia };
+  return { alto, pontos, distancia, caixa };
+}
+
+/** O quanto a folga positiva medida em `atravessado` pode passar da verdadeira (blocos). */
+const MENOR_ATE = 0.005;
+
+/**
+ * Revisão de 8 dez: a folga (blocos) de uma coisa fina e reta (uma corda, o varão, a haste do
+ * guidão: o eixo de `a` a `c`, com `raio`) até o boneco. Fora do boneco, a menor distância do eixo
+ * menos o raio (negativa: a casca dela encosta). Quando o eixo entra numa peça, a peça é
+ * atravessada: conta o raio mais o trecho inteiro do eixo dentro dela (o mais comprido), e não só
+ * até o meio da peça. Antes, a corda que furava a aba fina de um chapéu dava só a meia espessura
+ * dela (e nunca passava do teto).
+ *
+ * O passo: 2 mm dentro do boneco; fora, o quanto a distância deixa sem pular nenhuma entrada (com
+ * 20% de sobra, porque a conta de umas formas arredonda a distância para cima) e sem errar a menor
+ * folga em mais de `MENOR_ATE`. Fora da caixa do boneco, de 1 em 1 cm.
+ */
+export function atravessado(med: MedidaSentado, a: V3, c: V3, raio: number): number {
+  const { min, max } = med.caixa;
+  const comp = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+  let menor = Infinity;
+  let dentro = 0;
+  let maisComprido = 0;
+  let antes = 0;
+  for (let s = 0; ; ) {
+    const u = comp > 0 ? s / comp : 0;
+    const q: V3 = [a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u, a[2] + (c[2] - a[2]) * u];
+    let passo = 0.01;
+    if (q[0] > min[0] && q[0] < max[0] && q[1] > min[1] && q[1] < max[1] && q[2] > min[2] && q[2] < max[2]) {
+      const d = med.distancia(q);
+      menor = Math.min(menor, d);
+      if (d <= 0) {
+        // (o trecho desde o ponto de antes, dentro)
+        dentro += s - antes;
+        maisComprido = Math.max(maisComprido, dentro);
+        passo = 0.002;
+      } else {
+        dentro = 0;
+        // (um ponto a menos de `passo` daqui fica a mais de 0,2·d do boneco, fora dele, e a no
+        // máximo `MENOR_ATE` abaixo da menor distância já vista: a medida não pula uma entrada e
+        // erra a folga positiva em no máximo meio centímetro; sem isso, a corda que corre ao lado
+        // do corpo ia de 2 em 2 mm)
+        passo = Math.max(0.002, Math.min(0.8 * d, 0.8 * (menor > 0 ? d - menor : d) + MENOR_ATE));
+      }
+    } else dentro = 0;
+    if (s >= comp) break;
+    antes = s;
+    s = Math.min(comp, s + passo);
+  }
+  return maisComprido > 0 ? -(raio + maisComprido) : menor - raio;
 }

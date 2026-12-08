@@ -11,7 +11,7 @@ import { FRACAO_CABECA, LIMITE_CABECA } from '../../src/personagem/vida';
 import { CORDAS_BALANCO, PE_DA_CORDA, aroDoBalanco, ladoDaCorda } from '../../src/render/baile/brinquedos';
 import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
 import { LUGARES_BALANCO, NA_BEIRADA } from '../../src/jogo/brinquedosBaile';
-import { cabecas, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
+import { atravessado, cabecas, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 
 /**
  * Spec 027, parte 3 (acerto do dono): as cordas do balanço de teia (duas por criança, do assento
@@ -135,34 +135,9 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
         m = Math.min(m, Math.hypot(rho - rAro, p[1] - centro[1]) - 0.035);
       }
     }
-    // do eixo até as peças, a cada 1 cm perto da caixa do boneco. Longe do boneco o passo cresce:
-    // a distância não muda mais que o caminho andado, então pular até onde ela ainda não chega na
-    // menor folga já achada não perde a menor (com 20% de sobra, porque a conta de umas formas
-    // arredonda a distância para cima)
-    const min: V3 = [Infinity, Infinity, Infinity];
-    const max: V3 = [-Infinity, -Infinity, -Infinity];
-    for (const p of pontos)
-      for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k], p[k] - 0.1);
-        max[k] = Math.max(max[k], p[k] + 0.1);
-      }
-    for (const l of eixos)
-      for (const { a, c, raio } of l) {
-        const comp = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-        for (let s = 0; ; ) {
-          const u = comp > 0 ? s / comp : 0;
-          const q: V3 = [a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u, a[2] + (c[2] - a[2]) * u];
-          let passo = 0.01;
-          if (q[0] > min[0] && q[0] < max[0] && q[1] > min[1] && q[1] < max[1] && q[2] > min[2] && q[2] < max[2]) {
-            const d = med.distancia(q) - raio;
-            m = Math.min(m, d);
-            passo = Math.max(0.01, 0.8 * (d - m));
-          }
-          // (a ponta do trecho também conta)
-          if (s >= comp) break;
-          s = Math.min(comp, s + passo);
-        }
-      }
+    // do eixo de cada corda e do aro até as peças: a peça que o eixo fura conta inteira
+    // (`atravessado`, revisão de 8 dez: antes, a aba fina furada dava só a meia espessura)
+    for (const l of eixos) for (const { a, c, raio } of l) m = Math.min(m, atravessado(med, a, c, raio));
     return m;
   };
 
@@ -204,7 +179,7 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
     }
   });
 
-  it('no balanço o gesto da roda não levanta o corpo (os braços fazem o gesto); no trem e no carrossel, levanta', () => {
+  it('no balanço e no carrossel o gesto da roda não levanta o corpo (os braços fazem o gesto); no trem, levanta', () => {
     const base = (t: number) =>
       calcularPose({ andando: false, correndo: false, noAr: false, minerando: false, colocando: false, tempo: t });
     for (const [g, f] of [
@@ -217,12 +192,38 @@ describe('spec 027 (parte 3, acerto do dono): as cordas do balanço de teia', ()
           ? aplicarJuntas(aplicarGesto(base(f), g, f), semOsBracos(JUNTAS_PASSEIO[b]), 1)
           : aplicarJuntas(base(f), JUNTAS_PASSEIO[b], 1);
       const altura = (p: Pose) => p.corpoY ?? p.tronco;
-      expect(altura(sentada('balanco', true)), `${g} ${f}`).toBeCloseTo(altura(sentada('balanco', false)), 6);
-      // (os braços sobem no gesto)
-      expect(sentada('balanco', true).bracoDireitoAbre, `${g} ${f}`).not.toBeCloseTo(sentada('balanco', false).bracoDireitoAbre ?? 0, 1);
-      for (const b of ['trem', 'carrossel'] as const)
-        expect(altura(sentada(b, true)) - altura(sentada(b, false)), `${b} ${g} ${f}`).toBeGreaterThan(0.1);
+      for (const b of ['balanco', 'carrossel'] as const) {
+        expect(altura(sentada(b, true)), `${b} ${g} ${f}`).toBeCloseTo(altura(sentada(b, false)), 6);
+        // (os braços sobem no gesto)
+        expect(sentada(b, true).bracoDireitoAbre, `${b} ${g} ${f}`).not.toBeCloseTo(sentada(b, false).bracoDireitoAbre ?? 0, 1);
+      }
+      expect(altura(sentada('trem', true)) - altura(sentada('trem', false)), `trem ${g} ${f}`).toBeGreaterThan(0.1);
     }
+  });
+
+  it('no carrossel o gesto da roda não dobra nem gira o tronco, e a cabeça fica no lugar (a reverência entrava no varão); no trem, dobra', () => {
+    const base = (t: number) =>
+      calcularPose({ andando: false, correndo: false, noAr: false, minerando: false, colocando: false, tempo: t });
+    for (const [g, f] of [
+      ['reverencia', 1.2],
+      ['cumprimentar', 0.35],
+      ['dancar', 0.3],
+      ['chamar', 0.5],
+    ] as const) {
+      const sentada = (b: keyof typeof JUNTAS_PASSEIO, gesto: boolean) =>
+        gesto
+          ? aplicarJuntas(aplicarGesto(base(f), g, f), semOsBracos(JUNTAS_PASSEIO[b]), 1)
+          : aplicarJuntas(base(f), JUNTAS_PASSEIO[b], 1);
+      const com = sentada('carrossel', true);
+      const sem = sentada('carrossel', false);
+      expect(com.troncoX ?? 0, `${g} ${f}`).toBeCloseTo(sem.troncoX ?? 0, 6);
+      expect(com.troncoY ?? 0, `${g} ${f}`).toBeCloseTo(sem.troncoY ?? 0, 6);
+      expect(com.troncoZ ?? 0, `${g} ${f}`).toBeCloseTo(sem.troncoZ ?? 0, 6);
+      expect(com.cabeca, `${g} ${f}`).toBeCloseTo(sem.cabeca, 6);
+    }
+    const f = 1.2;
+    const noTrem = aplicarJuntas(aplicarGesto(base(f), 'reverencia', f), semOsBracos(JUNTAS_PASSEIO.trem), 1);
+    expect(noTrem.troncoX ?? 0).toBeGreaterThan(0.5);
   });
 
   it(

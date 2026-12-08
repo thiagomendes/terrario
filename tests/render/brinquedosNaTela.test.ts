@@ -27,6 +27,7 @@ import { ALTURA_PIVO, ALTURA_PIVO_TOQUE, LADO_OMBRO, ZOOM_TOQUE_EM_PE } from '..
 import { ALTURA_OLHOS } from '../../src/player/fisica';
 import { criarAnimador } from '../../src/player/animacao';
 import { aplicarJuntas, fazerGesto, gestoDoAnimador } from '../../src/personagem/gestos';
+import type { Pose } from '../../src/personagem/poses';
 import {
   LUGARES_BALANCO,
   MORCEGOS_CARROSSEL,
@@ -188,45 +189,51 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
       expect(m.saiu).toBe(1);
     });
 
-  // revisão de 7 dez: a barra da saia de princesa e o chapéu alto subiam até as cordas no pulinho
+  // revisão de 7 dez: a barra da saia de princesa e o chapéu alto subiam até as cordas no
+  // pulinho; revisão de 8 dez: no carrossel, na reverência a cabeça entrava no varão
   for (const b0 of [BALANCO_BAILE, CARROSSEL_BAILE])
-    it(`${b0 === BALANCO_BAILE ? 'no balanço o pulinho do gesto da roda não levanta o corpo' : 'no carrossel o pulinho do gesto levanta o corpo'}, pelo animador de verdade, na tela dela e na do amigo, e acabado o gesto ela fica na altura de sentada`, () => {
-      const { m, p, andar } = montar(b0);
-      andar(DURA_SENTAR + 1);
-      expect(p.noLugar()).toBe(true);
-      const mov = { velocidadeHoriz: 0, correndo: false, noChao: true, voando: false };
-      const dela = criarAnimador();
-      const doAmigo = criarAnimador();
-      // a pose de sentada, como a cena põe: o animador (com a camada do gesto), depois o passeio
-      const quadro = () => {
-        andar(0.05);
-        const a = amigoNoPasseio(plano, m.vista, 'ana', m.tn)!;
-        const minha = p.pose(dela.atualizar(0.05, mov), gestoDoAnimador(dela) !== null);
-        const amigo = aplicarJuntas(doAmigo.atualizar(0.05, mov), gestoDoAnimador(doAmigo) !== null ? a.juntasComGesto : a.juntas, 1);
-        return { minha: minha.corpoY ?? minha.tronco, amigo: amigo.corpoY ?? amigo.tronco, braco: minha.bracoDireitoAbre ?? 0 };
-      };
-      for (let k = 0; k < 10; k++) quadro();
-      const sentada = quadro();
-      fazerGesto(dela, 'comemorar');
-      fazerGesto(doAmigo, 'comemorar');
-      let sobe = 0;
-      let braco = 0;
-      for (let k = 0; k < 40; k++) {
-        const q = quadro();
-        sobe = Math.max(sobe, Math.abs(q.minha - sentada.minha), Math.abs(q.amigo - sentada.amigo));
-        braco = Math.max(braco, Math.abs(q.braco - sentada.braco));
-      }
-      // (os braços fizeram o gesto)
-      expect(braco).toBeGreaterThan(1);
-      if (b0 === BALANCO_BAILE) expect(sobe).toBeLessThan(1e-9);
-      else expect(sobe).toBeGreaterThan(0.2);
-      // o gesto acabou: de volta à altura de sentada
-      for (let k = 0; k < 10; k++) quadro();
-      expect(gestoDoAnimador(dela)).toBeNull();
-      const depois = quadro();
-      expect(depois.minha).toBeCloseTo(sentada.minha, 9);
-      expect(depois.amigo).toBeCloseTo(sentada.amigo, 9);
-    });
+    for (const g of b0 === CARROSSEL_BAILE ? (['comemorar', 'reverencia'] as const) : (['comemorar'] as const))
+      it(`${b0 === BALANCO_BAILE ? 'no balanço' : 'no carrossel'}, no ${g}, só os braços fazem o gesto (o corpo não pula${b0 === CARROSSEL_BAILE ? ' nem se dobra' : ''}), pelo animador de verdade, na tela dela e na do amigo, e acabado o gesto tudo volta a ser como sem gesto`, () => {
+        const { m, p, andar } = montar(b0);
+        andar(DURA_SENTAR + 1);
+        expect(p.noLugar()).toBe(true);
+        const mov = { velocidadeHoriz: 0, correndo: false, noChao: true, voando: false };
+        const dela = criarAnimador();
+        const doAmigo = criarAnimador();
+        // (a mesma, sem gesto nenhum: o mesmo respirar da cabeça, quadro a quadro)
+        const semGesto = criarAnimador();
+        const corpo = (q: Pose) => [q.corpoY ?? q.tronco, q.troncoX ?? 0, q.troncoY ?? 0, q.troncoZ ?? 0, q.cabeca];
+        // a pose de sentada, como a cena põe: o animador (com a camada do gesto), depois o passeio
+        const quadro = () => {
+          andar(0.05);
+          const a = amigoNoPasseio(plano, m.vista, 'ana', m.tn)!;
+          const minha = p.pose(dela.atualizar(0.05, mov), gestoDoAnimador(dela) !== null);
+          const amigo = aplicarJuntas(doAmigo.atualizar(0.05, mov), gestoDoAnimador(doAmigo) !== null ? a.juntasComGesto : a.juntas, 1);
+          const ref = p.pose(semGesto.atualizar(0.05, mov), false);
+          const r = corpo(ref);
+          const dif = (q: Pose) => Math.max(...corpo(q).map((v, i) => Math.abs(v - r[i])));
+          return { minha: dif(minha), amigo: dif(amigo), braco: Math.abs((minha.bracoDireitoAbre ?? 0) - (ref.bracoDireitoAbre ?? 0)) };
+        };
+        for (let k = 0; k < 10; k++) quadro();
+        fazerGesto(dela, g);
+        fazerGesto(doAmigo, g);
+        let mexe = 0;
+        let braco = 0;
+        for (let k = 0; k < 50; k++) {
+          const q = quadro();
+          mexe = Math.max(mexe, q.minha, q.amigo);
+          braco = Math.max(braco, q.braco);
+        }
+        // (os braços fizeram o gesto)
+        expect(braco).toBeGreaterThan(0.5);
+        if (b0 === CARROSSEL_BAILE || g === 'comemorar') expect(mexe).toBeLessThan(1e-9);
+        // o gesto acabou: como sem gesto
+        for (let k = 0; k < 10; k++) quadro();
+        expect(gestoDoAnimador(dela)).toBeNull();
+        const depois = quadro();
+        expect(depois.minha).toBeLessThan(1e-9);
+        expect(depois.amigo).toBeLessThan(1e-9);
+      });
 
   it('no carrossel a câmera vai junto do morceguinho, de fora e por baixo do toldo, e devolve o zoom ao descer', () => {
     const cam = { yaw: 0.3, pitch: 0.55, zoom: ZOOM_TOQUE_EM_PE, mexeu: -100 };

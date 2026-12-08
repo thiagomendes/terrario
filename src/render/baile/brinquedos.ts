@@ -89,17 +89,26 @@ function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8): void {
 /**
  * O morceguinho de montar (o desenho do morceguinho da festa, crescido para a criança montar): a
  * origem é a sela (os pés de quem monta), a frente é +z. O varão passa na cabeça dele, na frente
- * da sela, e na frente do rosto de quem monta (a cara do boneco vai até 0,39 na frente dos pés:
- * a 0,4, o varão passava dentro dela).
+ * da sela, longe na frente de quem monta: a aba mais larga do catálogo (o chapéu caipira, com a
+ * cabeça balançando) só fica livre dele a partir de 0,89 (revisão de 8 dez: a 0,48, o varão
+ * atravessava os chapéus de aba, o capacete de astronauta e, na reverência, a cabeça).
  */
-export const VARAO_MORCEGO = 0.48;
+export const VARAO_MORCEGO = 0.94;
+/**
+ * A cabeça do morceguinho (o meio da bola): baixa, na altura do corpo, com o varão um pouco atrás
+ * do meio dela, por baixo e na frente da barra da saia de princesa e do lençol do fantasminha
+ * (sentada, o pano fica justo: `PANO_SENTADO`, de `passeios.ts`). `varaoCarrossel.test.ts` mede.
+ */
+export const CABECA_MORCEGO = { y: -0.24, z: 0.98 } as const;
+/** O pescoço que liga a cabeça ao corpo (o meio e os raios), por baixo dos pés de quem monta. */
+export const PESCOCO_MORCEGO = { c: [0, -0.27, 0.65], r: [0.14, 0.12, 0.2] } as const;
 /**
  * O guidão dourado do morceguinho (acerto do dono: montada, a criança segura com as duas mãos):
  * uma barra de lado a lado na frente do peito, abaixo do queixo, presa no varão por uma haste
- * curta, com os pegadores nas pontas. O braço do boneco (0,31) não chega no varão, que passa na
- * frente do rosto; a barra fica onde as mãos chegam. Ela é do morceguinho: sobe e desce com ele,
- * correndo no varão. `y` e `z` são o meio da barra (do espaço do morceguinho), `meia` a meia
- * largura e `pegador` onde o pegador começa (para o lado).
+ * reta que vem dele para trás, com os pegadores nas pontas. O braço do boneco (0,31) não chega no
+ * varão, que passa longe na frente; a barra fica onde as mãos chegam. Ela é do morceguinho: sobe
+ * e desce com ele, correndo no varão. `y` e `z` são o meio da barra (do espaço do morceguinho),
+ * `meia` a meia largura e `pegador` onde o pegador começa (para o lado).
  */
 export const GUIDAO_MORCEGO = { y: 0.38, z: 0.3, meia: 0.34, pegador: 0.22 } as const;
 /**
@@ -165,10 +174,12 @@ function morcegoDeMontar(k: Kit): void {
   // os pezinhos encolhidos e o rabinho
   for (const s of [-1, 1]) k.bola(0.06, [s * 0.1, -0.44, -0.12], osso, [1, 0.7, 1.3], undefined, 4);
   k.bola(0.07, [0, -0.18, -0.42], corpo, [1, 0.8, 1.2], undefined, 4);
-  // a cabeça, a carinha e as orelhinhas de ponta redonda com o rosado por dentro
-  const cz = 0.52;
-  const cy = 0.12;
+  // a cabeça (lá na frente, no varão), o pescoço que liga ela ao corpo, a carinha e as
+  // orelhinhas de ponta redonda com o rosado por dentro
+  const cz = CABECA_MORCEGO.z;
+  const cy = CABECA_MORCEGO.y;
   k.bola(0.25, [0, cy, cz], corpo, [1.12, 1, 1]);
+  k.bola(0.2, [PESCOCO_MORCEGO.c[0], PESCOCO_MORCEGO.c[1], PESCOCO_MORCEGO.c[2]], corpo, [PESCOCO_MORCEGO.r[0] / 0.2, PESCOCO_MORCEGO.r[1] / 0.2, PESCOCO_MORCEGO.r[2] / 0.2], undefined, 8);
   for (const s of [-1, 1]) {
     k.caixa([0.2, 0.2, 0.08], [s * 0.16, cy + 0.2, cz - 0.02], corpo, 0.03, [0, 0, Math.PI / 4 - s * 0.2]);
     k.caixa([0.1, 0.1, 0.045], [s * 0.16, cy + 0.22, cz + 0.03], '#ffb3c1', 0.02, [0, 0, Math.PI / 4 - s * 0.2]);
@@ -191,8 +202,8 @@ function morcegoDeMontar(k: Kit): void {
     // o bracinho por cima da asa, da costa até a ponta
     k.caixa([0.84, 0.05, 0.05], [s * 0.6, 0.14, 0.24], osso, 0.02, [0, s * 0.25, s * 0.42]);
   }
-  // o guidão dourado: a haste do varão até a barra (a argolinha corre no varão, entre as
-  // orelhas), a barra e os pegadores laranja nas pontas, com a bolinha de cada ponta
+  // o guidão dourado: a haste do varão até a barra, para trás e reta (a argolinha corre no
+  // varão, acima da cabeça), a barra e os pegadores laranja nas pontas, com a bolinha de cada ponta
   const g = GUIDAO_MORCEGO;
   haste(k, [0, g.y, g.z], [0, g.y, VARAO_MORCEGO], 0.026, COR.ouro, 6);
   k.bola(0.065, [0, g.y, VARAO_MORCEGO], COR.ouro, [1, 0.8, 1], undefined, 6);
