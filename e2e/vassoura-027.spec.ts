@@ -46,6 +46,14 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string): Promise<Pa
     const w = window as unknown as { __camVassoura: { d: number[]; a: number[]; fov: number } | null };
     w.__camVassoura = null;
     const scene = e.cenaBabylon!();
+    // (portão visual da parte 3: com a câmera da foto solta, o contorno claro do bloco que a mira
+    // da criança marca, uma abóbora no caminho dela andando, aparecia como um retângulo claro em
+    // volta da abóbora, de noite. No jogo ele fica na frente da mira; na foto de fora, sai, como nas
+    // fotos dos moradores)
+    scene.onBeforeRenderObservable.add(() => {
+      if (!w.__camVassoura) return;
+      for (const m of scene.meshes) if (m.name === 'destaque') m.isVisible = false;
+    });
     scene.onBeforeCameraRenderObservable.add((cam) => {
       const f = w.__camVassoura;
       if (!f) return;
@@ -192,11 +200,16 @@ for (const tela of FOTOS)
       // (portão visual da parte 3, M7: de trás, a câmera caía em cima do caldeirão da varanda, com
       // a tampa dele enorme na lente e a nuca dela colada. Agora de três quartos, do lado aberto da
       // varanda: o lugar livre, com nada a menos de 0,6 bloco da lente)
+      // (portão visual da parte 3: de 2,4 para o lado e 1,2 para trás dela, a linha da lente até o
+      // porta-vassouras passava pela nuca. Agora a câmera fica do lado, um tico na frente dela: ela
+      // de perfil, chegando, e o porta-vassouras livre, conferido pelos raios até ele)
       let livre = Infinity;
+      let tapado: string[] = [];
       for (const [lado, atras, alto] of [
-        [2.4, 1.2, 1.9],
-        [2.0, 0.4, 1.7],
-        [2.8, 1.8, 2.2],
+        [2.6, -0.2, 1.8],
+        [2.4, 0.3, 1.9],
+        [3.0, -0.6, 2.0],
+        [2.0, -0.4, 1.6],
       ] as const) {
         await camera(
           [rx * lado - pv.fx * atras, alto, rz * lado - pv.fz * atras],
@@ -226,10 +239,33 @@ for (const tela of FOTOS)
             }
           return m;
         });
-        console.log(`PORTA-VASSOURAS ${tela} ${nome} lado ${lado}: a coisa mais perto da lente a ${livre.toFixed(2)}`);
-        if (livre >= 0.6) break;
+        // (e nada, nem ela, entre a lente e o porta-vassouras: o pé, o meio e as vassourinhas)
+        tapado = await page.evaluate((pv) => {
+          type Malha = { name: string; isEnabled(): boolean; isVisible: boolean; visibility: number; material?: { alpha?: number } | null };
+          type Raio = { origin: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number }; length: number };
+          const scene = window.__brumaluz!.cenaBabylon!() as unknown as {
+            activeCamera: { getForwardRay(n: number): Raio; globalPosition: { x: number; y: number; z: number } };
+            pickWithRay(r: Raio, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
+          };
+          const o = scene.activeCamera.globalPosition;
+          const fora: string[] = [];
+          for (const alto of [0.35, 0.75, 1.1]) {
+            const q = [pv.x, pv.y + alto, pv.z];
+            const d = Math.hypot(q[0] - o.x, q[1] - o.y, q[2] - o.z);
+            const r = scene.activeCamera.getForwardRay(1);
+            Object.assign(r.origin, { x: o.x, y: o.y, z: o.z });
+            Object.assign(r.direction, { x: (q[0] - o.x) / d, y: (q[1] - o.y) / d, z: (q[2] - o.z) / d });
+            r.length = d;
+            const h = scene.pickWithRay(r, (k) => k.isEnabled() && k.isVisible && k.visibility > 0.5 && (k.material?.alpha ?? 1) > 0.99);
+            if (h?.hit && h.distance < d - 0.35) fora.push(`${alto}: ${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
+          }
+          return fora;
+        }, pv);
+        console.log(`PORTA-VASSOURAS ${tela} ${nome} lado ${lado}: a coisa mais perto da lente a ${livre.toFixed(2)}; tapado ${JSON.stringify(tapado)}`);
+        if (livre >= 0.6 && !tapado.length) break;
       }
       expect(livre, 'porta-vassouras: nada encostado na lente').toBeGreaterThanOrEqual(0.6);
+      expect(tapado, 'porta-vassouras: nada na frente dele').toEqual([]);
       await foto(`porta-vassouras-${nome}`, 2500);
       await camera(null);
     }

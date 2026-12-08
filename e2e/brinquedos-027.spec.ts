@@ -793,6 +793,50 @@ const FOTOS_FANTASIAS = (process.env.FOTOS_FANTASIAS ?? '').split(',').filter(Bo
 const PASTA_FANTASIAS = process.env.FANTASIAS_PASTA ?? 'capturas-027/parte3/fantasias';
 /** Só estas fantasias (`FANTASIAS_SO=bruxinha`, separadas por vírgula; vazio: todas). */
 const SO_FANTASIAS = (process.env.FANTASIAS_SO ?? '').split(',').filter(Boolean);
+/** Só estes passeios (`PASSEIOS_SO=carrossel,balanco,trem`; vazio: todos). */
+const SO_PASSEIOS = (process.env.PASSEIOS_SO ?? '').split(',').filter(Boolean);
+/**
+ * Portão visual da parte 3: no carrossel, a foto de agora mostra ela inteira (o alto da cabeça, a
+ * `alto` do lugar, e o pé) e o morceguinho dela (a cabeça e a sela), na tela e fora dos botões, e
+ * a lente livre (nada a menos de 1 bloco nos raios de uma grade na tela).
+ */
+const vistaNoCarrossel = (page: Page, alto: number, frente: number) =>
+  page.evaluate(({ alto, frente }) => {
+    const e = window.__brumaluz!;
+    type Malha = { isEnabled(): boolean; isVisible: boolean; visibility: number; name: string };
+    const scene = e.cenaBabylon!() as unknown as {
+      pick(x: number, y: number, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
+      getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
+    };
+    const l = e.bailePasseios!.lugar();
+    if (!l) return { ok: false, fora: ['sem lugar'], lente: 0 };
+    const noMundo = (p: number[]) => {
+      const c = Math.cos(l.yaw);
+      const s = Math.sin(l.yaw);
+      return [l.x + p[0] * c + p[2] * s, l.y + p[1], l.z - p[0] * s + p[2] * c];
+    };
+    const fora: string[] = [];
+    for (const [nome, p] of [
+      ['cabeça', [0, alto, 0]],
+      ['pé', [Math.sin(frente) * 0.1, -0.35, Math.cos(frente) * 0.1]],
+      ['morceguinho', [Math.sin(frente) * 0.6, 0, Math.cos(frente) * 0.6]],
+      ['sela', [-Math.sin(frente) * 0.25, 0, -Math.cos(frente) * 0.25]],
+    ] as const) {
+      const q = noMundo(p as unknown as number[]);
+      const t = e.telaDoPonto!(q[0], q[1], q[2]);
+      if (!t || t.x < innerWidth * 0.06 || t.x > innerWidth * 0.94 || t.y < innerHeight * 0.1 || t.y > innerHeight * 0.8) fora.push(nome);
+    }
+    const k = scene.getEngine().getHardwareScalingLevel();
+    const W = scene.getEngine().getRenderWidth() * k;
+    const H = scene.getEngine().getRenderHeight() * k;
+    let lente = Infinity;
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 5; j++) {
+        const h = scene.pick(W * (0.1 + 0.2 * i), H * (0.1 + 0.2 * j), (m) => m.isEnabled() && m.isVisible && m.visibility > 0.5);
+        if (h?.hit) lente = Math.min(lente, h.distance);
+      }
+    return { ok: !fora.length && lente > 1, fora, lente: Math.round(lente * 100) / 100 };
+  }, { alto, frente });
 for (const tela of FOTOS_FANTASIAS)
   test(`fotos das fantasias nos passeios (${tela})`, async ({ browser }) => {
     test.setTimeout(2_400_000);
@@ -829,21 +873,55 @@ for (const tela of FOTOS_FANTASIAS)
       await perto(null);
     };
 
-    // montada no morceguinho: de lado e de frente, um tico de cima (a cabeça do morceguinho
-    // embaixo do pano, o guidão e o varão)
-    await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
-    await sentarNo(page, 1);
-    // (baixa: mais alta, a câmera entrava no babado do toldo)
-    // (portão visual da parte 3: a Bruxinha mais longe e mirando mais alto, com o chapéu inteiro,
-    // e a câmera ainda abaixo do babado)
-    await fotos('carrossel', [1, 0.3, 0.75], [0, 0.3, 0.45], 2.2, [[0, 1, 0.45], 2.6]);
-    await descerDo(page);
+    // montada no morceguinho, de três quartos pela frente e de fora da roda, um tico de cima: ela
+    // inteira (do chapéu ao pé) e o morceguinho dela (a cabeça e a sela)
+    // (portão visual da parte 3: de dentro da roda, a câmera ficava perto demais, a cabeça saía
+    // cortada e o morceguinho ficava fora. Era a câmera das fotos, e não a do jogo. Agora, de fora,
+    // e a foto só sai com a cabeça e o morceguinho na tela, fora dos botões, e a lente livre: os
+    // lampiões de fora passam na frente quando a roda gira)
+    if (!SO_PASSEIOS.length || SO_PASSEIOS.includes('carrossel')) {
+      await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
+      await sentarNo(page, 1);
+      for (const [nome, ap] of fantasias) {
+        await vestir(ap);
+        // (o alto da cabeça, do assento; o da Bruxinha, com o chapéu)
+        const alto = nome === 'bruxinha' ? 1.85 : 1.4;
+        let tirou = false;
+        // (de três quartos pelo lado de fora da roda, o +x do lugar, como a foto montada: a frente
+        // dela é o +z, onde fica o varão, e de frente ele cortava a carinha ao meio; baixa, sob a
+        // beira do toldo, que de cima tapava metade da foto)
+        for (let i = 0; i < 40 && !tirou; i++) {
+          const g = [1.1, 0.9, 1.3, 0.75][i % 4];
+          const rumo: V3 = [Math.sin(g), 0.3, Math.cos(g)];
+          // (deitado e no computador, a tela baixa: mais longe, para caber do chapéu ao pé acima da
+          // barra; a Bruxinha, com o chapéu, mira mais alto e fica mais longe)
+          const bx = nome === 'bruxinha';
+          const empe = tela === 'empe';
+          await perto(rumo, [0, alto * (bx ? (empe ? 0.42 : 0.34) : 0.32), 0.15], (empe ? 2.6 : 3.6) + (bx ? (empe ? 0.4 : 0.9) : 0));
+          await page.waitForTimeout(i < 2 ? 2500 : 400);
+          const v = await vistaNoCarrossel(page, alto, 0);
+          if (i % 8 === 0) console.log(`CARROSSEL-${nome} ${tela} ${i}: ${JSON.stringify(v)}`);
+          if (!v.ok) continue;
+          await foto(`carrossel-${nome}`, 0);
+          tirou = true;
+        }
+        expect(tirou, `carrossel-${nome}: ela e o morceguinho inteiros, a lente livre`).toBe(true);
+      }
+      await perto(null);
+      await descerDo(page);
+    }
 
     // sentada na teia do balanço: de frente e de lado, as cordas e o aro
-    await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
-    await sentarNo(page, 2);
-    await fotos('balanco', [0.5, 0.4, 0.8], [0, 0.9, 0.15], 3.4);
-    await descerDo(page);
+    if (!SO_PASSEIOS.length || SO_PASSEIOS.includes('balanco')) {
+      await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+      await sentarNo(page, 2);
+      await fotos('balanco', [0.5, 0.4, 0.8], [0, 0.9, 0.15], 3.4);
+      await descerDo(page);
+    }
+    if (SO_PASSEIOS.length && !SO_PASSEIOS.includes('trem')) {
+      await page.context().close();
+      return;
+    }
 
     // no vagão do trem andando, pela câmera do jogo (o que ela vê a bordo). Uma volta por fantasia
     // (a volta dura 30 s e termina na estação), vestida antes de embarcar.

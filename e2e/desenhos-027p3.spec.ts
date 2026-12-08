@@ -118,6 +118,39 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string): Promise<Pa
   return page;
 }
 
+/**
+ * Portão visual da parte 3 (a princesa saiu piscando numa foto): espera a criança piscar e abrir
+ * os olhos (pisca a cada 3,3 s, por 0,12 s); a foto sai logo depois, com uns 3 s de folga. Sem
+ * piscada em 3,6 s (a carinha feliz, de olhos fechadinhos, não pisca), segue.
+ */
+const semPiscar = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((ok) => {
+        const s = window.__brumaluz!.cenaBabylon!() as unknown as {
+          meshes: { name: string; scaling: { y: number } }[];
+          transformNodes: { name: string; scaling: { y: number } }[];
+        };
+        const olhos = [...s.meshes, ...s.transformNodes].filter((n) => /^personagem-.*(olho|brilho)/.test(n.name));
+        if (!olhos.length) return ok();
+        const maior = new Map(olhos.map((n) => [n, n.scaling.y]));
+        let fechou = false;
+        const t0 = performance.now();
+        const olhar = () => {
+          let fechado = false;
+          for (const n of olhos) {
+            const m = Math.max(maior.get(n)!, n.scaling.y);
+            maior.set(n, m);
+            if (n.scaling.y < m * 0.6) fechado = true;
+          }
+          if (fechado) fechou = true;
+          else if (fechou || performance.now() - t0 > 3600) return ok();
+          requestAnimationFrame(olhar);
+        };
+        olhar();
+      }),
+  );
+
 const hora = (page: Page, h: number) =>
   page.evaluate((h) => {
     window.__brumaluz!.hora = h;
@@ -168,6 +201,48 @@ test.describe(() => {
       mkdirSync(pasta, { recursive: true });
       const foto = async (nome: string, espera = 1500) => {
         await page.waitForTimeout(espera);
+        await semPiscar(page);
+        await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+        console.log(`FOTO ${pasta}/${nome}`);
+      };
+      // (portão visual da parte 3: a câmera das fotos que gira com o carrossel passava por dentro
+      // do poste de um lampião de fora da roda. Nada a menos de 1 bloco da lente, no meio e nos
+      // cantos da tela; se tiver, espera a roda girar mais um pouco)
+      const lenteLivre = () =>
+        page.evaluate(() => {
+          const s = window.__brumaluz!.cenaBabylon!() as unknown as {
+            getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
+            pick(x: number, y: number, f: (m: { isVisible: boolean; isEnabled(): boolean; visibility: number }) => boolean): { hit: boolean; distance: number } | null;
+          };
+          const m = s.getEngine();
+          const k = m.getHardwareScalingLevel();
+          const [W, H] = [m.getRenderWidth() * k, m.getRenderHeight() * k];
+          for (const [u, v] of [
+            [0.5, 0.5],
+            [0.15, 0.15],
+            [0.85, 0.15],
+            [0.15, 0.85],
+            [0.85, 0.85],
+            [0.5, 0.15],
+            [0.5, 0.85],
+            [0.15, 0.5],
+            [0.85, 0.5],
+          ]) {
+            const p = s.pick(u * W, v * H, (n) => n.isVisible && n.isEnabled() && n.visibility > 0);
+            if (p?.hit && p.distance < 1) return false;
+          }
+          return true;
+        });
+      const fotoLivre = async (nome: string, espera = 1500) => {
+        await page.waitForTimeout(espera);
+        let livre = false;
+        for (let i = 0; i < 30 && !livre; i++) {
+          // (depois de uma piscada, que leva até 3,3 s: a lente conferida logo antes da foto)
+          await semPiscar(page);
+          livre = await lenteLivre();
+          if (!livre) await page.waitForTimeout(150);
+        }
+        if (!livre) throw new Error(`${nome}: a lente encostada em alguma peça`);
         await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
         console.log(`FOTO ${pasta}/${nome}`);
       };
@@ -206,19 +281,19 @@ test.describe(() => {
             // montada, de 3/4 pela frente e um tico de cima (a criança, as pernas, a cabeça e as asas)
             // (o x do lugar aponta para o mastro: as câmeras de fora ficam no x negativo)
             await camera(page, '__perto', { p: [-3.4, 1.9, 3.6], a: [0, 0.15, 0.35], fov: 0.85 });
-            await foto(`morcego-${rotulo}-montada-${n}`, 1500);
+            await fotoLivre(`morcego-${rotulo}-montada-${n}`, 1500);
           }
           await hora(page, DIA);
           // de lado (as pernas de um lado e do outro, e as asas dobradas para cima)
           await camera(page, '__perto', { p: [-4.2, 0.7, 0.4], a: [0, 0.05, 0.35], fov: 0.85 });
-          await foto(`morcego-${rotulo}-de-lado-dia`, 1200);
+          await fotoLivre(`morcego-${rotulo}-de-lado-dia`, 1200);
           // de costas, de cima (as asas atrás dela, longe da cintura e da saia)
           await camera(page, '__perto', { p: [-2.2, 2.3, -3.2], a: [0, 0.1, 0.1], fov: 0.85 });
-          await foto(`morcego-${rotulo}-de-costas-dia`, 1200);
+          await fotoLivre(`morcego-${rotulo}-de-costas-dia`, 1200);
           // de frente, um tico de baixo e de fora da roda (as pernas abertas: naturais, e não
           // arreganhadas; de fora, a câmera não fica atrás das asas do morceguinho da frente)
           await camera(page, '__perto', { p: [-2.3, 0.7, 2.9], a: [0, 0.2, 0.2], fov: 0.8 });
-          await foto(`morcego-${rotulo}-de-frente-dia`, 1200);
+          await fotoLivre(`morcego-${rotulo}-de-frente-dia`, 1200);
           if (rotulo === 'fantasminha') {
             // o carrossel inteiro, de fora (como a criança chega)
             await camera(page, '__cam', { p: [c.x + 1.2, c.y + 2.6, c.z + 7.6], a: [c.x, c.y + 0.9, c.z], fov: 0.95 });

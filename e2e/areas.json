@@ -711,6 +711,7 @@
     { "suite": "vila-casa-medida.spec.ts", "porque": "desempenho (os quadros da casa e da pista)" },
     { "suite": "cristal.spec.ts", "porque": "lê os pixels da tela (brilho estourado)" },
     { "suite": "dentro-027b.spec.ts", "porque": "lê os pixels da tela (de noite, nunca escuro)" },
+    { "suite": "desenhos-027p3.spec.ts", "porque": "lê os pixels da tela (o lençol de noite, com LUAR_027) e tira as fotos dos desenhos" },
     { "suite": "desempenho-027.spec.ts", "porque": "desempenho" },
     { "suite": "desempenho-027b-detalhe.spec.ts", "porque": "desempenho" },
     { "suite": "desempenho-027b.spec.ts", "porque": "desempenho" },
