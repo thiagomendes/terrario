@@ -177,7 +177,8 @@ describe('spec 027 (T33): o trem na tela da criança', () => {
     const tchau = p.pose(comGesto, true);
     expect(tchau.bracoDireito).toBe(-2.6);
     expect(tchau.pernaDireita).toBeCloseTo(j.pernaD!, 6);
-    expect(semOsBracos(j)).toEqual({ pernaD: j.pernaD, pernaE: j.pernaE, corpoY: j.corpoY });
+    // (revisão de 8 dez: com o gesto, a barra larga do pano continua estreita)
+    expect(semOsBracos(j)).toEqual({ pernaD: j.pernaD, pernaE: j.pernaE, corpoY: j.corpoY, panoJusto: j.panoJusto });
   });
 
   it('o amigo sentado aparece no mesmo lugar que a conta dele (e não aparece enquanto está na fila)', () => {

@@ -49,6 +49,15 @@ import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 
+/**
+ * Revisão de 8 dez, uma regra só para os três passeios: sentada, a barra larga do pano (a saia de
+ * princesa, o lençol do fantasminha) fica com metade da largura, só no desenho, e assim fica por
+ * dentro das paredes do vagão (a barra a 0,38 de lado, a parede a 0,41), das cordas do balanço e
+ * da cabeça e da haste do guidão do morceguinho. Volta ao descer; o amigo vê igual (as mesmas
+ * juntas). A Vila não usa estas juntas.
+ */
+export const PANO_SENTADO = 0.5;
+
 /** As juntas de quem está sentado em cada passeio (o referencial dos gestos). */
 export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
   // no banco do vagão: as pernas para a frente, as mãos na beirada
@@ -56,6 +65,7 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     pernaD: -1.45,
     pernaE: -1.45,
     corpoY: -0.24,
+    panoJusto: PANO_SENTADO,
     bdX: -0.75,
     beX: -0.75,
     bdZ: 0.2,
@@ -67,6 +77,7 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     pernaD: -0.5,
     pernaE: -0.5,
     corpoY: -0.3,
+    panoJusto: PANO_SENTADO,
     bdX: -1.3,
     beX: -1.3,
     bdZ: 0,
@@ -82,6 +93,7 @@ export const JUNTAS_PASSEIO: Readonly<Record<PasseioBaile, Juntas>> = {
     pernaE: -1.2,
     corpoY: -0.24,
     semPulo: true,
+    panoJusto: PANO_SENTADO,
     bdX: -0.6,
     beX: -0.6,
     bdZ: 0.3,
@@ -171,11 +183,12 @@ export function inclinarBoneco(raiz: TransformNode, yaw: number, th: number): vo
 
 /** Só as pernas e o corpo de umas juntas de sentado (os braços ficam para o gesto). */
 export function semOsBracos(j: Juntas): Juntas {
-  const { pernaD, pernaE, corpoY, troncoY, troncoZ, semPulo } = j;
+  const { pernaD, pernaE, corpoY, troncoY, troncoZ, semPulo, panoJusto } = j;
   return {
     pernaD,
     pernaE,
     corpoY,
+    ...(panoJusto !== undefined ? { panoJusto } : {}),
     ...(troncoY !== undefined ? { troncoY } : {}),
     ...(troncoZ !== undefined ? { troncoZ } : {}),
     ...(semPulo ? { semPulo } : {}),

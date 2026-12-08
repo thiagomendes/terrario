@@ -23,7 +23,14 @@ import {
   aplicarCorpo,
   type Aparencia,
 } from '../../src/personagem/aparencia';
-import { planoBoneco, rotacoesDaPose, type Peca, type PlanoBoneco } from '../../src/personagem/boneco';
+import {
+  PANO_DO_TRONCO,
+  planoBoneco,
+  rotacoesDaPose,
+  temSaiaLarga,
+  type Peca,
+  type PlanoBoneco,
+} from '../../src/personagem/boneco';
 import { FANTASIAS, FANTASIAS_DE_MORADOR, FANTASIAS_PREMIUM } from '../../src/personagem/fantasias';
 import { GESTOS, aplicarGesto, aplicarJuntas } from '../../src/personagem/gestos';
 import { calcularPose, type Pose } from '../../src/personagem/poses';
@@ -230,10 +237,22 @@ export interface MedidaSentado {
  */
 const FOLGA_DA_CAIXA = 0.05;
 
+/** A malha do pano estreitada em x e z (a mesma cópia para o mesmo fator: os triângulos guardados). */
+const ESTREITAS = new WeakMap<object, Map<number, NonNullable<Peca['malha']>>>();
+function malhaEstreita(m: NonNullable<Peca['malha']>, f: number): NonNullable<Peca['malha']> {
+  let porFator = ESTREITAS.get(m);
+  if (!porFator) ESTREITAS.set(m, (porFator = new Map()));
+  let e = porFator.get(f);
+  if (!e) porFator.set(f, (e = { ...m, pos: m.pos.map((v, i) => (i % 3 === 1 ? v : v * f)) }));
+  return e;
+}
+
 /**
  * O boneco sentado numa pose (blocos, a partir dos pés), com a vassoura na mão se `vassoura`. No
  * trem o tesouro da mão fica guardado (como na vassoura): `tesouro` mede com ele na mão. `so`
- * escolhe as peças medidas (as cordas do balanço medem sem os braços, que seguram nelas).
+ * escolhe as peças medidas (as cordas do balanço medem sem os braços, que seguram nelas). `volta`:
+ * quantos pontos por volta nas peças redondas (3 dá 6 giros num cilindro; a aba larga do chapéu
+ * pede mais para os pontos chegarem na beirada dela).
  */
 export function medirSentado(
   a: Aparencia,
@@ -244,7 +263,8 @@ export function medirSentado(
     tesouro = false,
     asas = girosDaAsa,
     so,
-  }: { vassoura?: boolean; tesouro?: boolean; asas?: (s: number) => V3[]; so?: (p: Peca) => boolean } = {},
+    volta = 3,
+  }: { vassoura?: boolean; tesouro?: boolean; asas?: (s: number) => V3[]; so?: (p: Peca) => boolean; volta?: number } = {},
 ): MedidaSentado {
   const plano = planoBoneco(a);
   const r = rotacoesDaPose(pose, 0, false);
@@ -268,12 +288,20 @@ export function medirSentado(
     const b = bracoDoTesouro(mao, pose.tempo ?? 0);
     if (b) giros.bracoE = b;
   }
+  // (revisão de 8 dez: o vestido de baile estreita em x e z com o pano, como no desenho)
+  const largo = temSaiaLarga(plano) ? r.pano : 1;
   const escalas: EscalasJuntas = {
-    saia: r.saiaEscala,
+    saia: [r.saiaEscala[0] * largo, r.saiaEscala[1], r.saiaEscala[2] * largo],
     corpo: [1 / Math.sqrt(r.escala), r.escala, 1 / Math.sqrt(r.escala)],
   };
+  // (revisão de 8 dez: o pano comprido do tronco estreita em x e z junto com a saia, em volta do
+  // meio do tronco, como a malha dele no desenho)
+  const estreitar = (p: Peca): Peca =>
+    r.pano !== 1 && PANO_DO_TRONCO.has(p.nome) && !p.subjunta && p.malha
+      ? { ...p, pos: [p.pos[0] * r.pano, p.pos[1], p.pos[2] * r.pano], malha: malhaEstreita(p.malha, r.pano) }
+      : p;
   const pecas = [
-    ...plano.pecas.filter((p) => comTesouro || !EH_TESOURO.test(p.nome)),
+    ...plano.pecas.filter((p) => comTesouro || !EH_TESOURO.test(p.nome)).map(estreitar),
     ...(vassoura ? vassouraNaMao() : []),
   ].filter((p) => !so || so(p));
   // o corpo desce `corpoY` (sentado), e o boneco inteiro tem a escala do plano
@@ -312,7 +340,7 @@ export function medirSentado(
         pontos.push(no([c[0] + dx, c[1] + dy, c[2] + dz]));
       continue;
     }
-    const m = medirPeca(plano, p, giros, 3, escalas);
+    const m = medirPeca(plano, p, giros, volta, escalas);
     for (const q of m.pontos) pontos.push(no(q));
     distancias.push({ min: m.min, max: m.max, f: m.distancia });
   }

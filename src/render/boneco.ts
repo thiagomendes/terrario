@@ -19,8 +19,10 @@ import { Skeleton } from '@babylonjs/core/Bones/skeleton';
 import { Bone } from '@babylonjs/core/Bones/bone';
 import type { Aparencia } from '../personagem/aparencia';
 import {
+  PANO_DO_TRONCO,
   planoBoneco,
   rotacoesDaPose,
+  temSaiaLarga,
   type Junta,
   type Peca,
   type PlanoBoneco,
@@ -71,8 +73,6 @@ const SAIA_MONTADA = { giro: -0.55, altura: 0.7, largura: 0.96 };
  * até a roda de trás; ele inclina menos, encurta mais e fecha um tico.
  */
 const SAIA_LARGA_MONTADA = { giro: -0.3, altura: 0.42, largura: 0.86 };
-/** A partir de que raio (no pé da saia) ela é um vestido de baile. */
-const RAIO_SAIA_LARGA = 0.35;
 import { luzPremium, texturaAquario } from './premiumLuzes';
 import type { Pose } from '../personagem/poses';
 import {
@@ -522,6 +522,12 @@ export function criarBoneco(
   let malhasVassoura: Mesh[] = [];
   let guardaveis: Mesh[] = [];
   /**
+   * Spec 027 (revisão de 8 dez): as malhas do pano comprido preso no tronco (o sino do lençol, à
+   * parte das outras peças do tronco), que estreitam sentada num passeio da festa (`alvo.pano`).
+   * No boneco com esqueleto (o público do show), o lençol vai fundido e não estreita.
+   */
+  let panos: { m: Mesh; x: number; z: number }[] = [];
+  /**
    * Spec 027 (T34): sentada no trem, o tesouro da mão fica guardado (como na vassoura) e as asas
    * do dragão se recolhem (`recolheAsa`, de 0 a 1, devagar): o túnel é estreito e baixo para a
    * pipa no alto e para as asas abertas.
@@ -737,6 +743,7 @@ export function criarBoneco(
     andarVestido = a.premium?.andar && !a.patins && !a.skate ? a.premium.andar : null;
     montado = !!a.montado && !!andarVestido;
     guardaveis = [];
+    panos = [];
     // spec 027 (T32): a mão esquerda à parte só nos jogadores, no mundo da vassoura
     const separarMaoE = mundoDaVassoura && fundir && !comEsqueleto;
     const plano = ajustarPlano ? ajustarPlano(planoBoneco(a)) : planoBoneco(a);
@@ -773,6 +780,8 @@ export function criarBoneco(
         fontes: FontePeca[];
         /** Spec 027 (T32): o que a mão esquerda segura (apaga na vassoura). */
         guardavel?: boolean;
+        /** Spec 027 (revisão de 8 dez): o pano comprido do tronco (estreita sentada). */
+        pano?: boolean;
       }
     >();
     const materialDe = (p: Peca) => materialDaPeca(scene, mats, p);
@@ -820,7 +829,8 @@ export function criarBoneco(
         }
         const sub = p.subjunta?.nome ?? '';
         const guardavel = separarMaoE && !par && seguraNaMaoE(p);
-        const k = `${par ?? ''}|${junta}|${sub}|${material.uniqueId}|${tiposDaPeca(p, !!cv)}${guardavel ? '|guarda' : ''}`;
+        const pano = !par && !comEsqueleto && PANO_DO_TRONCO.has(p.nome);
+        const k = `${par ?? ''}|${junta}|${sub}|${material.uniqueId}|${tiposDaPeca(p, !!cv)}${guardavel ? '|guarda' : ''}${pano ? '|pano' : ''}`;
         let g = paraFundir.get(k);
         if (!g)
           paraFundir.set(
@@ -831,12 +841,13 @@ export function criarBoneco(
                   junta,
                   material,
                   dados: [],
-                  nome: sub || junta,
+                  nome: pano ? `${junta}-pano` : sub || junta,
                   n: 0,
                   // a mão já foi para a junta do braço (deslocada): o nó próprio é só das asas
                   no: p.subjunta ? noDaPeca(p) : undefined,
                   fontes: [],
                   guardavel,
+                  pano,
                 }),
           );
         g.dados.push(dadosDaPeca(p, deslocar, !!cv, comEsqueleto));
@@ -858,6 +869,7 @@ export function criarBoneco(
       m.setEnabled(visivel);
       m.visibility = opacidade;
       malhas.push(m);
+      if (PANO_DO_TRONCO.has(p.nome) && !p.subjunta) panos.push({ m, x: m.scaling.x, z: m.scaling.z });
     }
     const esq = comEsqueleto && fundir && Object.keys(subjuntas).length === 0;
     /** Os nós que piscam e falam (com esqueleto: nós próprios; sem ele: as malhas). */
@@ -868,7 +880,7 @@ export function criarBoneco(
       olhosNos = r.olhos;
       bocaNo = r.boca;
     } else
-      for (const { junta, material, dados, nome, pivo, n, no, guardavel } of paraFundir.values()) {
+      for (const { junta, material, dados, nome, pivo, n, no, guardavel, pano } of paraFundir.values()) {
         const vd = dados.length === 1 ? dados[0] : dados[0].merge(dados.slice(1), true);
         const f = new Mesh(`${prefixo}-${nome}-fundida`, scene);
         vd.applyToMesh(f);
@@ -884,6 +896,7 @@ export function criarBoneco(
         f.visibility = opacidade;
         malhas.push(f);
         if (guardavel) guardaveis.push(f);
+        if (pano) panos.push({ m: f, x: 1, z: 1 });
       }
     pega.parent = juntas.maoD;
     pega.position.set(0, 0, 0);
@@ -900,7 +913,7 @@ export function criarBoneco(
     quadrilDoPlano = plano.juntas.pernaE.pos[1];
     medidaPerna = subjuntas.joelhoE && subjuntas.joelhoD ? medidaDaPerna(plano) : null;
     saiaDaRoupa = plano.pecas.some((p) => p.nome === SAIA_DA_ROUPA);
-    saiaLarga = plano.pecas.some((p) => p.junta === 'saia' && p.forma === 'cilindro' && p.tamanho[1] > RAIO_SAIA_LARGA);
+    saiaLarga = temSaiaLarga(plano);
     pesoPes = montado && medidaPerna ? 1 : 0;
     // spec 027 (T32): com a vassoura na aparência, ela volta onde estava (nos pés, de começo)
     vassoura = a.vassoura ? (vassoura ?? 'pes') : null;
@@ -1469,8 +1482,15 @@ export function criarBoneco(
     j.capa.rotation.z = suave('capaZ', alvo.capa[2], kLento);
     j.saia.rotation.x = suave('saiaX', alvo.saia[0], k);
     j.saia.rotation.z = suave('saiaZ', alvo.saia[2], kLento);
-    const abre = subirJunto('saiaAbre', alvo.saiaEscala[0], kLento);
+    // spec 027 (revisão de 8 dez): sentada nos passeios da festa, a barra larga do pano (o vestido
+    // de baile e o lençol do fantasminha) estreita em x e z (a saia comum não muda)
+    const pj = suave('pano', alvo.pano, k);
+    const abre = subirJunto('saiaAbre', alvo.saiaEscala[0], kLento) * (saiaLarga ? pj : 1);
     j.saia.scaling.set(abre, suave('saiaY', alvo.saiaEscala[1], k), abre);
+    for (const pn of panos) {
+      pn.m.scaling.x = pn.x * pj;
+      pn.m.scaling.z = pn.z * pj;
+    }
     // spec 038 (portão): com brinquedo de pedal ou de apoio vestido, a saia e o vestido
     ajustarSaia();
     j.rabo.rotation.x = subirJunto('raboX', alvo.rabo[0], kLento);

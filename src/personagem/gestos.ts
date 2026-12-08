@@ -151,6 +151,8 @@ export interface Juntas {
    * cordas; os braços continuam fazendo o gesto.
    */
   semPulo?: boolean;
+  /** Spec 027 (revisão de 8 dez): a largura do pano comprido (`Pose.panoJusto`). */
+  panoJusto?: number;
   pernaD?: number;
   pernaE?: number;
   cabX?: number;
@@ -312,6 +314,7 @@ export function aplicarJuntas(pose: Pose, j: Juntas, p: number): Pose {
   if (j.pernaE !== undefined) pose.pernaEsquerda = mistura(pose.pernaEsquerda, j.pernaE, p);
   if (j.corpoY !== undefined) pose.corpoY = (pose.corpoY ?? pose.tronco) + j.corpoY * p;
   if (j.semPulo && pose.puloDoGesto) pose.corpoY = (pose.corpoY ?? pose.tronco) - pose.puloDoGesto * p;
+  if (j.panoJusto !== undefined) pose.panoJusto = mistura(pose.panoJusto ?? 1, j.panoJusto, p);
   // a cabeça vai junto com o tronco (o boneco compensa a inclinação do tronco na cabeça)
   if (j.cabX !== undefined || j.troncoX !== undefined)
     pose.cabeca = mistura(pose.cabeca, (j.cabX ?? 0) + (j.troncoX ?? 0), p);
