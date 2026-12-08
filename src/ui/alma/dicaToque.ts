@@ -23,6 +23,10 @@ const CSS = `
 body[data-overlay] .dica-toque, body.modo-foto .dica-toque, body.tela-titulo .dica-toque,
 body[data-overlay] [data-dica-toque], body.modo-foto [data-dica-toque], body.tela-titulo [data-dica-toque] { display: none; }
 @media (prefers-reduced-motion: reduce) { .dica-toque { transition: opacity 0.18s; } }
+.guia-mao.no-lugar.mostra { animation-name: guia-mao-no-lugar; }
+@keyframes guia-mao-no-lugar { 0% { opacity: 0; transform: translate(var(--x), var(--y)); }
+  18%, 70% { opacity: 1; transform: translate(var(--x), var(--y)); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
 `;
 
 export interface Dica {
@@ -60,23 +64,37 @@ export interface DicaToque {
 }
 
 /** Os controles de toque à vista (o joystick e os botões de pular e correr), lidos de vez em quando. */
-let controles: { ate: number; larg: number; alt: number; caixas: DOMRect[] } | null = null;
+let controles: { ate: number; larg: number; alt: number; caixas: DOMRect[]; barra: DOMRect[] } | null = null;
 const LONGE_DOS_CONTROLES = 48;
-function caixasDosControles(larg: number, alt: number): DOMRect[] {
+function lerControles(larg: number, alt: number): { caixas: DOMRect[]; barra: DOMRect[] } {
   const agora = performance.now();
-  if (controles && controles.ate > agora && controles.larg === larg && controles.alt === alt)
-    return controles.caixas;
+  if (controles && controles.ate > agora && controles.larg === larg && controles.alt === alt) return controles;
   const caixas: DOMRect[] = [];
-  if (typeof document === 'undefined') return caixas;
+  const barra: DOMRect[] = [];
+  if (typeof document === 'undefined') return { caixas, barra };
   const toque = document.querySelector<HTMLElement>('[data-toque]');
   if (toque && !toque.hidden)
     for (const el of toque.querySelectorAll<HTMLElement>('.joystick, .botoes > *')) {
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) caixas.push(r);
     }
-  controles = { ate: agora + 1000, larg, alt, caixas };
-  return caixas;
+  for (const el of document.querySelectorAll<HTMLElement>('.barra')) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && !el.closest('[hidden]')) barra.push(r);
+  }
+  controles = { ate: agora + 1000, larg, alt, caixas, barra };
+  return controles;
 }
+function caixasDosControles(larg: number, alt: number): DOMRect[] {
+  return lerControles(larg, alt).caixas;
+}
+
+/**
+ * A caixa da mãozinha parada na tela, a partir da ponta do dedo (o `.guia-mao` do `maoObra`:
+ * 74 x 89 px, com a margem de -4 px em cima e -26 px à esquerda).
+ */
+export const CAIXA_DA_MAO = { esq: 26, dir: 48, cima: 4, baixo: 85 } as const;
+const FOLGA_DA_MAO = 8;
 
 /**
  * A coisa está num lugar bom da tela para a dica (longe dos botões das bordas e dos controles de
@@ -87,6 +105,24 @@ export function boaParaDica(t: { x: number; y: number }, larg: number, alt: numb
   const m = LONGE_DOS_CONTROLES;
   for (const r of caixasDosControles(larg, alt))
     if (t.x > r.left - m && t.x < r.right + m && t.y > r.top - m && t.y < r.bottom + m) return false;
+  return true;
+}
+
+/**
+ * Spec 027, parte 3 (portão visual): a mãozinha sozinha, sem balão (o tchau do túnel), num lugar
+ * bom: o dedo como em `boaParaDica` e a mão inteira, parada, fora dos controles de toque e da
+ * barra (o dedo longe bastava para o balão, mas a mão desce 85 px abaixo do dedo e, deitado,
+ * ficava em cima dos botões de pular e correr).
+ */
+export function maoBoaParaDica(t: { x: number; y: number }, larg: number, alt: number): boolean {
+  if (!boaParaDica(t, larg, alt)) return false;
+  const f = FOLGA_DA_MAO;
+  const l = t.x - CAIXA_DA_MAO.esq - f;
+  const r = t.x + CAIXA_DA_MAO.dir + f;
+  const c = t.y - CAIXA_DA_MAO.cima - f;
+  const b = t.y + CAIXA_DA_MAO.baixo + f;
+  const { caixas, barra } = lerControles(larg, alt);
+  for (const k of [...caixas, ...barra]) if (l < k.right && r > k.left && c < k.bottom && b > k.top) return false;
   return true;
 }
 
@@ -125,6 +161,9 @@ export function criarDicaToque(): DicaToque {
         el.style.setProperty('--y', `${d.t.y.toFixed(1)}px`);
         el.classList.toggle('mostra', !d.semMao);
       }
+      // (parte 3, portão visual: a mãozinha sozinha aparece e some no lugar; vindo de baixo e da
+      // direita, como a da obra, ela passava por cima dos botões de pular e correr, deitado)
+      mao.classList.toggle('no-lugar', !!d.semBalao);
       if (d.semBalao) {
         balao.classList.remove('mostra');
         atual = d;

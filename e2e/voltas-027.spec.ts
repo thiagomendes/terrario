@@ -306,7 +306,8 @@ for (const tela of ['empe', 'deitado'] as const)
     expect(await page.locator('.dica-toque.mostra').count()).toBe(0);
     await tocarNaTela(page);
     // na hora, na tela: o fantasminha acena de volta; o núcleo conta o embarque
-    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileTrem!()!.respondendo.length), { timeout: 3_000, intervals: [30] }).toBeGreaterThan(0);
+    // (portão visual da parte 3: e é o da janelinha de dentro, o que olha para ela, o 4)
+    await expect.poll(() => page.evaluate(() => window.__brumaluz!.baileTrem!()!.respondendo), { timeout: 3_000, intervals: [30] }).toContain(4);
     await expect
       .poll(async () => (await eventos(page)).filter((e) => e.e === 'baileTchau' && e.conta).length, { timeout: 10_000 })
       .toBe(1);
@@ -323,8 +324,18 @@ for (const tela of ['empe', 'deitado'] as const)
     const page = await abrir(browser, tela, `voltas-027-mao-${tela}`);
     await page.evaluate(() => {
       const e = window.__brumaluz!;
-      const w = window as unknown as { __mao: { janela: number; mao: number; trocas: number; antes: boolean; t0: number | null; fim: boolean } };
-      w.__mao = { janela: 0, mao: 0, trocas: 0, antes: false, t0: null, fim: false };
+      const w = window as unknown as {
+        __mao: { janela: number; mao: number; trocas: number; antes: boolean; t0: number | null; fim: boolean; debaixo: string[]; noTunel: number };
+      };
+      w.__mao = { janela: 0, mao: 0, trocas: 0, antes: false, t0: null, fim: false, debaixo: [], noTunel: 0 };
+      // (portão visual da parte 3: a mãozinha e o fantasminha ficavam embaixo do controle de andar,
+      // em pé, e da barra, deitado: nenhum dos dois em cima dos controles nem da barra)
+      const controles = () =>
+        [...document.querySelectorAll<HTMLElement>('[data-toque] .joystick, [data-toque] .botoes > *, .barra')]
+          .filter((el) => !el.closest('[hidden]'))
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.height > 0);
+      const trem = e.baile!()!.passeios.trem as unknown as { tunel: { x0: number; x1: number } };
       let ultimo = performance.now();
       e.cenaBabylon!().onAfterRenderObservable.add(() => {
         const agora = performance.now();
@@ -332,8 +343,8 @@ for (const tela of ['empe', 'deitado'] as const)
         ultimo = agora;
         const m = w.__mao;
         if (m.fim) return;
-        const na = !!e.baileTchau?.();
-        if (!na) {
+        const tc = e.baileTchau?.();
+        if (!tc) {
           if (m.t0 !== null) m.fim = true;
           return;
         }
@@ -343,17 +354,39 @@ for (const tela of ['empe', 'deitado'] as const)
         if (com) m.mao += dt;
         if (com !== m.antes && m.janela > dt) m.trocas++;
         m.antes = com;
+        const cx = controles();
+        // (a mão como está na tela, a cada quadro: parada e também chegando e indo embora)
+        const mao = document.querySelector('.guia-mao.mostra');
+        if (com && mao) {
+          const r = mao.getBoundingClientRect();
+          if (cx.some((c) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top))
+            m.debaixo.push(`mão ${Math.round(r.left)},${Math.round(r.top)}`);
+        }
+        // (o fantasminha, com ela dentro do túnel, onde ele aparece pela janelinha)
+        const p = e.jogadorPes!();
+        if (p[0] > trem.tunel.x0 && p[0] < trem.tunel.x1) {
+          m.noTunel++;
+          const t = e.telaDoPonto?.(tc.ponto[0], tc.ponto[1], tc.ponto[2]);
+          if (t && cx.some((c) => t.x > c.left && t.x < c.right && t.y > c.top && t.y < c.bottom))
+            m.debaixo.push(`fantasminha ${Math.round(t.x)},${Math.round(t.y)}`);
+        }
       });
     });
     await noTunel(page);
     await page.waitForFunction(() => (window as unknown as { __mao: { fim: boolean } }).__mao.fim, undefined, { timeout: 30_000, polling: 100 });
-    const m = await page.evaluate(() => (window as unknown as { __mao: { janela: number; mao: number; trocas: number } }).__mao);
-    console.log(`N10 ${tela} mãozinha na passagem: ${m.mao.toFixed(2)} s de ${m.janela.toFixed(2)} s, ${m.trocas} trocas`);
+    const m = await page.evaluate(
+      () => (window as unknown as { __mao: { janela: number; mao: number; trocas: number; debaixo: string[]; noTunel: number } }).__mao,
+    );
+    console.log(
+      `N10 ${tela} mãozinha na passagem: ${m.mao.toFixed(2)} s de ${m.janela.toFixed(2)} s, ${m.trocas} trocas; ${m.noTunel} quadros no túnel; embaixo dos controles: ${JSON.stringify(m.debaixo.slice(0, 6))}`,
+    );
     // (antes do conserto: 1,4 s de 5,4 em pé e 2,6 deitado, piscando 5 ou 6 vezes; depois, 5,1 de
     // 5,4 em pé e a passagem inteira deitado: ela aparece uma vez e fica)
     expect(m.janela).toBeGreaterThan(3);
     expect(m.mao / m.janela).toBeGreaterThan(0.8);
     expect(m.trocas).toBeLessThanOrEqual(1);
+    expect(m.noTunel).toBeGreaterThan(0);
+    expect(m.debaixo).toEqual([]);
     await page.context().close();
   });
 

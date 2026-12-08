@@ -11,7 +11,7 @@ import type { EstadoDepuracao } from '../../render/cena';
 import { tocarSomInterface } from '../../audio/somInterface';
 import { balcoesDoBaile, MAX_POR_LANCHE } from '../../jogo/compra';
 import { DESENHOS } from '../../art/itens';
-import { boaParaDica, criarDicaToque } from './dicaToque';
+import { boaParaDica, criarDicaToque, maoBoaParaDica } from './dicaToque';
 import type { AlmaUi } from './index';
 import {
   MISSOES_BAILE,
@@ -209,7 +209,7 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     const tchau = aberta(M_TCHAU) && noJogo() ? e.baileTchau?.() : null;
     if (tchau && !tchau.contou) {
       const t = tela(tchau.ponto[0], tchau.ponto[1], tchau.ponto[2]);
-      if (t && boaParaDica(t, innerWidth, innerHeight)) maoDoTchau = { vez: tchau.vez, t };
+      if (t && maoBoaParaDica(t, innerWidth, innerHeight)) maoDoTchau = { vez: tchau.vez, t };
       if (maoDoTchau?.vez === tchau.vez) return dica.mostrar({ chave: 'tchau', t: maoDoTchau.t, figura: '', texto: '', semBalao: true });
     } else maoDoTchau = null;
     const pes = e.jogadorPes?.();
