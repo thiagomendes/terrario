@@ -17,7 +17,7 @@ import {
   cordasDoBalanco,
 } from '../../src/render/baile/brinquedos';
 import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
-import { LUGARES_BALANCO, NA_BEIRADA } from '../../src/jogo/brinquedosBaile';
+import { AMPLITUDE_BALANCO, LUGARES_BALANCO, NA_BEIRADA } from '../../src/jogo/brinquedosBaile';
 import { MENOR_ATE, atravessado, cabecas, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 
 /**
@@ -189,6 +189,18 @@ describe('spec 027 (parte 3, portão visual): as cordas do balanço de teia pass
     // (os ganchos na viga, entre as lanterninhas)
     expect(aro.gancho).toBeLessThan(lanterna - 0.2);
     expect(aro.y).toBeCloseTo(yA + cb.aro, 6);
+    // (portão visual da parte 3: no alto do vaivém, a beira do aro subia até a altura da viga e
+    // parecia entrar nela. O pivô do pêndulo fica no alto do pórtico, e a viga vai de 0,08 abaixo
+    // dele para cima; o ponto mais alto do aro, com a grossura, no balanço inteiro, fica 0,1 abaixo)
+    let maisAlto = -Infinity;
+    for (let k = 0; k <= 40; k++) {
+      const th = AMPLITUDE_BALANCO * (k / 20 - 1);
+      for (let s = 0; s < 72; s++) {
+        const z = Math.sin((s / 72) * 2 * Math.PI) * rAro;
+        maisAlto = Math.max(maisAlto, aro.y * Math.cos(th) + z * Math.sin(th) + 0.035);
+      }
+    }
+    expect(maisAlto).toBeLessThan(-0.08 - 0.1);
   });
 
   it('as alças da beirada ficam do lado do quadril, uma de cada lado, amarradas na beirada', () => {

@@ -121,9 +121,10 @@ export const GUIDAO_MORCEGO = { y: 0.38, z: 0.3, meia: 0.34, pegador: 0.22 } as 
  * a corda fica sempre no mesmo lugar em volta dela. `aro` é a altura do aro acima do assento, logo
  * abaixo da viga (a cabeça vai até 1,47 parada e o chapéu de bruxa até uns 2,2); `raio`, a
  * grossura da corda. A medida contra o catálogo: `tests/render/cordasBalanco.test.ts` (nenhuma
- * peça encosta).
+ * peça encosta). (Portão visual da parte 3: a 2,35, no alto do vaivém a beira do aro subia até a
+ * altura da viga e parecia entrar nela; a 2,05 ela fica abaixo da viga no balanço inteiro.)
  */
-export const CORDAS_BALANCO = { pe: 0.95, topo: 1.24, aro: 2.35, raio: 0.035 } as const;
+export const CORDAS_BALANCO = { pe: 0.95, topo: 1.24, aro: 2.05, raio: 0.035 } as const;
 /** O chão da plataforma do carrossel (o lilás clarinho do barbante da festa). */
 export const CHAO_CARROSSEL = '#e4d8ee';
 /** O assento: onde as cordas do balanço começam, acima do fundo (no espaço do lugar). */
