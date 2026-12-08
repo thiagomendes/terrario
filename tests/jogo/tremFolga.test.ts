@@ -5,7 +5,7 @@ import { CARROS_TREM, ESPERA_TREM, TUNEL_TREM, folgaNoTunel } from '../../src/jo
 import { criarAnimador } from '../../src/player/animacao';
 import { cabecas, corpos, girosDaAsa, medirSentado, posesSentado } from './passageiroTrem';
 import { COMPLETO, posesDaRegua } from '../render/posesDoCarrossel';
-import { silhuetaDaSaida } from '../../src/render/baile/trem';
+import { COSTELA_TUNEL, silhuetaDaSaida } from '../../src/render/baile/trem';
 
 /**
  * O boneco e corpo mais alto com os enfeites da cabeça (a varredura inteira de 8 dez: o mais alto
@@ -34,6 +34,10 @@ const MAIS_ALTO = 'musgueira feminino';
  *   enfeites da cabeça só no boneco mais alto (`MAIS_ALTO`), mais cada boneco sem enfeite e todas as
  *   roupas. A varredura inteira roda à parte com `CARROSSEL_COMPLETO=1`, e confere que o mais alto
  *   e o mais largo do catálogo são da régua.
+ * - **O fantasminha da saída** (portão visual da parte 3, n10): flutuando logo depois da boca de
+ *   saída, de frente para o trem; a silhueta dele (o lençol, o flutuar, o pulinho do tchau e o
+ *   bracinho em todo o aceno) fica a mais de 0,02 de todo passageiro, na altura de cada pedaço.
+ * - **As costelas do teto** descem um tico do arco: as folgas valem também embaixo delas.
  */
 
 type Ponto = [number, number, number];
@@ -138,8 +142,9 @@ describe('spec 027 (T34): FOLGA, o passageiro mais alto possível no túnel do t
       console.log(`FOLGA parede ${pior.casca.toFixed(3)} (${pior.quemCasca})`);
       console.log(`FOLGA medidos ${medidos.length} aparências paradas e ${piores.size} com ${poses.length} poses`);
       console.log(`FOLGA fantasminha da saída ${folgaFantasma.d.toFixed(3)} (${folgaFantasma.quem})`);
-      expect(pior.teto).toBeGreaterThanOrEqual(0.5);
-      expect(pior.casca).toBeGreaterThan(0.1);
+      // (as costelas do teto descem `fundo` do arco: a folga vale também embaixo delas)
+      expect(pior.teto - COSTELA_TUNEL.fundo).toBeGreaterThanOrEqual(0.5);
+      expect(pior.casca - COSTELA_TUNEL.fundo).toBeGreaterThan(0.1);
       // (o bracinho e o lençol dele nunca chegam em quem passa)
       expect(folgaFantasma.d).toBeGreaterThan(0.02);
     },

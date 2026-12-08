@@ -274,6 +274,11 @@ export function bocaDaChamine(p: PlanoTrem, t: number, vez: number): V3 {
 }
 /** As janelinhas do túnel (do meio dele, em x), o raio e a altura do meio delas. */
 export const JANELAS = [-1.7, 1.7] as const;
+/**
+ * As costelas do teto do túnel (do meio dele, ao comprido), onde as lanterninhas penduram: o
+ * `fundo` (quanto descem do teto para dentro), a `largura` ao comprido e os gomos do arco.
+ */
+export const COSTELA_TUNEL = { x: [-2.6, 0, 2.6], fundo: 0.06, largura: 0.2, gomos: 9 } as const;
 export const JR = 0.46;
 export const JY = 1.25;
 /** A largura das tiras das tábuas cortadas pela janela (a sobra de cada uma fica sob a moldura). */
@@ -701,6 +706,20 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         0,
       ]);
     }
+    // (portão visual da parte 3: com a câmera alta, só as ripas compridas do teto, de boca a boca,
+    // ficavam esticadas no canto da tela, e o túnel parecia sem teto. Três costelas roxas por
+    // dentro do arco, de uma parede à outra, onde as lanterninhas penduram: o teto se lê em
+    // vãos, como o de um túnel de brinquedo. Rasas: a câmera e quem vai sentado passam longe)
+    const { fundo, largura, gomos: gc } = COSTELA_TUNEL;
+    const rc = RA - 0.05 - fundo / 2;
+    for (const lx of COSTELA_TUNEL.x)
+      for (let i = 0; i < gc; i++) {
+        const a0 = (i / gc) * Math.PI;
+        const a1 = ((i + 1) / gc) * Math.PI;
+        const am = (a0 + a1) / 2;
+        const comp = 2 * rc * Math.sin((a1 - a0) / 2) + 0.02;
+        kLaco.caixa([largura, fundo, comp], [xm0 + lx, Y + HP + Math.sin(am) * rc, zc + Math.cos(am) * rc], COR.roxo, 0.03, [Math.PI / 2 - am, 0, 0]);
+      }
     // as duas bocas: o arco grosso de tábuas, os pés de madeira e as luzinhas em volta
     for (const xb of [x0 - 0.05, x1 + 0.05]) {
       for (const lado of [-1, 1]) kLaco.caixa([0.3, HP + 0.05, 0.34], [xb, Y + (HP + 0.05) / 2, zc + lado * RA], COR.creme, 0.05);
@@ -726,11 +745,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     // paredes: o meio fica livre para o trem e a chaminé. Todas do lado das janelinhas: do outro,
     // a câmera a bordo passa rente ao teto, e a do meio ficava a um palmo da lente (portão visual
     // da parte 3)
-    for (const [lx, lz] of [
-      [-2.6, -1.0],
-      [0, -1.0],
-      [2.6, -1.0],
-    ]) {
+    for (const [lx, lz] of COSTELA_TUNEL.x.map((x) => [x, -1.0])) {
       const x = xm0 + lx;
       const z = zc + lz;
       const yTeto = Y + HP + Math.sqrt(RA * RA - lz * lz) - 0.06;
