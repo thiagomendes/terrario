@@ -1,5 +1,5 @@
 import { test, type Browser, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 import { aplicarCorpo } from '../src/personagem/aparencia';
 
@@ -360,6 +360,99 @@ test.describe(() => {
           await hora(page, DIA);
         }
       }
+      await page.context().close();
+    });
+});
+
+/**
+ * Portão visual da parte 3 (o lençol do fantasminha de noite): de noite o lençol virava cinza de
+ * pedra. A medida: o brilho médio de um quadradinho do pano (no peito, de frente e de costas), de
+ * noite como fração do de dia, no lençol e no traje branco do astronauta (outra roupa branca), e
+ * o morno (o vermelho menos o azul). Com `LUAR_027=<telas>` e `E2E_MODO_TESTE=0`; as medidas e
+ * as fotos vão para `capturas-027/parte3/portao/luar/`.
+ */
+const LUAR = (process.env.LUAR_027 ?? '').split(',').filter(Boolean) as Tamanho[];
+test.describe(() => {
+  test.skip(!LUAR.length, 'só com LUAR_027');
+  for (const tela of LUAR)
+    test(`o lençol de noite (${tela})`, async ({ browser }) => {
+      test.setTimeout(900_000);
+      const page = await abrir(browser, tela, `luar-027-${tela}`);
+      const pasta = `capturas-027/parte3/portao/luar/${NOME_TELA[tela]}`;
+      mkdirSync(pasta, { recursive: true });
+      const antes = await page.evaluate(() => window.__brumaluz!.personagem!.aparencia());
+      const base = aplicarCorpo(antes as never, 'feminino');
+      const n = await page.evaluate(() => {
+        const b = window.__brumaluz!.baile!() as unknown as { nascimento: { x: number; z: number }; h: number };
+        return { x: b.nascimento.x, z: b.nascimento.z - 4, y: b.h + 1 };
+      });
+      const yaw = 0.6;
+      /** O brilho médio (0 a 255) e o morno de um quadradinho em volta do ponto, na tela. */
+      const quadradinho = async (alto: number) => {
+        const t = await page.evaluate((alto) => {
+          const e = window.__brumaluz!;
+          const q = e.jogadorPes!();
+          return e.telaDoPonto?.(q[0], q[1] + alto, q[2]) ?? null;
+        }, alto);
+        if (!t) return null;
+        const lado = tela === 'pc' ? 18 : 12;
+        const png = await page.screenshot({ clip: { x: t.x - lado / 2, y: t.y - lado / 2, width: lado, height: lado } });
+        return page.evaluate(async (b64) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${b64}`;
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const g = c.getContext('2d')!;
+          g.drawImage(img, 0, 0);
+          const d = g.getImageData(0, 0, c.width, c.height).data;
+          let y = 0;
+          let morno = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            y += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+            morno += d[i] - d[i + 2];
+          }
+          const k = d.length / 4;
+          return { brilho: Math.round(y / k), morno: Math.round(morno / k) };
+        }, png.toString('base64'));
+      };
+      const medidas: Record<string, unknown> = {};
+      for (const [rotulo, id] of [
+        ['lencol', 'fantasminha-festa'],
+        ['astronauta', 'astronauta'],
+      ] as const) {
+        await camera(page, '__cam', null);
+        await criancaEm(page, n.x, n.y, n.z, yaw);
+        await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ ...(a as object), fantasia: undefined } as never), base);
+        await page.waitForTimeout(300);
+        await page.evaluate((a) => window.__brumaluz!.personagem!.definir(a as never), { ...(base as object), fantasia: { id, cor: 0 } });
+        await page.waitForTimeout(1500);
+        for (const [lado, d] of [
+          ['frente', [0.4, 1.3, 3.6]],
+          ['costas', [-0.6, 1.4, -3.4]],
+        ] as const)
+          for (const [h, nome] of [
+            [DIA, 'dia'],
+            [NOITE, 'noite'],
+          ] as const) {
+            await hora(page, h);
+            await criancaEm(page, n.x, n.y, n.z, yaw);
+            await camera(page, '__pes', { d, a: [0, 0.75, 0], fov: 0.8 });
+            await page.waitForTimeout(1800);
+            medidas[`${rotulo}-${lado}-${nome}`] = await quadradinho(0.62);
+            await page.screenshot({ path: `${pasta}/${rotulo}-${lado}-${nome}.jpg`, type: 'jpeg', quality: 88 });
+          }
+      }
+      const m = medidas as Record<string, { brilho: number; morno: number } | null>;
+      for (const r of ['lencol', 'astronauta'])
+        for (const l of ['frente', 'costas']) {
+          const dia = m[`${r}-${l}-dia`];
+          const noite = m[`${r}-${l}-noite`];
+          if (dia && noite) medidas[`${r}-${l}-fracao`] = Math.round((noite.brilho / dia.brilho) * 100) / 100;
+        }
+      console.log(`LUAR ${tela}: ${JSON.stringify(medidas)}`);
+      writeFileSync(`${pasta}/medidas.json`, JSON.stringify(medidas, null, 2));
       await page.context().close();
     });
 });

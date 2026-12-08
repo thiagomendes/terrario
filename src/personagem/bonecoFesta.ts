@@ -227,9 +227,18 @@ function carinhaDeFantasma(pecas: Peca[], c: V3, giro: number): void {
 }
 
 /**
+ * Quanto o lençol pega o luar (`Peca.luar`): de noite a luz do lugar no boneco é 0,45 da do dia;
+ * no lençol, 0,65 (com 0,72 ficava igual ao dia, sem a noite nele).
+ */
+export const LUAR_DO_LENCOL = 1.45;
+
+/**
  * O lençol de fantasminha: a cúpula do capuz com o furo do rosto, a beirinha de cima e a carinha
  * de fantasma no alto (a alternativa `A` do dono, 8 dez), o sino até os
  * joelhos com a barra em pontas arredondadas e as mãozinhas de pano. O cabelo fica guardado.
+ *
+ * O pano pega o luar (`LUAR_DO_LENCOL`, portão visual da parte 3): de noite, branco e morno, e
+ * não cinza de pedra.
  */
 export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): void {
   for (let i = pecas.length - 1; i >= 0; i--) {
@@ -244,6 +253,7 @@ export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): voi
   por(pecas, 'lencol-capuz', 'cabeca', 'cabeca', 'malha', [1.1, 1.3, 1], [0, 0, 0], cor, {
     malha: { pos: cup.pos, ind: cup.ind },
     brilho: 0.05,
+    luar: LUAR_DO_LENCOL,
   });
   // a barra macia só em cima do furo, onde o pano é de cima (dos lados ele vira para dentro, sem
   // aro, e embaixo o queixo fica livre)
@@ -251,6 +261,7 @@ export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): voi
   por(pecas, 'lencol-beira', 'cabeca', 'cabeca', 'malha', [1, 1, 0.1], [0, 0, 0], cor, {
     malha: beira,
     brilho: 0.05,
+    luar: LUAR_DO_LENCOL,
   });
   // a carinha de fantasma no alto do capuz, de frente: de frente, diz "fantasminha" antes do rosto
   carinhaDeFantasma(pecas, [0, 0.43, 0.345], 0.62);
@@ -289,13 +300,19 @@ export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): voi
   por(pecas, 'lencol-sino', 'tronco', 'tronco', 'malha', [1.2, 1.2, 1], [0, 0, 0], cor, {
     malha: { pos, ind },
     brilho: 0.05,
+    luar: LUAR_DO_LENCOL,
   });
   // as mãozinhas cobertas pelo lençol: tocos redondos de pano no fim das mangas de fantasma
+  // (do mesmo pano: pegam o luar junto)
   for (const q of pecas) {
-    if (/^braco[ED]-(punho|manga)$/.test(q.nome)) q.cor = cor;
+    if (/^braco[ED]-(punho|manga)$/.test(q.nome)) {
+      q.cor = cor;
+      q.luar = LUAR_DO_LENCOL;
+    }
     if (/^braco[ED]-mao$/.test(q.nome)) {
       q.cor = cor;
       q.tamanho = [0.1, 0.105, 0.1];
+      q.luar = LUAR_DO_LENCOL;
     }
   }
 }

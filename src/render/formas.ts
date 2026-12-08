@@ -416,19 +416,27 @@ export function pintarVertices(m: Mesh, hex: string): void {
   m.setVerticesData(VertexBuffer.ColorKind, cores, false, 4);
 }
 
+/**
+ * A luz do lugar num pano que pega o luar (`Peca.luar`): mais clara no escuro, na proporção, e
+ * nunca acima da do dia (de dia, igual a todos; na caverna, escura como o resto, só um tico menos).
+ */
+export function luzDoPano(luz: number, luar: number): number {
+  return luar === 1 ? luz : Math.min(Math.max(luz, 1), luz * luar);
+}
+
 /** Materiais de plástico de um conjunto (personagem, bicho): todos seguem a luz do lugar. */
 export interface Plasticos {
   /**
    * Material da cor (um por cor, reaproveitado). `alfa` < 1: transparente (a bolha do
    * capacete, spec 017). `viva`: tinta das fantasias (spec 017), na cor do esboço aprovado.
    */
-  cor(hex: string, brilho?: number, alfa?: number, viva?: boolean): StandardMaterial;
+  cor(hex: string, brilho?: number, alfa?: number, viva?: boolean, luar?: number): StandardMaterial;
   /**
    * Tinta das fantasias (spec 017) num material só por brilho: a cor vai em cada vértice
    * (`pintarVertices`), e as peças da mesma junta viram uma malha só mesmo com cores
-   * diferentes (menos desenhos por amigo fantasiado).
+   * diferentes (menos desenhos por amigo fantasiado). `luar`: ver `Peca.luar`.
    */
-  tinta(brilho?: number, alfa?: number): StandardMaterial;
+  tinta(brilho?: number, alfa?: number, luar?: number): StandardMaterial;
   /**
    * Spec 014 (T11): material branco por brilho com a cor de cada vértice (`corDoVertice`),
    * desenhado igual ao `cor` daquela cor. Null no perfil clássico (sem a conta do plástico).
@@ -460,6 +468,8 @@ interface Plastico {
   esperando: boolean;
   /** Spec 023: nunca congela (a textura dele anda). */
   solto?: boolean;
+  /** Portão visual da 027: o pano que pega o luar (`Peca.luar`); 1 nos outros. */
+  luar: number;
 }
 
 /**
@@ -501,19 +511,19 @@ export function criarPlasticos(
   };
   const aplicar = (e: Plastico) => {
     // com o plugin a luz do lugar fica fora das cores (vai no uniforme)
-    const l = e.plugin ? 1 : luz;
+    const l = e.plugin ? 1 : luzDoPano(luz, e.luar);
     const kd = classico ? (e.viva ? 0.55 : 0.78) : e.viva ? DIFUSA_VIVA : DIFUSA_PLASTICO;
     const ke = classico ? (e.viva ? 0.42 : 0.36) : e.viva ? EMISSIVA_VIVA : PISO_PLASTICO;
     e.m.diffuseColor.copyFrom(e.base).scaleInPlace(kd * l);
     e.m.emissiveColor.copyFrom(e.base).scaleInPlace(ke * l);
     const r = e.brilho * (classico ? 1 : FORCA_REFLEXO) * l;
     e.m.specularColor.set(r, r, r);
-    if (e.plugin) e.plugin.luz = luz;
+    if (e.plugin) e.plugin.luz = luzDoPano(luz, e.luar);
     congelarDepoisDeDesenhar(e);
   };
   return {
-    cor(hex, brilho = 0.28, alfa = 1, viva = false) {
-      const chave = `${hex}|${brilho}|${alfa}|${viva ? 'v' : ''}`;
+    cor(hex, brilho = 0.28, alfa = 1, viva = false, luar = 1) {
+      const chave = `${hex}|${brilho}|${alfa}|${viva ? 'v' : ''}${luar !== 1 ? `|l${luar}` : ''}`;
       const ja = mats.get(chave);
       if (ja) return ja.m;
       const m = new StandardMaterial(`${prefixo}-plastico-${hex}`, scene);
@@ -535,14 +545,15 @@ export function criarPlasticos(
         viva,
         plugin,
         esperando: false,
+        luar,
       };
       mats.set(chave, e);
       m.needDepthPrePass = soFrente;
       aplicar(e);
       return m;
     },
-    tinta(brilho = 0.28, alfa = 1) {
-      return this.cor('#ffffff', brilho, alfa, true);
+    tinta(brilho = 0.28, alfa = 1, luar = 1) {
+      return this.cor('#ffffff', brilho, alfa, true, luar);
     },
     corVertice(brilho = 0.28) {
       if (classico) return null;
@@ -559,6 +570,7 @@ export function criarPlasticos(
         viva: false,
         plugin: new PluginPlastico(m, true),
         esperando: false,
+        luar: 1,
       };
       mats.set(chave, e);
       m.needDepthPrePass = soFrente;
@@ -581,6 +593,7 @@ export function criarPlasticos(
         plugin: classico ? null : new PluginPlastico(m),
         esperando: false,
         solto: true,
+        luar: 1,
       };
       mats.set(chave, e);
       m.needDepthPrePass = soFrente;
@@ -590,7 +603,7 @@ export function criarPlasticos(
     definirLuz(f) {
       luz = f;
       for (const e of mats.values()) {
-        if (e.plugin) e.plugin.luz = f;
+        if (e.plugin) e.plugin.luz = luzDoPano(f, e.luar);
         else aplicar(e);
       }
     },

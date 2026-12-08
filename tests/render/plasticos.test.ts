@@ -11,7 +11,9 @@ import {
   DIFUSA_PLASTICO,
   LUZ_FRENTE,
   PISO_PLASTICO,
+  luzDoPano,
 } from '../../src/render/formas';
+import { LUAR_DO_LENCOL } from '../../src/personagem/bonecoFesta';
 
 /** Correção da 017: luz do plástico e o congelamento barato dos materiais dos bonecos. */
 /**
@@ -74,6 +76,28 @@ describe('plástico dos bonecos', () => {
     desenhar(scene, caixa);
     expect(m.isFrozen).toBe(true);
     expect(sujar).not.toHaveBeenCalled();
+  });
+
+  it('portão visual da 027: o lençol pega o luar (mais claro de noite, igual de dia, num material à parte)', () => {
+    const scene = cena();
+    const mats = criarPlasticos(scene, 't');
+    const tinta = mats.tinta(0.28);
+    const lencol = mats.tinta(0.28, 1, LUAR_DO_LENCOL);
+    expect(lencol).not.toBe(tinta);
+    expect(mats.tinta(0.28, 1, LUAR_DO_LENCOL)).toBe(lencol);
+    const luz = (m: typeof tinta) => (m.pluginManager?.getPlugin('Plastico') as unknown as { luz: number }).luz;
+    // de dia: igual
+    mats.definirLuz(1);
+    expect(luz(lencol)).toBe(1);
+    // de noite (0,45, a luz do boneco): o lençol a uns 0,65, e o resto a 0,45
+    mats.definirLuz(0.45);
+    expect(luz(tinta)).toBe(0.45);
+    expect(luz(lencol)).toBeGreaterThan(0.6);
+    expect(luz(lencol)).toBeLessThan(0.75);
+    // na caverna, escuro como o resto (só um tico menos)
+    mats.definirLuz(0.1);
+    expect(luz(lencol)).toBeLessThan(0.2);
+    expect(luzDoPano(0.8, LUAR_DO_LENCOL)).toBe(1);
   });
 
   it('o perfil clássico (ícones) segue com a luz nas cores', () => {

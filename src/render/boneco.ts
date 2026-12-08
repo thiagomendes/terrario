@@ -110,8 +110,8 @@ export function montarPeca(scene: Scene, mats: Plasticos, p: Peca, prefixo: stri
   }
   // a tinta da fantasia vai nos vértices, num material só por brilho (spec 017)
   const mat = p.viva
-    ? mats.tinta(p.brilho ?? 0.28, p.alfa ?? 1)
-    : mats.cor(p.cor, p.brilho ?? 0.28, p.alfa ?? 1);
+    ? mats.tinta(p.brilho ?? 0.28, p.alfa ?? 1, p.luar)
+    : mats.cor(p.cor, p.brilho ?? 0.28, p.alfa ?? 1, false, p.luar);
   const nome = `${prefixo}-${p.nome}`;
   let m: Mesh;
   if (p.forma === 'caixa')
@@ -336,7 +336,7 @@ function materialDaPeca(scene: Scene, mats: Plasticos, p: Peca): StandardMateria
   if (p.luz) return luzPremium(scene, p.luz);
   if (p.textura) return mats.textura(texturaAquario(scene), p.brilho ?? 0.28);
   const b = brilhoDaPeca(p);
-  return p.viva ? mats.tinta(b, p.alfa ?? 1) : mats.cor(p.cor, b, p.alfa ?? 1);
+  return p.viva ? mats.tinta(b, p.alfa ?? 1, p.luar) : mats.cor(p.cor, b, p.alfa ?? 1, false, p.luar);
 }
 
 /** As espécies de dados de vértice da peça (só junta malhas com as mesmas). */
@@ -651,7 +651,7 @@ export function criarBoneco(
     noPecasVassoura.parent = noVassoura;
     const grupos = new Map<string, { material: StandardMaterial; dados: VertexData[] }>();
     for (const p of pecasDaVassoura()) {
-      const cv = !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1 ? mats.corVertice(brilhoDaPeca(p)) : null;
+      const cv = !p.viva && !p.luz && !p.textura && !p.luar && (p.alfa ?? 1) >= 1 ? mats.corVertice(brilhoDaPeca(p)) : null;
       const material = cv ?? materialDaPeca(scene, mats, p);
       const k = `${material.uniqueId}|${tiposDaPeca(p, !!cv)}`;
       let g = grupos.get(k);
@@ -798,7 +798,7 @@ export function criarBoneco(
      * peças da mesma junta viram uma malha só (de ~22 para ~9 malhas por morador).
      */
     const corVertice = (p: Peca) =>
-      !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1
+      !p.viva && !p.luz && !p.textura && !p.luar && (p.alfa ?? 1) >= 1
         ? mats.corVertice(brilhoDaPeca(p))
         : null;
     // spec 023: os nós próprios dos premium (as asas), dentro da junta deles
@@ -1051,7 +1051,7 @@ export function criarBoneco(
     let bocaNo: TransformNode | null = null;
     for (const p of bocas) {
       const cv =
-        !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1
+        !p.viva && !p.luz && !p.textura && !p.luar && (p.alfa ?? 1) >= 1
           ? mats.corVertice(brilhoDaPeca(p))
           : null;
       const material = cv ?? materialDaPeca(scene, mats, p);

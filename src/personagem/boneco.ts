@@ -94,6 +94,12 @@ export interface Peca {
   /** Brilho do plástico (0 fosco). */
   brilho?: number;
   /**
+   * Portão visual da 027 (o lençol do fantasminha): pano claro que pega o luar. A luz do lugar
+   * nele vai vezes isto, até a do dia: de noite fica branco e morno, e não cinza de pedra; de dia,
+   * igual. Num material à parte (um desenho a mais por junta com ele).
+   */
+  luar?: number;
+  /**
    * Enfeite (acessório, e as fantasias da spec 017): onde ele se apoia. O teste de encaixe
    * mede a distância entre cada enfeite e essa parte do boneco (nada solto, nada atravessando).
    */
