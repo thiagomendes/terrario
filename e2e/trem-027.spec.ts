@@ -279,8 +279,11 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
         const scene = e.cenaBabylon!() as unknown as {
           activeCamera: { getForwardRay(n: number): Raio };
           createPickingRay(x: number, y: number, m: null, c: unknown): Raio;
-          pickWithRay(r: Raio, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
-          getEngine(): { getRenderWidth(): number; getRenderHeight(): number };
+          pickWithRay(
+            r: Raio,
+            f: (m: Malha) => boolean,
+          ): { hit: boolean; distance: number; pickedMesh: Malha | null; pickedPoint: { x: number; y: number; z: number } | null } | null;
+          getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
         };
         const conta = (m: Malha) =>
           m.isEnabled() && m.isVisible && m.visibility > 0.5 && !m.name.startsWith('personagem') && (m.material?.alpha ?? 1) > 0.99;
@@ -292,15 +295,21 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
           const s = (e as unknown as { salaBaile?: () => { camOlho: number[] } }).salaBaile?.();
           if (!s) continue;
           const cam = scene.activeCamera;
-          const W = scene.getEngine().getRenderWidth();
-          const H = scene.getEngine().getRenderHeight();
+          // (o `createPickingRay` divide pela escala do desenho: a grade vai na escala da página)
+          const k = scene.getEngine().getHardwareScalingLevel();
+          const W = scene.getEngine().getRenderWidth() * k;
+          const H = scene.getEngine().getRenderHeight() * k;
           let lente = Infinity;
           let perto = '';
           for (let i = 0; i < 5; i++)
             for (let j = 0; j < 5; j++) {
               const r = scene.createPickingRay(W * (0.1 + 0.2 * i), H * (0.1 + 0.2 * j), null, cam);
               const h = scene.pickWithRay(r, conta);
-              if (h?.hit && h.distance < lente) [lente, perto] = [h.distance, h.pickedMesh?.name ?? ''];
+              if (h?.hit && h.distance < lente) {
+                const q = h.pickedPoint;
+                const onde = q ? ` em ${q.x.toFixed(2)}, ${q.y.toFixed(2)}, ${q.z.toFixed(2)}` : '';
+                [lente, perto] = [h.distance, `${h.pickedMesh?.name ?? ''} (na grade ${i},${j}${onde})`];
+              }
             }
           // as linhas da lente até a cabeça dela (o meio, dos lados e em cima e embaixo): tapa quando
           // duas ou mais batem antes (uma haste fina na frente pega uma só)
@@ -382,14 +391,17 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     console.log(
       `TREM-027 ${tela} lente ${JSON.stringify({ menor: Math.min(...volta.amostras.map((a) => a.lente)).toFixed(2), tapados: tapados.length, naLente: naLente.length, exemplos: [...tapados.slice(0, 4), ...naLente.slice(0, 4)] })}`,
     );
-    expect(tapados).toEqual([]);
-    expect(naLente).toEqual([]);
+    // (suaves: o teste cai do mesmo jeito, e a opacidade de baixo também se mede)
+    expect.soft(tapados).toEqual([]);
+    expect.soft(naLente).toEqual([]);
     // (portão visual da parte 3, G2) a bordo, nem no túnel, ela nunca fica meio transparente
     const transparente = volta.amostras.filter((a) => a.op < 1);
     console.log(
       `TREM-027 ${tela} opacidade ${JSON.stringify({ menor: Math.min(...volta.amostras.map((a) => a.op)), quadros: transparente.length, noTunel: transparente.filter((a) => a.noTunel).length })}`,
     );
-    expect(transparente.map((a) => `${a.op} em x ${a.pes[0].toFixed(1)}`)).toEqual([]);
+    expect(
+      transparente.map((a) => `${a.op} em ${a.pes.map((v) => v.toFixed(1)).join(', ')}, a lente em ${a.cam.map((v) => v.toFixed(2)).join(', ')}`),
+    ).toEqual([]);
 
     // o "Sair do brinquedo" no meio do túnel, na volta seguinte: desce na estação, fora da cerca
     await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 40_000 });
@@ -518,8 +530,65 @@ for (const tela of FOTOS)
       else await camera([cx - 1.2, y + 2.3, tz - 4 - 1.6 * longe], [cx - 0.6, y + 1.5, tz]);
       await foto(`tunel-${nome}`);
       // o laço inteiro de cima: o trilho, a cerquinha, o túnel e a estação
-      await camera([cx, y + 14 * longe, cz - 12 * longe], [cx, y, cz + 1]);
-      await foto(`laco-${nome}`);
+      // (portão visual da parte 3, M8: mirando o meio do laço, a estação e o trem ficavam na beira
+      // de baixo, a criança atrás do botão de correr em pé, embaixo da barra deitado, e o túnel
+      // embaixo da bússola. Agora a câmera mira o meio entre ela e o túnel, e sobe até ela, cada
+      // vagão e as duas bocas do túnel caberem na tela, fora dos controles, da barra, da bússola e
+      // do mapinha)
+      const medir = () =>
+        page.evaluate(
+          ({ tunel }) => {
+            const e = window.__brumaluz!;
+            const caixas = [
+              ...document.querySelectorAll<HTMLElement>('[data-toque] .joystick, [data-toque] .botoes > *, .barra, .bussola, .minimapa'),
+            ]
+              .filter((el) => !el.closest('[hidden]'))
+              .map((el) => el.getBoundingClientRect())
+              .filter((r) => r.width > 0 && r.height > 0);
+            const carros = (e.baileTrem?.()?.carros ?? []) as { x: number; y: number; z: number }[];
+            const pes = e.jogadorPes!() as [number, number, number];
+            const pontos: [string, number, number, number][] = [
+              // (ela inteira, dos pés à cabeça)
+              ['ela', pes[0], pes[1] + 0.8, pes[2]],
+              ['os pés dela', pes[0], pes[1] + 0.05, pes[2]],
+              ['a cabeça dela', pes[0], pes[1] + 1.7, pes[2]],
+              // (as duas pontas de cada vagão: parado na estação, o trem vai ao longo de x)
+              ...carros.flatMap((c, i) =>
+                [-1.6, 1.6].map((d) => [`vagão ${i} (ponta ${d > 0 ? 'da frente' : 'de trás'})`, c.x + d, c.y + 0.6, c.z] as [string, number, number, number]),
+              ),
+              ...tunel,
+            ];
+            const ruins: string[] = [];
+            const onde: string[] = [];
+            for (const [n, x, y, z] of pontos) {
+              const t = e.telaDoPonto?.(x, y, z);
+              onde.push(`${n} (${x.toFixed(1)}, ${z.toFixed(1)}) em ${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'nada'}`);
+              if (!t || t.x < innerWidth * 0.04 || t.x > innerWidth * 0.96 || t.y < innerHeight * 0.04 || t.y > innerHeight * 0.96) ruins.push(`${n} fora`);
+              else if (caixas.some((c) => t.x > c.left - 6 && t.x < c.right + 6 && t.y > c.top - 6 && t.y < c.bottom + 6))
+                ruins.push(`${n} embaixo dos controles em ${Math.round(t.x)},${Math.round(t.y)}`);
+            }
+            return { ruins, onde, carros: carros.length, pontos: pontos.map(([, x, , z]) => [x, z]) };
+          },
+          {
+            tunel: [trem.tunel.x0, trem.tunel.x1].map(
+              (x, i) => [`boca ${i} do túnel`, x, y + TUNEL_TREM.parede + TUNEL_TREM.raio, tz] as [string, number, number, number],
+            ),
+          },
+        );
+      let tapados = await medir();
+      const xs = tapados.pontos.map((q) => q[0]);
+      const alvo: V3 = [(Math.min(...xs) + Math.max(...xs)) / 2, y, (tapados.pontos[0][1] + tz) / 2];
+      for (let s = tela === 'empe' ? 1.3 : 1, i = 0; i < 12; s *= 1.08, i++) {
+        await camera([alvo[0], y + 16 * s, alvo[2] - 10.5 * s], alvo);
+        await page.waitForTimeout(400);
+        tapados = await medir();
+        if (!tapados.ruins.length) break;
+      }
+      await page.waitForTimeout(1100);
+      console.log(`LACO ${tela} ${nome}: ${tapados.carros} vagões; ${JSON.stringify(tapados.ruins)}; ${tapados.onde.join('; ')}`);
+      await foto(`laco-${nome}`, 0);
+      expect(tapados.carros).toBeGreaterThan(0);
+      expect(tapados.ruins, 'no laço, ela e o trem à vista, fora dos controles').toEqual([]);
       await camera(null);
     }
     // em movimento: o quadro desenhado com ela (ou a locomotiva) no trecho fica parado na tela até
