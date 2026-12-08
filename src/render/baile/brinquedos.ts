@@ -19,10 +19,11 @@ import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { criarPlasticos } from '../formas';
 import { criarPaletaLuz } from '../vila/luzes';
 import { COR, Kit } from './trem';
+import { haste, morceguinhoDeMontar } from './morceguinho';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import {
   LUGARES_BALANCO,
@@ -66,24 +67,6 @@ export interface BrinquedosNaTela {
   /** Testes, fotos e o toque: o que está desenhado e onde (no mundo). */
   estado(): EstadoBrinquedos;
   descartar(): void;
-}
-
-/** Uma haste (cilindro) de `a` até `b`, no kit. */
-function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8): void {
-  const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const h = d.length();
-  if (h < 1e-6) return;
-  d.scaleInPlace(1 / h);
-  const y = Vector3.Up();
-  const eixo = Vector3.Cross(y, d);
-  const q =
-    eixo.length() < 1e-6
-      ? d.y > 0
-        ? Quaternion.Identity()
-        : Quaternion.RotationAxis(Vector3.Right(), Math.PI)
-      : Quaternion.RotationAxis(eixo.normalize(), Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(y, d)))));
-  const meio = new Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-  k.dados(CreateCylinderVertexData({ height: h, diameter: r * 2, tessellation: lados }), Matrix.Compose(Vector3.One(), q, meio), cor);
 }
 
 /**
@@ -200,62 +183,13 @@ export function aroDoBalanco(b: { raio: number; corda: number }): { y: number; r
 }
 /** O ângulo (rad) de cada alça do aro do balanço, contado da viga. */
 export const ALCA_ARO = 0.35;
+/**
+ * O morceguinho de montar (a alternativa `A` do dono, 8 dez: `morceguinho.ts`), com a cabeça, o
+ * pescoço, o guidão e o varão de sempre.
+ */
 function morcegoDeMontar(k: Kit): void {
-  const corpo = '#9b80d6';
-  const asa = '#8a6dc9';
-  const borda = '#ece2ff';
-  const osso = '#6b52a8';
-  // (oito morceguinhos na mesma vista: as formas pequenas e as achatadas levam poucos gomos, para
-  // o carrossel caber no orçamento de triângulos; a cabeça, de frente para quem olha, leva todos)
-  // o corpo gordinho (deitado, de comprido) e a barriga creme por baixo
-  k.bola(0.3, [0, -0.2, 0.06], corpo, [0.85, 0.72, 1.35], undefined, 8);
-  k.bola(0.24, [0, -0.3, 0.12], COR_CREME, [0.8, 0.55, 1.2], undefined, 7);
-  // a sela laranja de beirada creme
-  k.caixa([0.36, 0.06, 0.4], [0, 0.0, -0.04], COR.laranja, 0.03);
-  k.caixa([0.4, 0.035, 0.44], [0, -0.03, -0.04], COR_CREME, 0.015);
-  // os pezinhos encolhidos e o rabinho
-  for (const s of [-1, 1]) k.bola(0.06, [s * 0.1, -0.44, -0.12], osso, [1, 0.7, 1.3], undefined, 4);
-  k.bola(0.07, [0, -0.18, -0.42], corpo, [1, 0.8, 1.2], undefined, 4);
-  // a cabeça (lá na frente, no varão), o pescoço que liga ela ao corpo, a carinha e as
-  // orelhinhas de ponta redonda com o rosado por dentro
-  const cz = CABECA_MORCEGO.z;
-  const cy = CABECA_MORCEGO.y;
-  k.bola(0.25, [0, cy, cz], corpo, [1.12, 1, 1]);
-  k.bola(0.2, [PESCOCO_MORCEGO.c[0], PESCOCO_MORCEGO.c[1], PESCOCO_MORCEGO.c[2]], corpo, [PESCOCO_MORCEGO.r[0] / 0.2, PESCOCO_MORCEGO.r[1] / 0.2, PESCOCO_MORCEGO.r[2] / 0.2], undefined, 8);
-  for (const s of [-1, 1]) {
-    k.caixa([0.2, 0.2, 0.08], [s * 0.16, cy + 0.2, cz - 0.02], corpo, 0.03, [0, 0, Math.PI / 4 - s * 0.2]);
-    k.caixa([0.1, 0.1, 0.045], [s * 0.16, cy + 0.22, cz + 0.03], '#ffb3c1', 0.02, [0, 0, Math.PI / 4 - s * 0.2]);
-    // os olhinhos claros (o disco creme atrás da bolinha escura, com o brilhinho)
-    k.bola(0.085, [s * 0.1, cy + 0.03, cz + 0.2], COR_CREME, [1, 1.05, 0.4]);
-    k.bola(0.05, [s * 0.1, cy + 0.03, cz + 0.235], '#2a1f3d', [1, 1.1, 0.5]);
-    k.bola(0.017, [s * 0.1 + 0.018, cy + 0.06, cz + 0.262], '#ffffff', [1, 1, 0.5], undefined, 3);
-    k.bola(0.045, [s * 0.17, cy - 0.07, cz + 0.18], '#ffb0c4', [1.3, 0.75, 0.35], [0, s * 0.5, 0], 4);
-  }
-  for (let i = 0; i <= 4; i++) {
-    const u = -1 + i / 2;
-    k.bola(0.018, [u * 0.06, cy - 0.08 - 0.025 * (1 - u * u), cz + 0.235], '#4a2a5a', [1.3, 1, 0.5], undefined, 3);
-  }
-  // as asas abertas e redondas (a borda clara que sobra em volta), levantadas para trás de quem
-  // monta: as pernas dela ficam por baixo delas
-  for (const s of [-1, 1]) {
-    const rot: V3 = [0.12, 0, s * 0.42];
-    k.bola(0.5, [s * 0.62, 0.05, -0.02], borda, [1.04, 0.1, 0.7], rot, 6);
-    k.bola(0.46, [s * 0.6, 0.075, -0.0], asa, [1, 0.11, 0.64], rot, 6);
-    // o bracinho por cima da asa, da costa até a ponta
-    k.caixa([0.84, 0.05, 0.05], [s * 0.6, 0.14, 0.24], osso, 0.02, [0, s * 0.25, s * 0.42]);
-  }
-  // o guidão dourado: a haste do varão até a barra, para trás e reta (a argolinha corre no
-  // varão, acima da cabeça), a barra e os pegadores laranja nas pontas, com a bolinha de cada ponta
-  const g = GUIDAO_MORCEGO;
-  haste(k, [0, g.y, g.z], [0, g.y, VARAO_MORCEGO], 0.026, COR.ouro, 6);
-  k.bola(0.065, [0, g.y, VARAO_MORCEGO], COR.ouro, [1, 0.8, 1], undefined, 6);
-  haste(k, [-g.meia, g.y, g.z], [g.meia, g.y, g.z], 0.026, COR.ouro, 6);
-  for (const s of [-1, 1]) {
-    haste(k, [s * g.pegador, g.y, g.z], [s * (g.meia - 0.01), g.y, g.z], 0.04, COR.laranja, 8);
-    k.bola(0.048, [s * g.meia, g.y, g.z], COR.ouro, [1, 1, 1], undefined, 5);
-  }
+  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, pescoco: PESCOCO_MORCEGO, guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
 }
-const COR_CREME = COR.creme;
 
 export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesBrinquedosNaTela): BrinquedosNaTela {
   const { carrossel: c, balanco: b } = plano.passeios;

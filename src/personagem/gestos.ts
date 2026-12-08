@@ -159,6 +159,8 @@ export interface Juntas {
   semDobra?: boolean;
   /** Spec 027 (revisão de 8 dez): a largura do pano comprido (`Pose.panoJusto`). */
   panoJusto?: number;
+  /** Spec 027 (parte 3, M1): as pernas abertas para os lados (`Pose.pernasAbre`). */
+  pernasAbre?: number;
   pernaD?: number;
   pernaE?: number;
   cabX?: number;
@@ -327,6 +329,7 @@ export function aplicarJuntas(pose: Pose, j: Juntas, p: number): Pose {
   if (j.semDobra && pose.dobraDoGesto) pose.troncoX = (pose.troncoX ?? 0) - pose.dobraDoGesto * p;
   if (j.semDobra && pose.cabecaDoGesto) pose.cabeca -= pose.cabecaDoGesto * p;
   if (j.panoJusto !== undefined) pose.panoJusto = mistura(pose.panoJusto ?? 1, j.panoJusto, p);
+  if (j.pernasAbre !== undefined) pose.pernasAbre = mistura(pose.pernasAbre ?? 0, j.pernasAbre, p);
   // a cabeça vai junto com o tronco (o boneco compensa a inclinação do tronco na cabeça)
   if (j.cabX !== undefined || j.troncoX !== undefined)
     pose.cabeca = mistura(pose.cabeca, (j.cabX ?? 0) + (j.troncoX ?? 0), p);

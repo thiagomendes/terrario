@@ -275,10 +275,23 @@ export function medirSentado(
     asas = girosDaAsa,
     so,
     volta = 3,
-  }: { vassoura?: boolean; tesouro?: boolean; asas?: (s: number) => V3[]; so?: (p: Peca) => boolean; volta?: number } = {},
+    ajustar,
+  }: {
+    vassoura?: boolean;
+    tesouro?: boolean;
+    asas?: (s: number) => V3[];
+    so?: (p: Peca) => boolean;
+    volta?: number;
+    /**
+     * Parte 3 (M1): muda os giros depois da pose, como o desenho faz (montada na vassoura, a pose
+     * da vassoura escreve os giros direto: `poseNaVassoura`). Recebe o plano (o alto do quadril).
+     */
+    ajustar?: (r: ReturnType<typeof rotacoesDaPose>, plano: PlanoBoneco) => void;
+  } = {},
 ): MedidaSentado {
   const plano = planoBoneco(a);
   const r = rotacoesDaPose(pose, 0, false);
+  ajustar?.(r, plano);
   const giros: GirosJuntas = {
     corpo: r.corpo,
     tronco: r.tronco,

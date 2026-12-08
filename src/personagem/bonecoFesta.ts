@@ -4,8 +4,9 @@
  * boneco e marcadas com o apoio (o teste de encaixe mede o vão):
  * - o chapéu de bruxa (a aba mole, a fita e a copa em gomos que entorta até a ponta caída, com a
  *   bolinha na ponta);
- * - o lençol de capuz da fantasminha: a cúpula de pano com o furo oval do rosto (o rosto do
- *   boneco à mostra), a beirinha macia em volta do furo, o lençol em sino até os joelhos com a
+ * - o lençol de capuz da fantasminha: a cúpula de pano com o furo do rosto (o rosto do boneco à
+ *   mostra, sem aro em volta), a beirinha macia em ondinhas por cima da testa, a carinha de
+ *   fantasma no alto do capuz, o lençol em sino até os joelhos com a
  *   barra em pontas arredondadas e as mãozinhas de pano;
  * - a gola alta do vampirinho (a variação da `capa`): o pano curvo fechado atrás da cabeça, que
  *   abre dos dois lados do rosto, com o forro laranja por dentro;
@@ -66,14 +67,36 @@ export function chapeuDeBruxa(pecas: Peca[], m: MedidasBoneco, cor: string, fita
 
 // ------------------------------------------------------------------ o lençol de capuz
 
-/** A forma da cúpula de pano (no espaço da cabeça): o meio, os raios e o furo oval do rosto. */
-const CUPULA = { c: [0, 0.08, -0.02] as V3, R: [0.55, 0.58, 0.5] as V3, furo: { ax: 0.64, ay: 0.6, oy: 0.3 } };
+/**
+ * A forma da cúpula de pano (no espaço da cabeça): o meio, os raios e o furo do rosto (os raios da
+ * oval e o quanto o eixo do rosto olha para baixo).
+ */
+// (um tico mais estreita que a de antes, 0,55: sem o aro em volta do rosto, que encostava na
+// cabeça, o pano encosta nas têmporas, a 1 cm; `encaixeFantasiasFesta.test.ts` mede)
+const CUPULA = { c: [0, 0.08, -0.02] as V3, R: [0.515, 0.58, 0.5] as V3, furo: { ax: 0.66, ay: 0.6, oy: 0.3 } };
+
+/**
+ * A beira do furo do rosto (o ângulo dela a partir do eixo do rosto, em volta dele), na
+ * alternativa `A` que o dono escolheu em 8 dez (de frente, o aro inteiro em volta do rosto lia
+ * como o capacete do astronauta): em cima, a beira desce em três ondinhas de pano sobre a testa
+ * (lê como pano, e não como a viseira lisa de um capacete); embaixo, o furo abre até o pescoço, e o
+ * queixo fica livre, sem a volta do aro.
+ */
+function beiraDoFuro(th: number): number {
+  const { ax, ay } = CUPULA.furo;
+  const base = 1 / Math.sqrt((Math.cos(th) / ax) ** 2 + (Math.sin(th) / ay) ** 2);
+  const s = Math.sin(th);
+  if (s <= 0) return base * (1 - 0.65 * s);
+  const onda = 0.5 - 0.5 * Math.cos(6 * th);
+  return base * (1 - 0.15 * s * s * (1 - onda));
+}
 
 /**
  * A cúpula de pano em volta da cabeça: um ovo sem o fundo (o pescoço), a frente um tico achatada
- * (a beira do furo rente ao rosto, sem cara de capacete), o furo oval do rosto e o alto do pano
- * puxado e caído de lado. A malha é feita em anéis em volta do eixo do rosto: o primeiro anel é a
- * beira do furo, exata e lisa. Devolve a malha e a beira.
+ * (a beira do furo rente ao rosto), o furo do rosto (`beiraDoFuro`) e o alto do pano puxado e caído
+ * de lado. A malha é feita em anéis em volta do eixo do rosto: o primeiro anel é a beira do furo,
+ * exata e lisa. Devolve a malha e a beira de cima do furo (um caminho aberto, da têmpora de um lado
+ * à do outro, por cima da testa).
  */
 function cupula(): { pos: number[]; ind: number[]; beira: V3[] } {
   const { c, R, furo } = CUPULA;
@@ -102,19 +125,26 @@ function cupula(): { pos: number[]; ind: number[]; beira: V3[] } {
     }
     return [x, y, z];
   };
-  const beiraAng = (th: number) => 1 / Math.sqrt((Math.cos(th) / furo.ax) ** 2 + (Math.sin(th) / furo.ay) ** 2);
+  // (o furo do pescoço: o ponto abaixo do corte vai para a beira dele, que fica redonda e lisa, e
+  // não em escadinha)
+  const noCorte = (d: V3): V3 => {
+    if (d[1] >= -corte) return d;
+    const h = Math.hypot(d[0], d[2]) || 1;
+    const r = Math.sqrt(1 - corte * corte);
+    return [(d[0] / h) * r, -corte, (d[2] / h) * r];
+  };
   const NA = 22;
-  const NB = 48;
+  const NB = 56;
   const pos: number[] = [];
   const ind: number[] = [];
   const baixos: boolean[] = [];
   for (let i = 0; i <= NA; i++)
     for (let j = 0; j <= NB; j++) {
       const th = (j / NB) * Math.PI * 2;
-      const r0 = beiraAng(th);
+      const r0 = beiraDoFuro(th);
       const d = dirDe(r0 + (Math.PI - r0) * (i / NA), th);
-      pos.push(...sup(d));
-      baixos.push(d[1] < -corte);
+      pos.push(...sup(noCorte(d)));
+      baixos.push(d[1] < -corte - 0.08);
     }
   const idx = (i: number, j: number) => i * (NB + 1) + j;
   for (let i = 0; i < NA; i++)
@@ -124,22 +154,28 @@ function cupula(): { pos: number[]; ind: number[]; beira: V3[] } {
       if (q.every((v) => baixos[v])) continue;
       ind.push(q[0], q[2], q[1], q[0], q[3], q[2]);
     }
+  // a beira de cima do furo, em ordem (só onde o pano é de cima: dos lados ele vira para dentro)
   const beira: V3[] = [];
   for (let j = 0; j <= NB; j++) {
     const th = (j / NB) * Math.PI * 2;
-    beira.push(sup(dirDe(beiraAng(th), th)));
+    if (Math.sin(th) <= 0) continue;
+    const p = sup(dirDe(beiraDoFuro(th), th));
+    if (p[1] > 0.06) beira.push(p);
   }
   return { pos, ind, beira };
 }
 
-/** Um tubo fino ao longo de um caminho fechado (a beirinha macia do furo do capuz). */
-function tubo(caminho: V3[], raio: number, lados = 6): { pos: number[]; ind: number[] } {
+/**
+ * Um tubo fino ao longo de um caminho (a beirinha macia de cima do furo do capuz), aberto, ou
+ * fechado com `fechado`.
+ */
+function tubo(caminho: V3[], raio: number, lados = 6, fechado = false): { pos: number[]; ind: number[] } {
   const pos: number[] = [];
   const ind: number[] = [];
   const n = caminho.length;
   for (let i = 0; i < n; i++) {
-    const a = caminho[(i - 1 + n) % n];
-    const b = caminho[(i + 1) % n];
+    const a = fechado ? caminho[(i - 1 + n) % n] : caminho[Math.max(0, i - 1)];
+    const b = fechado ? caminho[(i + 1) % n] : caminho[Math.min(n - 1, i + 1)];
     const t: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const lt = Math.hypot(...t) || 1;
     const tt: V3 = [t[0] / lt, t[1] / lt, t[2] / lt];
@@ -157,7 +193,7 @@ function tubo(caminho: V3[], raio: number, lados = 6): { pos: number[]; ind: num
       pos.push(p[0] + u[0] * cs + v[0] * sn, p[1] + u[1] * cs + v[1] * sn, p[2] + u[2] * cs + v[2] * sn);
     }
   }
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < (fechado ? n : n - 1); i++)
     for (let k = 0; k < lados; k++) {
       const a = i * lados + k;
       const b = i * lados + ((k + 1) % lados);
@@ -169,7 +205,30 @@ function tubo(caminho: V3[], raio: number, lados = 6): { pos: number[]; ind: num
 }
 
 /**
- * O lençol de fantasminha: a cúpula do capuz com o furo do rosto e a beirinha, o sino até os
+ * A carinha de fantasma do capuz (os olhos ovais escuros com o brilho, as bochechas e a boquinha de
+ * "oh"), na cabeça em `c`, num plano deitado para trás em `giro` (segue a curva do capuz: as peças
+ * vão um tico para fora do pano, mais longe do meio, onde a curva foge).
+ */
+function carinhaDeFantasma(pecas: Peca[], c: V3, giro: number): void {
+  const ponto = (x: number, y: number, z0 = 0): V3 => {
+    const z = z0 + 0.012 + 0.12 * (x * x + y * y);
+    const yy = y * Math.cos(giro) + z * Math.sin(giro);
+    const zz = -y * Math.sin(giro) + z * Math.cos(giro);
+    return [c[0] + x, c[1] + yy, c[2] + zz - Math.abs(x) * 0.08];
+  };
+  // (bolinhas pequenas: poucos gomos)
+  const extra = (rot: V3, brilho: number): Partial<Peca> => ({ rot, brilho, gomos: 8 });
+  for (const s of [-1, 1]) {
+    por(pecas, `lencol-cara-olho${s}`, 'cabeca', 'cabeca', 'esfera', [0.052, 0.078, 0.025], ponto(s * 0.1, 0.02), '#2a2240', extra([-giro, s * 0.25, 0], 0.4));
+    por(pecas, `lencol-cara-brilho${s}`, 'cabeca', 'cabeca', 'esfera', [0.016, 0.016, 0.008], ponto(s * 0.1 + 0.016, 0.05, 0.02), '#ffffff', extra([-giro, s * 0.25, 0], 0.2));
+    por(pecas, `lencol-cara-bochecha${s}`, 'cabeca', 'cabeca', 'esfera', [0.04, 0.022, 0.012], ponto(s * 0.17, -0.06), '#f6b3c8', extra([-giro, s * 0.35, 0], 0));
+  }
+  por(pecas, 'lencol-cara-boca', 'cabeca', 'cabeca', 'esfera', [0.03, 0.038, 0.016], ponto(0, -0.09), '#5a3a7a', extra([-giro, 0, 0], 0.2));
+}
+
+/**
+ * O lençol de fantasminha: a cúpula do capuz com o furo do rosto, a beirinha de cima e a carinha
+ * de fantasma no alto (a alternativa `A` do dono, 8 dez), o sino até os
  * joelhos com a barra em pontas arredondadas e as mãozinhas de pano. O cabelo fica guardado.
  */
 export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): void {
@@ -186,12 +245,15 @@ export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): voi
     malha: { pos: cup.pos, ind: cup.ind },
     brilho: 0.05,
   });
-  // (o caminho da beira, fechado: sem o ponto repetido do fim)
-  const beira = tubo(cup.beira.slice(0, -1), 0.02);
+  // a barra macia só em cima do furo, onde o pano é de cima (dos lados ele vira para dentro, sem
+  // aro, e embaixo o queixo fica livre)
+  const beira = tubo(cup.beira, 0.016, 5);
   por(pecas, 'lencol-beira', 'cabeca', 'cabeca', 'malha', [1, 1, 0.1], [0, 0, 0], cor, {
     malha: beira,
     brilho: 0.05,
   });
+  // a carinha de fantasma no alto do capuz, de frente: de frente, diz "fantasminha" antes do rosto
+  carinhaDeFantasma(pecas, [0, 0.43, 0.345], 0.62);
   // o sino: dos ombros (debaixo da beira da cúpula) até os joelhos
   // (a tampinha encosta nos ombros: mais alta, o sino ficava solto do corpo)
   const yTopo = m.troncoH - 0.005;
@@ -237,12 +299,6 @@ export function lencolDeCapuz(pecas: Peca[], m: MedidasBoneco, cor: string): voi
     }
   }
 }
-
-/**
- * O desenho do lençol que a fantasia usa. No jogo é sempre o de cima; só o esboço das alternativas
- * da parte 3 (`?esboco=027alt`, `src/esboco/passeiosAlternativas.ts`) troca, para o dono escolher.
- */
-export const DESENHO_LENCOL: { capuz: (pecas: Peca[], m: MedidasBoneco, cor: string) => void } = { capuz: lencolDeCapuz };
 
 // ------------------------------------------------------------------ a gola alta
 

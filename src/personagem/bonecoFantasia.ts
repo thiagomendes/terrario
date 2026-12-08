@@ -17,7 +17,7 @@ import {
   golaAlta,
   lanterninha,
   lencoEBroche,
-  DESENHO_LENCOL,
+  lencolDeCapuz,
   mechasGrisalhas,
   oculosRedondos,
   orelhasDeBichinho,
@@ -1361,7 +1361,7 @@ export function vestirFantasia(
         sobreCabelo('chapeu');
         break;
       case 'lencol-capuz':
-        DESENHO_LENCOL.capuz(pecas, m, c);
+        lencolDeCapuz(pecas, m, c);
         sobreCabelo('capuz');
         break;
       case 'gola-alta':

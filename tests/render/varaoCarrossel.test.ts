@@ -5,6 +5,7 @@ import { calcularPose, type Pose } from '../../src/personagem/poses';
 import { FRACAO_CABECA, LIMITE_CABECA } from '../../src/personagem/vida';
 import { CABECA_MORCEGO, GUIDAO_MORCEGO, PESCOCO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
 import { JUNTAS_PASSEIO, semOsBracos } from '../../src/render/baile/passeios';
+import { pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
 import { atravessado, cabecas, corpos, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 
 /**
@@ -34,8 +35,18 @@ const EIXOS: { nome: string; a: V3; c: V3; raio: number }[] = [
 const BOLAS: { nome: string; c: V3; r: V3 }[] = [
   { nome: 'cabeça', c: [0, CABECA_MORCEGO.y, CABECA_MORCEGO.z], r: [0.28, 0.25, 0.25] },
   { nome: 'pescoço', c: [...PESCOCO_MORCEGO.c] as V3, r: [...PESCOCO_MORCEGO.r] as V3 },
-  ...[-1, 1].map((s) => ({ nome: 'orelha', c: [s * 0.16, CABECA_MORCEGO.y + 0.2, CABECA_MORCEGO.z - 0.02] as V3, r: [0.11, 0.11, 0.06] as V3 })),
+  ...[-1, 1].map((s) => orelhona(s)),
 ];
+/**
+ * A orelhona de um lado (parte 3: a alternativa `A`, larga e aberta para o lado), como a bola
+ * achatada da caixa dos pontos do contorno dela.
+ */
+function orelhona(s: number): { nome: string; c: V3; r: V3 } {
+  const ps = pontosDasOrelhonas(CABECA_MORCEGO).filter((p) => Math.sign(p[0]) === s);
+  const c = [0, 1, 2].map((e) => (Math.min(...ps.map((p) => p[e])) + Math.max(...ps.map((p) => p[e]))) / 2) as V3;
+  const r = [0, 1, 2].map((e) => (Math.max(...ps.map((p) => p[e])) - Math.min(...ps.map((p) => p[e]))) / 2) as V3;
+  return { nome: 'orelha', c, r };
+}
 /** Quanto um ponto entra numa bola achatada (blocos; negativo: fora). */
 function entra(p: V3, b: { c: V3; r: V3 }): number {
   const a = [(p[0] - b.c[0]) / b.r[0], (p[1] - b.c[1]) / b.r[1], (p[2] - b.c[2]) / b.r[2]];

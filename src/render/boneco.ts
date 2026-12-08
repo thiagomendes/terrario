@@ -42,7 +42,7 @@ import {
   poseNoBrinquedo,
 } from '../personagem/brinquedoAndar';
 import { SAIA_DA_ROUPA, medidaDaPerna, pernaNoPedal, type MedidaPerna } from '../personagem/joelho';
-import { DESENHO_VASSOURA, VASSOURA_NA_MAO, avancarVassoura } from '../personagem/vassouraBoneco';
+import { VASSOURA, VASSOURA_NA_MAO, avancarVassoura, pecasDaVassoura, poseNaVassoura } from '../personagem/vassouraBoneco';
 import type { ModoVassoura } from '../jogo/vassoura';
 
 /**
@@ -650,7 +650,7 @@ export function criarBoneco(
     noPecasVassoura = new TransformNode(`${prefixo}-vassoura-pecas`, scene);
     noPecasVassoura.parent = noVassoura;
     const grupos = new Map<string, { material: StandardMaterial; dados: VertexData[] }>();
-    for (const p of DESENHO_VASSOURA.pecas()) {
+    for (const p of pecasDaVassoura()) {
       const cv = !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1 ? mats.corVertice(brilhoDaPeca(p)) : null;
       const material = cv ?? materialDaPeca(scene, mats, p);
       const k = `${material.uniqueId}|${tiposDaPeca(p, !!cv)}`;
@@ -691,8 +691,8 @@ export function criarBoneco(
       no.scaling.setAll(1);
       pecas.position.setAll(0);
     } else {
-      // na mão esquerda, presa pelo meio da barra do guidão
-      const [, yBar, zBar] = DESENHO_VASSOURA.guidao.D;
+      // na mão esquerda, presa pelo cabo onde as mãos fecham
+      const [, yBar, zBar] = VASSOURA.guidao.D;
       no.parent = juntas.maoE;
       no.position.set(...VASSOURA_NA_MAO.pos);
       no.rotation.set(...VASSOURA_NA_MAO.giro);
@@ -1331,8 +1331,7 @@ export function criarBoneco(
     if (w <= 0) {
       if (jE) jE.rotation.x = 0;
       if (jD) jD.rotation.x = 0;
-      j.pernaE.rotation.z = 0;
-      j.pernaD.rotation.z = 0;
+      // (o giro para o lado fica o da pose: as pernas abertas no morceguinho e na vassoura)
       return;
     }
     for (const n of [raiz, escalar, j.corpo, j.prancha]) n.computeWorldMatrix(true);
@@ -1433,7 +1432,7 @@ export function criarBoneco(
       vassoura === 'pes' && !montado && !deSkate && Math.min(alvo.pernaD[0], alvo.pernaE[0]) > -0.9;
     if (naVassoura) {
       if (extras) avancarVassoura(andarVassoura, dt, (extras.vista?.passada ?? 0) * VEL_ANDAR_BONECO);
-      DESENHO_VASSOURA.pose(alvo, pose, andarVassoura, quadrilDoPlano);
+      poseNaVassoura(alvo, pose, andarVassoura, quadrilDoPlano);
     }
     // spec 036: o tesouro da mão esquerda (a varinha, o guarda-chuva, a pipa): o braço segura no
     // alto, menos durante um gesto (o gesto manda no braço). Na vassoura, ele fica guardado
@@ -1460,6 +1459,10 @@ export function criarBoneco(
     j.tronco.rotation.z = suave('troncoZ', alvo.tronco[2], k);
     j.pernaD.rotation.x = suave('pernaD', alvo.pernaD[0], k);
     j.pernaE.rotation.x = suave('pernaE', alvo.pernaE[0], k);
+    // spec 027 (parte 3, M1): as pernas abertas (montada no morceguinho e na vassoura); no
+    // brinquedo de pedal, a conta dos pés manda nelas depois (`pesNoPedal`)
+    j.pernaD.rotation.z = suave('pernaDZ', alvo.pernaD[2], k);
+    j.pernaE.rotation.z = suave('pernaEZ', alvo.pernaE[2], k);
     j.bracoD.rotation.x = suave('bracoD', alvo.bracoD[0], k);
     j.bracoE.rotation.x = suave('bracoE', alvo.bracoE[0], k);
     j.bracoD.rotation.z = suave('bracoDZ', alvo.bracoD[2], k);
@@ -1470,8 +1473,8 @@ export function criarBoneco(
     // como quer que o tronco esteja (fora de um gesto, que manda nos braços)
     if (montado && andarVestido)
       maosNoGuidao(GUIDAO[andarVestido as keyof typeof GUIDAO], 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
-    // spec 027 (T32): na vassoura, as duas mãos fecham nos pegadores do cabo
-    if (naVassoura) maosNoGuidao(DESENHO_VASSOURA.guidao,1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
+    // spec 027 (T32): na vassoura, as duas mãos fecham no cabo, na dobra de cima
+    if (naVassoura) maosNoGuidao(VASSOURA.guidao, 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
     // spec 027 (parte 3, acerto do dono): sentada num passeio da festa, as mãos onde seguram (a
     // pegada entra e sai devagar: o gesto da roda e o sentar não dão tranco nos braços)
     pesoPegada += ((querPegar ? 1 : 0) - pesoPegada) * k;
