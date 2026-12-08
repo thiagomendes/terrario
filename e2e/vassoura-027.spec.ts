@@ -171,14 +171,16 @@ for (const tela of FOTOS)
         },
         { d, a, fov },
       );
-    // a Bruxinha, na praça (a pedrinha lilás), de vassoura
-    await page.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));
-    // (portão visual da parte 3) o porta-vassouras na varanda da Vovó, como a criança o vê
-    // chegando: a câmera do jogo, mirada nele, com ela 2,5 blocos na frente e 1,2 de lado (bem na
-    // frente, ela tapava as vassourinhas; à esquerda, que à direita fica o caldeirão), de dia e de
-    // noite
+    // (portão visual da parte 3) o porta-vassouras na varanda da Vovó, com a criança chegando
+    // nele, sem fantasia (o chapéu de bruxa tapava as vassourinhas): ela 1 bloco na frente e 1,2
+    // do lado aberto da varanda (do outro, a parede e a cerca chegavam a câmera do jogo nela, que
+    // ficava apagadinha), e a câmera 2,6 atrás dela, de cima, mirando entre os dois (a câmera do
+    // jogo, atrás da cabeça, tapava o porta-vassouras e pegava a coluna da cerca de perto), de dia
+    // e de noite
     const pv = await portaVassouras(page);
-    const [lx, lz] = [-pv.fz * 1.2, pv.fx * 1.2];
+    // (o lado aberto da varanda, à direita de quem olha para o porta-vassouras)
+    const [rx, rz] = [pv.fz, -pv.fx];
+    const abertura = tela === 'empe' ? 1.25 : 0.9;
     for (const [h, nome] of [
       [DIA, 'dia'],
       [NOITE, 'noite'],
@@ -186,11 +188,13 @@ for (const tela of FOTOS)
       await page.evaluate((h) => {
         window.__brumaluz!.hora = h;
       }, h);
-      await criancaEm(page, pv.x - pv.fx * 2.5 + lx, pv.y, pv.z - pv.fz * 2.5 + lz, Math.atan2(pv.fx, pv.fz));
-      await page.waitForTimeout(1500);
-      await page.evaluate((p) => window.__brumaluz!.mirarPonto!(p.x, p.y + 0.8, p.z), pv);
+      await criancaEm(page, pv.x - pv.fx + rx * 1.2, pv.y, pv.z - pv.fz + rz * 1.2, Math.atan2(pv.fx, pv.fz));
+      await camera([-pv.fx * 2.6, 2.6, -pv.fz * 2.6],[pv.fx - rx * 0.6, 0.8, pv.fz - rz * 0.6], abertura);
       await foto(`porta-vassouras-${nome}`, 2500);
+      await camera(null);
     }
+    // a Bruxinha, na praça (a pedrinha lilás), de vassoura
+    await page.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));
     const n = await page.evaluate(() => {
       const b = window.__brumaluz!.baile!() as unknown as { nascimento: { x: number; z: number }; h: number };
       return { x: b.nascimento.x, z: b.nascimento.z - 4, y: b.h + 1 };
