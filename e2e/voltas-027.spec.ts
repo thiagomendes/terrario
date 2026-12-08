@@ -128,7 +128,10 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
         const c = s.activeCamera?.globalPosition;
         if (!c) return false;
         const d = Math.hypot(q[0] - c.x, q[1] - c.y, q[2] - c.z);
-        const p = s.pick(((t.x - r.left) / r.width) * m.getRenderWidth(), ((t.y - r.top) / r.height) * m.getRenderHeight(), (n) => n.isVisible && n.isEnabled() && n.visibility > 0);
+        // (o `pick` divide pela escala do desenho: o ponto vai na escala da página)
+        const k = motor.getHardwareScalingLevel();
+        const p = s.pick(((t.x - r.left) / r.width) * m.getRenderWidth() * k, ((t.y - r.top) / r.height) * m.getRenderHeight() * k, (n) => n.isVisible && n.isEnabled() && n.visibility > 0);
+        (window as unknown as { __tapou?: string }).__tapou = p?.hit ? `${(p as unknown as { pickedMesh?: { name: string } }).pickedMesh?.name} a ${p.distance.toFixed(2)} de ${d.toFixed(2)}` : '-';
         return !p?.hit || p.distance > d - 0.45;
       };
       const ok =
@@ -144,8 +147,11 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
         const q = tc.ponto;
         const t = e.telaDoPonto?.(q[0], q[1], q[2]);
         const w = window as unknown as { __naPassagem?: string[] };
+        const lente = (scene as unknown as { activeCamera: { globalPosition: { x: number; y: number; z: number } } | null }).activeCamera?.globalPosition;
+        const pes = e.jogadorPes?.();
+        const daLente = lente && pes ? Math.hypot(lente.x - pes[0], lente.y - pes[1], lente.z - pes[2]).toFixed(2) : '?';
         (w.__naPassagem ??= []).push(
-          `${(performance.now() / 1000).toFixed(1)}s ${c} dica=${e.dicaBaile?.()?.chave ?? '-'} resp=${e.baileTrem?.()?.respondendo.length ?? 0} tela=${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'fora'} vista=${naVista()} escala=${motor.getHardwareScalingLevel()}`,
+          `${(performance.now() / 1000).toFixed(1)}s ${c} dica=${e.dicaBaile?.()?.chave ?? '-'} resp=${e.baileTrem?.()?.respondendo.length ?? 0} tela=${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'fora'} vista=${naVista()} escala=${motor.getHardwareScalingLevel()} lente=${daLente} tapou=${(window as unknown as { __tapou?: string }).__tapou ?? '?'}`,
         );
       }
     });
@@ -324,16 +330,53 @@ for (const tela of ['empe', 'deitado'] as const)
   });
 
 // a mãozinha fica na tela na passagem (sem tocar): quanto tempo, quadro a quadro, da janela inteira
-for (const tela of ['empe', 'deitado'] as const)
-  test(`n10 (${tela}): numa passagem sem toque, a mãozinha fica na tela, sem piscar`, async ({ browser }) => {
+// (portão visual da parte 3, a n10: e só com o fantasminha à vista, como a tela de verdade: na
+// tela, longe da beira, e nada entre a lente e ele, nem o morro de blocos nem a parede do túnel)
+for (const tela of ['empe', 'deitado', 'pc'] as const)
+  test(`n10 (${tela}): numa passagem sem toque, a mãozinha fica na tela, sem piscar, e só com o fantasminha à vista`, async ({ browser }) => {
     test.setTimeout(600_000);
     const page = await abrir(browser, tela, `voltas-027-mao-${tela}`);
     await page.evaluate(() => {
       const e = window.__brumaluz!;
       const w = window as unknown as {
-        __mao: { janela: number; mao: number; trocas: number; antes: boolean; t0: number | null; fim: boolean; debaixo: string[]; noTunel: number };
+        __mao: {
+          janela: number;
+          mao: number;
+          trocas: number;
+          antes: boolean;
+          t0: number | null;
+          fim: boolean;
+          debaixo: string[];
+          noTunel: number;
+          vista: number;
+          semVista: string[];
+          vistoEm: number;
+        };
       };
-      w.__mao = { janela: 0, mao: 0, trocas: 0, antes: false, t0: null, fim: false, debaixo: [], noTunel: 0 };
+      w.__mao = { janela: 0, mao: 0, trocas: 0, antes: false, t0: null, fim: false, debaixo: [], noTunel: 0, vista: 0, semVista: [], vistoEm: -Infinity };
+      // (à vista como na conferência da foto: o meio dele de 8% a 92% de lado a lado e de 10% a 80%
+      // de cima para baixo, e a primeira coisa que a linha da lente acerta é ele mesmo)
+      let tapou = '';
+      const aVista = (q: [number, number, number]) => {
+        const t = e.telaDoPonto?.(q[0], q[1], q[2]);
+        if (!t || t.x < innerWidth * 0.08 || t.x > innerWidth * 0.92 || t.y < innerHeight * 0.1 || t.y > innerHeight * 0.8) return false;
+        const s = e.cenaBabylon!() as unknown as {
+          activeCamera: { globalPosition: { x: number; y: number; z: number } } | null;
+          getEngine(): { getRenderingCanvas(): HTMLCanvasElement; getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
+          pick(x: number, y: number, f: (n: { isVisible: boolean; isEnabled(): boolean; visibility: number }) => boolean): { hit: boolean; distance: number; pickedMesh?: { name: string } } | null;
+        };
+        const c = s.activeCamera?.globalPosition;
+        if (!c) return false;
+        const m = s.getEngine();
+        const r = m.getRenderingCanvas().getBoundingClientRect();
+        const d = Math.hypot(q[0] - c.x, q[1] - c.y, q[2] - c.z);
+        // (o `pick` divide pela escala do desenho: o ponto vai na escala da página)
+        const k = m.getHardwareScalingLevel();
+        const p = s.pick(((t.x - r.left) / r.width) * m.getRenderWidth() * k, ((t.y - r.top) / r.height) * m.getRenderHeight() * k, (n) => n.isVisible && n.isEnabled() && n.visibility > 0);
+        // (o que tapa, para o relato quando a mão aparece sem ele à vista)
+        tapou = p?.hit ? `${p.pickedMesh?.name} a ${p.distance.toFixed(2)} de ${d.toFixed(2)}` : '';
+        return !p?.hit || p.distance > d - 0.45;
+      };
       // (portão visual da parte 3: a mãozinha e o fantasminha ficavam embaixo do controle de andar,
       // em pé, e da barra, deitado: nenhum dos dois em cima dos controles nem da barra)
       const controles = () =>
@@ -343,21 +386,36 @@ for (const tela of ['empe', 'deitado'] as const)
           .filter((r) => r.width > 0 && r.height > 0);
       const trem = e.baile!()!.passeios.trem as unknown as { tunel: { x0: number; x1: number } };
       let ultimo = performance.now();
+      let pesAntes = NaN;
+      let semTchauDesde = 0;
       e.cenaBabylon!().onAfterRenderObservable.add(() => {
         const agora = performance.now();
         const dt = (agora - ultimo) / 1000;
         ultimo = agora;
         const m = w.__mao;
         if (m.fim) return;
-        const tc = e.baileTchau?.();
+        // (a passagem dela sentada: a que começa com ela no lugar e acaba quando a janelinha fica
+        // para trás; um quadro sem ela, com a máquina carregada, não acaba a conta)
+        const tc = e.bailePasseios!.noLugar() ? e.baileTchau?.() : null;
         if (!tc) {
-          if (m.t0 !== null) m.fim = true;
+          if (m.t0 !== null && agora - semTchauDesde > 300) m.fim = true;
           return;
         }
+        semTchauDesde = agora;
         m.t0 ??= agora;
         const com = e.dicaBaile?.()?.chave === 'tchau';
         m.janela += dt;
         if (com) m.mao += dt;
+        const visto = aVista(tc.ponto);
+        if (visto) {
+          m.vista += dt;
+          m.vistoEm = agora;
+        }
+        // (a mãozinha espera 400 ms onde estava com ele tapado um instante; mais que isso, ela some)
+        if (com && agora - m.vistoEm > 500 && m.semVista.length < 6) {
+          const t = e.telaDoPonto?.(tc.ponto[0], tc.ponto[1], tc.ponto[2]);
+          m.semVista.push(`${((agora - m.t0) / 1000).toFixed(1)} s em ${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'fora'}${tapou ? ` (${tapou})` : ''}`);
+        }
         if (com !== m.antes && m.janela > dt) m.trocas++;
         m.antes = com;
         const cx = controles();
@@ -368,12 +426,17 @@ for (const tela of ['empe', 'deitado'] as const)
           if (cx.some((c) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top))
             m.debaixo.push(`mão ${Math.round(r.left)},${Math.round(r.top)}`);
         }
-        // (o fantasminha, com ela dentro do túnel, onde ele aparece pela janelinha)
+        // (o fantasminha, com ela dentro do túnel, onde ele aparece pela janelinha, enquanto ele
+        // ainda não ficou para trás dela: passado, ele sai da tela pela beira de baixo, do lado da
+        // câmera, como tudo que passa rente ao trem, e cruza a barra no caminho)
         const p = e.jogadorPes!();
+        const rumo = Math.sign(p[0] - pesAntes);
+        pesAntes = p[0];
         if (p[0] > trem.tunel.x0 && p[0] < trem.tunel.x1) {
           m.noTunel++;
           const t = e.telaDoPonto?.(tc.ponto[0], tc.ponto[1], tc.ponto[2]);
-          if (t && cx.some((c) => t.x > c.left && t.x < c.right && t.y > c.top && t.y < c.bottom))
+          const naFrente = !rumo || (tc.ponto[0] - p[0]) * rumo > 0;
+          if (naFrente && t && cx.some((c) => t.x > c.left && t.x < c.right && t.y > c.top && t.y < c.bottom))
             m.debaixo.push(`fantasminha ${Math.round(t.x)},${Math.round(t.y)}`);
         }
       });
@@ -381,16 +444,26 @@ for (const tela of ['empe', 'deitado'] as const)
     await noTunel(page);
     await page.waitForFunction(() => (window as unknown as { __mao: { fim: boolean } }).__mao.fim, undefined, { timeout: 30_000, polling: 100 });
     const m = await page.evaluate(
-      () => (window as unknown as { __mao: { janela: number; mao: number; trocas: number; debaixo: string[]; noTunel: number } }).__mao,
+      () =>
+        (window as unknown as { __mao: { janela: number; mao: number; trocas: number; debaixo: string[]; noTunel: number; vista: number; semVista: string[] } })
+          .__mao,
     );
     console.log(
-      `N10 ${tela} mãozinha na passagem: ${m.mao.toFixed(2)} s de ${m.janela.toFixed(2)} s, ${m.trocas} trocas; ${m.noTunel} quadros no túnel; embaixo dos controles: ${JSON.stringify(m.debaixo.slice(0, 6))}`,
+      `N10 ${tela} mãozinha na passagem: ${m.mao.toFixed(2)} s de ${m.janela.toFixed(2)} s, ${m.trocas} trocas; o fantasminha à vista ${m.vista.toFixed(2)} s; a mão sem ele à vista: ${JSON.stringify(m.semVista)}; ${m.noTunel} quadros no túnel; embaixo dos controles: ${JSON.stringify(m.debaixo.slice(0, 6))}`,
     );
-    // (antes do conserto: 1,4 s de 5,4 em pé e 2,6 deitado, piscando 5 ou 6 vezes; depois, 5,1 de
-    // 5,4 em pé e a passagem inteira deitado: ela aparece uma vez e fica)
+    // (antes do conserto: 1,4 s de 5,4 em pé e 2,6 deitado, piscando 5 ou 6 vezes; depois ela
+    // aparecia uma vez e ficava a passagem inteira, mesmo com o fantasminha atrás da parede e do
+    // morro, chegando no túnel. Portão visual da parte 3: ela aparece com ele à vista, fica com ele
+    // e some quando ele passa: uma vez, sem piscar)
     expect(m.janela).toBeGreaterThan(3);
-    expect(m.mao / m.janela).toBeGreaterThan(0.8);
-    expect(m.trocas).toBeLessThanOrEqual(1);
+    // (a mãozinha cabe nele por pelo menos 1 s: em pé, ele fica na esquerda da tela estreita, e a
+    // conta da tela, `tremNaTela.test.ts`, dá 1,2 s; deitado e no computador, 2,5 s ou mais. À
+    // vista: em pé uns 2,1 s e deitado uns 3,9; no computador, 1,4 a 1,6 s: depois ele passa por
+    // trás da viga do túnel, que a conta da tela não vê)
+    expect(m.vista).toBeGreaterThan(tela === 'pc' ? 1.3 : 1.5);
+    expect(m.mao).toBeGreaterThanOrEqual(1);
+    expect(m.semVista).toEqual([]);
+    expect(m.trocas).toBeLessThanOrEqual(2);
     expect(m.noTunel).toBeGreaterThan(0);
     expect(m.debaixo).toEqual([]);
     await page.context().close();

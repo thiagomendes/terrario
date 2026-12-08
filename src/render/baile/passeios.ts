@@ -237,6 +237,8 @@ export interface DepsPasseios {
     olharPara?(x: number, y: number, z: number): { yaw: number; pitch: number };
     /** A altura do pivô da órbita acima dos olhos (sem ela, a do celular). */
     alturaPivo?(): number;
+    /** A tela mais larga que alta (o celular deitado, o computador; sem ela, em pé). */
+    deitada?(): boolean;
     /** Baixa a vista inteira `k` vezes a distância da câmera (0 volta), suave. */
     baixarVista?(k: number): void;
   };
@@ -251,15 +253,20 @@ export const ENTRA_NO_TUNEL = 0.8;
  * Portão visual da parte 3: na passagem do túnel a câmera fica atrás da criança, pela linha do
  * trilho, e olha um tico de cima (rad): ela sobe no arco do túnel, e a criança e o fantasminha da
  * janelinha (mais longe, mais acima na tela) ficam à vista. Virada para a janelinha (de lado), o
- * túnel estreito deixava a câmera a um palmo da criança, transparente, um véu na lente.
+ * túnel estreito deixava a câmera a um palmo da criança, transparente, um véu na lente. Deitada,
+ * um tico mais de cima: na tela baixa, o fantasminha descia para a barra e a mãozinha não cabia.
  */
-export const PITCH_NO_TUNEL = 0.3;
+export const PITCH_NO_TUNEL = { emPe: 0.3, deitada: 0.5 } as const;
 /**
  * Até quanto (rad, do rumo do trem) a câmera vira para o lado da janelinha, com o fantasminha
  * ainda na frente (passado ele, volta para a linha do trilho): mais que isso, a câmera encosta na
- * parede do túnel e chega perto da criança.
+ * parede do túnel e chega perto da criança. Em pé e deitada, pela área visível. (Portão visual da
+ * parte 3, a n10, medido na placa em `voltas-027.spec.ts` e em `tremNaTela.test.ts`: em pé, com
+ * -0,1, na tela estreita, o fantasminha corria para a beira esquerda e ficava à vista só 1 s; com
+ * -0,05, 2 s. Deitada e no computador, com -0,05, a viga do túnel e a cabeça grande da criança o
+ * tapavam em 1,5 s; com -0,1, mais de 2 s.)
  */
-export const VIRA_NO_TUNEL = -0.15;
+export const VIRA_NO_TUNEL = { emPe: -0.05, deitada: -0.15 } as const;
 /** O fantasminha a esta distância na frente dela (blocos) ou mais: a câmera vira inteira para ele. */
 const VIRA_INTEIRA_A = 2;
 /** Depois da passagem, quanto tempo (s) a câmera leva para voltar para onde olhava. */
@@ -430,12 +437,15 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     const cy = Math.cos(l.yaw);
     const frente = (gx - l.x) * sy + (gz - l.z) * cy;
     const lado = (gx - l.x) * cy - (gz - l.z) * sy;
-    const rel = Math.sign(lado) * VIRA_NO_TUNEL * suave(frente / VIRA_INTEIRA_A);
+    const deitada = !!cam.deitada?.();
+    const vira = deitada ? VIRA_NO_TUNEL.deitada : VIRA_NO_TUNEL.emPe;
+    const pitch = deitada ? PITCH_NO_TUNEL.deitada : PITCH_NO_TUNEL.emPe;
+    const rel = Math.sign(lado) * vira * suave(frente / VIRA_INTEIRA_A);
     // de onde ela olhava ao entrar (do rumo do trem) até o enquadramento do túnel, pelo relógio:
     // depois de `ENTRA_NO_TUNEL` a câmera fica nele, mesmo com o trem andando (e num aparelho
     // lento, que desenha poucos quadros na passagem, chega lá do mesmo jeito)
     const k = suave((t - noTunel.entrou) / ENTRA_NO_TUNEL);
-    cam.apontar(l.yaw + noTunel.rel + dif(rel, noTunel.rel) * k, noTunel.pitch + (PITCH_NO_TUNEL - noTunel.pitch) * k);
+    cam.apontar(l.yaw + noTunel.rel + dif(rel, noTunel.rel) * k, noTunel.pitch + (pitch - noTunel.pitch) * k);
   };
 
   const lugarDaVez = (): Lugar | null => {

@@ -274,6 +274,12 @@ export const JY = 1.25;
 /** A largura das tiras das tábuas cortadas pela janela (a sobra de cada uma fica sob a moldura). */
 const TIRA_JANELA = 0.05;
 /**
+ * A arruela creme da face de dentro de cada janelinha (portão visual da parte 3, M9): do raio da
+ * janela (um tico para fora: a corda de cada gomo não entra no vão) até onde a escadinha das tiras
+ * chega, fininha e rente à parede.
+ */
+export const ARRUELA_JANELA = { de: JR + 0.005, ate: JR + 0.08, esp: 0.012, gomos: 24 } as const;
+/**
  * O fantasminha da janelinha de dentro: o pé dele `meio` abaixo do meio da janela (ele fica no
  * meio dela, e a metade de trás passa inteira pelo vão, sem tábua) e `dentro` da parede para
  * dentro do túnel (mais para dentro, o braço de quem passa no trem chegaria nele).
@@ -572,6 +578,26 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       }
       // a moldura creme de cada janelinha e a viga de cima das paredes
       for (const j of JANELAS) kLaco.anel(JR * 2 + 0.06, 0.08, [xm0 + j, Y + JY, z + lado * 0.03], COR.creme, [Math.PI / 2, 0, 0]);
+      // (portão visual da parte 3, M9: na face de dentro, a que a criança vê do trem, as pontas das
+      // tiras ficavam em escadinha em volta da janela. Uma arruela creme fininha, rente à face,
+      // cobre a escadinha sem fechar o vão nem ficar na frente do fantasminha, de lado)
+      const { de, ate, esp, gomos } = ARRUELA_JANELA;
+      for (const j of JANELAS)
+        for (let s = 0; s < gomos; s++) {
+          const a0 = (s / gomos) * 2 * Math.PI;
+          const a1 = ((s + 1) / gomos) * 2 * Math.PI;
+          kLaco.placa(
+            [
+              [de * Math.cos(a0), de * Math.sin(a0)],
+              [ate * Math.cos(a0), ate * Math.sin(a0)],
+              [ate * Math.cos(a1), ate * Math.sin(a1)],
+              [de * Math.cos(a1), de * Math.sin(a1)],
+            ],
+            esp,
+            [xm0 + j, Y + JY, z - lado * (TUNEL_TREM.espessura / 2 + esp / 2)],
+            COR.creme,
+          );
+        }
       kLaco.caixa([x1 - x0 + 0.1, 0.12, 0.2], [xm0, Y + HP + 0.02, z], COR.creme, 0.04);
     }
     // o teto em arco: ripas ao comprido (roxo e laranja), com frestas abertas para o céu

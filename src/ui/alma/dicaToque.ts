@@ -64,14 +64,34 @@ export interface DicaToque {
 }
 
 /** Os controles de toque à vista (o joystick e os botões de pular e correr), lidos de vez em quando. */
-let controles: { ate: number; larg: number; alt: number; caixas: DOMRect[]; barra: DOMRect[] } | null = null;
+let controles: {
+  ate: number;
+  larg: number;
+  alt: number;
+  caixas: DOMRect[];
+  barra: DOMRect[];
+  seguras: Seguras;
+} | null = null;
 const LONGE_DOS_CONTROLES = 48;
-function lerControles(larg: number, alt: number): { caixas: DOMRect[]; barra: DOMRect[] } {
+/** As áreas seguras dos lados (o recorte da câmera do celular deitado), em px. */
+type Seguras = { esq: number; dir: number };
+const SEM_SEGURAS: Seguras = { esq: 0, dir: 0 };
+function lerBordasSeguras(): Seguras {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return SEM_SEGURAS;
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
+  document.body.appendChild(p);
+  const s = getComputedStyle(p);
+  const r = { esq: parseFloat(s.paddingLeft) || 0, dir: parseFloat(s.paddingRight) || 0 };
+  p.remove();
+  return r;
+}
+function lerControles(larg: number, alt: number): { caixas: DOMRect[]; barra: DOMRect[]; seguras: Seguras } {
   const agora = performance.now();
   if (controles && controles.ate > agora && controles.larg === larg && controles.alt === alt) return controles;
   const caixas: DOMRect[] = [];
   const barra: DOMRect[] = [];
-  if (typeof document === 'undefined') return { caixas, barra };
+  if (typeof document === 'undefined') return { caixas, barra, seguras: SEM_SEGURAS };
   const toque = document.querySelector<HTMLElement>('[data-toque]');
   if (toque && !toque.hidden)
     for (const el of toque.querySelectorAll<HTMLElement>('.joystick, .botoes > *')) {
@@ -82,7 +102,7 @@ function lerControles(larg: number, alt: number): { caixas: DOMRect[]; barra: DO
     const r = el.getBoundingClientRect();
     if (r.width > 0 && r.height > 0 && !el.closest('[hidden]')) barra.push(r);
   }
-  controles = { ate: agora + 1000, larg, alt, caixas, barra };
+  controles = { ate: agora + 1000, larg, alt, caixas, barra, seguras: lerBordasSeguras() };
   return controles;
 }
 function caixasDosControles(larg: number, alt: number): DOMRect[] {
@@ -112,19 +132,31 @@ export function boaParaDica(t: { x: number; y: number }, larg: number, alt: numb
  * Spec 027, parte 3 (portão visual): a mãozinha sozinha, sem balão (o tchau do túnel), num lugar
  * bom: o dedo como em `boaParaDica` e a mão inteira, parada, fora dos controles de toque e da
  * barra (o dedo longe bastava para o balão, mas a mão desce 85 px abaixo do dedo e, deitado,
- * ficava em cima dos botões de pular e correr).
+ * ficava em cima dos botões de pular e correr). Dos lados, sem balão, basta a mão inteira caber
+ * na tela, dentro da área segura (`MARGEM_DA_MAO`): os 70 px do balão deixavam a mão de fora com o
+ * fantasminha da janelinha na beira esquerda da tela em pé, onde ele fica à vista. Embaixo, até
+ * `BAIXO_DA_MAO` da altura, com a mão inteira fora da barra e dos controles: os 150 px do balão,
+ * deitado, deixavam só uma faixa de 120 px para o dedo.
  */
 export function maoBoaParaDica(t: { x: number; y: number }, larg: number, alt: number): boolean {
-  if (!boaParaDica(t, larg, alt)) return false;
+  if (!(t.y > 120 && t.y < alt * BAIXO_DA_MAO)) return false;
   const f = FOLGA_DA_MAO;
   const l = t.x - CAIXA_DA_MAO.esq - f;
   const r = t.x + CAIXA_DA_MAO.dir + f;
   const c = t.y - CAIXA_DA_MAO.cima - f;
   const b = t.y + CAIXA_DA_MAO.baixo + f;
-  const { caixas, barra } = lerControles(larg, alt);
+  const { caixas, barra, seguras } = lerControles(larg, alt);
+  if (l < seguras.esq + MARGEM_DA_MAO || r > larg - seguras.dir - MARGEM_DA_MAO) return false;
+  // (o dedo longe dos controles de toque, como em `boaParaDica`, e a mão inteira fora deles)
+  const m = LONGE_DOS_CONTROLES;
+  for (const k of caixas) if (t.x > k.left - m && t.x < k.right + m && t.y > k.top - m && t.y < k.bottom + m) return false;
   for (const k of [...caixas, ...barra]) if (l < k.right && r > k.left && c < k.bottom && b > k.top) return false;
   return true;
 }
+/** A mãozinha sozinha fica a pelo menos isto da beirada da tela (além da área segura), em px. */
+export const MARGEM_DA_MAO = 10;
+/** E o dedo dela, no máximo a esta fração da altura da tela (o resto é dos controles e da barra). */
+export const BAIXO_DA_MAO = 0.8;
 
 export function criarDicaToque(): DicaToque {
   const st = document.createElement('style');

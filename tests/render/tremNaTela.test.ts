@@ -6,9 +6,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import '../../src/temas/todos';
 import { obterTema } from '../../src/temas';
-import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
+import { ALTURA, TAM_X, TAM_Z, baileDoMundo, definirEstiloMundo, ESTILO_PADRAO, gerarChunk, indice } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
-import { Bloco } from '../../src/world/blocks';
+import { Bloco, obterBloco } from '../../src/world/blocks';
 import { JANELAS, JR, JY, bocaDaChamine, criarTremNaTela } from '../../src/render/baile/trem';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { efeitosPremium } from '../../src/render/premiumMundo';
@@ -31,6 +31,7 @@ import {
 import { amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
 import { BEIRADA_VAGAO, FANTASMA_NA_JANELA, cascaDoTunelNoPonto, janelaDeDentro } from '../../src/render/baile/trem';
 import { naJanelaDoTunel } from '../../src/jogo/tremBaile';
+import { CAIXA_DA_MAO, MARGEM_DA_MAO } from '../../src/ui/alma/dicaToque';
 import {
   ALTURA_PIVO,
   ALTURA_PIVO_TOQUE,
@@ -72,6 +73,18 @@ const SEMENTE = 1337;
 definirEstiloMundo(BAILE);
 const plano = baileDoMundo(SEMENTE)!;
 const p = plano.passeios.trem;
+/** Os blocos do mundo gerado (o morro do túnel), pedaço por pedaço. */
+const pedacos = new Map<string, Uint8Array>();
+function blocoCheio(x: number, y: number, z: number): boolean {
+  const [bx, by, bz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  if (by < 0 || by >= ALTURA) return false;
+  const [cx, cz] = [Math.floor(bx / TAM_X), Math.floor(bz / TAM_Z)];
+  const k = `${cx},${cz}`;
+  let c = pedacos.get(k);
+  if (!c) pedacos.set(k, (c = gerarChunk(cx, cz, SEMENTE)));
+  const id = c[indice(bx - cx * TAM_X, by, bz - cz * TAM_Z)];
+  return id !== Bloco.AR && !obterBloco(id)?.liquido;
+}
 afterAll(() => {
   definirEstiloMundo(ESTILO_PADRAO);
   limparPovoados();
@@ -260,6 +273,20 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
             raios++;
           }
     expect(raios).toBeGreaterThan(400);
+    // (M9: e a borda, vista de dentro do túnel, sem escadinha: em volta do círculo, de um tico para
+    // fora dele até onde as tiras chegam, a linha reta para a parede bate logo na face de dentro,
+    // e não entra num degrau das tiras)
+    const degraus: string[] = [];
+    for (const lado of [-1, 1])
+      for (const j of JANELAS)
+        for (let r = JR + 0.012; r <= JR + 0.07; r += 0.01)
+          for (let s = 0; s < 72; s++) {
+            const a = (s / 72) * 2 * Math.PI;
+            const zFace = t.z + lado * (TUNEL_TREM.raio - TUNEL_TREM.espessura / 2);
+            const raio = new Ray(new Vector3(xm0 + j + r * Math.cos(a), t.y + JY + r * Math.sin(a), zFace - lado * 0.3), new Vector3(0, 0, lado), 0.3 + 0.004);
+            if (!parede.some((m) => m.intersects(raio, false).hit) && degraus.length < 6) degraus.push(`${lado} ${j}: r ${r.toFixed(3)} a ${a.toFixed(2)}`);
+          }
+    expect(degraus).toEqual([]);
     // o fantasminha de dentro (na parede de -z, de frente para o túnel), flutuando, acenando e
     // respondendo o tchau: o que passa para trás da face de dentro da parede fica no vão da janela
     const zFace = t.z - TUNEL_TREM.raio + TUNEL_TREM.espessura / 2;
@@ -341,9 +368,10 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
     // os botões, o controle, a barra, o mapinha e a bússola de cada tela, em frações dela (as fotos
     // do portão), com folga
     type Caixa = [number, number, number, number];
-    const TELAS: Record<string, { asp: number; zoom: number; alto: number; tapa: Caixa[] }> = {
+    const TELAS: Record<string, { asp: number; px: [number, number]; zoom: number; alto: number; tapa: Caixa[] }> = {
       empe: {
         asp: 390 / 844,
+        px: [390, 844],
         zoom: ZOOM_TOQUE_EM_PE,
         alto: ALTURA_PIVO_TOQUE,
         tapa: [
@@ -356,6 +384,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
       },
       deitado: {
         asp: 844 / 390,
+        px: [844, 390],
         zoom: ZOOM_TOQUE_DEITADO,
         alto: ALTURA_PIVO_TOQUE,
         tapa: [
@@ -368,6 +397,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
       },
       pc: {
         asp: 1280 / 720,
+        px: [1280, 720],
         zoom: ZOOM_PADRAO,
         alto: ALTURA_PIVO,
         tapa: [
@@ -403,6 +433,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
           definirZoom: (d) => void orbita.definirZoom(d),
           alturaPivo: () => orbita.alturaPivo(),
           baixarVista: (k) => orbita.baixarVista(k),
+          deitada: () => T.px[0] > T.px[1],
         },
       });
       // (as células: o chão e, a bordo, a cerquinha do laço; a casca do túnel, pelo ponto)
@@ -416,8 +447,10 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         elaTapada: 0,
         fantasma: 0,
         fantasmaNaTela: 0,
+        fantasmaSolto: 0,
         fantasmaLivre: 0,
         fantasmaDeFrente: 0,
+        mao: 0,
         menorDist: Infinity,
         exemplos: [] as string[],
       };
@@ -474,9 +507,23 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
             const c = [o.x + (q[0] - o.x) * s, o.y + (q[1] - o.y) * s, o.z + (q[2] - o.z) * s];
             // (a casca, até a parede da janelinha: o fantasminha fica no vão dela)
             if (Math.abs(c[2] - t.z) < TUNEL_TREM.raio - 0.2 && cascaDoTunelNoPonto(p, c[0], c[1], c[2])) return 'a casca do túnel';
-            // (a criança: um cilindro do banco ao alto da cabeça)
-            if (!ela && Math.hypot(c[0] - l.x, c[2] - l.z) < 0.35 && c[1] > l.y && c[1] < cabecaY + 0.5) return 'a criança';
           }
+          // (o morro de blocos em volta do túnel, do mundo gerado, de 5 em 5 cm: na placa, com os
+          // pedaços do mundo já desenhados, ele tapava o fantasminha na tela em pé)
+          for (let s = 0.02; s * d < d - 0.3; s += 0.05 / d) {
+            const c = [o.x + (q[0] - o.x) * s, o.y + (q[1] - o.y) * s, o.z + (q[2] - o.z) * s];
+            if (blocoCheio(c[0], c[1], c[2])) return `o morro em ${c.map((v) => Math.floor(v)).join(',')}`;
+          }
+          // (a criança: um cilindro do banco ao ombro e, na cabeça grande dos bonecos, mais largo
+          // (a meia diagonal da cabeça com o cabelo), de um em um centímetro da linha: de cinco em
+          // cinco centímetros de dez, a linha pulava a cabeça, e na tela em pé ela tapava o fantasminha)
+          if (!ela)
+            for (let s = 0.01; s < 0.99; s += 0.002) {
+              const c = [o.x + (q[0] - o.x) * s, o.y + (q[1] - o.y) * s, o.z + (q[2] - o.z) * s];
+              if (c[1] < l.y || c[1] > cabecaY + 0.5) continue;
+              const r = c[1] > cabecaY - 0.4 ? 0.48 : 0.35;
+              if (Math.hypot(c[0] - l.x, c[2] - l.z) < r) return 'a criança';
+            }
           return '';
         };
         const semNada = (q: P, ela: boolean) => !oQueTapa(q, ela);
@@ -506,7 +553,12 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
           [jd[0] - 0.25, jd[1] + 0.25, fz],
           [jd[0] + 0.25, jd[1] + 0.25, fz],
         ];
-        const gTela = g.every(livreNaTela);
+        // (na tela como a conferência da foto pede: de 8% a 92% de lado a lado e de 10% a 80% de
+        // cima para baixo; na beira, a mãozinha não cabe)
+        const gTela = g.every((q) => {
+          const s = naTela(q);
+          return livreNaTela(q) && !!s && s[0] > 0.08 && s[0] < 0.92 && s[1] > 0.1 && s[1] < 0.8;
+        });
         // (e o meio dele, rente à parede: a linha da lente até ele raspa a parede e não pode pegar
         // a moldura da janela; a mãozinha da dica mira aí)
         const gLivre = [...g, [jd[0], jd[1], jd[2] + 0.06] as P].every((q) => semNada(q, false));
@@ -515,9 +567,21 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         const vg = [o.x - jd[0], o.y - jd[1], o.z - jd[2]];
         const G = FANTASMA_NA_JANELA.giro;
         const gFrente = (vg[0] * Math.sin(G) + vg[2] * Math.cos(G)) / Math.hypot(vg[0], vg[1], vg[2]) > Math.cos(Math.PI / 3);
+        if (g.every(livreNaTela) && gLivre && gFrente) resumo.fantasmaSolto++;
         if (gTela) resumo.fantasmaNaTela++;
         if (gLivre) resumo.fantasmaLivre++;
         if (gFrente) resumo.fantasmaDeFrente++;
+        // (e onde a mãozinha cabe: a mão inteira dentro da tela dos lados, como `maoBoaParaDica`,
+        // o dedo a 120 do alto e, sem a barra e os controles aqui, a 150 de baixo)
+        const sm = naTela(g[0]);
+        const [W, H] = T.px;
+        const naMao =
+          !!sm &&
+          sm[0] * W - CAIXA_DA_MAO.esq - 8 > MARGEM_DA_MAO &&
+          sm[0] * W + CAIXA_DA_MAO.dir + 8 < W - MARGEM_DA_MAO &&
+          sm[1] * H > 120 &&
+          sm[1] * H < H - 150;
+        if (gTela && gLivre && gFrente && naMao) resumo.mao++;
         if (gTela && gLivre && gFrente) resumo.fantasma++;
         else if (resumo.exemplos.length < 4 && resumo.quadros % 10 === 0)
           resumo.exemplos.push(`x ${l.x.toFixed(1)}: ${g.map((q) => `${naTela(q)?.map((v) => v.toFixed(2)).join(',')}${oQueTapa(q, false) ? `[${oQueTapa(q, false)}]` : ''}`).join(' ')}`);
@@ -536,7 +600,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         const a = volta(tela, fps, assento, () => -100);
         const r = a.resumo;
         console.log(
-          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s, de frente ${(r.fantasmaDeFrente / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
+          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s, de frente ${(r.fantasmaDeFrente / fps).toFixed(1)} s; com a mãozinha ${(r.mao / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
         );
         voltas.push({ fps, a });
       }
@@ -547,7 +611,13 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
       expect(r.foraDoVao).toBe(0);
       expect(r.elaFora).toBe(0);
       expect(r.elaTapada).toBe(0);
-      expect(r.fantasma / fps).toBeGreaterThan(1.5);
+      // (inteiro na tela e mais de 1,5 s; e, no quadro da conferência da foto, longe da beira, o
+      // mesmo a 30 quadros; a 2 quadros, de meio em meio segundo, 3 quadros, 1,5 s)
+      expect(r.fantasmaSolto / fps).toBeGreaterThan(1.5);
+      expect(r.fantasma / fps).toBeGreaterThanOrEqual(fps === 2 ? 1.5 : 1.6);
+      // (e a mãozinha cabe nele por um segundo ou mais: em pé, ele fica na esquerda da tela
+      // estreita, e o tempo em que ela cabe é o mais curto das três telas, 1,2 s)
+      expect(r.mao / fps).toBeGreaterThanOrEqual(1);
       // depois, a câmera volta para onde olhava
       expect(Math.abs(dif(a.depois, a.entrou))).toBeLessThan(0.02);
     }

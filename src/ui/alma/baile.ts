@@ -71,6 +71,13 @@ function esperarFestaDoPalco(e: EstadoDepuracao): Promise<void> {
 /** Até onde (blocos) a dica de comprar aparece, e quanto a criança se afasta para ela voltar. */
 const PERTO_DA_DICA = 3.6;
 const LONGE_DA_DICA = 6;
+/**
+ * T36 (n10): por quanto tempo (ms) a mãozinha do tchau espera onde estava com o fantasminha tapado
+ * ou fora da tela (um quadro tapado por um poste não a faz piscar); depois disso ela some.
+ */
+const ESPERA_DA_MAO = 400;
+/** Portão visual da parte 3 (a n10): por quanto tempo (ms) ele fica à vista antes de a mão chegar. */
+const FIRME_PARA_MAO = 450;
 
 /** O desenho do item (o mesmo da barrinha, 16 × 16) como figura da dica. */
 function figuraDoItem(id: string): string {
@@ -197,7 +204,9 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   let usada: { i: number } | null = null;
   let pertoDe: { i: number; desde: number } | null = null;
   /** T36 (n10): onde a mãozinha do tchau ficou nesta passagem (a volta `vez`). */
-  let maoDoTchau: { vez: number; t: { x: number; y: number } } | null = null;
+  let maoDoTchau: { vez: number; t: { x: number; y: number }; em: number } | null = null;
+  /** Desde quando ele está à vista, sem parar, num lugar bom para a mão (ms). */
+  let vistoDesde: number | null = null;
   const dicaDeComprar = () => {
     // T36 (n10): sentada no trem, na passagem do túnel, com a n10 aberta e o tchau desta volta
     // ainda por dar: a mãozinha toca no fantasminha (sem palavras; qualquer toque na tela vale).
@@ -206,12 +215,25 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
     // vezes numa passagem; agora ela segue o fantasminha na tela e, fora dela, espera onde estava
     // (portão visual da parte 3: e nunca em cima do controle de andar, dos botões ou da barra; o
     // fantasminha é o da janelinha de dentro, que a câmera a bordo segue no meio da tela)
+    // (portão visual da parte 3, a n10: e só com ele à vista. Chegando no túnel, ele ainda está
+    // atrás da parede e do morro, e a mãozinha apontava para o nada; tapado ou fora da tela por
+    // mais que `ESPERA_DA_MAO`, ela some, e volta quando ele aparece de novo)
     const tchau = aberta(M_TCHAU) && noJogo() ? e.baileTchau?.() : null;
     if (tchau && !tchau.contou) {
       const t = tela(tchau.ponto[0], tchau.ponto[1], tchau.ponto[2]);
-      if (t && maoBoaParaDica(t, innerWidth, innerHeight)) maoDoTchau = { vez: tchau.vez, t };
-      if (maoDoTchau?.vez === tchau.vez) return dica.mostrar({ chave: 'tchau', t: maoDoTchau.t, figura: '', texto: '', semBalao: true });
-    } else maoDoTchau = null;
+      const agora = performance.now();
+      // (e ela só chega com ele à vista por `FIRME_PARA_MAO` seguidos: deitado, entrando no túnel,
+      // ele aparecia um instante pela boca do túnel e sumia atrás da parede, e a mão piscava)
+      const boa = !!t && tchau.aVista && maoBoaParaDica(t, innerWidth, innerHeight);
+      const mostrando = maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO;
+      vistoDesde = boa ? (vistoDesde ?? agora) : null;
+      if (t && boa && (mostrando || agora - (vistoDesde ?? agora) >= FIRME_PARA_MAO)) maoDoTchau = { vez: tchau.vez, t, em: agora };
+      if (maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO)
+        return dica.mostrar({ chave: 'tchau', t: maoDoTchau.t, figura: '', texto: '', semBalao: true });
+    } else {
+      maoDoTchau = null;
+      vistoDesde = null;
+    }
     const pes = e.jogadorPes?.();
     if (!pes || !noJogo() || comprando()) {
       pertoDe = null;

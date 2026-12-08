@@ -82,7 +82,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
-// necessário para scene.createPickingRay (mira pelo toque)
+// necessário para scene.createPickingRay (mira pelo toque) e o scene.pick (a dica da n10)
 import '@babylonjs/core/Culling/ray';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
@@ -807,8 +807,9 @@ export interface EstadoDepuracao {
   /**
    * T36 (n10): sentada no trem, na janela do túnel: a volta (`vez`) e onde está o fantasminha mais
    * perto (a mãozinha da dica toca nele); null fora dela. `contou`: o tchau desta volta já contou.
+   * `aVista`: nada entre a lente e ele (a parede do túnel, o morro, o trem, a criança).
    */
-  baileTchau?: () => { vez: number; ponto: [number, number, number]; contou: boolean } | null;
+  baileTchau?: () => { vez: number; ponto: [number, number, number]; contou: boolean; aVista: boolean } | null;
   /** Testes: os tchaus mandados desta tela e os eventos `baileArco` e `baileTchau` que chegaram. */
   tchausMandados?: number;
   eventosVoltas?: (import('../nucleo/baileVoltas').EventoVoltas & { recebido: number })[];
@@ -3060,6 +3061,8 @@ export function criarCena(
           // baixa até a do celular)
           alturaPivo: () => orbita.alturaPivo(),
           baixarVista: (k) => orbita.baixarVista(k),
+          // (e, no túnel, quanto a câmera vira para o fantasminha, pela área visível)
+          deitada: () => engine.getRenderWidth() > engine.getRenderHeight(),
         },
       })
     : null;
@@ -3539,8 +3542,56 @@ export function criarCena(
     // (portão visual da parte 3: a mãozinha toca no fantasminha da janelinha de dentro, o que olha
     // para ela e que a câmera a bordo segue na passagem; o mais perto podia ser um de costas)
     const ponto = tremNaTela?.fantasminhaDaJanela() ?? tremNaTela?.fantasminhaPerto(j.x, j.z);
-    return ponto ? { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez } : null;
+    return ponto ? { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez, aVista: aVistaDaLente(ponto) } : null;
   };
+  /**
+   * Portão visual da parte 3 (a n10): nada entre a lente e o meio dele (a parede do túnel, o morro
+   * de blocos, o trem, a criança), a não ser o corpo dele mesmo. A mãozinha da
+   * dica só aparece com o fantasminha à vista. A conta é pelo pixel onde ele aparece na tela (a
+   * mesma projeção de `telaDoPonto`): a linha reta da lente até ele, no computador, passava livre
+   * enquanto o pixel já mostrava a viga do túnel. É refeita quando ele ou a lente andam (a bordo,
+   * a lente anda com o trem).
+   */
+  const PERTO_DO_MEIO = 0.05;
+  const MALHA_DO_FANTASMINHA = 'baile-trem-fantasminha';
+  let vistaDaLente = { em: -Infinity, x: NaN, y: NaN, z: NaN, olho: [NaN, NaN, NaN], ok: false };
+  function aVistaDaLente([x, y, z]: [number, number, number]): boolean {
+    const agora = performance.now();
+    const v = vistaDaLente;
+    // (a vista e a projeção da lente de agora, refeitas: as da cena são as do último quadro
+    // desenhado, e a bordo, com a lente andando com o trem, o pixel dele ficava ao lado, fora da
+    // viga do túnel que já o tapava)
+    const vp = cameraVisao.getTransformationMatrix();
+    const c = cameraVisao.globalPosition;
+    const [ox, oy, oz] = v.olho;
+    if (agora - v.em < 100 && Math.hypot(x - v.x, y - v.y, z - v.z) < 0.05 && Math.hypot(c.x - ox, c.y - oy, c.z - oz) < 0.05) return v.ok;
+    // (pelo pixel onde a mãozinha aponta, a mesma conta da tela de `telaDoPonto`: a linha da
+    // posição da lente até ele passava livre por fora da viga do túnel, e o pixel dele, na tela, já
+    // mostrava a viga)
+    const motor = scene.getEngine();
+    const w = motor.getRenderWidth();
+    const h = motor.getRenderHeight();
+    const s = Vector3.Project(new Vector3(x, y, z), Matrix.IdentityReadOnly, vp, cameraVisao.viewport.toGlobal(w, h));
+    let ok = false;
+    if (s.z >= 0 && s.z <= 1) {
+      const d = Math.hypot(x - c.x, y - c.y, z - c.z);
+      // (todas as malhas desenhadas, as que não se tocam também: a criança, o trem; menos ele
+      // mesmo, e então nada na frente do meio dele)
+      // (o `pick` quer o ponto na escala da página: ele divide pela escala do desenho; com a
+      // resolução mudada, o pixel do desenho mirava em outro lugar, a cabeça dela ou o chão)
+      const hsl = motor.getHardwareScalingLevel();
+      const bate = scene.pick(
+        s.x * hsl,
+        s.y * hsl,
+        (m) => m.isEnabled() && m.isVisible && m.visibility > 0 && !m.name.startsWith(MALHA_DO_FANTASMINHA),
+        false,
+        cameraVisao,
+      );
+      ok = !bate?.hit || bate.distance > d - PERTO_DO_MEIO;
+    }
+    vistaDaLente = { em: agora, x, y, z, olho: [c.x, c.y, c.z], ok };
+    return ok;
+  }
   estado.noBrinquedo = () => !!passeio?.sentado() || !!passeiosBaile?.sentado();
   estado.sairDoBrinquedo = () => {
     if (passeio?.sentado()) estado.vilaParque?.sair();
