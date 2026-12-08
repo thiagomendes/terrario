@@ -178,9 +178,10 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
       const copias = dica.map((el) => el.cloneNode(true) as HTMLElement);
       for (const el of copias) el.removeAttribute('data-dica-toque');
       // (a cópia recomeçaria a animação do zero, ainda apagada: a mãozinha fica parada e acesa no
-      // dedo, como no meio da animação)
+      // dedo, como no meio da animação; só a que está mostrando: a das outras dicas, guardada no
+      // canto, acendia lá em cima à esquerda)
       for (const el of copias)
-        if (el.classList.contains('guia-mao'))
+        if (el.classList.contains('guia-mao') && el.classList.contains('mostra'))
           Object.assign(el.style, { animation: 'none', opacity: '1', transform: 'translate(var(--x), var(--y))' });
       document.body.append(...copias);
       for (const el of dica) el.style.visibility = 'hidden';
