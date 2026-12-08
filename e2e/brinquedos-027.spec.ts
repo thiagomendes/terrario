@@ -296,7 +296,7 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
           activeCamera: { getForwardRay(n: number): Raio };
           createPickingRay(x: number, y: number, m: null, c: unknown): Raio;
           pickWithRay(r: Raio, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
-          getEngine(): { getRenderWidth(): number; getRenderHeight(): number };
+          getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
         };
         const conta = (m: Malha) =>
           m.isEnabled() && m.isVisible && m.visibility > 0.5 && !m.name.startsWith('personagem') && (m.material?.alpha ?? 1) > 0.99;
@@ -308,8 +308,10 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
           const s = (e as unknown as { salaBaile?: () => { camOlho: number[] } }).salaBaile?.();
           if (!s) continue;
           const cam = scene.activeCamera;
-          const W = scene.getEngine().getRenderWidth();
-          const H = scene.getEngine().getRenderHeight();
+          // (o `createPickingRay` divide pela escala do desenho: a grade vai na escala da página)
+          const k = scene.getEngine().getHardwareScalingLevel();
+          const W = scene.getEngine().getRenderWidth() * k;
+          const H = scene.getEngine().getRenderHeight() * k;
           let lente = Infinity;
           let perto = '';
           for (let i = 0; i < 5; i++)
@@ -573,8 +575,10 @@ async function cameraNoLugar(page: Page, longe: number) {
  * (das cinco linhas até a cabeça, as que batem antes; uma haste fina pega uma só); `tela`: a
  * cabeça na tela, em frações dela.
  */
+/** O alto da beirada do vagão, do chão do trilho (`BEIRADA_VAGAO.alto`, em `src/render/baile/trem.ts`). */
+const BEIRADA_DO_VAGAO = 0.145 + 0.5 + 0.46 + 0.035;
 const vistaDela = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((BEIRADA) => {
     const e = window.__brumaluz!;
     type Malha = { name: string; isEnabled(): boolean; isVisible: boolean; visibility: number; material?: { alpha?: number } | null };
     type Raio = { origin: { x: number; y: number; z: number }; direction: { x: number; y: number; z: number }; length: number };
@@ -582,13 +586,15 @@ const vistaDela = (page: Page) =>
       activeCamera: { getForwardRay(n: number): Raio; globalPosition: { x: number; y: number; z: number } };
       createPickingRay(x: number, y: number, m: null, c: unknown): Raio;
       pickWithRay(r: Raio, f: (m: Malha) => boolean): { hit: boolean; distance: number; pickedMesh: Malha | null } | null;
-      getEngine(): { getRenderWidth(): number; getRenderHeight(): number };
+      getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
     };
     const conta = (m: Malha) =>
       m.isEnabled() && m.isVisible && m.visibility > 0.5 && !m.name.startsWith('personagem') && (m.material?.alpha ?? 1) > 0.99;
     const cam = scene.activeCamera;
-    const W = scene.getEngine().getRenderWidth();
-    const H = scene.getEngine().getRenderHeight();
+    // (o `createPickingRay` divide pela escala do desenho: a grade vai na escala da página)
+    const k = scene.getEngine().getHardwareScalingLevel();
+    const W = scene.getEngine().getRenderWidth() * k;
+    const H = scene.getEngine().getRenderHeight() * k;
     let lente = Infinity;
     let perto = '';
     for (let i = 0; i < 5; i++)
@@ -618,15 +624,43 @@ const vistaDela = (page: Page) =>
       const h = scene.pickWithRay(r, conta);
       if (h?.hit && h.distance < d - 0.45) tapas.push(`${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
     }
+    // (portão visual, depois do G1: o corpo até a cintura, por cima da beirada do vagão: a cintura,
+    // o peito e os ombros. Nada pode ficar entre a lente e eles; o teto da locomotiva tapava o peito)
+    const l = e.bailePasseios!.lugar();
+    const corpo: string[] = [];
+    if (l) {
+      const dx = l.x - o.x;
+      const dz = l.z - o.z;
+      const dd = Math.hypot(dx, dz) || 1;
+      const [lx, lz] = [-dz / dd, dx / dd];
+      for (const [alto, lado] of [
+        [0.06, 0],
+        [0.22, 0],
+        [0.22, 0.18],
+        [0.22, -0.18],
+        [0.36, 0.2],
+        [0.36, -0.2],
+      ]) {
+        const q = [l.x + lx * lado, l.y + BEIRADA + alto, l.z + lz * lado];
+        const d = Math.hypot(q[0] - o.x, q[1] - o.y, q[2] - o.z);
+        const r = cam.getForwardRay(1);
+        Object.assign(r.origin, { x: o.x, y: o.y, z: o.z });
+        Object.assign(r.direction, { x: (q[0] - o.x) / d, y: (q[1] - o.y) / d, z: (q[2] - o.z) / d });
+        r.length = d;
+        const h = scene.pickWithRay(r, conta);
+        if (h?.hit && h.distance < d - 0.25) corpo.push(`${alto}/${lado}: ${h.pickedMesh?.name} a ${h.distance.toFixed(2)} de ${d.toFixed(2)}`);
+      }
+    }
     const t = e.telaDoPonto!(p[0], p[1] + 1.3, p[2]);
     return {
       lente,
       perto,
+      corpo,
       tapa: tapas.length >= 2 ? tapas : [],
       tela: t ? [t.x / innerWidth, t.y / innerHeight] : null,
       op: e.camera!.opacidadeBoneco(),
     };
-  });
+  }, BEIRADA_DO_VAGAO);
 
 /** Senta no passeio `b` pelo jogo e espera o sentar acabar (as mãos fecham depois dele). */
 async function sentarNo(page: Page, b: number) {
@@ -835,7 +869,7 @@ for (const tela of FOTOS_FANTASIAS)
         { tun, fora },
       );
     const boaVista = (v: Awaited<ReturnType<typeof vistaDela>>) =>
-      v.lente >= PERTO_DA_LENTE && !v.tapa.length && v.op === 1 && !!v.tela && v.tela[0] > 0.12 && v.tela[0] < 0.88 && v.tela[1] > 0.15 && v.tela[1] < 0.72;
+      v.lente >= PERTO_DA_LENTE && !v.tapa.length && !v.corpo.length && v.op === 1 && !!v.tela && v.tela[0] > 0.12 && v.tela[0] < 0.88 && v.tela[1] > 0.15 && v.tela[1] < 0.72;
     for (const [nome, ap] of fantasias) {
       await vestir(ap);
       let tirou = false;
@@ -843,13 +877,27 @@ for (const tela of FOTOS_FANTASIAS)
         await noTremAndando(page, trem.saida);
         // (a foto mostra o boneco como a tela dela desenha)
         await page.evaluate(() => (window.__brumaluz!.semTransparenciaDoBoneco = false));
-        // de três quartos pela frente, de um lado ou do outro (o que estiver livre), ou de trás
-        for (const giro of [2.3, -2.3, 0.8, -0.8, 0]) {
+        // de três quartos pela frente, de um lado ou do outro (o que estiver livre), de lado ou de
+        // trás; um tico mais de cima primeiro (por cima do teto da locomotiva, o peito à vista)
+        for (const [giro, olhar] of [
+          [2.3, 0.5],
+          [-2.3, 0.5],
+          [1.8, 0.45],
+          [-1.8, 0.45],
+          [2.3, 0.35],
+          [-2.3, 0.35],
+          [1.2, 0.45],
+          [-1.2, 0.45],
+          [0, 0.45],
+        ]) {
           if (!(await aBordo(true))) break;
-          await page.evaluate((g) => {
-            const e = window.__brumaluz!;
-            e.apontar!(e.bailePasseios!.lugar()!.yaw + g, 0.35);
-          }, giro);
+          await page.evaluate(
+            ([g, q]) => {
+              const e = window.__brumaluz!;
+              e.apontar!(e.bailePasseios!.lugar()!.yaw + g, q);
+            },
+            [giro, olhar],
+          );
           await page.waitForTimeout(1200);
           const v = await vistaDela(page);
           console.log(`TREM-${nome} ${tela} giro ${giro}: ${JSON.stringify(v)}`);
@@ -882,7 +930,7 @@ for (const tela of FOTOS_FANTASIAS)
           const scene = e.cenaBabylon!() as unknown as {
             activeCamera: { globalPosition: { x: number; y: number; z: number } };
             pick(x: number, y: number, f: (n: { isVisible: boolean; isEnabled(): boolean; visibility: number; name: string }) => boolean): { hit: boolean; distance: number } | null;
-            getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getRenderingCanvas(): HTMLCanvasElement };
+            getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getRenderingCanvas(): HTMLCanvasElement; getHardwareScalingLevel(): number };
           };
           const livre = (q: number[], ela: boolean) => {
             const t = e.telaDoPonto!(q[0], q[1], q[2]);
@@ -891,7 +939,9 @@ for (const tela of FOTOS_FANTASIAS)
             const r = m.getRenderingCanvas().getBoundingClientRect();
             const c = scene.activeCamera.globalPosition;
             const d = Math.hypot(q[0] - c.x, q[1] - c.y, q[2] - c.z);
-            const p = scene.pick(((t.x - r.left) / r.width) * m.getRenderWidth(), ((t.y - r.top) / r.height) * m.getRenderHeight(), (n) =>
+            // (o `pick` divide pela escala do desenho: o ponto vai na escala da página)
+            const k = m.getHardwareScalingLevel();
+            const p = scene.pick(((t.x - r.left) / r.width) * m.getRenderWidth() * k, ((t.y - r.top) / r.height) * m.getRenderHeight() * k, (n) =>
               n.isVisible && n.isEnabled() && n.visibility > 0 && (ela ? !n.name.startsWith('personagem') : true),
             );
             return !p?.hit || p.distance > d - 0.45;
