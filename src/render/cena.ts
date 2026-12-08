@@ -136,7 +136,7 @@ import { lugarNaJanela } from '../jogo/arcosBaile';
  * 6 toques por segundo da festa no núcleo, que o "sair" também usa).
  */
 const ESPERA_TCHAU = 0.7;
-import { criarTremNaTela } from './baile/trem';
+import { cascaDoTunelNoPonto, criarTremNaTela } from './baile/trem';
 import { criarBrinquedosNaTela } from './baile/brinquedos';
 import { criarArcosNaTela } from './baile/arcos';
 import { bichoForaDoLaco, carroDoTrem, seguraCameraNaCerca, seguraCameraNoTunel } from '../jogo/tremBaile';
@@ -431,6 +431,7 @@ import {
   passoDaRoda,
   recentrar as recentrarCamera,
   type BloqueiaCamera,
+  type BloqueiaPonto,
 } from '../player/camera';
 import { chave, chunksDesejados, planejar, respostaObsoleta } from './gerenciador';
 import { criarAnimador } from '../player/animacao';
@@ -4319,7 +4320,16 @@ export function criarCena(
   let celulasEdicoes = -1;
   let caixasCamera: [number, number, number, number, number, number][] = [];
   let caixasCameraQuadro = -1;
-  const bloqueiaCamera: BloqueiaCamera = (x, y, z) => {
+  /**
+   * Portão visual da parte 3: a órbita e a mira contam o túnel do trem pelo ponto
+   * (`bloqueiaPontoCamera`), e não pela célula inteira (o vão redondo ficava estreito e baixo).
+   */
+  const bloqueiaCameraOrbita: BloqueiaCamera = (x, y, z) => celulaDaCamera(x, y, z, false);
+  const bloqueiaCamera: BloqueiaCamera = (x, y, z) => celulaDaCamera(x, y, z, true);
+  const bloqueiaPontoCamera: BloqueiaPonto | undefined = planoBaile
+    ? (x, y, z) => cascaDoTunelNoPonto(planoBaile.passeios.trem, x, y, z)
+    : undefined;
+  function celulaDaCamera(x: number, y: number, z: number, comTunel: boolean): boolean {
     if (celulasQuadro !== quadroAtual || celulasEdicoes !== edicoes.versaoGeral) {
       celulasCamera.clear();
       celulasQuadro = quadroAtual;
@@ -4331,8 +4341,9 @@ export function criarCena(
     const naCasa = casaCena?.seguraCamera(x, y, z) ?? salaBaile?.seguraCamera(x, y, z);
     if (naCasa !== undefined) return naCasa;
     // spec 027 (parte 3, T34): a casca do túnel do trem segura a câmera; o vão de dentro não (a
-    // câmera a bordo chega perto da criança e nunca atravessa a parede de tábuas)
-    if (planoBaile && seguraCameraNoTunel(planoBaile.passeios.trem, x, y, z)) return true;
+    // câmera a bordo chega perto da criança e nunca atravessa a parede de tábuas). A órbita
+    // confere o túnel pelo ponto
+    if (comTunel && planoBaile && seguraCameraNoTunel(planoBaile.passeios.trem, x, y, z)) return true;
     // T37: a bordo do trem, a cerquinha do laço também segura (ela não passa na frente da cabeça)
     if (planoBaile && passeiosBaile?.sentado()?.b === 'trem' && seguraCameraNaCerca(planoBaile.passeios.trem, x, y, z))
       return true;
@@ -4366,7 +4377,7 @@ export function criarCena(
     }
     celulasCamera.set(k, v);
     return v;
-  };
+  }
 
   /**
    * Mira em terceira pessoa (spec 015): o raio do centro da tela passa pelo pivô da câmera
@@ -4384,9 +4395,10 @@ export function criarCena(
       s,
       camera.rotation.y,
       camera.rotation.x,
-      bloqueiaCamera,
+      bloqueiaCameraOrbita,
       LADO_OMBRO,
       orbita.alturaPivo(),
+      bloqueiaPontoCamera,
     );
   }
 
@@ -5576,7 +5588,7 @@ export function criarCena(
       // (de dentro, a mira do meio sai dos olhos)
       const p = mirandoDeDentro()
         ? primeiraPessoa.olhosPara(yaw)
-        : pivoCamera(s, yaw, pitch, bloqueiaCamera, LADO_OMBRO, orbita.alturaPivo());
+        : pivoCamera(s, yaw, pitch, bloqueiaCameraOrbita, LADO_OMBRO, orbita.alturaPivo(), bloqueiaPontoCamera);
       const dx = ax - p.x;
       const dy = ay - p.y;
       const dz = az - p.z;
@@ -5683,7 +5695,8 @@ export function criarCena(
       olhos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
       yaw: camera.rotation.y,
       pitch: camera.rotation.x,
-      bloqueia: bloqueiaCamera,
+      bloqueia: bloqueiaCameraOrbita,
+      bloqueiaPonto: bloqueiaPontoCamera,
     });
     cameraVisao.position.set(r.posicao.x, r.posicao.y, r.posicao.z);
     // spec 026 (parte 3): dentro da Casa anos 80 o campo de visão abre (a sala inteira na tela)

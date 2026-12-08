@@ -244,16 +244,24 @@ export interface DepsPasseios {
 
 /**
  * No trem, na passagem do túnel, quanto tempo (s, pelo relógio: num aparelho lento, poucos quadros
- * chegam lá do mesmo jeito) a câmera leva para virar até o fantasminha da janela.
+ * chegam lá do mesmo jeito) a câmera leva para chegar no enquadramento do túnel.
  */
 export const ENTRA_NO_TUNEL = 0.8;
-/** Até quanto (rad, do rumo do trem) a câmera vira atrás do fantasminha na passagem. */
-export const VIRA_NO_TUNEL = 1.9;
 /**
- * O olhar para o fantasminha fica entre estes pitch (rad): passando por ele, o pivô fica de 0,9 a
- * 2 acima da janela, a 1,4 de lado, e o olhar desce até uns 0,95.
+ * Portão visual da parte 3: na passagem do túnel a câmera fica atrás da criança, pela linha do
+ * trilho, e olha um tico de cima (rad): ela sobe no arco do túnel, e a criança e o fantasminha da
+ * janelinha (mais longe, mais acima na tela) ficam à vista. Virada para a janelinha (de lado), o
+ * túnel estreito deixava a câmera a um palmo da criança, transparente, um véu na lente.
  */
-export const PITCH_NO_TUNEL: [number, number] = [-0.1, 1.1];
+export const PITCH_NO_TUNEL = 0.3;
+/**
+ * Até quanto (rad, do rumo do trem) a câmera vira para o lado da janelinha, com o fantasminha
+ * ainda na frente (passado ele, volta para a linha do trilho): mais que isso, a câmera encosta na
+ * parede do túnel e chega perto da criança.
+ */
+export const VIRA_NO_TUNEL = -0.15;
+/** O fantasminha a esta distância na frente dela (blocos) ou mais: a câmera vira inteira para ele. */
+const VIRA_INTEIRA_A = 2;
 /** Depois da passagem, quanto tempo (s) a câmera leva para voltar para onde olhava. */
 const VOLTA_DO_TUNEL = 1.5;
 
@@ -384,10 +392,12 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     }
   };
   /**
-   * Portão visual da parte 3 (a n10): no trem, na passagem do túnel, a câmera vira devagar para o
-   * fantasminha da janelinha de dentro e o segue (no meio da tela, longe do controle de andar e da
-   * barra, com a mãozinha da dica nele); acabada a passagem, volta para onde olhava (do rumo do
-   * trem). Se a criança arrasta o dedo, a câmera é dela até o fim da passagem.
+   * Portão visual da parte 3 (a n10): no trem, na passagem do túnel, a câmera vai devagar para trás
+   * da criança, pela linha do trilho, olhando um tico de cima (`PITCH_NO_TUNEL`), e vira um pouco
+   * para o lado da janelinha de dentro enquanto o fantasminha está na frente (`VIRA_NO_TUNEL`): a
+   * criança inteira embaixo e o fantasminha mais longe, mais acima, com a mãozinha da dica nele.
+   * Acabada a passagem, volta para onde olhava (do rumo do trem). Se a criança arrasta o dedo, a
+   * câmera é dela até o fim da passagem.
    */
   const seguirNoTunel = (t: number, l: Lugar) => {
     const cam = d.camera;
@@ -414,19 +424,18 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       if (k >= 1) noTunel = null;
       return;
     }
-    const [gx, gy, gz] = janelaDeDentro(trem);
-    const o = cam.olharPara?.(gx, gy, gz) ?? {
-      yaw: Math.atan2(gx - l.x, gz - l.z),
-      pitch: 0.2,
-    };
-    // (atrás demais, ela olharia para trás: fica no limite até a passagem acabar)
-    const rel = Math.max(-VIRA_NO_TUNEL, Math.min(VIRA_NO_TUNEL, dif(o.yaw, l.yaw)));
-    const pitchQuer = Math.max(PITCH_NO_TUNEL[0], Math.min(PITCH_NO_TUNEL[1], o.pitch));
-    // de onde ela olhava ao entrar (do rumo do trem) até o fantasminha, pelo relógio: depois de
-    // `ENTRA_NO_TUNEL` a câmera fica nele, mesmo com o trem andando (e num aparelho lento, que
-    // desenha poucos quadros na passagem, chega lá do mesmo jeito)
+    const [gx, , gz] = janelaDeDentro(trem);
+    // (o fantasminha na frente dela e de que lado; passado ele, a câmera volta para o trilho)
+    const sy = Math.sin(l.yaw);
+    const cy = Math.cos(l.yaw);
+    const frente = (gx - l.x) * sy + (gz - l.z) * cy;
+    const lado = (gx - l.x) * cy - (gz - l.z) * sy;
+    const rel = Math.sign(lado) * VIRA_NO_TUNEL * suave(frente / VIRA_INTEIRA_A);
+    // de onde ela olhava ao entrar (do rumo do trem) até o enquadramento do túnel, pelo relógio:
+    // depois de `ENTRA_NO_TUNEL` a câmera fica nele, mesmo com o trem andando (e num aparelho
+    // lento, que desenha poucos quadros na passagem, chega lá do mesmo jeito)
     const k = suave((t - noTunel.entrou) / ENTRA_NO_TUNEL);
-    cam.apontar(l.yaw + noTunel.rel + dif(rel, noTunel.rel) * k, noTunel.pitch + (pitchQuer - noTunel.pitch) * k);
+    cam.apontar(l.yaw + noTunel.rel + dif(rel, noTunel.rel) * k, noTunel.pitch + (PITCH_NO_TUNEL - noTunel.pitch) * k);
   };
 
   const lugarDaVez = (): Lugar | null => {

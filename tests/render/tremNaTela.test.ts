@@ -26,11 +26,23 @@ import {
   noLaco,
   tremAndando,
   tunelDoTrem,
+  seguraCameraNaCerca,
 } from '../../src/jogo/tremBaile';
-import { VIRA_NO_TUNEL, amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
-import { janelaDeDentro } from '../../src/render/baile/trem';
+import { amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
+import { BEIRADA_VAGAO, cascaDoTunelNoPonto, janelaDeDentro } from '../../src/render/baile/trem';
 import { naJanelaDoTunel } from '../../src/jogo/tremBaile';
-import { ALTURA_PERTO, ALTURA_PIVO, ALTURA_PIVO_TOQUE, LADO_OMBRO } from '../../src/player/camera';
+import {
+  ALTURA_PIVO,
+  ALTURA_PIVO_TOQUE,
+  ZOOM_PADRAO,
+  ZOOM_TOQUE_DEITADO,
+  ZOOM_TOQUE_EM_PE,
+  criarCameraOrbita,
+  degrauOpacidade,
+  direcaoOlhar,
+  opacidadeBoneco,
+  opacidadePitch,
+} from '../../src/player/camera';
 import { ALTURA_OLHOS } from '../../src/player/fisica';
 
 /**
@@ -302,22 +314,81 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
     }
     trem.descartar();
     scene.dispose();
+  });
 
-    // o pivô da órbita, como no jogo: nos olhos, um tico acima (no celular, no computador e com a
-    // câmera perto, subindo), e o ombro à direita
+  /**
+   * Portão visual da parte 3 (a n10, G2): antes, na passagem a câmera virava de lado para o
+   * fantasminha da janelinha; no túnel estreito ela ficava a um palmo da criança, que ficava
+   * transparente (um véu na lente), e o teto da locomotiva tapava o fantasminha. A medida, quadro a
+   * quadro da passagem, como no jogo (a órbita de verdade, com a casca do túnel pelo ponto e a
+   * cerquinha; o pivô do celular e o do computador; a 30 quadros por segundo e a 2):
+   * - a criança nunca transparente (a distância e o olhar), e a câmera sempre no vão do túnel;
+   * - ela inteira na tela (do ombro, por cima da beirada do vagão, ao alto do chapéu de bruxa),
+   *   fora dos botões, do controle e da barra;
+   * - o fantasminha inteiro na tela, fora dos botões, e nada entre a lente e ele (a criança, a
+   *   locomotiva, os vagões, as paredes), por um bom tempo da passagem.
+   */
+  it('portão visual (n10): na passagem do túnel a câmera fica atrás da criança, pela linha do trilho e de cima: ela inteira e nunca transparente, e o fantasminha da janelinha à vista; arrastando o dedo, é da criança', () => {
+    const { scene } = cena();
+    const trem = criarTremNaTela(scene, plano, { temMalha: () => true });
+    trem.quadro({ t: 0, tNucleo: 10, partida: undefined, noite: 0, aBordo: false });
+    // (o que tapa: as paredes do túnel e da cerca, a locomotiva e os vagões)
+    const tapam = scene.meshes.filter((m) => /^baile-trem-(laco-corpo|locomotiva-corpo|caldeira|vagao\d+-corpo)/.test(m.name));
+    expect(tapam.length).toBeGreaterThan(5);
+    const jd = janelaDeDentro(p);
+    const t = tunelDoTrem(p);
+    const FOV = (70 * Math.PI) / 180;
+    // os botões, o controle, a barra, o mapinha e a bússola de cada tela, em frações dela (as fotos
+    // do portão), com folga
+    type Caixa = [number, number, number, number];
+    const TELAS: Record<string, { asp: number; zoom: number; alto: number; tapa: Caixa[] }> = {
+      empe: {
+        asp: 390 / 844,
+        zoom: ZOOM_TOQUE_EM_PE,
+        alto: ALTURA_PIVO_TOQUE,
+        tapa: [
+          [0.03, 0.68, 0.39, 0.86],
+          [0.57, 0.76, 0.98, 0.87],
+          [0, 0.91, 1, 1],
+          [0, 0, 0.42, 0.075],
+          [0.66, 0.04, 1, 0.33],
+        ],
+      },
+      deitado: {
+        asp: 844 / 390,
+        zoom: ZOOM_TOQUE_DEITADO,
+        alto: ALTURA_PIVO_TOQUE,
+        tapa: [
+          [0, 0.67, 0.16, 1],
+          [0.17, 0.78, 0.83, 1],
+          [0.83, 0.81, 1, 1],
+          [0, 0, 0.21, 0.54],
+          [0.31, 0, 0.69, 0.11],
+        ],
+      },
+      pc: {
+        asp: 1280 / 720,
+        zoom: ZOOM_PADRAO,
+        alto: ALTURA_PIVO,
+        tapa: [
+          [0.28, 0.87, 0.72, 1],
+          [0, 0, 0.14, 0.09],
+          [0.32, 0, 0.68, 0.06],
+          [0.85, 0.05, 1, 0.48],
+        ],
+      },
+    };
     const dif = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-    const volta = (mexe: (t: number) => number, fps = 30, alto = ALTURA_PIVO) => {
-      const pivo = (l: { x: number; y: number; z: number }, yaw: number) => [
-        l.x + Math.cos(yaw) * LADO_OMBRO,
-        l.y + ALTURA_OLHOS + alto,
-        l.z - Math.sin(yaw) * LADO_OMBRO,
-      ];
+    type P = [number, number, number];
+    const volta = (tela: keyof typeof TELAS, fps: number, assento: number, mexe: (t: number) => number) => {
+      const T = TELAS[tela];
+      const orbita = criarCameraOrbita(T.zoom, T.alto);
       const cam = { yaw: 0, pitch: 0.3, mexeu: -100 };
       const m = { tn: 98, t: 10, jogador: { x: p.saida[0], y: p.saida[1], z: p.saida[2] } };
       const ps = criarPasseiosNaTela({
         plano,
         voce: 'ana',
-        vista: () => ({ tr: 100, s: { ana: [0, 2, 98, 100] } }),
+        vista: () => ({ tr: 100, s: { ana: [0, assento, 98, 100] } }),
         tempoNucleo: () => m.tn,
         jogador: m.jogador,
         camera: {
@@ -328,22 +399,27 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
             cam.pitch = q;
           },
           mexeuEm: () => cam.mexeu,
-          zoom: () => 4,
-          definirZoom: () => {},
-          olharPara: (x, y, z) => {
-            let yaw = cam.yaw;
-            let pitch = cam.pitch;
-            const l = ps.lugar()!;
-            for (let i = 0; i < 6; i++) {
-              const q = pivo(l, yaw);
-              yaw = Math.atan2(x - q[0], z - q[2]);
-              pitch = -Math.atan2(y - q[1], Math.hypot(x - q[0], z - q[2]));
-            }
-            return { yaw, pitch };
-          },
+          zoom: () => orbita.zoom(),
+          definirZoom: (d) => void orbita.definirZoom(d),
+          alturaPivo: () => orbita.alturaPivo(),
+          baixarVista: (k) => orbita.baixarVista(k),
         },
       });
-      const amostras: { na: boolean; dentro: boolean; erro: number; erroPitch: number; rel: number; t: number; saiu: number }[] = [];
+      // (as células: o chão e, a bordo, a cerquinha do laço; a casca do túnel, pelo ponto)
+      const bloqueia = (x: number, y: number, z: number) => y < t.y || seguraCameraNaCerca(p, x, y, z);
+      const bloqueiaPonto = (x: number, y: number, z: number) => cascaDoTunelNoPonto(p, x, y, z);
+      const resumo = {
+        quadros: 0,
+        transparente: 0,
+        foraDoVao: 0,
+        elaFora: 0,
+        elaTapada: 0,
+        fantasma: 0,
+        fantasmaNaTela: 0,
+        fantasmaLivre: 0,
+        menorDist: Infinity,
+        exemplos: [] as string[],
+      };
       let entrou: number | null = null;
       let saiu = -1;
       for (; m.tn < 100 + VOLTA_TREM; m.tn += 1 / fps, m.t += 1 / fps) {
@@ -352,58 +428,127 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         ps.quadro(m.t);
         const l = ps.lugar();
         if (!l || !ps.noLugar()) continue;
+        const r = orbita.quadro({ dt: 1 / fps, olhos: { x: l.x, y: l.y + ALTURA_OLHOS, z: l.z }, yaw: cam.yaw, pitch: cam.pitch, bloqueia, bloqueiaPonto });
         const na = naJanelaDoTunel(p, l.x, l.z);
-        // (para onde ela olhava ao chegar na passagem, antes da câmera virar)
         if (na && entrou === null) entrou = dif(antes, l.yaw);
         if (!na && entrou !== null && saiu < 0) saiu = m.t;
-        const q = pivo(l, cam.yaw);
-        const quer = Math.atan2(jd[0] - q[0], jd[2] - q[2]);
-        const querPitch = -Math.atan2(jd[1] - q[1], Math.hypot(jd[0] - q[0], jd[2] - q[2]));
-        const t = tunelDoTrem(p);
-        amostras.push({
-          na,
-          dentro: na && l.x > t.x0 && l.x < t.x1,
-          erro: Math.abs(dif(cam.yaw, quer)),
-          erroPitch: Math.abs(cam.pitch - querPitch),
-          rel: Math.abs(dif(quer, l.yaw)),
-          t: m.t,
-          saiu,
-        });
-        // (a volta leva VOLTA_DO_TUNEL, 1,5 s; depois a câmera fica parada, como sempre no trem)
-        if (saiu > 0 && m.t >= saiu + 1.5 - 0.5 / fps) {
-          return { amostras, entrou: entrou!, depois: dif(cam.yaw, l.yaw), cam };
+        if (saiu > 0 && m.t >= saiu + 1.5 - 0.5 / fps) return { resumo, entrou: entrou!, depois: dif(cam.yaw, l.yaw), cam };
+        if (!na) continue;
+        trem.quadro({ t: m.t, tNucleo: m.tn, partida: 100, noite: 0, aBordo: true });
+        for (const k of tapam) k.computeWorldMatrix(true);
+        resumo.quadros++;
+        const o = r.posicao;
+        // a criança nunca transparente (pela distância e pelo olhar), e a câmera no vão
+        if (degrauOpacidade(Math.min(opacidadeBoneco(r.distancia), opacidadePitch(cam.pitch))) < 1) resumo.transparente++;
+        resumo.menorDist = Math.min(resumo.menorDist, r.distancia);
+        if (cascaDoTunelNoPonto(p, o.x, o.y, o.z)) resumo.foraDoVao++;
+        // a tela: a câmera olhando pelo yaw e o pitch dela
+        const f = direcaoOlhar(cam.yaw, cam.pitch);
+        const dir = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
+        const cima = [f.y * dir[2] - f.z * dir[1], f.z * dir[0] - f.x * dir[2], f.x * dir[1] - f.y * dir[0]];
+        if (cima[1] < 0) for (let k = 0; k < 3; k++) cima[k] = -cima[k];
+        const th = Math.tan(FOV / 2);
+        const naTela = (q: P) => {
+          const v = [q[0] - o.x, q[1] - o.y, q[2] - o.z];
+          const z = v[0] * f.x + v[1] * f.y + v[2] * f.z;
+          if (z < 0.1) return null;
+          const x = v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2];
+          const y = v[0] * cima[0] + v[1] * cima[1] + v[2] * cima[2];
+          return [0.5 + (0.5 * x) / (z * th * T.asp), 0.5 - (0.5 * y) / (z * th)];
+        };
+        const livreNaTela = (q: P) => {
+          const s = naTela(q);
+          return !!s && s[0] > 0.02 && s[0] < 0.98 && s[1] > 0.02 && s[1] < 0.98 && !T.tapa.some((c) => s[0] > c[0] && s[0] < c[2] && s[1] > c[1] && s[1] < c[3]);
+        };
+        // a linha da lente até o ponto: nada no caminho (as malhas, a casca do túnel, a criança)
+        const cabecaY = l.y + ALTURA_OLHOS - 0.24;
+        /** O que tapa a linha da lente até o ponto (vazio: nada). */
+        const oQueTapa = (q: P, ela: boolean): string => {
+          const d = Math.hypot(q[0] - o.x, q[1] - o.y, q[2] - o.z);
+          const u = new Vector3((q[0] - o.x) / d, (q[1] - o.y) / d, (q[2] - o.z) / d);
+          const raio = new Ray(new Vector3(o.x, o.y, o.z), u, d - 0.08);
+          const k = tapam.find((k) => k.intersects(raio, false).hit);
+          if (k) return k.name;
+          for (let s = 0.05; s < 0.95; s += 0.05) {
+            const c = [o.x + (q[0] - o.x) * s, o.y + (q[1] - o.y) * s, o.z + (q[2] - o.z) * s];
+            // (a casca, até a parede da janelinha: o fantasminha fica no vão dela)
+            if (Math.abs(c[2] - t.z) < TUNEL_TREM.raio - 0.2 && cascaDoTunelNoPonto(p, c[0], c[1], c[2])) return 'a casca do túnel';
+            // (a criança: um cilindro do banco ao alto da cabeça)
+            if (!ela && Math.hypot(c[0] - l.x, c[2] - l.z) < 0.35 && c[1] > l.y && c[1] < cabecaY + 0.5) return 'a criança';
+          }
+          return '';
+        };
+        const semNada = (q: P, ela: boolean) => !oQueTapa(q, ela);
+        // ela: do ombro, por cima da beirada do vagão, ao alto do chapéu de bruxa
+        const lx = Math.cos(l.yaw);
+        const lz = -Math.sin(l.yaw);
+        const ombro = l.y + BEIRADA_VAGAO.alto + 0.15;
+        const ela: P[] = [
+          [l.x + lx * 0.3, ombro, l.z + lz * 0.3],
+          [l.x - lx * 0.3, ombro, l.z - lz * 0.3],
+          [l.x, cabecaY + 0.45, l.z],
+          [l.x, cabecaY + 1.1, l.z],
+        ];
+        const cabeca: P = [l.x, cabecaY, l.z];
+        if (!ela.every(livreNaTela)) {
+          resumo.elaFora++;
+          if (resumo.exemplos.length < 3) resumo.exemplos.push(`ela fora em x ${l.x.toFixed(1)}: ${ela.map((q) => naTela(q)?.map((v) => v.toFixed(2)).join(',')).join(' ')}`);
         }
+        if (!semNada(cabeca, true)) resumo.elaTapada++;
+        // o fantasminha: a frente dele (a metade que passa pelo vão para dentro do túnel, de
+        // frente para o trilho), dos pés ao alto da cabeça e de um ombro ao outro
+        const fz = jd[2] + 0.2;
+        const g: P[] = [
+          [jd[0], jd[1], fz],
+          [jd[0] - 0.25, jd[1] - 0.25, fz],
+          [jd[0] + 0.25, jd[1] - 0.25, fz],
+          [jd[0] - 0.25, jd[1] + 0.25, fz],
+          [jd[0] + 0.25, jd[1] + 0.25, fz],
+        ];
+        const gTela = g.every(livreNaTela);
+        const gLivre = g.every((q) => semNada(q, false));
+        if (gTela) resumo.fantasmaNaTela++;
+        if (gLivre) resumo.fantasmaLivre++;
+        if (gTela && gLivre) resumo.fantasma++;
+        else if (resumo.exemplos.length < 4 && resumo.quadros % 10 === 0)
+          resumo.exemplos.push(`x ${l.x.toFixed(1)}: ${g.map((q) => `${naTela(q)?.map((v) => v.toFixed(2)).join(',')}${oQueTapa(q, false) ? `[${oQueTapa(q, false)}]` : ''}`).join(' ')}`);
       }
       throw new Error('o trem não passou pelo túnel');
     };
-    // sem mexer: dentro do túnel, o fantasminha fica no meio da tela (o centro passa nele, ou no
-    // limite de virar para trás), de lado e de altura; depois volta para onde olhava. A 30 quadros
-    // por segundo e num aparelho lento, a 2; com o pivô do celular, do computador e com a câmera
-    // perto (o pivô sobe até ALTURA_PERTO, e o olhar desce mais)
-    // (a câmera começou olhando para o outro lado, 1,6 rad longe: na boca do túnel ela já chegou)
-    for (const [fps, alto] of [
-      [30, ALTURA_PIVO],
-      [2, ALTURA_PIVO],
-      [30, ALTURA_PIVO_TOQUE],
-      [30, ALTURA_PERTO],
-    ]) {
-      const a = volta(() => -100, fps, alto);
-      const dentro = a.amostras.filter((s) => s.dentro && s.rel < VIRA_NO_TUNEL - 0.05);
-      expect(dentro.length).toBeGreaterThan(fps === 2 ? 3 : 30);
-      const pior = Math.max(...dentro.map((s) => s.erro));
-      const piorPitch = Math.max(...dentro.map((s) => s.erroPitch));
-      console.log(
-        `TÚNEL a ${fps} q/s, pivô ${alto}: ${dentro.length} quadros dentro, o centro da tela a no máximo ${pior.toFixed(3)} rad do fantasminha de lado e ${piorPitch.toFixed(3)} de altura`,
-      );
-      expect(pior).toBeLessThan(0.02);
-      expect(piorPitch).toBeLessThan(0.02);
+    // sem mexer na câmera: em cada tela, no banco da frente (logo atrás da locomotiva) e no do
+    // meio, a 30 quadros por segundo e a 2 (a câmera começou olhando para o outro lado)
+    const voltas: { fps: number; a: ReturnType<typeof volta> }[] = [];
+    for (const tela of Object.keys(TELAS) as (keyof typeof TELAS)[])
+      for (const [fps, assento] of [
+        [30, 0],
+        [30, 4],
+        [2, 0],
+      ]) {
+        const a = volta(tela, fps, assento, () => -100);
+        const r = a.resumo;
+        console.log(
+          `TÚNEL ${tela} a ${fps} q/s, banco ${assento}: ${r.quadros} quadros na passagem; transparente ${r.transparente}, fora do vão ${r.foraDoVao}, menor distância ${r.menorDist.toFixed(2)}; ela fora da tela ${r.elaFora}, tapada ${r.elaTapada}; o fantasminha inteiro à vista ${(r.fantasma / fps).toFixed(1)} s (na tela ${(r.fantasmaNaTela / fps).toFixed(1)} s, sem nada na frente ${(r.fantasmaLivre / fps).toFixed(1)} s)${r.exemplos.length ? ` (${r.exemplos.join('; ')})` : ''}`,
+        );
+        voltas.push({ fps, a });
+      }
+    for (const { fps, a } of voltas) {
+      const r = a.resumo;
+      expect(r.quadros).toBeGreaterThan(fps === 2 ? 6 : 100);
+      expect(r.transparente).toBe(0);
+      expect(r.foraDoVao).toBe(0);
+      expect(r.elaFora).toBe(0);
+      expect(r.elaTapada).toBe(0);
+      expect(r.fantasma / fps).toBeGreaterThan(1.5);
+      // depois, a câmera volta para onde olhava
       expect(Math.abs(dif(a.depois, a.entrou))).toBeLessThan(0.02);
     }
     // arrastando o dedo na passagem: a câmera é dela (não vira sozinha)
-    const b = volta((t) => t);
-    expect(b.amostras.some((s) => s.dentro)).toBe(true);
+    const b = volta('pc', 30, 2, (tt) => tt);
+    expect(b.resumo.quadros).toBeGreaterThan(0);
     expect(b.cam.yaw).toBe(0);
     expect(b.cam.pitch).toBe(0.3);
+    trem.descartar();
+    scene.dispose();
   });
 });
 
