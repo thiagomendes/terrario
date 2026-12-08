@@ -189,7 +189,47 @@ for (const tela of FOTOS)
         window.__brumaluz!.hora = h;
       }, h);
       await criancaEm(page, pv.x - pv.fx + rx * 1.2, pv.y, pv.z - pv.fz + rz * 1.2, Math.atan2(pv.fx, pv.fz));
-      await camera([-pv.fx * 2.6, 2.6, -pv.fz * 2.6],[pv.fx - rx * 0.6, 0.8, pv.fz - rz * 0.6], abertura);
+      // (portão visual da parte 3, M7: de trás, a câmera caía em cima do caldeirão da varanda, com
+      // a tampa dele enorme na lente e a nuca dela colada. Agora de três quartos, do lado aberto da
+      // varanda: o lugar livre, com nada a menos de 0,6 bloco da lente)
+      let livre = Infinity;
+      for (const [lado, atras, alto] of [
+        [2.4, 1.2, 1.9],
+        [2.0, 0.4, 1.7],
+        [2.8, 1.8, 2.2],
+      ] as const) {
+        await camera(
+          [rx * lado - pv.fx * atras, alto, rz * lado - pv.fz * atras],
+          [pv.fx * 0.5 - rx * 0.5, 0.8, pv.fz * 0.5 - rz * 0.5],
+          abertura,
+        );
+        await page.waitForTimeout(600);
+        livre = await page.evaluate(() => {
+          type Malha = { name: string; isEnabled(): boolean; isVisible: boolean; visibility: number; material?: { alpha?: number } | null };
+          const scene = window.__brumaluz!.cenaBabylon!() as unknown as {
+            activeCamera: unknown;
+            createPickingRay(x: number, y: number, m: null, c: unknown): unknown;
+            pickWithRay(r: unknown, f: (m: Malha) => boolean): { hit: boolean; distance: number } | null;
+            getEngine(): { getRenderWidth(): number; getRenderHeight(): number; getHardwareScalingLevel(): number };
+          };
+          // (o `createPickingRay` divide pela escala do desenho: a grade vai na escala da página)
+          const k = scene.getEngine().getHardwareScalingLevel();
+          const W = scene.getEngine().getRenderWidth() * k;
+          const H = scene.getEngine().getRenderHeight() * k;
+          let m = Infinity;
+          for (let i = 0; i < 5; i++)
+            for (let j = 0; j < 5; j++) {
+              const h = scene.pickWithRay(scene.createPickingRay(W * (0.1 + 0.2 * i), H * (0.1 + 0.2 * j), null, scene.activeCamera), (k) =>
+                k.isEnabled() && k.isVisible && k.visibility > 0.5 && !k.name.startsWith('personagem') && (k.material?.alpha ?? 1) > 0.99,
+              );
+              if (h?.hit) m = Math.min(m, h.distance);
+            }
+          return m;
+        });
+        console.log(`PORTA-VASSOURAS ${tela} ${nome} lado ${lado}: a coisa mais perto da lente a ${livre.toFixed(2)}`);
+        if (livre >= 0.6) break;
+      }
+      expect(livre, 'porta-vassouras: nada encostado na lente').toBeGreaterThanOrEqual(0.6);
       await foto(`porta-vassouras-${nome}`, 2500);
       await camera(null);
     }
