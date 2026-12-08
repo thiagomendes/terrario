@@ -964,6 +964,18 @@
       "titulo": "aparelho, dedo: baú e fornalha",
       "motivo": "gesto com prazo: arrastar com o dedo da barra para o baú não leva o bloco a ~1 quadro por segundo (o baú fica vazio). Caiu no mesmo ponto no ramo e na main (spec 042, 6 dez); com o mouse passa no ramo",
       "conferirNoJogo": "No celular, abrir o baú e a fornalha e arrastar com o dedo os blocos da barra para lá e de volta."
+    },
+    {
+      "suite": "amigos-sem-atrito.spec.ts",
+      "titulo": "criar com amigos, entrar pelo link e pelo código, e parar de jogar com amigos",
+      "motivo": "prazo de tempo no fim: 'a porta abrindo até a página sair' até 1,6 s deu 2,9 s no ramo e 4,4 s na base, no mesmo ponto, a ~1 quadro por segundo (o --tudo da semana na main f3028d58, 7 dez). O que vem antes das medidas passou",
+      "conferirNoJogo": "Criar um mundo com amigos, mandar o link para o outro aparelho e entrar por ele; entrar também pelo código; a porta abre e a página troca em cerca de 1 s; depois, parar de jogar com amigos."
+    },
+    {
+      "suite": "brincar-junto-041.spec.ts",
+      "titulo": "as medidas: a lista na rede lenta, a batida, o verde e a entrada pela porta",
+      "motivo": "só medidas de tempo: 'da batida ao cartão do dono' até 1 s caiu no ramo, e 'da saída da página até jogando' caiu na base, a ~1 quadro por segundo (o --tudo da semana na main f3028d58, 7 dez)",
+      "conferirNoJogo": "Bater num mundo de amigo pelo Brincar junto: o cartão aparece na hora para o dono, e quem bate entra pela porta tão rápido quanto pelo código."
     }
   ]
 }
