@@ -11,8 +11,9 @@
  *   "Música"; cheio em -9 dB na régua, como o da Vila. Uma música por vez (019): tocando acima de
  *   0,15, cala a trilha na mesma medida (`aoCalarTrilha`).
  * - **O rangido do balanço de teia:** a cada volta do vai e vem (a cada 2,2 s, no relógio do
- *   núcleo: `voltaDoBalanco`), o "nhec" da ida ou o da volta, baixinho (-16 dB), no grupo dos
- *   efeitos. Cheio até 3 blocos do meio do balanço, some até 14: só quem está nele ou do lado ouve.
+ *   núcleo: `voltaDoBalanco`), o "nhec" da ida ou o da volta, em -12 dB, no grupo dos efeitos
+ *   (em -16 ficava só uns 7 dB acima da trilha, ao lado do balanço; revisão de 8 dez). Cheio até 3
+ *   blocos do meio do balanço, some até 14: só quem está nele ou do lado ouve.
  * - **O apito do trem:** quando o trem sai da estação (a partida que o núcleo guarda), uma vez por
  *   partida, só para quem está no mundo naquela hora (quem chega depois não ouve um apito velho).
  *   O som é o do pacote (`festa.apito`): este tocador só diz a hora (`apitar`).
@@ -31,7 +32,7 @@ export const REALEJO_FESTA_SOME = 20;
 /** Acima disso (0 a 1) o realejo cala a trilha. */
 export const REALEJO_FESTA_CALA_TRILHA = 0.15;
 /** O rangido do balanço (grupo dos efeitos). */
-export const GANHO_RANGIDO_DB = -16;
+export const GANHO_RANGIDO_DB = -12;
 export const RANGIDO_CHEIO = 3;
 export const RANGIDO_SOME = 14;
 /** As amostras começam a ser feitas com a criança a tantos blocos do carrossel. */
