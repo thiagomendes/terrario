@@ -240,12 +240,18 @@ export interface DepsPasseios {
   };
 }
 
-/** No trem, na passagem do túnel, a câmera vira para o fantasminha da janela (por segundo). */
-export const SEGUE_NO_TUNEL = 2.5;
+/**
+ * No trem, na passagem do túnel, quanto tempo (s, pelo relógio: num aparelho lento, poucos quadros
+ * chegam lá do mesmo jeito) a câmera leva para virar até o fantasminha da janela.
+ */
+export const ENTRA_NO_TUNEL = 0.8;
 /** Até quanto (rad, do rumo do trem) a câmera vira atrás do fantasminha na passagem. */
 export const VIRA_NO_TUNEL = 1.9;
-/** O olhar para o fantasminha fica entre estes pitch (rad). */
-const PITCH_NO_TUNEL: [number, number] = [-0.1, 0.5];
+/**
+ * O olhar para o fantasminha fica entre estes pitch (rad): passando por ele, o pivô fica de 0,9 a
+ * 2 acima da janela, a 1,4 de lado, e o olhar desce até uns 0,95.
+ */
+export const PITCH_NO_TUNEL: [number, number] = [-0.1, 1.1];
 /** Depois da passagem, quanto tempo (s) a câmera leva para voltar para onde olhava. */
 const VOLTA_DO_TUNEL = 1.5;
 
@@ -304,8 +310,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     pitch: number;
     saiu: number | null;
     dela: boolean;
-    /** O alvo do quadro anterior (yaw, pitch). */
-    alvo: [number, number] | null;
+    /** Quando chegou na passagem (s, o relógio da tela). */
+    entrou: number;
     /** Para onde olhava ao sair (do rumo do trem, e o pitch): a volta começa daqui. */
     de?: [number, number];
   } | null = null;
@@ -369,13 +375,13 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
    * barra, com a mãozinha da dica nele); acabada a passagem, volta para onde olhava (do rumo do
    * trem). Se a criança arrasta o dedo, a câmera é dela até o fim da passagem.
    */
-  const seguirNoTunel = (t: number, dt: number, l: Lugar) => {
+  const seguirNoTunel = (t: number, l: Lugar) => {
     const cam = d.camera;
     if (!cam) return;
     const trem = d.plano.passeios.trem;
     const na = naJanelaDoTunel(trem, l.x, l.z);
     if (na && (!noTunel || noTunel.saiu !== null))
-      noTunel = { rel: dif(cam.yaw(), l.yaw), pitch: cam.pitch(), saiu: null, dela: false, alvo: null };
+      noTunel = { rel: dif(cam.yaw(), l.yaw), pitch: cam.pitch(), entrou: t, saiu: null, dela: false };
     if (!noTunel) return;
     if (!na && noTunel.saiu === null) {
       noTunel.saiu = t;
@@ -401,16 +407,12 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     };
     // (atrás demais, ela olharia para trás: fica no limite até a passagem acabar)
     const rel = Math.max(-VIRA_NO_TUNEL, Math.min(VIRA_NO_TUNEL, dif(o.yaw, l.yaw)));
-    const yawQuer = l.yaw + rel;
     const pitchQuer = Math.max(PITCH_NO_TUNEL[0], Math.min(PITCH_NO_TUNEL[1], o.pitch));
-    // (o alvo anda com o trem: a câmera anda junto com ele e, além disso, chega devagar até ele;
-    // sem isso, passando pelo fantasminha ela ficava para trás e ele saía do meio da tela)
-    const anda = noTunel.alvo ? [dif(yawQuer, noTunel.alvo[0]), pitchQuer - noTunel.alvo[1]] : [0, 0];
-    noTunel.alvo = [yawQuer, pitchQuer];
-    const k = Math.min(1, dt * SEGUE_NO_TUNEL);
-    const yaw = cam.yaw() + anda[0];
-    const pitch = cam.pitch() + anda[1];
-    cam.apontar(yaw + dif(yawQuer, yaw) * k, pitch + (pitchQuer - pitch) * k);
+    // de onde ela olhava ao entrar (do rumo do trem) até o fantasminha, pelo relógio: depois de
+    // `ENTRA_NO_TUNEL` a câmera fica nele, mesmo com o trem andando (e num aparelho lento, que
+    // desenha poucos quadros na passagem, chega lá do mesmo jeito)
+    const k = suave((t - noTunel.entrou) / ENTRA_NO_TUNEL);
+    cam.apontar(l.yaw + noTunel.rel + dif(rel, noTunel.rel) * k, noTunel.pitch + (pitchQuer - noTunel.pitch) * k);
   };
 
   const lugarDaVez = (): Lugar | null => {
@@ -527,7 +529,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       ultimo = lugarDaVez();
       tnQuadro = d.tempoNucleo();
       if (atual?.b === 'carrossel' && embarcou && ultimo) seguirNoCarrossel(t, dt, ultimo);
-      if (atual?.b === 'trem' && embarcou && ultimo && t - sentouEm > DURA_SENTAR) seguirNoTunel(t, dt, ultimo);
+      if (atual?.b === 'trem' && embarcou && ultimo && t - sentouEm > DURA_SENTAR) seguirNoTunel(t, ultimo);
     },
     /** Onde o boneco fica agora (null: em pé, a física vale). */
     lugar: (): Lugar | null => ultimo,

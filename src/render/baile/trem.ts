@@ -104,8 +104,9 @@ export interface QuadroTrem {
 export interface TremNaTela {
   quadro(q: QuadroTrem): void;
   /**
-   * T36 (n10): o tchau de uma criança no túnel. O fantasminha mais perto de (x, z) acena de volta,
-   * com os dois bracinhos lá em cima e um pulinho, por `RESPOSTA_TCHAU` s (`t`: o relógio da tela).
+   * T36 (n10): o tchau de uma criança no túnel. O fantasminha mais perto de (x, z) e o da janelinha
+   * de dentro acenam de volta, com os dois bracinhos lá em cima e um pulinho, por `RESPOSTA_TCHAU` s
+   * (`t`: o relógio da tela).
    */
   responder(x: number, z: number, t: number): void;
   /** T36: onde está (no mundo) o fantasminha mais perto de (x, z): a mãozinha da dica toca nele. */
@@ -885,6 +886,9 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     responder(x, z, t) {
       const k = maisPerto(x, z);
       if (k >= 0) fantasminhas[k].resp = t + RESPOSTA_TCHAU;
+      // (portão visual da parte 3: e o da janelinha de dentro, o que olha para quem vai no trem, a
+      // mãozinha da dica toca e a câmera a bordo segue; o mais perto podia ser outro)
+      if (fantasminhas[DA_JANELA]) fantasminhas[DA_JANELA].resp = t + RESPOSTA_TCHAU;
     },
     fantasminhaPerto(x, z) {
       const k = maisPerto(x, z);

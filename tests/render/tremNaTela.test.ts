@@ -30,7 +30,7 @@ import {
 import { VIRA_NO_TUNEL, amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
 import { janelaDeDentro } from '../../src/render/baile/trem';
 import { naJanelaDoTunel } from '../../src/jogo/tremBaile';
-import { ALTURA_PIVO, LADO_OMBRO } from '../../src/player/camera';
+import { ALTURA_PERTO, ALTURA_PIVO, ALTURA_PIVO_TOQUE, LADO_OMBRO } from '../../src/player/camera';
 import { ALTURA_OLHOS } from '../../src/player/fisica';
 
 /**
@@ -294,17 +294,24 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
     const jd = janelaDeDentro(p);
     expect(Math.hypot(g[0] - jd[0], g[2] - jd[2])).toBeLessThan(1e-6);
     expect(Math.abs(g[1] - jd[1])).toBeLessThan(JR);
+    // o tchau de quem passa no trem: o fantasminha da janelinha acena de volta (e o mais perto)
+    for (const x of [p.tunel.x0 - 2, (p.tunel.x0 + p.tunel.x1) / 2, p.tunel.x1 + 2]) {
+      trem.responder(x, p.trilho.cz + p.trilho.raio, 1);
+      trem.quadro({ t: 1.1, tNucleo: 10, partida: undefined, noite: 0, aBordo: false });
+      expect(trem.estado().respondendo).toContain(4);
+    }
     trem.descartar();
     scene.dispose();
 
-    // o pivô da órbita, como no jogo: nos olhos, um tico acima, e o ombro à direita
-    const pivo = (l: { x: number; y: number; z: number }, yaw: number) => [
-      l.x + Math.cos(yaw) * LADO_OMBRO,
-      l.y + ALTURA_OLHOS + ALTURA_PIVO,
-      l.z - Math.sin(yaw) * LADO_OMBRO,
-    ];
+    // o pivô da órbita, como no jogo: nos olhos, um tico acima (no celular, no computador e com a
+    // câmera perto, subindo), e o ombro à direita
     const dif = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-    const volta = (mexe: (t: number) => number) => {
+    const volta = (mexe: (t: number) => number, fps = 30, alto = ALTURA_PIVO) => {
+      const pivo = (l: { x: number; y: number; z: number }, yaw: number) => [
+        l.x + Math.cos(yaw) * LADO_OMBRO,
+        l.y + ALTURA_OLHOS + alto,
+        l.z - Math.sin(yaw) * LADO_OMBRO,
+      ];
       const cam = { yaw: 0, pitch: 0.3, mexeu: -100 };
       const m = { tn: 98, t: 10, jogador: { x: p.saida[0], y: p.saida[1], z: p.saida[2] } };
       const ps = criarPasseiosNaTela({
@@ -336,10 +343,10 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
           },
         },
       });
-      const amostras: { na: boolean; dentro: boolean; erro: number; rel: number; t: number; saiu: number }[] = [];
+      const amostras: { na: boolean; dentro: boolean; erro: number; erroPitch: number; rel: number; t: number; saiu: number }[] = [];
       let entrou: number | null = null;
       let saiu = -1;
-      for (; m.tn < 100 + VOLTA_TREM; m.tn += 1 / 30, m.t += 1 / 30) {
+      for (; m.tn < 100 + VOLTA_TREM; m.tn += 1 / fps, m.t += 1 / fps) {
         cam.mexeu = mexe(m.t);
         const antes = cam.yaw;
         ps.quadro(m.t);
@@ -351,32 +358,47 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         if (!na && entrou !== null && saiu < 0) saiu = m.t;
         const q = pivo(l, cam.yaw);
         const quer = Math.atan2(jd[0] - q[0], jd[2] - q[2]);
+        const querPitch = -Math.atan2(jd[1] - q[1], Math.hypot(jd[0] - q[0], jd[2] - q[2]));
         const t = tunelDoTrem(p);
         amostras.push({
           na,
           dentro: na && l.x > t.x0 && l.x < t.x1,
           erro: Math.abs(dif(cam.yaw, quer)),
+          erroPitch: Math.abs(cam.pitch - querPitch),
           rel: Math.abs(dif(quer, l.yaw)),
           t: m.t,
           saiu,
         });
         // (a volta leva VOLTA_DO_TUNEL, 1,5 s; depois a câmera fica parada, como sempre no trem)
-        if (saiu > 0 && m.t > saiu + 1.45) {
+        if (saiu > 0 && m.t >= saiu + 1.5 - 0.5 / fps) {
           return { amostras, entrou: entrou!, depois: dif(cam.yaw, l.yaw), cam };
         }
       }
       throw new Error('o trem não passou pelo túnel');
     };
     // sem mexer: dentro do túnel, o fantasminha fica no meio da tela (o centro passa nele, ou no
-    // limite de virar para trás); depois volta para onde olhava
-    const a = volta(() => -100);
-    const dentro = a.amostras.filter((s) => s.dentro && s.rel < VIRA_NO_TUNEL - 0.05);
-    expect(dentro.length).toBeGreaterThan(30);
-    const pior = Math.max(...dentro.map((s) => s.erro));
-    console.log(`TÚNEL: ${dentro.length} quadros dentro, o centro da tela a no máximo ${pior.toFixed(3)} rad do fantasminha`);
+    // limite de virar para trás), de lado e de altura; depois volta para onde olhava. A 30 quadros
+    // por segundo e num aparelho lento, a 2; com o pivô do celular, do computador e com a câmera
+    // perto (o pivô sobe até ALTURA_PERTO, e o olhar desce mais)
     // (a câmera começou olhando para o outro lado, 1,6 rad longe: na boca do túnel ela já chegou)
-    expect(pior).toBeLessThan(0.1);
-    expect(Math.abs(dif(a.depois, a.entrou))).toBeLessThan(0.1);
+    for (const [fps, alto] of [
+      [30, ALTURA_PIVO],
+      [2, ALTURA_PIVO],
+      [30, ALTURA_PIVO_TOQUE],
+      [30, ALTURA_PERTO],
+    ]) {
+      const a = volta(() => -100, fps, alto);
+      const dentro = a.amostras.filter((s) => s.dentro && s.rel < VIRA_NO_TUNEL - 0.05);
+      expect(dentro.length).toBeGreaterThan(fps === 2 ? 3 : 30);
+      const pior = Math.max(...dentro.map((s) => s.erro));
+      const piorPitch = Math.max(...dentro.map((s) => s.erroPitch));
+      console.log(
+        `TÚNEL a ${fps} q/s, pivô ${alto}: ${dentro.length} quadros dentro, o centro da tela a no máximo ${pior.toFixed(3)} rad do fantasminha de lado e ${piorPitch.toFixed(3)} de altura`,
+      );
+      expect(pior).toBeLessThan(0.02);
+      expect(piorPitch).toBeLessThan(0.02);
+      expect(Math.abs(dif(a.depois, a.entrou))).toBeLessThan(0.02);
+    }
     // arrastando o dedo na passagem: a câmera é dela (não vira sozinha)
     const b = volta((t) => t);
     expect(b.amostras.some((s) => s.dentro)).toBe(true);
