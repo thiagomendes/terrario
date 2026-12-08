@@ -169,20 +169,19 @@ const vassoura = `
   <path d="M45 12 H61" stroke="${ROXO_ESCURO}" stroke-width="6" stroke-linecap="round"/>
   <path d="M48 28 l-5 -3 v6 Z M52 29 l5 -3 v6 Z" fill="${LARANJA}" ${s(1.4)}/>`;
 
-/** Um ponto da curva do arco (a trave em arco de 8,24 a 56,24, puxada até 32,2). */
-const naTrave = (x: number) => {
-  const t = (x - 8) / 48;
-  return (1 - t) * (1 - t) * 24 + 2 * t * (1 - t) * 2 + t * t * 24;
-};
 /**
- * O arco de lanternas (o da rua e da praça): os dois postes roxos de pé largo, a trave em arco com
- * a faixa laranja e três lanterninhas penduradas; acesas, o vidro amarelo e o brilho em volta.
+ * O arco de lanternas (o da rua e da praça), como ele é no mundo (portão visual da parte 3, M3: o
+ * desenho era um arco curvo, e o do mundo é reto): os dois postes roxos quadrados com as duas
+ * argolas laranja e o pé largo escuro, a trave reta roxa escura por cima com a faixa laranja
+ * embaixo, a abóbora no meio dela e três lanterninhas penduradas; acesas, o vidro amarelo e o
+ * brilho em volta.
  */
 const arcoLanternas = (acesas: boolean) => {
+  const TRAVE = 21;
   const lanterninha = (x: number) => {
-    const y = naTrave(x) + 5;
+    const y = TRAVE + 4;
     return `
-    <path d="M${x} ${naTrave(x) + 1} V${y}" stroke="${C}" stroke-width="2"/>
+    <path d="M${x} ${TRAVE} V${y}" stroke="${C}" stroke-width="2"/>
     ${acesas ? `<circle cx="${x}" cy="${y + 8}" r="9.5" fill="#ffd96a" opacity="0.4"/>` : ''}
     <rect x="${x - 4.5}" y="${y}" width="9" height="3.5" rx="1.5" fill="${ROXO_ESCURO}" ${s(1.8)}/>
     <rect x="${x - 4}" y="${y + 3.5}" width="8" height="10" rx="2" fill="${acesas ? '#ffe27a' : '#8b8796'}" ${s(2)}/>
@@ -191,32 +190,43 @@ const arcoLanternas = (acesas: boolean) => {
   };
   return `
   ${sombra(32, 58, 27)}
-  <rect x="4" y="52" width="14" height="6" rx="2" fill="#4a3a5a" ${s(2.2)}/>
-  <rect x="46" y="52" width="14" height="6" rx="2" fill="#4a3a5a" ${s(2.2)}/>
-  <rect x="7.5" y="22" width="7" height="31" rx="2.5" fill="${ROXO_ESCURO}" ${s(2.5)}/>
-  <rect x="49.5" y="22" width="7" height="31" rx="2.5" fill="${ROXO_ESCURO}" ${s(2.5)}/>
-  <path d="M10.5 26 V48 M52.5 26 V48" stroke="#9a72d0" stroke-width="2" stroke-linecap="round"/>
-  <path d="M8 24 Q32 2 56 24" fill="none" stroke="${C}" stroke-width="10" stroke-linecap="round"/>
-  <path d="M8 24 Q32 2 56 24" fill="none" stroke="${ROXO}" stroke-width="6" stroke-linecap="round"/>
-  <path d="M10 22.5 Q32 2.5 54 22.5" fill="none" stroke="${LARANJA}" stroke-width="2" stroke-linecap="round"/>
+  <rect x="4.5" y="51" width="13" height="7" rx="2" fill="#4a2a6a" ${s(2.2)}/>
+  <rect x="46.5" y="51" width="13" height="7" rx="2" fill="#4a2a6a" ${s(2.2)}/>
+  <rect x="7.5" y="18" width="7" height="34" rx="1.5" fill="${ROXO}" ${s(2.5)}/>
+  <rect x="49.5" y="18" width="7" height="34" rx="1.5" fill="${ROXO}" ${s(2.5)}/>
+  <path d="M10.5 24 V48 M52.5 24 V48" stroke="#b58ae6" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="6.5" y="30" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="48.5" y="30" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="6.5" y="42" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="48.5" y="42" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="3" y="11" width="58" height="9" rx="2.5" fill="${ROXO_ESCURO}" ${s(2.5)}/>
+  <path d="M5.5 ${TRAVE - 1.2} H58.5" stroke="${LARANJA}" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M7 14 H22" stroke="#9a72d0" stroke-width="1.8" stroke-linecap="round"/>
   ${lanterninha(20)}${lanterninha(32)}${lanterninha(44)}
-  <circle cx="32" cy="10" r="3" fill="${acesas ? '#ffd45a' : '#b9a8d0'}" ${s(1.6)}/>`;
+  <path d="M32 6 Q33 3.5 35 3" fill="none" stroke="#4a8a3a" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="32" cy="8.5" rx="5.5" ry="3.6" fill="${LARANJA}" ${s(1.6)}/>
+  <path d="M32 5.5 V11.5" stroke="#e07a1a" stroke-width="1.2" stroke-linecap="round"/>`;
 };
 
-/** O vagãozinho do Trem das Risadas: o carrinho laranja de abóbora com a faixa roxa e o banquinho. */
+/**
+ * O vagãozinho do Trem das Risadas, como o primeiro do mundo (portão visual da parte 3, M3: o
+ * desenho era laranja, e o vagão onde a criança senta é roxo): a banheira roxa aberta com a
+ * beirada creme, as bolinhas de abóbora do lado, o encosto de madeira do banco aparecendo e as
+ * rodas escuras de miolo laranja.
+ */
 const vagaozinho = `
   ${sombra(32, 58, 25)}
-  <rect x="17" y="10" width="30" height="16" rx="5" fill="${ROXO_ESCURO}" ${s(2.5)}/>
-  <path d="M22 15 H42" stroke="#9a72d0" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M7 26 H57 V44 Q57 51 50 51 H14 Q7 51 7 44 Z" fill="${LARANJA}" ${s()}/>
-  <path d="M19 28 Q16 39 19 50 M45 28 Q48 39 45 50" fill="none" stroke="#e07a1a" stroke-width="2.4" stroke-linecap="round"/>
-  <rect x="5" y="22" width="54" height="7" rx="3" fill="${ROXO}" ${s(2.5)}/>
-  <circle cx="27" cy="37" r="2.4" fill="${C}"/><circle cx="37" cy="37" r="2.4" fill="${C}"/>
-  <path d="M27 42 Q32 46 37 42" fill="none" stroke="${C}" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="23" cy="41" r="2" fill="#ff9aa8" opacity="0.7"/><circle cx="41" cy="41" r="2" fill="#ff9aa8" opacity="0.7"/>
-  <circle cx="18" cy="52" r="6" fill="#4a3a5a" ${s(2.5)}/><circle cx="46" cy="52" r="6" fill="#4a3a5a" ${s(2.5)}/>
-  <circle cx="18" cy="52" r="2" fill="#ffc93d"/><circle cx="46" cy="52" r="2" fill="#ffc93d"/>
-  <path d="M11 31 Q11 38 13 44" fill="none" stroke="#ffd08a" stroke-width="2.5" stroke-linecap="round"/>`;
+  <rect x="13" y="16" width="38" height="12" rx="2" fill="#9a6a3a" ${s(2.5)}/>
+  <path d="M17 21 H47" stroke="#c8925a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M7 27 H57 V45 Q57 50 52 50 H12 Q7 50 7 45 Z" fill="${ROXO}" ${s()}/>
+  <rect x="5" y="23" width="54" height="7" rx="3" fill="#fff3dc" ${s(2.5)}/>
+  <path d="M12 34 Q11.5 40 13 45" fill="none" stroke="#b58ae6" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="22" cy="39" rx="3.4" ry="4" fill="${LARANJA}" ${s(1.8)}/>
+  <ellipse cx="42" cy="39" rx="3.4" ry="4" fill="${LARANJA}" ${s(1.8)}/>
+  <path d="M22 35 V33.5 M42 35 V33.5" stroke="#4a8a3a" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="8" y="49" width="48" height="4" rx="1.5" fill="#4a2a6a" ${s(2)}/>
+  <circle cx="18" cy="53" r="5.5" fill="#4a3a5a" ${s(2.5)}/><circle cx="46" cy="53" r="5.5" fill="#4a3a5a" ${s(2.5)}/>
+  <circle cx="18" cy="53" r="2" fill="${LARANJA}"/><circle cx="46" cy="53" r="2" fill="${LARANJA}"/>`;
 
 /** A mãozinha acenando (a palma aberta, os dedinhos para cima) com os risquinhos do aceno. */
 const maozinha = `
