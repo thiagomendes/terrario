@@ -3048,6 +3048,8 @@ export function criarCena(
           mexeuEm: () => controle.mexeuEm,
           zoom: () => orbita.zoom(),
           definirZoom: (d) => void orbita.definirZoom(d),
+          // (portão visual da parte 3: no trem, na passagem do túnel, o fantasminha da janela)
+          olharPara: (x, y, z) => olharPara(x, y, z),
         },
       })
     : null;
@@ -3524,7 +3526,9 @@ export function criarCena(
     const w = naJanelaAgora();
     if (!w) return null;
     const j = controle.jogador;
-    const ponto = tremNaTela?.fantasminhaPerto(j.x, j.z);
+    // (portão visual da parte 3: a mãozinha toca no fantasminha da janelinha de dentro, o que olha
+    // para ela e que a câmera a bordo segue na passagem; o mais perto podia ser um de costas)
+    const ponto = tremNaTela?.fantasminhaDaJanela() ?? tremNaTela?.fantasminhaPerto(j.x, j.z);
     return ponto ? { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez } : null;
   };
   estado.noBrinquedo = () => !!passeio?.sentado() || !!passeiosBaile?.sentado();
@@ -5553,8 +5557,8 @@ export function criarCena(
   // spec 032 (só nos testes de tela): o ajuste da comida na boca (o braço e a comida na mão)
   if (ehTesteDeTela())
     estado.ajusteComer = { pose: AJUSTE_COMER, mao: NA_MAO_COMENDO, boca: NA_BOCA };
-  /** Vira o olhar para o raio do centro da tela passar pelo ponto (o pivô muda com o olhar). */
-  estado.mirarPonto = (ax, ay, az) => {
+  /** O olhar (yaw, pitch) com que o raio do centro da tela passa pelo ponto (o pivô muda com ele). */
+  function olharPara(ax: number, ay: number, az: number): { yaw: number; pitch: number } {
     let yaw = camera.rotation.y;
     let pitch = camera.rotation.x;
     for (let i = 0; i < 6; i++) {
@@ -5569,6 +5573,11 @@ export function criarCena(
       yaw = Math.atan2(dx, dz);
       pitch = -Math.atan2(dy, Math.hypot(dx, dz));
     }
+    return { yaw, pitch };
+  }
+  /** Vira o olhar para o raio do centro da tela passar pelo ponto (o pivô muda com o olhar). */
+  estado.mirarPonto = (ax, ay, az) => {
+    const { yaw, pitch } = olharPara(ax, ay, az);
     controle.apontar(yaw, pitch);
     raioToque = null;
     alvoMemoQuadro = -1;

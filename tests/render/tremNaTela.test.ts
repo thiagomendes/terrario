@@ -9,12 +9,14 @@ import { obterTema } from '../../src/temas';
 import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world/chunk';
 import { limparPovoados } from '../../src/world/povoado';
 import { Bloco } from '../../src/world/blocks';
-import { bocaDaChamine, criarTremNaTela } from '../../src/render/baile/trem';
+import { JANELAS, JR, JY, bocaDaChamine, criarTremNaTela } from '../../src/render/baile/trem';
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { efeitosPremium } from '../../src/render/premiumMundo';
 import {
   CARROS_TREM,
   CERCA_TREM,
   ESPERA_TREM,
+  TUNEL_TREM,
   VOLTA_TREM,
   bichoForaDoLaco,
   carroDoTrem,
@@ -25,7 +27,11 @@ import {
   tremAndando,
   tunelDoTrem,
 } from '../../src/jogo/tremBaile';
-import { amigoNoPasseio } from '../../src/render/baile/passeios';
+import { VIRA_NO_TUNEL, amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
+import { janelaDeDentro } from '../../src/render/baile/trem';
+import { naJanelaDoTunel } from '../../src/jogo/tremBaile';
+import { ALTURA_PIVO, LADO_OMBRO } from '../../src/player/camera';
+import { ALTURA_OLHOS } from '../../src/player/fisica';
 
 /**
  * Spec 027, parte 3 (T34) na tela: o Trem das Risadas desenhado. Os carros ficam onde a conta do
@@ -219,10 +225,163 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
     scene.dispose();
   });
 
+  it('portão visual: as janelinhas do túnel ficam abertas (sem tábua na frente) e o fantasminha de dentro passa pelo vão sem atravessar a parede', () => {
+    const { scene } = cena();
+    const trem = criarTremNaTela(scene, plano, { temMalha: () => true });
+    trem.quadro({ t: 0, tNucleo: 0, partida: undefined, noite: 0, aBordo: false });
+    const t = tunelDoTrem(p);
+    const xm0 = (t.x0 + t.x1) / 2;
+    const parede = scene.meshes.filter((m) => m.name.startsWith('baile-trem-laco-corpo'));
+    expect(parede.length).toBeGreaterThan(0);
+    for (const m of parede) m.computeWorldMatrix(true);
+    // um raio de lado a lado da parede em cada ponto do vão (uma grade dentro do círculo da janela,
+    // longe da moldura): nenhuma malha do túnel no caminho
+    let raios = 0;
+    for (const lado of [-1, 1])
+      for (const j of JANELAS)
+        for (let gx = -JR; gx <= JR; gx += 0.04)
+          for (let gy = -JR; gy <= JR; gy += 0.04) {
+            if (Math.hypot(gx, gy) > JR - 0.03) continue;
+            const z = t.z + lado * TUNEL_TREM.raio;
+            const raio = new Ray(new Vector3(xm0 + j + gx, t.y + JY + gy, z + 0.3), new Vector3(0, 0, -1), 0.6);
+            for (const m of parede) expect(m.intersects(raio, false).hit, `janela ${lado} ${j}: ${gx.toFixed(2)} ${gy.toFixed(2)}`).toBe(false);
+            raios++;
+          }
+    expect(raios).toBeGreaterThan(400);
+    // o fantasminha de dentro (na parede de -z, de frente para o túnel), flutuando, acenando e
+    // respondendo o tchau: o que passa para trás da face de dentro da parede fica no vão da janela
+    const zFace = t.z - TUNEL_TREM.raio + TUNEL_TREM.espessura / 2;
+    const fantasma = scene.meshes.filter((m) => m.name.startsWith('trem-fantasminha4') || m.name.startsWith('baile-trem-fantasminha4-'));
+    expect(fantasma.length).toBeGreaterThan(2);
+    let atras = 0;
+    let piorRaio = 0;
+    for (let k = 0; k < 40; k++) {
+      const tt = 3 + k * 0.17;
+      if (k === 20) trem.responder(xm0 - 1.7, t.z - TUNEL_TREM.raio, tt);
+      trem.quadro({ t: tt, tNucleo: 50 + tt, partida: 50, noite: 0, aBordo: true });
+      for (const m of fantasma) {
+        m.computeWorldMatrix(true);
+        const pos = m.getVerticesData('position');
+        if (!pos) continue;
+        const w = m.getWorldMatrix();
+        for (let v = 0; v < pos.length; v += 3) {
+          const q = Vector3.TransformCoordinates(new Vector3(pos[v], pos[v + 1], pos[v + 2]), w);
+          if (q.z > zFace) continue;
+          atras++;
+          piorRaio = Math.max(piorRaio, Math.hypot(q.x - (xm0 - 1.7), q.y - (t.y + JY)));
+        }
+      }
+    }
+    console.log(`JANELA: ${atras} pontos do fantasminha passam da face da parede; o mais longe do meio da janela a ${piorRaio.toFixed(3)} (raio ${JR})`);
+    expect(atras).toBeGreaterThan(0);
+    expect(piorRaio).toBeLessThan(JR - 0.01);
+    trem.descartar();
+    scene.dispose();
+  });
+
   it('o amigo sentado no trem guarda o tesouro e dobra as asas (a mesma regra da criança)', () => {
     const a = amigoNoPasseio(plano, { tr: 100, s: { amiga: [0, 4, 90, 100] } }, 'amiga', 105);
     expect(a).not.toBeNull();
     expect(a!.guardar).toBe(true);
+  });
+
+  it('portão visual (n10): na passagem do túnel a câmera a bordo segue o fantasminha da janelinha de dentro e depois volta; arrastando o dedo, é da criança', () => {
+    const { scene } = cena();
+    const trem = criarTremNaTela(scene, plano, { temMalha: () => true });
+    trem.quadro({ t: 0, tNucleo: 10, partida: undefined, noite: 0, aBordo: false });
+    // (a mãozinha toca no fantasminha da janela, e a câmera olha para o meio da janela)
+    const g = trem.fantasminhaDaJanela()!;
+    const jd = janelaDeDentro(p);
+    expect(Math.hypot(g[0] - jd[0], g[2] - jd[2])).toBeLessThan(1e-6);
+    expect(Math.abs(g[1] - jd[1])).toBeLessThan(JR);
+    trem.descartar();
+    scene.dispose();
+
+    // o pivô da órbita, como no jogo: nos olhos, um tico acima, e o ombro à direita
+    const pivo = (l: { x: number; y: number; z: number }, yaw: number) => [
+      l.x + Math.cos(yaw) * LADO_OMBRO,
+      l.y + ALTURA_OLHOS + ALTURA_PIVO,
+      l.z - Math.sin(yaw) * LADO_OMBRO,
+    ];
+    const dif = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    const volta = (mexe: (t: number) => number) => {
+      const cam = { yaw: 0, pitch: 0.3, mexeu: -100 };
+      const m = { tn: 98, t: 10, jogador: { x: p.saida[0], y: p.saida[1], z: p.saida[2] } };
+      const ps = criarPasseiosNaTela({
+        plano,
+        voce: 'ana',
+        vista: () => ({ tr: 100, s: { ana: [0, 2, 98, 100] } }),
+        tempoNucleo: () => m.tn,
+        jogador: m.jogador,
+        camera: {
+          yaw: () => cam.yaw,
+          pitch: () => cam.pitch,
+          apontar: (y, q) => {
+            cam.yaw = y;
+            cam.pitch = q;
+          },
+          mexeuEm: () => cam.mexeu,
+          zoom: () => 4,
+          definirZoom: () => {},
+          olharPara: (x, y, z) => {
+            let yaw = cam.yaw;
+            let pitch = cam.pitch;
+            const l = ps.lugar()!;
+            for (let i = 0; i < 6; i++) {
+              const q = pivo(l, yaw);
+              yaw = Math.atan2(x - q[0], z - q[2]);
+              pitch = -Math.atan2(y - q[1], Math.hypot(x - q[0], z - q[2]));
+            }
+            return { yaw, pitch };
+          },
+        },
+      });
+      const amostras: { na: boolean; dentro: boolean; erro: number; rel: number; t: number; saiu: number }[] = [];
+      let entrou: number | null = null;
+      let saiu = -1;
+      for (; m.tn < 100 + VOLTA_TREM; m.tn += 1 / 30, m.t += 1 / 30) {
+        cam.mexeu = mexe(m.t);
+        const antes = cam.yaw;
+        ps.quadro(m.t);
+        const l = ps.lugar();
+        if (!l || !ps.noLugar()) continue;
+        const na = naJanelaDoTunel(p, l.x, l.z);
+        // (para onde ela olhava ao chegar na passagem, antes da câmera virar)
+        if (na && entrou === null) entrou = dif(antes, l.yaw);
+        if (!na && entrou !== null && saiu < 0) saiu = m.t;
+        const q = pivo(l, cam.yaw);
+        const quer = Math.atan2(jd[0] - q[0], jd[2] - q[2]);
+        const t = tunelDoTrem(p);
+        amostras.push({
+          na,
+          dentro: na && l.x > t.x0 && l.x < t.x1,
+          erro: Math.abs(dif(cam.yaw, quer)),
+          rel: Math.abs(dif(quer, l.yaw)),
+          t: m.t,
+          saiu,
+        });
+        // (a volta leva VOLTA_DO_TUNEL, 1,5 s; depois a câmera fica parada, como sempre no trem)
+        if (saiu > 0 && m.t > saiu + 1.45) {
+          return { amostras, entrou: entrou!, depois: dif(cam.yaw, l.yaw), cam };
+        }
+      }
+      throw new Error('o trem não passou pelo túnel');
+    };
+    // sem mexer: dentro do túnel, o fantasminha fica no meio da tela (o centro passa nele, ou no
+    // limite de virar para trás); depois volta para onde olhava
+    const a = volta(() => -100);
+    const dentro = a.amostras.filter((s) => s.dentro && s.rel < VIRA_NO_TUNEL - 0.05);
+    expect(dentro.length).toBeGreaterThan(30);
+    const pior = Math.max(...dentro.map((s) => s.erro));
+    console.log(`TÚNEL: ${dentro.length} quadros dentro, o centro da tela a no máximo ${pior.toFixed(3)} rad do fantasminha`);
+    // (a câmera começou olhando para o outro lado, 1,6 rad longe: na boca do túnel ela já chegou)
+    expect(pior).toBeLessThan(0.1);
+    expect(Math.abs(dif(a.depois, a.entrou))).toBeLessThan(0.1);
+    // arrastando o dedo na passagem: a câmera é dela (não vira sozinha)
+    const b = volta((t) => t);
+    expect(b.amostras.some((s) => s.dentro)).toBe(true);
+    expect(b.cam.yaw).toBe(0);
+    expect(b.cam.pitch).toBe(0.3);
   });
 });
 

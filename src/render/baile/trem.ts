@@ -110,6 +110,11 @@ export interface TremNaTela {
   responder(x: number, z: number, t: number): void;
   /** T36: onde está (no mundo) o fantasminha mais perto de (x, z): a mãozinha da dica toca nele. */
   fantasminhaPerto(x: number, z: number): V3 | null;
+  /**
+   * T36 (portão visual da parte 3): onde está (no mundo) o fantasminha da janelinha de dentro, o
+   * que olha para quem vai no trem: a mãozinha da dica toca nele, e a câmera a bordo olha para ele.
+   */
+  fantasminhaDaJanela(): V3 | null;
   /** Testes e fotos: o que está desenhado e onde. */
   estado(): {
     visivel: boolean;
@@ -240,9 +245,27 @@ export function bocaDaChamine(p: PlanoTrem, t: number, vez: number): V3 {
   return [l.x + XCH * c + ZCH * s, p.trilho.y + YCH, l.z - XCH * s + ZCH * c];
 }
 /** As janelinhas do túnel (do meio dele, em x), o raio e a altura do meio delas. */
-const JANELAS = [-1.7, 1.7] as const;
-const JR = 0.46;
-const JY = 1.25;
+export const JANELAS = [-1.7, 1.7] as const;
+export const JR = 0.46;
+export const JY = 1.25;
+/** A largura das tiras das tábuas cortadas pela janela (a sobra de cada uma fica sob a moldura). */
+const TIRA_JANELA = 0.05;
+/**
+ * O fantasminha da janelinha de dentro: o pé dele `meio` abaixo do meio da janela (ele fica no
+ * meio dela, e a metade de trás passa inteira pelo vão, sem tábua) e `dentro` da parede para
+ * dentro do túnel (mais para dentro, o braço de quem passa no trem chegaria nele).
+ */
+export const FANTASMA_NA_JANELA = { meio: 0.33, dentro: 0.02 } as const;
+/** O fantasminha da janelinha de dentro é o último da lista dos fantasminhas do túnel. */
+const DA_JANELA = 4;
+/**
+ * O meio da janelinha de dentro do túnel (mundo), a do fantasminha que olha para quem passa no
+ * trem (a n10): a câmera a bordo olha para cá na passagem (portão visual da parte 3).
+ */
+export function janelaDeDentro(p: PlanoTrem): V3 {
+  const t = tunelDoTrem(p);
+  return [(t.x0 + t.x1) / 2 + JANELAS[0], p.trilho.y + JY, t.z - TUNEL_TREM.raio + FANTASMA_NA_JANELA.dentro];
+}
 /** T36: quanto tempo (s) o fantasminha acena de volta o tchau. */
 export const RESPOSTA_TCHAU = 1.6;
 
@@ -487,17 +510,37 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         // (as paredes em dois roxos; o laranja fica no teto e nas bocas: nada de listra de circo)
         const cor = i % 2 ? roxo : COR.roxo;
         const lx = xm - xm0;
-        const jan = JANELAS.find((j) => Math.abs(lx - j) < JR + 0.01);
+        // (portão visual da parte 3: as tábuas encostadas, sem fresta, para a parede não parecer
+        // grade, e toda tábua que chega no círculo da janela é cortada: a janela fica aberta)
+        const jan = JANELAS.find((j) => Math.abs(lx - j) < JR + TAB / 2);
         if (jan === undefined) {
-          kLaco.caixa([TAB - 0.04, HP, 0.12], [xm, Y + HP / 2, z], cor, 0.04);
+          kLaco.caixa([TAB, HP, 0.12], [xm, Y + HP / 2, z], cor, 0.04);
           continue;
         }
-        // (a tábua que cruza a janela fica em dois pedaços, debaixo e em cima dela)
-        const meia = Math.sqrt(Math.max(0, JR * JR - Math.max(0, Math.abs(lx - jan) - TAB / 2) ** 2));
-        const y0 = JY - meia;
-        const y1 = JY + meia;
-        kLaco.caixa([TAB - 0.04, y0, 0.12], [xm, Y + y0 / 2, z], cor, 0.04);
-        kLaco.caixa([TAB - 0.04, HP - y1, 0.12], [xm, Y + (y1 + HP) / 2, z], cor, 0.04);
+        // (a tábua que cruza a janela: o pedaço fora do círculo inteiro, e o de dentro em tiras
+        // finas, cada uma em dois pedaços, debaixo e em cima do círculo; a sobra de cada tira fica
+        // por baixo da moldura)
+        const xa = lx - TAB / 2;
+        const xb = lx + TAB / 2;
+        const ca = Math.max(xa, jan - JR);
+        const cb = Math.min(xb, jan + JR);
+        for (const [u0, u1] of [
+          [xa, ca],
+          [cb, xb],
+        ])
+          if (u1 - u0 > 1e-3) kLaco.caixa([u1 - u0, HP, 0.12], [xm0 + (u0 + u1) / 2, Y + HP / 2, z], cor, 0.04);
+        const n = Math.max(1, Math.ceil((cb - ca) / TIRA_JANELA));
+        for (let k = 0; k < n; k++) {
+          const u0 = ca + ((cb - ca) * k) / n;
+          const u1 = ca + ((cb - ca) * (k + 1)) / n;
+          const perto = Math.max(0, Math.max(u0 - jan, jan - u1));
+          const meia = Math.sqrt(Math.max(0, JR * JR - perto * perto));
+          const y0 = JY - meia;
+          const y1 = JY + meia;
+          const xt = xm0 + (u0 + u1) / 2;
+          kLaco.caixa([u1 - u0, y0, 0.12], [xt, Y + y0 / 2, z], cor, 0);
+          kLaco.caixa([u1 - u0, HP - y1, 0.12], [xt, Y + (y1 + HP) / 2, z], cor, 0);
+        }
       }
       // a moldura creme de cada janelinha e a viga de cima das paredes
       for (const j of JANELAS) kLaco.anel(JR * 2 + 0.06, 0.08, [xm0 + j, Y + JY, z + lado * 0.03], COR.creme, [Math.PI / 2, 0, 0]);
@@ -553,7 +596,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     topo.position.set(x1, Y + HP + RA + 0.22 + 0.4 * 0.75, zc);
     topo.rotation.y = Math.PI / 2;
     // os fantasminhas: dois nas janelinhas de fora (de frente para quem olha do gramado), um em
-    // cada boca, espiando do lado, e um na janelinha de dentro (quem vai no trem vê o rosto)
+    // cada boca, espiando do lado, e um na janelinha de dentro (quem vai no trem vê o rosto: no
+    // meio da janela, sem tábua na frente nem atravessando; portão visual da parte 3)
     const desenho = fantasminhaAcenando();
     let base = Infinity;
     for (const q of desenho) base = Math.min(base, q.p[1] - q.t[1] / 2);
@@ -563,7 +607,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       [xm0 - 1.7, JY - 0.42, zc + RA + 0.1, 0.2, 0.82],
       [xm0 + meio + 0.45, 0.25, zc - RA - 0.25, Math.PI / 2 + 0.5, 0.95],
       [xm0 - meio - 0.45, 0.3, zc + RA + 0.3, -Math.PI / 2 + 0.35, 0.95],
-      [xm0 - 1.7, JY - 0.42, zc - RA + 0.02, 0, 0.82],
+      [xm0 + JANELAS[0], JY - FANTASMA_NA_JANELA.meio, zc - RA + FANTASMA_NA_JANELA.dentro, 0, 0.82],
     ];
     lugares.forEach(([x, y, z, giro, esc], i) => {
       // (o lençol redondinho como sempre; o rosto e a barra com menos gomos)
@@ -847,6 +891,11 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       if (k < 0) return null;
       const r = fantasminhas[k].m.raiz;
       return [r.position.x, r.position.y + fantasminhas[k].base + 0.5, r.position.z];
+    },
+    fantasminhaDaJanela() {
+      const q = fantasminhas[DA_JANELA];
+      if (!q) return null;
+      return [q.m.raiz.position.x, q.m.raiz.position.y + q.base + 0.5, q.m.raiz.position.z];
     },
     estado() {
       return {
