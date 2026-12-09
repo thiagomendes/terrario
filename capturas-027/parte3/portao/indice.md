@@ -28,7 +28,14 @@ carrossel e de `../desenhos/*/morcego-*` são depois disso.
 390 mil e 84 desenhos; com o trem passando 433,5 mil e 99 desenhos no máximo (teto 450 mil, folga
 de 16,5 mil; era 431,5 mil em 8 dez). Teste novo: os brinquedos abaixo de 80 mil.
 
-**Fica fraco:** a linha escura embaixo do capuz do fantasminha é a sombra da beira dele (6); de
+**Depois da 3ª revisão (9 dez, fim da manhã):** a mãozinha some com o tchau aceito (as três
+`voltas/*/n10-tchau` sem ela, conferido no e2e); no computador a carinha tem que chegar a 50 px
+para a mãozinha (no celular, 40), e o dedo encosta por baixo do lençol, fora do corpo
+(`voltas/computador/n10-dica`); o ícone da n9 é a vassoura em diagonal com a palha aberta
+(`voltas/*/quadro`); as fotos `fantasias/*/carrossel-*` refeitas com o pescoço liso.
+
+**Fica fraco:** a orelha do morceguinho de lado continua uma placa (engrossar custa uns 2 mil
+triângulos e os brinquedos já estão a 79 de 80 mil); a linha escura embaixo do capuz do fantasminha é a sombra da beira dele (6); de
 perto, a junta do pescoço com a bolinha do peito faz uma faixa um pouco mais escura. A contagem
 foi antes do tubo liso (o tubo soma 0,4 mil nos brinquedos: o laço passando fica em uns 434 mil).
 
