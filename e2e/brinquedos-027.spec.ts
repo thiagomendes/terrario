@@ -438,10 +438,21 @@ for (const tela of FOTOS)
     await quadros(2);
     await foto('carrossel-a-bordo-noite', 1500);
     await encaixar(false);
+    // (portão visual da parte 3, 3ª rodada: a volta do carrossel dura uns 8 s, e a foto de fora
+    // saía com ela já descendo, de pé dentro do morceguinho: cada foto de fora começa numa volta
+    // nova, com ela montada)
+    const voltaNova = async () => {
+      await page.waitForFunction(() => !window.__brumaluz!.bailePasseios!.sentado(), undefined, { timeout: 30_000, polling: 200 });
+      await page.waitForTimeout(800);
+      await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      await quadros(3);
+    };
     for (const [h, nome] of [
       [DIA, 'dia'],
       [NOITE, 'noite'],
     ] as const) {
+      await voltaNova();
       await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
       // de fora, um pouco de cima, com ela no meio
       const p = await pes(page);

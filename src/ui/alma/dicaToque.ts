@@ -157,6 +157,13 @@ export function maoBoaParaDica(t: { x: number; y: number }, larg: number, alt: n
 export const MARGEM_DA_MAO = 10;
 /** E o dedo dela, no máximo a esta fração da altura da tela (o resto é dos controles e da barra). */
 export const BAIXO_DA_MAO = 0.8;
+/**
+ * A n10 (portão visual da parte 3, 2ª rodada): a largura mínima da carinha do fantasminha da saída
+ * na tela (px da página, de uma bochecha à outra) para a mãozinha da dica aparecer. Com 40 (uns
+ * 28 px de lado na conta da área, o tchau da foto deitada que o portão aprovou), os olhos e a
+ * boca se veem no celular em pé; antes a mão chegava com a carinha de uns 16 px, longe.
+ */
+export const CARINHA_NA_TELA = 40;
 
 export function criarDicaToque(): DicaToque {
   const st = document.createElement('style');

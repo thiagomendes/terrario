@@ -3,6 +3,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 
 /**
+ * A largura da carinha para a mãozinha da n10 aparecer, a mesma de `CARINHA_NA_TELA`
+ * (`src/ui/alma/dicaToque.ts`: aquele módulo puxa o desenho do jogo e não carrega no Playwright).
+ */
+const CARINHA_NA_TELA = 40;
+
+/**
  * Spec 027, parte 3 (T36): as missões n9 (Volta de vassoura) e n10 (Tchau, fantasminhas!) no jogo
  * de verdade (Noite das Fantasias, semente 1337, com a n1 a n8 feitas: as duas abertas).
  *
@@ -181,7 +187,9 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
           const lh = Math.min(mao.bottom, Math.max(...ys)) - Math.max(mao.top, Math.min(...ys));
           sobre = lw > 0 && lh > 0 ? lw * lh : 0;
         }
-        (window as unknown as { __carinha?: unknown }).__carinha = { area: Math.round(area), maoSobre: Math.round(sobre), comMao: !!mao };
+        // (e a largura, de uma bochecha à outra embaixo: a conta do jogo para a mãozinha aparecer)
+        const largura = ok4 ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+        (window as unknown as { __carinha?: unknown }).__carinha = { area: Math.round(area), largura: Math.round(largura), maoSobre: Math.round(sobre), comMao: !!mao };
       }
       const cv = motor.getRenderingCanvas();
       const copia = document.createElement('canvas');
@@ -619,10 +627,12 @@ for (const tela of FOTOS)
     expect(dica, 'n10-dica').toBe(true);
     await foto('n10-dica', 200);
     // (portão visual da parte 3, n10: a carinha à vista na foto, e a mãozinha nunca em cima dela)
-    const carinha = () => page.evaluate(() => (window as unknown as { __carinha?: { area: number; maoSobre: number; comMao: boolean } }).__carinha ?? null);
+    const carinha = () =>
+      page.evaluate(() => (window as unknown as { __carinha?: { area: number; largura: number; maoSobre: number; comMao: boolean } }).__carinha ?? null);
     const naDica = await carinha();
     console.log(`CARINHA n10-dica (${tela}): ${JSON.stringify(naDica)}`);
-    expect(naDica?.area ?? 0, 'a carinha na foto da dica').toBeGreaterThan(40);
+    // (portão visual da parte 3, 2ª rodada: a mãozinha só chega com a carinha grande na tela)
+    expect(naDica?.largura ?? 0, 'a carinha na foto da dica').toBeGreaterThanOrEqual(CARINHA_NA_TELA - 1);
     expect(naDica?.maoSobre, 'a mãozinha em cima da carinha').toBe(0);
     await retomar();
     // (o aceno: pela câmera a bordo; se em 2 voltas nenhum quadro pegar o fantasminha acenando à
@@ -648,6 +658,12 @@ for (const tela of FOTOS)
       }
       await congelar('tchau');
       while (!aceno && (await naPassagem())) {
+        // (portão visual da parte 3, 2ª rodada: como a criança, o toque vem com a mãozinha à
+        // vista, e ela só aparece com a carinha grande: o aceno de volta sai com ele grande)
+        if (!deFora && !(await page.evaluate(() => window.__brumaluz!.dicaBaile?.()?.chave === 'tchau'))) {
+          await page.waitForTimeout(50);
+          continue;
+        }
         // (no computador, o tchau é o "acenar" da roda: o clique do mouse preso é a mira)
         if (tela === 'pc') await page.evaluate(() => window.__brumaluz!.gestos!.fazer('acenar'));
         else await tocarNaTela(page);
@@ -660,9 +676,14 @@ for (const tela of FOTOS)
     await foto(deFora ? 'n10-tchau-de-fora' : 'n10-tchau', 200);
     const noTchau = await carinha();
     console.log(`CARINHA n10-tchau (${tela}): ${JSON.stringify(noTchau)}`);
-    expect(noTchau?.area ?? 0, 'a carinha na foto do tchau').toBeGreaterThan(40);
-    writeFileSync(`${pasta}/n10-carinha.json`, JSON.stringify({ dica: naDica, tchau: noTchau }, null, 2));
+    if (!deFora) expect(noTchau?.largura ?? 0, 'a carinha na foto do tchau').toBeGreaterThanOrEqual(CARINHA_NA_TELA - 1);
+    else expect(noTchau?.area ?? 0, 'a carinha na foto do tchau').toBeGreaterThan(40);
+    writeFileSync(`${pasta}/n10-carinha.json`, JSON.stringify({ dica: naDica, tchau: noTchau, deFora }, null, 2));
     await retomar();
+    // (e, dado o tchau, a mãozinha some: ela não volta na mesma passagem)
+    await page.waitForFunction(() => !window.__brumaluz!.baileTchau?.() || window.__brumaluz!.baileTchau!()!.contou, undefined, { timeout: 15_000, polling: 100 });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.__brumaluz!.dicaBaile?.()?.chave ?? null), 'a mãozinha depois do tchau').not.toBe('tchau');
     await camera(null);
     await page.context().close();
   });

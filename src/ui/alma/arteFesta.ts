@@ -419,7 +419,9 @@ export const ARTE_FESTA: Record<string, string> = {
    */
   // (portão visual da parte 3, 2ª rodada: em metade do cartão, a vassoura ficava miudinha; agora
   // em três quartos, passando na frente das lanterninhas)
-  vassoura: svg(`${arcoLanternas(false)}${dentro(vassoura, 7, 17, 50)}`),
+  // (3ª rodada: atrás dos postes e das lanterninhas, a vassoura virava um cabo solto; agora ela é
+  // o desenho, grande e na frente, e o arco fica pequeno lá atrás, no canto de cima)
+  vassoura: svg(`${dentro(arcoLanternas(false), 17, 0, 30)}${dentro(vassoura, 1, 6, 62)}`),
   /** n9: o arco de lanternas apagado (o selo) e aceso (a bolinha e a placa do guia). */
   arcoLanternas: svg(arcoLanternas(false)),
   arcoAceso: svg(arcoLanternas(true)),

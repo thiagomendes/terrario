@@ -11,7 +11,7 @@ import type { EstadoDepuracao } from '../../render/cena';
 import { tocarSomInterface } from '../../audio/somInterface';
 import { balcoesDoBaile, MAX_POR_LANCHE } from '../../jogo/compra';
 import { DESENHOS } from '../../art/itens';
-import { boaParaDica, criarDicaToque, maoBoaParaDica } from './dicaToque';
+import { CARINHA_NA_TELA, boaParaDica, criarDicaToque, maoBoaParaDica } from './dicaToque';
 import type { AlmaUi } from './index';
 import {
   MISSOES_BAILE,
@@ -224,9 +224,14 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       const agora = performance.now();
       // (e ela só chega com ele à vista por `FIRME_PARA_MAO` seguidos: deitado, entrando no túnel,
       // ele aparecia um instante pela boca do túnel e sumia atrás da parede, e a mão piscava)
-      const boa = !!t && tchau.aVista && maoBoaParaDica(t, innerWidth, innerHeight);
+      // (portão visual da parte 3, 2ª rodada: e só com a carinha grande na tela, `CARINHA_NA_TELA`:
+      // longe, a mão apontava para um fantasminha de 16 px e o aceno de volta não se via. O tempo à
+      // vista conta desde que ele aparece inteiro na tela, ainda pequeno: deitado, a passagem acaba
+      // logo depois de a carinha ficar grande, e a mão só piscava no fim)
+      const visto = !!t && tchau.aVista;
+      const boa = visto && tchau.largura >= CARINHA_NA_TELA && maoBoaParaDica(t, innerWidth, innerHeight);
       const mostrando = maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO;
-      vistoDesde = boa ? (vistoDesde ?? agora) : null;
+      vistoDesde = visto ? (vistoDesde ?? agora) : null;
       if (t && boa && (mostrando || agora - (vistoDesde ?? agora) >= FIRME_PARA_MAO)) maoDoTchau = { vez: tchau.vez, t, em: agora };
       if (maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO)
         return dica.mostrar({ chave: 'tchau', t: maoDoTchau.t, figura: '', texto: '', semBalao: true });

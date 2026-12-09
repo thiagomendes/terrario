@@ -290,6 +290,13 @@ const TIRA_JANELA = 0.05;
  */
 export const ARRUELA_JANELA = { de: JR + 0.005, ate: JR + 0.08, esp: 0.012, gomos: 24 } as const;
 /**
+ * A moldura creme de fora de cada janelinha (um anel): o raio até o meio do tubo, o raio do tubo e
+ * quanto ela fica para fora do meio da parede.
+ */
+export const MOLDURA_JANELA = { raio: JR + 0.03, tubo: 0.04, fora: 0.03 } as const;
+/** O halo de uma lanterna apaga com a câmera a menos disto dela (blocos). */
+const HALO_LONGE_DA_LENTE = 2.5;
+/**
  * O fantasminha da saída do túnel (o da n10): logo depois da boca de saída, flutuando por cima
  * da cerquinha, de frente para o trem que vem lá de dentro.
  * - `lado`: do lado do miolo do laço (-z). A câmera a bordo passa um tico para o outro lado do
@@ -297,8 +304,9 @@ export const ARRUELA_JANELA = { de: JR + 0.005, ate: JR + 0.08, esp: 0.012, gomo
  * - `fora`: o meio dele fica isso para fora da boca de saída (`x0`), pelo trilho.
  * - `dz`: o meio dele fica isso do meio do trilho para o lado, na linha da cerquinha. Mais para
  *   dentro, o braço de quem passa no trem chegaria nele (a prova "FOLGA" de `tremFolga.test.ts`).
- * - `pe`: o pé dele, do trilho para cima: a carinha na altura da cabeça de quem passa sentado. Mais
- *   baixo, a cabeça da criança o tapava na tela em pé (a câmera vai atrás dela, de cima).
+ * - `pe`: o pé dele, do trilho para cima: a carinha um tico acima da cabeça de quem passa sentado.
+ *   Mais baixo, a cabeça da criança o tapava na tela em pé (a câmera vai atrás dela, de cima); com
+ *   ele maior (2ª rodada), em 2,2 ela o tapava de novo bem quando ele ficava grande na tela.
  * - `vira`: de frente para a boca (+x), virado isso (rad) para o trilho.
  *
  * (Portão visual da parte 3, n10. Antes ele ficava numa janelinha da parede de dentro do túnel:
@@ -306,15 +314,19 @@ export const ARRUELA_JANELA = { de: JR + 0.005, ate: JR + 0.08, esp: 0.012, gomo
  * sobrava uma faixa branca. Na saída, ele fica bem na frente da câmera, de cara, com a boca
  * clarinha atrás.)
  */
-export const FANTASMA_DA_SAIDA = { lado: -1, fora: 1.8, dz: 1.45, pe: 1.9, vira: 0.6 } as const;
+export const FANTASMA_DA_SAIDA = { lado: -1, fora: 1.8, dz: 1.45, pe: 2.4, vira: 0.6 } as const;
 /** O lado do miolo do laço, a partir do túnel (z): o que se vê do gramado e da estação. */
 const MIOLO = -1;
 /** O giro (y) do fantasminha da saída: de frente para a boca (+x), virado `vira` para o trilho. */
 const GIRO_DA_SAIDA = Math.PI / 2 + FANTASMA_DA_SAIDA.lado * FANTASMA_DA_SAIDA.vira;
 /** O ombro do aceno do fantasminha da saída: o do lado do trilho (0: o da direita dele, +x). */
 const OMBRO_DA_SAIDA = FANTASMA_DA_SAIDA.lado > 0 ? 0 : 1;
-/** A escala do fantasminha da saída (um tico maior que os das janelinhas). */
-export const ESCALA_DA_SAIDA = 0.95;
+/**
+ * A escala do fantasminha da saída: maior que os das janelinhas (portão visual da parte 3, 2ª
+ * rodada: com 0,95, no celular em pé a carinha não passava de uns 37 px de largura na passagem, e a
+ * mãozinha só aparece com ela de `CARINHA_NA_TELA` ou mais).
+ */
+export const ESCALA_DA_SAIDA = 1.5;
 /**
  * O aceno do fantasminha da saída (o giro do ombro de dentro, em z: 0 é o braço para cima): mais
  * em pé que o dos outros, para a mãozinha de pano não chegar em quem passa no trem. `meio ± amplo`
@@ -673,7 +685,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         }
       }
       // a moldura creme de cada janelinha e a viga de cima das paredes
-      for (const j of JANELAS) kLaco.anel(JR * 2 + 0.06, 0.08, [xm0 + j, Y + JY, z + lado * 0.03], COR.creme, [Math.PI / 2, 0, 0]);
+      for (const j of JANELAS)
+        kLaco.anel(MOLDURA_JANELA.raio * 2, MOLDURA_JANELA.tubo * 2, [xm0 + j, Y + JY, z + lado * MOLDURA_JANELA.fora], COR.creme, [Math.PI / 2, 0, 0]);
       // (portão visual da parte 3, M9: na face de dentro, a que a criança vê do trem, as pontas das
       // tiras ficavam em escadinha em volta da janela. Uma arruela creme fininha, rente à face,
       // cobre a escadinha sem fechar o vão nem ficar na frente do fantasminha, de lado)
@@ -737,7 +750,11 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         ]);
         // (as luzinhas na beira de fora do arco: na de dentro, a câmera a bordo, rente ao teto,
         // passava a um palmo da do alto, um borrão aceso no canto da tela; portão visual da parte 3)
-        const rl = RA + 0.27;
+        // (portão visual da parte 3, 3ª rodada: rentes ao arco, de longe pareciam bolinhas soltas
+        // no ar; cada uma tem o bocal roxo-escuro que a prende na tábua)
+        const rs = RA + 0.265;
+        kLaco.caixa([0.1, 0.075, 0.1], [xb, Y + HP + Math.sin(am) * rs, zc + Math.cos(am) * rs], '#3a2c50', 0.015, [Math.PI / 2 - am, 0, 0]);
+        const rl = RA + 0.33;
         luzLaco.bola(0.055, [xb, Y + HP + Math.sin(am) * rl, zc + Math.cos(am) * rl], i % 2 ? '#ffd36a' : '#e6d4ff');
       }
     }
@@ -753,7 +770,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       kLaco.caixa([0.22, 0.05, 0.22], [x, yTeto - 0.34, z], '#5a3a22', 0.02);
       kLaco.caixa([0.2, 0.04, 0.2], [x, yTeto - 0.62, z], '#5a3a22', 0.02);
       luzLaco.caixa([0.16, 0.24, 0.16], [x, yTeto - 0.48, z], '#ffd36a', 0.03);
-      halo([x, yTeto - 0.48, z], 1.6);
+      // (3ª rodada: menor, para a parede ao lado, a 0,45 da lanterna, não cortar o halo reto)
+      halo([x, yTeto - 0.48, z], 0.9);
     }
     // a abóbora de rosto redondo em cima da boca de entrada, olhando para +x (de onde o trem vem)
     const topo = aboboraSorridente('baile-trem-tunel-abobora', 0.75, laco);
@@ -772,8 +790,10 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
     const meio = TUNEL_TREM.comprimento / 2;
     const S = FANTASMA_DA_SAIDA;
     const lugares: [number, number, number, number, number][] = [
-      [xm0 + JANELAS[1], JY - 0.36, zc + MIOLO * (RA + 0.18), Math.PI - 0.15, 0.82],
-      [xm0 + JANELAS[0], JY - 0.36, zc + MIOLO * (RA + 0.2), Math.PI + 0.15, 0.82],
+      // (portão visual da parte 3, 3ª rodada: com 0,82, de fora, o pé passava por cima da moldura
+      // e a moldura por cima da orelha; menores, eles cabem no vão dela)
+      [xm0 + JANELAS[1], JY - 0.28, zc + MIOLO * (RA + 0.18), Math.PI - 0.15, 0.64],
+      [xm0 + JANELAS[0], JY - 0.28, zc + MIOLO * (RA + 0.2), Math.PI + 0.15, 0.64],
       [xm0 + meio + 0.45, 0.25, zc + MIOLO * (RA + 0.25), Math.PI / 2 + 0.5, 0.95],
       [xm0 - meio - S.fora, S.pe, zc + S.lado * S.dz, GIRO_DA_SAIDA, ESCALA_DA_SAIDA],
     ];
@@ -1013,8 +1033,13 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
         // (os fantasminhas, ao contrário, clareiam um pouco: luz própria de lençol)
         plFantasma.definirLuz(1 + 0.3 * noite);
       }
+      // (portão visual da parte 3, 3ª rodada: perto da lente, o halo de uma lanterninha do túnel
+      // ficava enorme na tela e a parede o cortava reto: uma mancha rosa no roxo e uma placa bege
+      // solta embaixo da lanterna. Perto da câmera, ele apaga)
+      const lente = scene.activeCamera?.globalPosition;
       for (const h of halos) {
-        const acesa = noite > 0.3;
+        const perto = !!lente && Vector3.DistanceSquared(h.position, lente) < HALO_LONGE_DA_LENTE ** 2;
+        const acesa = noite > 0.3 && !perto;
         if (h.isVisible !== acesa) h.isVisible = acesa;
       }
       // os carros onde o relógio do mundo diz (sem quadro da festa, na estação)

@@ -89,15 +89,19 @@ describe('plástico dos bonecos', () => {
     // de dia: igual
     mats.definirLuz(1);
     expect(luz(lencol)).toBe(1);
-    // de noite (0,45, a luz do boneco): o lençol a uns 0,65, e o resto a 0,45
+    // de noite (0,45, a luz do boneco): o lençol a uns 0,54, e o resto a 0,45 (3ª rodada do
+    // portão: com 0,65 o branco batia no teto da tela e saía com o brilho do dia, aceso; abaixo de
+    // 0,5 voltava a ficar cinza)
     mats.definirLuz(0.45);
     expect(luz(tinta)).toBe(0.45);
-    expect(luz(lencol)).toBeGreaterThan(0.6);
-    expect(luz(lencol)).toBeLessThan(0.75);
+    expect(luz(lencol)).toBeGreaterThan(0.5);
+    expect(luz(lencol)).toBeLessThan(0.6);
     // na caverna, escuro como o resto (só um tico menos)
     mats.definirLuz(0.1);
     expect(luz(lencol)).toBeLessThan(0.2);
-    expect(luzDoPano(0.8, LUAR_DO_LENCOL)).toBe(1);
+    // (no fim da tarde, nunca mais claro que de dia, nem mais escuro que o resto)
+    expect(luzDoPano(0.8, LUAR_DO_LENCOL)).toBeLessThanOrEqual(1);
+    expect(luzDoPano(0.8, LUAR_DO_LENCOL)).toBeGreaterThan(0.8);
   });
 
   it('o perfil clássico (ícones) segue com a luz nas cores', () => {

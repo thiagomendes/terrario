@@ -88,6 +88,12 @@ export const VASSOURA = {
    * bandeja de pé; com 0,05 ela cai mais, as dobras ficam à vista e lê como pano.)
    */
   capaNoVento: 0.05,
+  /**
+   * O quanto a capa levanta para trás com ela sentada (rad), para longe da palha. (3ª rodada do
+   * portão: a capa comprida de estrelas, a premium, encosta na palha com 0,45, e é a junta de
+   * todas as capas: a da bruxinha ficou mais curta no lugar, `vassouraMontada.test.ts` confere.)
+   */
+  capaSentada: 0.9,
   /** A largura da barra larga do pano (o vestido de baile, o lençol), como sentada nos passeios. */
   pano: 0.5,
 } as const;
@@ -240,7 +246,7 @@ export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar, q
   // palha não fica por dentro do vestido de baile nem do lençol) e a capa voa para trás, com o
   // vento da vassoura, longe da palha
   const sentado = Math.min(1, -VASSOURA.perna / 1.2);
-  alvo.capa = [0.08 + 0.9 * sentado + VASSOURA.capaNoVento + 0.04 * Math.sin(e.t * 3.1), 0, alvo.capa[2]];
+  alvo.capa = [0.08 + VASSOURA.capaSentada * sentado + VASSOURA.capaNoVento + 0.04 * Math.sin(e.t * 3.1), 0, alvo.capa[2]];
   alvo.saia = [-0.75 * sentado, 0, alvo.saia[2]];
   alvo.saiaEscala = [1 + 0.2 * sentado, 1 - 0.15 * sentado, 1 + 0.2 * sentado];
   alvo.pano = VASSOURA.pano;

@@ -1010,15 +1010,18 @@ export function vestirFantasia(
         // vassoura parecia uma tábua, ou um livro. No lugar dele, as dobras do pano: quatro gomos
         // compridos um tom abaixo, abrindo em leque até a barra, do lado de fora (o de dentro
         // encosta nas costas). De costas, de lado e levantada no vento, lê como pano)
-        const comp = 0.46;
-        pano('capa-pano', c, 0.36, 0.52, comp, 0.035);
+        // (3ª rodada: ainda era um leque duro, e as bolinhas brancas da barra pareciam dentinhos.
+        // Agora é uma capa curta, colada nas costas, até a cintura: as dobras quase retas e só a
+        // gola de pelúcia)
+        const comp = 0.34;
+        pano('capa-pano', c, 0.36, 0.44, comp, 0.035);
         const dobra = escurecer(c, 0.16);
-        const y0 = -0.2;
-        const y1 = -comp + 0.05;
-        for (const x of [-0.17, -0.06, 0.06, 0.17]) {
-          // (de cima, x * 0,55; embaixo, x: o leque)
-          const xc = x * 0.775;
-          const giro = Math.atan2(x * 0.45, y0 - y1);
+        const y0 = -0.14;
+        const y1 = -comp + 0.04;
+        for (const x of [-0.15, -0.05, 0.05, 0.15]) {
+          // (de cima, x * 0,9; embaixo, x: quase retas)
+          const xc = x * 0.95;
+          const giro = Math.atan2(x * 0.1, y0 - y1);
           caixa(
             `capa-dobra${x > 0 ? 'D' : 'E'}${Math.abs(x) > 0.1 ? 2 : 1}`,
             'capa',
@@ -1039,17 +1042,6 @@ export function vestirFantasia(
             [-0.15 + i * 0.06, 0.015, -0.035],
             BRANCO,
             [1, 1, 1],
-            { brilho: 0.28 },
-          );
-        for (let i = 0; i < 7; i++)
-          bola(
-            `capa-barra${i}`,
-            'capa',
-            'tronco',
-            0.035,
-            [-0.21 + i * 0.07, -comp + 0.03, -0.045],
-            BRANCO,
-            [1, 1, 0.8],
             { brilho: 0.28 },
           );
         break;

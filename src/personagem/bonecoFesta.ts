@@ -214,8 +214,10 @@ function tubo(caminho: V3[], raio: number, lados = 6, fechado = false): { pos: n
  * vão um tico para fora do pano, mais longe do meio, onde a curva foge).
  */
 function carinhaDeFantasma(pecas: Peca[], c: V3, giro: number): void {
+  // (3ª rodada do portão: de perfil, os olhos saltavam do pano como dois chifrinhos; agora ficam
+  // mais rentes e mais finos)
   const ponto = (x: number, y: number, z0 = 0): V3 => {
-    const z = z0 + 0.012 + 0.12 * (x * x + y * y);
+    const z = z0 + 0.005 + 0.12 * (x * x + y * y);
     const yy = y * Math.cos(giro) + z * Math.sin(giro);
     const zz = -y * Math.sin(giro) + z * Math.cos(giro);
     return [c[0] + x, c[1] + yy, c[2] + zz - Math.abs(x) * 0.08];
@@ -223,8 +225,8 @@ function carinhaDeFantasma(pecas: Peca[], c: V3, giro: number): void {
   // (bolinhas pequenas: poucos gomos)
   const extra = (rot: V3, brilho: number): Partial<Peca> => ({ rot, brilho, gomos: 8 });
   for (const s of [-1, 1]) {
-    por(pecas, `lencol-cara-olho${s}`, 'cabeca', 'cabeca', 'esfera', [0.052, 0.078, 0.025], ponto(s * 0.1, 0.02), '#2a2240', extra([-giro, s * 0.25, 0], 0.4));
-    por(pecas, `lencol-cara-brilho${s}`, 'cabeca', 'cabeca', 'esfera', [0.016, 0.016, 0.008], ponto(s * 0.1 + 0.016, 0.05, 0.02), '#ffffff', extra([-giro, s * 0.25, 0], 0.2));
+    por(pecas, `lencol-cara-olho${s}`, 'cabeca', 'cabeca', 'esfera', [0.052, 0.078, 0.016], ponto(s * 0.1, 0.02), '#2a2240', extra([-giro, s * 0.25, 0], 0.4));
+    por(pecas, `lencol-cara-brilho${s}`, 'cabeca', 'cabeca', 'esfera', [0.016, 0.016, 0.008], ponto(s * 0.1 + 0.016, 0.05, 0.012), '#ffffff', extra([-giro, s * 0.25, 0], 0.2));
     por(pecas, `lencol-cara-bochecha${s}`, 'cabeca', 'cabeca', 'esfera', [0.04, 0.022, 0.012], ponto(s * 0.17, -0.06), '#f6b3c8', extra([-giro, s * 0.35, 0], 0));
   }
   por(pecas, 'lencol-cara-boca', 'cabeca', 'cabeca', 'esfera', [0.03, 0.038, 0.016], ponto(0, -0.09), '#5a3a7a', extra([-giro, 0, 0], 0.2));
@@ -232,9 +234,10 @@ function carinhaDeFantasma(pecas: Peca[], c: V3, giro: number): void {
 
 /**
  * Quanto o lençol pega o luar (`Peca.luar`): de noite a luz do lugar no boneco é 0,45 da do dia;
- * no lençol, 0,65 (com 0,72 ficava igual ao dia, sem a noite nele).
+ * no lençol, 0,54 (com 0,72 ficava igual ao dia, sem a noite nele; com 0,65, na placa, o branco
+ * ainda batia no teto da tela e saía com o mesmo brilho do dia, aceso: 3ª rodada do portão).
  */
-export const LUAR_DO_LENCOL = 1.45;
+export const LUAR_DO_LENCOL = 1.2;
 
 /**
  * O lençol de fantasminha: a cúpula do capuz com o furo do rosto, a beirinha de cima e a carinha

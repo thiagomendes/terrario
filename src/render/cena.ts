@@ -808,8 +808,9 @@ export interface EstadoDepuracao {
    * T36 (n10): sentada no trem, na janela do túnel: a volta (`vez`) e onde está o fantasminha mais
    * perto (a mãozinha da dica toca nele); null fora dela. `contou`: o tchau desta volta já contou.
    * `aVista`: nada entre a lente e ele (a parede do túnel, o morro, o trem, a criança).
+   * `largura`: a largura da carinha dele na tela (px da página).
    */
-  baileTchau?: () => { vez: number; ponto: [number, number, number]; contou: boolean; aVista: boolean } | null;
+  baileTchau?: () => { vez: number; ponto: [number, number, number]; contou: boolean; aVista: boolean; largura: number } | null;
   /** Testes: os tchaus mandados desta tela e os eventos `baileArco` e `baileTchau` que chegaram. */
   tchausMandados?: number;
   eventosVoltas?: (import('../nucleo/baileVoltas').EventoVoltas & { recebido: number })[];
@@ -3542,7 +3543,14 @@ export function criarCena(
     // (portão visual da parte 3: a mãozinha toca no fantasminha da saída do túnel, o que olha para
     // ela, bem na frente da câmera a bordo na passagem; o mais perto podia ser um de costas)
     const ponto = tremNaTela?.fantasminhaDaSaida() ?? tremNaTela?.fantasminhaPerto(j.x, j.z);
-    return ponto ? { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez, aVista: aVistaDaLente(ponto) } : null;
+    if (!ponto) return null;
+    // (portão visual da parte 3, 2ª rodada: a largura da carinha dele na tela, em px da página,
+    // de um canto de baixo ao outro: a mãozinha só chega com ela grande, `CARINHA_NA_TELA`)
+    const c = tremNaTela?.estado().saida?.carinha;
+    const a = c ? estado.telaDoPonto?.(c[1][0], c[1][1], c[1][2]) : null;
+    const b = c ? estado.telaDoPonto?.(c[2][0], c[2][1], c[2][2]) : null;
+    const largura = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    return { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez, aVista: aVistaDaLente(ponto), largura };
   };
   /**
    * Portão visual da parte 3 (a n10): nada entre a lente e o meio dele (a parede do túnel, o morro

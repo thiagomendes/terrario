@@ -267,11 +267,13 @@ export const PITCH_NO_TUNEL = { emPe: 0.3, deitada: 0.5 } as const;
  * parede do túnel e chega perto da criança. Em pé e deitada, pela área visível. (Portão visual da
  * parte 3, a n10, medido em `tremNaTela.test.ts`, com o fantasminha na saída: em pé, sem virar,
  * a cabeça da criança o tapava no meio da passagem, e ele ficava inteiro à vista 1,7 s; com 0,12,
- * 2,4 s. Mais que 0,25, a criança saía da tela estreita.)
+ * 2,4 s. Mais que 0,25, a criança saía da tela estreita.) (2ª rodada, com o fantasminha maior e
+ * mais alto: em pé, 0,2 e virada até ele chegar a `VIRA_INTEIRA_A` dela, a carinha fica grande
+ * com a mãozinha 1,5 s; com 0,12 e virando de volta a 2 blocos, 1,1 s.)
  */
-export const VIRA_NO_TUNEL = { emPe: 0.12, deitada: 0.05 } as const;
+export const VIRA_NO_TUNEL = { emPe: 0.2, deitada: 0.05 } as const;
 /** O fantasminha a esta distância na frente dela (blocos) ou mais: a câmera vira inteira para ele. */
-const VIRA_INTEIRA_A = 2;
+const VIRA_INTEIRA_A = 0.8;
 /** Depois da passagem, quanto tempo (s) a câmera leva para voltar para onde olhava. */
 const VOLTA_DO_TUNEL = 1.5;
 
