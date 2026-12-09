@@ -399,18 +399,37 @@ export function pontoDaGola(troncoH: number, t: number, u: number, dr = 0, baixa
   // como antes)
   const r = 0.59 + 0.09 * t ** 1.4 - dr;
   const th = u * aberturaDaGola(t);
-  const y = troncoH - BASE_DA_GOLA + (0.75 - baixa) * t * alturaDaGola(u) + 0.16 * t ** 2 * Math.abs(u) ** 2.2 + ERGUE_GOLA * (1 - t) ** 2 * u * u;
+  const h = alturaDaGola(u);
+  const y =
+    troncoH - BASE_DA_GOLA + (ALTO_DA_GOLA - baixa) * t * h + PONTA_DA_GOLA * t ** 2 * Math.abs(u) ** 2.2 * h + ERGUE_GOLA * (1 - t) ** 2 * u * u;
   return [r * Math.sin(th), y, -r * Math.cos(th)];
 }
 /**
+ * A altura da gola dos lados do rosto, acima da beira de baixo (blocos), e o quanto as pontas
+ * sobem a mais. Acabamento de 9 dez (2ª revisão): até o alto da cabeça, com as pontas levantadas,
+ * a gola passava 12 cm acima dela, e montada no carrossel, com a câmera do jogo na altura dela, as
+ * duas pontas saíam por cima do cabelo como chifres. Agora ela vai até a altura dos olhos: a
+ * cabeça fica sempre acima dela (`golaAcompanhaCorpo.test.ts`).
+ */
+const ALTO_DA_GOLA = 0.58;
+const PONTA_DA_GOLA = 0.04;
+/**
  * O quanto a gola sobe em cada ponto da volta (1 dos lados do rosto, `NUCA_DA_GOLA` atrás da nuca).
  * Acabamento de 9 dez: presa no tronco, a gola alta inteira atrás da cabeça, vista de costas (como
- * a criança vê o próprio boneco), era um balde roxo tapando a cabeça; agora ela desce em V atrás,
- * e fica alta só dos lados, emoldurando o rosto.
+ * a criança vê o próprio boneco), era um balde roxo tapando a cabeça; ela desce atrás e fica alta
+ * só dos lados, emoldurando o rosto. Na 2ª revisão: baixa em toda a volta de trás (em V, a beira
+ * subindo atrás da cabeça cruzava o cabelo como uma faixa escura) e subindo só dos lados; e a
+ * frente de cada lado redonda (`ARREDONDA`), sem a ponta afiada em cima.
  */
 export const NUCA_DA_GOLA = 0.3;
+/** De onde (|u|) a frente de cada lado começa a descer, redonda, e o quanto ela desce na beira. */
+const ARREDONDA = { de: 0.78, desce: 0.6 } as const;
 export function alturaDaGola(u: number): number {
-  return NUCA_DA_GOLA + (1 - NUCA_DA_GOLA) * Math.abs(u) ** 1.4;
+  const w = Math.abs(u);
+  const s = Math.max(0, Math.min(1, (w - 0.4) / 0.42));
+  const sobe = NUCA_DA_GOLA + (1 - NUCA_DA_GOLA) * s * s * (3 - 2 * s);
+  const q = Math.max(0, (w - ARREDONDA.de) / (1 - ARREDONDA.de));
+  return sobe * Math.sqrt(1 - ARREDONDA.desce * q * q);
 }
 /**
  * A beira da gola, um rolinho do pano (`raio`) pela volta toda, de baixo de um lado, por cima e de

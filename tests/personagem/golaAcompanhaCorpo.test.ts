@@ -6,7 +6,12 @@ import { BASE_DA_GOLA, GOLA_FORRO, aberturaDaGola, pontoDaGola } from '../../src
 import { FANTASIAS, FANTASIAS_DE_MORADOR, FANTASIAS_PREMIUM } from '../../src/personagem/fantasias';
 import { PREMIUM } from '../../src/jogo/alma';
 import { PITCH_BAIXO, PITCH_CIMA } from '../../src/player/camera';
-import { distanciaEntre, escalasDaPose, girosDaPose, medirPeca, posesDeTeste } from './encaixe';
+import { distanciaEntre, escalasDaPose, girosDaPose, medirPeca, posesDeTeste, type EscalasJuntas, type GirosJuntas } from './encaixe';
+import { calcularPose } from '../../src/personagem/poses';
+import { rotacoesDaPose } from '../../src/personagem/boneco';
+import { VASSOURA, comprimentoDaCapa, poseNaVassoura } from '../../src/personagem/vassouraBoneco';
+import type { EstadoAndar } from '../../src/personagem/brinquedoAndar';
+import { posesDaRegua } from '../render/posesDoCarrossel';
 
 /**
  * Acerto do dono (9 dez, jogando no celular): na fantasia de vampirinho da lojinha, andando, a gola
@@ -23,6 +28,9 @@ import { distanciaEntre, escalasDaPose, girosDaPose, medirPeca, posesDeTeste } f
  *   e com todo corte de cabelo: em cada quadro da caminhada e da corrida, no pulo, no voo, comendo
  *   e em cada quadro de cada gesto, nenhum ponto da cabeça (o rosto, o cabelo, o que vai nela) passa
  *   para fora do forro, a parede de dentro da gola, e a cabeça não entra na pala.
+ * - **O alto da gola** (2ª revisão de 9 dez: montada no carrossel as pontas saíam por cima do
+ *   cabelo, como chifres): fica abaixo do alto da cabeça em todo modelo, nos dois corpos, nas
+ *   poses do corpo, com o olhar da câmera, nos três passeios e na vassoura.
  * - **A gola nos braços:** nessas poses e minerando, a gola e a pala, fora do tronco, não entram nos
  *   braços nem nas mãos.
  * - **Toda capa** (das fantasias da criança, dos moradores, as premium e a capa de estrelas): o que
@@ -140,6 +148,38 @@ function golaNosBracos(plano: PlanoBoneco, poses: typeof DO_CORPO): { f: number;
   return pior;
 }
 
+/** Os giros e as escalas das juntas a partir das rotações de uma pose (como `girosDaPose`). */
+function girosDe(r: ReturnType<typeof rotacoesDaPose>): { giros: GirosJuntas; escalas: EscalasJuntas } {
+  const { corpo, tronco, cabeca, topete, bracoD, bracoE, pernaD, pernaE, capa, saia, rabo } = r;
+  return { giros: { corpo, tronco, cabeca, topete, bracoD, bracoE, pernaD, pernaE, capa, saia, rabo }, escalas: { saia: r.saiaEscala } };
+}
+
+/**
+ * Todas as poses em que a gola tem de ficar abaixo do alto da cabeça (acabamento de 9 dez, 2ª
+ * revisão): as do corpo (andando, correndo, o pulo, o voo, comendo e os gestos), com o olhar da
+ * câmera, sentada no trem e no balanço, montada no carrossel e na vassoura (parada e andando).
+ */
+function posesDoAlto(): { nome: string; pose: (plano: PlanoBoneco) => { giros: GirosJuntas; escalas: EscalasJuntas } }[] {
+  const doCorpo = [...DO_CORPO, ...OLHAR].map((p) => ({ nome: p.nome, pose: () => ({ giros: girosDaPose(p), escalas: escalasDaPose(p) }) }));
+  const passeios = (['carrossel', 'trem', 'balanco'] as const).flatMap((passeio) =>
+    posesDaRegua({ passeio, rotulo: passeio, olhando: true, soDoMundo: passeio !== 'trem' }).map((p) => ({
+      nome: p.nome,
+      pose: () => girosDe(rotacoesDaPose(p.pose, 0, false)),
+    })),
+  );
+  const parada = calcularPose({ andando: false, correndo: false, noAr: false, minerando: false, colocando: false, tempo: 0 });
+  const vassoura = [0, 1, -1].map((s) => ({
+    nome: `vassoura ${s ? (s > 0 ? 'andando, uma perna na frente' : 'andando, a outra') : 'parada'}`,
+    pose: (plano: PlanoBoneco) => {
+      const e = { t: s ? (s * Math.PI) / 2 / VASSOURA.balanca.ritmo : 0, roda: 0, pedal: 0, andando: s ? 1 : 0, vel: s ? 3 : 0 } as EstadoAndar;
+      const r = rotacoesDaPose(parada, 0, false);
+      poseNaVassoura(r, parada, e, plano.juntas.pernaE.pos[1], comprimentoDaCapa(plano.pecas));
+      return girosDe(r);
+    },
+  }));
+  return [...doCorpo, ...passeios, ...vassoura];
+}
+
 /** Todo modelo nos dois corpos, e o primeiro modelo com cada corte de cabelo. */
 function bonecos(): { rotulo: string; a: Aparencia }[] {
   const out: { rotulo: string; a: Aparencia }[] = [];
@@ -192,6 +232,32 @@ describe('acerto do dono (9 dez): a gola acompanha o corpo, e a cabeça não pas
         }
       }
     console.log(`GOLA: a cabeça chega a ${pior.f.toFixed(3)} do forro (${pior.quem}); com o olhar da câmera, ${olhar.f.toFixed(3)} (${olhar.quem})`);
+    expect(falhas.slice(0, 20)).toEqual([]);
+  }, 600_000);
+
+  it('o alto da gola fica abaixo do alto da cabeça, andando, nos gestos, nos passeios e na vassoura', () => {
+    // (acabamento de 9 dez, 2ª revisão: até o alto da cabeça, com as pontas levantadas, a gola
+    // passava uns 12 cm acima dela parada e 18 dançando; montada no carrossel, pela câmera do jogo,
+    // as pontas saíam por cima do cabelo como chifres. Agora ela fica pelo menos `FOLGA_DO_ALTO`
+    // abaixo, também com a cabeça que mais desce)
+    const FOLGA_DO_ALTO = 0.04;
+    const poses = posesDoAlto();
+    const falhas: string[] = [];
+    let pior = { f: -Infinity, quem: '' };
+    for (const f of COM_GOLA)
+      for (const { rotulo, a } of bonecos().filter((b) => !/cabelo/.test(b.rotulo))) {
+        const plano = planoBoneco(vestirFantasia(a, f.id));
+        const gola = plano.pecas.filter((p) => /^gola-(alta|beira)/.test(p.nome));
+        const cabeca = plano.pecas.filter(EH_CABECA);
+        for (const p of poses) {
+          const { giros, escalas } = p.pose(plano);
+          const alto = (pecas: Peca[]) => Math.max(...pecas.flatMap((x) => medirPeca(plano, x, giros, 6, escalas).pontos.map((q) => q[1])));
+          const d = alto(gola) - alto(cabeca);
+          if (d > pior.f) pior = { f: d, quem: `${f.id} ${rotulo} (${p.nome})` };
+          if (d > -FOLGA_DO_ALTO) falhas.push(`${f.id} ${rotulo} (${p.nome}): ${d.toFixed(3)}`);
+        }
+      }
+    console.log(`GOLA no alto: o alto da gola fica ${(-pior.f).toFixed(3)} abaixo do alto da cabeça (${pior.quem}), em ${poses.length} poses`);
     expect(falhas.slice(0, 20)).toEqual([]);
   }, 600_000);
 

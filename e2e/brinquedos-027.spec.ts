@@ -710,6 +710,8 @@ for (const tela of FOTOS_ACAB)
     // morceguinho de trás), de dia e de noite, e pela câmera do jogo
     if (acab('vampirinha')) {
       const { carrossel: c } = await planos(page);
+      // (perto do carrossel para sentar: sozinha, sem o `morcego` antes, ela ficava longe dele)
+      await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
       const antes = await page.evaluate(() => window.__brumaluz!.personagem!.aparencia());
       await page.evaluate(
         (a) => window.__brumaluz!.personagem!.definir({ ...a, corpo: 'feminino', cabeloEstilo: 5, fantasia: { id: 'vampirinho-festa', cor: 0 } } as never),
