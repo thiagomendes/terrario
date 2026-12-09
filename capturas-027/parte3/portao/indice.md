@@ -2,11 +2,12 @@
 
 ## 3ª rodada (em andamento, 8 dez, noite)
 
-- `voltas/*/n10-dica`, `n10-tchau` e `n10-carinha.json`: depois do commit 523a8fd6. A mãozinha só
-  aparece com a carinha de 40 px de largura ou mais (de uma bochecha à outra). Na dica e no tchau,
-  a largura ficou em 47 e 50 px em pé, 60 e 80 px deitado, 50 e 76 px no computador. Nessas fotos,
-  os fantasminhas das janelas e os halos ainda são os de antes do 523a8fd6.
-- `trem/*`: regravadas depois do 523a8fd6, se a rodada da noite terminou.
+Regravadas depois do commit 523a8fd6, na placa, com `E2E_MODO_TESTE=0`:
+- `voltas/*`: a n9 (o desenho da vassoura no `quadro`) e a n10. Na n10, a mãozinha só aparece com
+  a carinha de 40 px de largura ou mais (de uma bochecha à outra). A largura ficou assim, na dica e
+  no tchau: 40 e 57 px em pé, 41 e 87 px deitado, 41 e 57 px no computador (`n10-carinha.json`).
+- `trem/*`: os halos apagam perto da lente (a mancha rosa e a placa bege), os fantasminhas das
+  janelas cabem na moldura e as luzinhas das bocas têm bocal.
 - As outras pastas ainda são da 2ª rodada (abaixo).
 
 ## 2ª rodada (8 dez, noite): o que mudou e onde ver
