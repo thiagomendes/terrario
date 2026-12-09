@@ -422,9 +422,9 @@ for (const tela of FOTOS)
       if (tela === 'empe') {
         const L = Math.hypot(c.x - b.x, c.z - b.z) || 1;
         const [ux, uz] = [(c.x - b.x) / L, (c.z - b.z) / L];
-        const g = 0.45;
+        const g = 0.22;
         const [rx, rz] = [ux * Math.cos(g) - uz * Math.sin(g), ux * Math.sin(g) + uz * Math.cos(g)];
-        await camera([c.x + rx * 9.5, y + 9, c.z + rz * 9.5], [c.x + (b.x - c.x) * 0.4, y + 0.5, c.z + (b.z - c.z) * 0.4], 0.95);
+        await camera([c.x + rx * 13, y + 11, c.z + rz * 13], [c.x + (b.x - c.x) * 0.45, y + 0.5, c.z + (b.z - c.z) * 0.45], 0.95);
       } else await camera([mx, y + 15, c.z + 12], [mx, y + 0.5, c.z - 1], 0.95);
       await foto(`os-dois-${nome}`, 2500);
       await camera(null);
@@ -849,7 +849,9 @@ const vistaNoCarrossel = (page: Page, alto: number, frente: number) =>
     ] as const) {
       const q = noMundo(p as unknown as number[]);
       const t = e.telaDoPonto!(q[0], q[1], q[2]);
-      if (!t || t.x < innerWidth * 0.06 || t.x > innerWidth * 0.94 || t.y < innerHeight * 0.1 || t.y > innerHeight * 0.8) fora.push(nome);
+      // (a cabeça do morceguinho inteira, com as orelhonas: longe da beira)
+      const mx = nome === 'morceguinho' ? 0.16 : 0.06;
+      if (!t || t.x < innerWidth * mx || t.x > innerWidth * (1 - mx) || t.y < innerHeight * 0.1 || t.y > innerHeight * 0.8) fora.push(nome);
     }
     const k = scene.getEngine().getHardwareScalingLevel();
     const W = scene.getEngine().getRenderWidth() * k;
@@ -916,14 +918,16 @@ for (const tela of FOTOS_FANTASIAS)
         // dela é o +z, onde fica o varão, e de frente ele cortava a carinha ao meio; baixa, sob a
         // beira do toldo, que de cima tapava metade da foto)
         for (let i = 0; i < 40 && !tirou; i++) {
-          const g = [1.1, 0.9, 1.3, 0.75][i % 4];
+          const bx = nome === 'bruxinha';
+          const empe = tela === 'empe';
+          // (3ª rodada: em pé, a tela estreita, mais de frente, para a cabeça do morceguinho caber
+          // do lado dela)
+          const g = (empe ? [0.75, 0.6, 0.9, 0.5] : [1.1, 0.9, 1.3, 0.75])[i % 4];
           const rumo: V3 = [Math.sin(g), 0.3, Math.cos(g)];
           // (deitado e no computador, a tela baixa: mais longe, para caber do chapéu ao pé acima da
           // barra; a Bruxinha, com o chapéu, mira mais alto e fica mais longe)
-          const bx = nome === 'bruxinha';
-          const empe = tela === 'empe';
           // (3ª rodada: mira entre ela e a cabeça do morceguinho, um tico mais longe)
-          await perto(rumo, [0, alto * (bx ? (empe ? 0.42 : 0.34) : 0.32), 0.45], (empe ? 3.2 : 3.9) + (bx ? (empe ? 0.4 : 0.9) : 0));
+          await perto(rumo, [0, alto * (bx ? (empe ? 0.42 : 0.34) : 0.32), empe ? 0.6 : 0.45], (empe ? 3.6 : 3.9) + (bx ? (empe ? 0.4 : 0.9) : 0));
           await page.waitForTimeout(i < 2 ? 2500 : 400);
           const v = await vistaNoCarrossel(page, alto, 0);
           if (i % 8 === 0) console.log(`CARROSSEL-${nome} ${tela} ${i}: ${JSON.stringify(v)}`);

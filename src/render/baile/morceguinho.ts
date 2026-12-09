@@ -38,8 +38,8 @@ export const CORES_MORCEGO = {
 } as const;
 const MC = CORES_MORCEGO;
 
-/** Uma haste (cilindro) de `a` até `b`, no kit. */
-export function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8): void {
+/** Uma haste (cilindro) de `a` até `b`, no kit; com `rb`, afinando ou engrossando até `b`. */
+export function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8, rb = r): void {
   const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const h = d.length();
   if (h < 1e-6) return;
@@ -53,7 +53,11 @@ export function haste(k: Kit, a: V3, b: V3, r: number, cor: string, lados = 8): 
         : Quaternion.RotationAxis(Vector3.Right(), Math.PI)
       : Quaternion.RotationAxis(eixo.normalize(), Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(y, d)))));
   const meio = new Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-  k.dados(CreateCylinderVertexData({ height: h, diameter: r * 2, tessellation: lados }), Matrix.Compose(Vector3.One(), q, meio), cor);
+  k.dados(
+    CreateCylinderVertexData({ height: h, diameterBottom: r * 2, diameterTop: rb * 2, tessellation: lados }),
+    Matrix.Compose(Vector3.One(), q, meio),
+    cor,
+  );
 }
 
 /** Um arco de Bézier (quadrático) de `a` a `b`, puxado por `c`, sem o primeiro ponto. */
@@ -328,7 +332,7 @@ export function carinhaDeMorcego(k: Kit, cab: CabecaMorcego): void {
 /** O lugar do guidão e do varão (de `brinquedos.ts`, para não importar de volta). */
 export interface MedidasMontar {
   cabeca: { y: number; z: number };
-  pescoco: { de: readonly number[]; ate: readonly number[]; raio: number };
+  pescoco: { de: readonly number[]; ate: readonly number[]; raio: number; raioCima: number };
   guidao: { y: number; z: number; meia: number; pegador: number };
   varao: number;
 }
@@ -352,8 +356,9 @@ export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   const pd = m.pescoco;
   const de: V3 = [pd.de[0], pd.de[1], pd.de[2]];
   const ate: V3 = [pd.ate[0], pd.ate[1], pd.ate[2]];
-  haste(k, de, ate, pd.raio, MC.corpo, 12);
-  for (const q of [de, ate]) k.bola(pd.raio, q, MC.corpo, [1, 1, 1], undefined, 8);
+  haste(k, de, ate, pd.raio, MC.corpo, 12, pd.raioCima);
+  k.bola(pd.raio, de, MC.corpo, [1, 1, 1], undefined, 8);
+  k.bola(pd.raioCima, ate, MC.corpo, [1, 1, 1], undefined, 8);
   // a cabeça (lá na frente, erguida, na frente do varão), as orelhonas e a carinha
   const { y: cy, z: cz } = m.cabeca;
   k.bola(0.25, [0, cy, cz], MC.corpo, [1.12, 1, 1]);
