@@ -129,6 +129,22 @@ describe('spec 027 (T35): o carrossel de morcegos e o balanço de teia na tela',
     br.descartar();
   });
 
+  it('portão visual da parte 3 (4ª rodada): os dois brinquedos cabem no orçamento de triângulos do laço', () => {
+    // (o pescoço em curva do morceguinho, com 10 gomos em cada bolinha das juntas, levou os
+    // brinquedos de uns 68 para 107 mil triângulos, e a vista do laço com o trem passando para
+    // 456 mil, acima do teto de 450 mil da spec. A conta da contagem na placa: cada cópia dos
+    // morceguinhos está na lista com os triângulos dela, e o molde escondido não conta)
+    const { scene } = cena();
+    const br = criarBrinquedosNaTela(scene, plano, { temMalha: () => true });
+    br.quadro({ tNucleo: 0, noite: 0 });
+    const tri = scene.meshes
+      .filter((m) => m.isVisible && (m.name.startsWith('baile-carrossel') || m.name.startsWith('baile-balanco')))
+      .reduce((s, m) => s + m.getTotalIndices() / 3, 0);
+    console.log(`BRINQUEDOS triângulos ${tri}`);
+    expect(tri).toBeLessThan(80_000);
+    br.descartar();
+  });
+
   it('de noite, a teia e as cordas do balanço (alumiadas pelas lanterninhas) escurecem menos que o resto, sem malha a mais', () => {
     const { scene } = cena();
     const br = criarBrinquedosNaTela(scene, plano, { temMalha: () => true });

@@ -289,8 +289,9 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     // (3ª rodada: de noite o chão ficava um cinza chapado e as bolinhas laranja, marrons. O chão
     // vai em oito gomos de dois lilases, como o toldo, e ele, as bolinhas do chão e as do babado
     // vão no plástico que as lâmpadas da beira alumiam: escurecem pouco de noite)
+    // (os gomos de `tessellation` sobre o arco de cada um: 8 dão a volta em 64, como o anel)
     for (let i = 0; i < 8; i++) {
-      const vd = CreateCylinderVertexData({ height: 0.03, diameter: 2 * (R - 0.12), tessellation: 32, arc: 1 / 8 });
+      const vd = CreateCylinderVertexData({ height: 0.03, diameter: 2 * (R - 0.12), tessellation: 8, arc: 1 / 8 });
       const giro = Matrix.RotationY((i * Math.PI * 2) / 8).multiply(Matrix.Translation(0, P + 0.01, 0));
       babado.dados(vd, giro, i % 2 ? CHAO_CARROSSEL : CHAO_CARROSSEL_GOMO);
     }

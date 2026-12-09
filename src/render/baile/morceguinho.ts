@@ -354,13 +354,21 @@ export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   k.caixa(sl.t, sl.c, COR.laranja, 0.03);
   k.bola(1, [corpo.c[0], corpo.c[1], sl.c[2]], COR.creme, [corpo.r[0] + 0.008, corpo.r[1] + 0.006, 0.03], undefined, 8);
   // o pescoço que liga a cabeça ao corpo, subindo para a frente, por baixo dos pés de quem monta
-  // (pedaços de tubo entre os pontos da curva, com uma bolinha em cada junta: a curva lisa)
+  // (pedaços de tubo entre os pontos da curva, cada um passando um tico da junta para dentro do
+  // vizinho, o que fecha a quina de fora da dobra; uma bolinha só nas pontas, a de baixo saindo do
+  // peito e a de cima na cabeça. Com uma bolinha de 10 gomos em cada junta, os oito pescoços
+  // somavam 32 mil triângulos e o laço com o trem passando ia a 456 mil, acima do teto de 450 mil)
   const pd = m.pescoco;
+  const passa = 0.03;
   pd.forEach((p, i) => {
     const c: V3 = [p.c[0], p.c[1], p.c[2]];
-    k.bola(p.r, c, MC.corpo, [1, 1, 1], undefined, 10);
+    if (i === 0 || i === pd.length - 1) k.bola(p.r, c, MC.corpo, [1, 1, 1], undefined, 7);
     const q = pd[i + 1];
-    if (q) haste(k, c, [q.c[0], q.c[1], q.c[2]], p.r, MC.corpo, 12, q.r);
+    if (!q) return;
+    const d = [q.c[0] - c[0], q.c[1] - c[1], q.c[2] - c[2]];
+    const n = Math.hypot(d[0], d[1], d[2]) || 1;
+    const u = d.map((v) => (v / n) * passa);
+    haste(k, [c[0] - u[0], c[1] - u[1], c[2] - u[2]], [q.c[0] + u[0], q.c[1] + u[1], q.c[2] + u[2]], p.r, MC.corpo, 10, q.r);
   });
   // a cabeça (lá na frente, erguida, na frente do varão), as orelhonas e a carinha
   const { y: cy, z: cz } = m.cabeca;
