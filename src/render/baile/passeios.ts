@@ -345,6 +345,11 @@ export function inclinaNoCarrossel(deitada: boolean): number {
   return deitada ? INCLINA_NO_CARROSSEL : INCLINA_EM_PE_NO_CARROSSEL;
 }
 export const INCLINA_EM_PE_NO_CARROSSEL = 1.05;
+/**
+ * A distância da câmera montada no carrossel na tela deitada (acabamento de 9 dez: na de 4, a da
+ * vila, a criança ficava pequena num canto da tela baixa, atrás do morceguinho e do varão).
+ */
+export const ZOOM_DEITADA_NO_CARROSSEL = 3.3;
 /** Quanto a vista montada no carrossel baixa a mais na tela deitada (em vezes a distância). */
 export const VISTA_DEITADA_NO_CARROSSEL = 0.1;
 /** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
@@ -621,7 +626,10 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
           // a câmera um pouco mais longe e, por um instante, descendo o olhar até passar por baixo
           // do toldo (depois a altura é da criança)
           zoomAntes = d.camera.zoom();
-          zoomQuer = Math.max(zoomAntes, ZOOM_NO_CARROSSEL);
+          // (acabamento de 9 dez: na tela deitada, mais perto, `ZOOM_DEITADA_NO_CARROSSEL`, mesmo se
+          // ela estava mais longe: montada, a criança ficava pequena num canto da tela baixa. Na em
+          // pé, a de antes, se era maior)
+          zoomQuer = d.camera.deitada?.() ? ZOOM_DEITADA_NO_CARROSSEL : Math.max(zoomAntes, ZOOM_NO_CARROSSEL);
           d.camera.definirZoom(zoomQuer);
           zoomPosto = d.camera.zoom();
           // (se ela acabou de mexer na câmera, a câmera é dela: o olhar não desce sozinho)

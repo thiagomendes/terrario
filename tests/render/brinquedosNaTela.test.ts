@@ -14,6 +14,7 @@ import {
   PITCH_NO_CARROSSEL_BAILE,
   RAIO_DO_MASTRO_BAILE,
   VISTA_DEITADA_NO_CARROSSEL,
+  ZOOM_DEITADA_NO_CARROSSEL,
   amigoNoPasseio,
   criarPasseiosNaTela,
   vistaNoCarrossel,
@@ -407,7 +408,8 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     // (na tela deitada e na em pé, mais de lado)
     for (const inclina of [INCLINA_NO_CARROSSEL, INCLINA_EM_PE_NO_CARROSSEL])
     for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE])
-      for (const zoom of [ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])
+      // (deitada, a câmera começa mais perto: `ZOOM_DEITADA_NO_CARROSSEL`)
+      for (const zoom of [ZOOM_DEITADA_NO_CARROSSEL, ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])
         for (let t = 0; t < VOLTA_CARROSSEL_BAILE * 2; t += 0.4) {
           const l = lugarNoCarrossel(c, 2, t);
           // (seguindo, ela fica um tico para trás do giro: as duas pontas)

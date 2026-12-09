@@ -425,7 +425,10 @@ for (const tela of FOTOS)
         const [ux, uz] = [(c.x - b.x) / L, (c.z - b.z) / L];
         const g = 0.05;
         const [rx, rz] = [ux * Math.cos(g) - uz * Math.sin(g), ux * Math.sin(g) + uz * Math.cos(g)];
-        await camera([c.x + rx * 14, y + 13, c.z + rz * 14], [c.x + (b.x - c.x) * 0.3, y + 0.5, c.z + (b.z - c.z) * 0.3], 0.95);
+        // (acabamento de 9 dez: de noite o joystick e os botões ainda tapavam a beira do carrossel.
+        // Mais longe e olhando um tico mais para baixo: os dois sobem e ficam entre o mapinha e os
+        // botões)
+        await camera([c.x + rx * 17, y + 15.5, c.z + rz * 17], [c.x + (b.x - c.x) * 0.3, y - 2.5, c.z + (b.z - c.z) * 0.3], 0.95);
       } else await camera([mx, y + 15, c.z + 12], [mx, y + 0.5, c.z - 1], 0.95);
       await foto(`os-dois-${nome}`, 2500);
       await camera(null);
@@ -702,6 +705,44 @@ for (const tela of FOTOS_ACAB)
       await hora(DIA);
       await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
       await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+    }
+    // `vampirinha`: a vampirinha montada, de três quartos por trás (a gola alta e a orelhona do
+    // morceguinho de trás), de dia e de noite, e pela câmera do jogo
+    if (acab('vampirinha')) {
+      const { carrossel: c } = await planos(page);
+      const antes = await page.evaluate(() => window.__brumaluz!.personagem!.aparencia());
+      await page.evaluate(
+        (a) => window.__brumaluz!.personagem!.definir({ ...a, corpo: 'feminino', cabeloEstilo: 5, fantasia: { id: 'vampirinho-festa', cor: 0 } } as never),
+        antes,
+      );
+      await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      await quadros(3);
+      for (const [h, nome] of [
+        [DIA, 'dia'],
+        [NOITE, 'noite'],
+      ] as const) {
+        await hora(h);
+        // (`gira` negativo vai para trás dela: de fora da roda, a nuca dela e a cabeça do de trás)
+        await page.evaluate(
+          ({ p, a, s }) => ((window as unknown as { __cam: unknown }).__cam = { p, a, fov: 0.9, segue: s }),
+          {
+            p: [0, 0, 0],
+            a: [0, 0, 0],
+            s: { c: [c.x, c.z] as [number, number], longe: 2.2 + 2.6 * longe, y: c.y + 2.6, ay: tela === 'empe' ? 0.7 : 0.5, gira: -0.6 },
+          },
+        );
+        await foto('vampirinha', `montada-tres-quartos-costas-${nome}`, 1500);
+        await camera(null);
+        await encaixar(true);
+        await quadros(3);
+        await foto('vampirinha', `montada-a-bordo-${nome}`, 1500);
+        await encaixar(false);
+      }
+      await hora(DIA);
+      await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+      await page.evaluate((a) => window.__brumaluz!.personagem!.definir({ fantasia: undefined, ...a } as never), antes);
     }
     await page.context().close();
   });

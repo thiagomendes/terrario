@@ -63,3 +63,7 @@ Fotos com `E2E_MODO_TESTE=0`, na placa, pelo `e2e/brinquedos-027.spec.ts` ("foto
 ## A lista 1a do backlog (item 4, 9 dez): `item4/`
 
 - `item4/capa-curta/` (`GOLA_QUEM=capas`, mesmos nomes de `depois-2/capas/`): a capa curta da bruxinha e do príncipe, que de costas parecia babador, agora abre dos ombros até a barra, mais larga que as costas, com três pontas redondas na barra.
+- `item4/trem/<tela>/` (`e2e/trem-027.spec.ts`, `FOTOS_TREM`, `TREM_PASTA`): as fotos do trem regravadas; a que mudou é `laco-dia` e `laco-noite`, o laço mais baixo e de mais longe (de noite, o céu roxo aparece em cima e o ar não clareia o chão), com ela a 30 px dos controles.
+- `item4/vampirinha/<tela>/` (`ACABAMENTOS_SO=vampirinha`): a vampirinha montada no carrossel, de três quartos por trás (`montada-tres-quartos-costas-dia|noite`: a gola alta e a orelhona do morceguinho de trás) e pela câmera do jogo (`montada-a-bordo-dia|noite`).
+- `item4/morcego/<tela>/`: o morceguinho regravado; a que mudou é `montada-a-bordo` deitado e no computador, a câmera montada mais perto na tela deitada.
+- `item4/brinquedos/empe/` (`FOTOS_BRINQUEDOS=empe`, `BRINQUEDOS_PASTA`): as fotos dos brinquedos em pé; a que mudou é `os-dois-dia|noite`, de mais longe e olhando mais para baixo, os dois entre o mapinha e os botões.
