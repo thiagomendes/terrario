@@ -532,6 +532,92 @@ for (const tela of FOTOS)
     await page.context().close();
   });
 
+// ------------------------------------------------------------------------------ os acabamentos
+/**
+ * Os acabamentos de depois de publicar a parte 3 (a lista 1a do backlog), cada um com as fotos só
+ * dele (só com `FOTOS_ACABAMENTOS`, com `E2E_MODO_TESTE=0`; `ACABAMENTOS_SO` escolhe o item), em
+ * `capturas-027/acabamentos/<item>/<tela>`:
+ *
+ *   E2E_MODO_TESTE=0 E2E_ENV="-e FOTOS_ACABAMENTOS=empe,deitado,pc -e ACABAMENTOS_SO=abobora" scripts/e2e-gpu.sh e2e/brinquedos-027.spec.ts -g acabamentos --workers 2 --trace off
+ *
+ * - `abobora`: a abóbora gigante de frente e de lado, de dia e de noite, e de noite atrás do
+ *   balanço (a criança sentada, de fora e pela câmera do jogo).
+ */
+const FOTOS_ACAB = (process.env.FOTOS_ACABAMENTOS ?? '').split(',').filter(Boolean) as Tamanho[];
+const SO_ACAB = (process.env.ACABAMENTOS_SO ?? '').split(',').filter(Boolean);
+const PASTA_ACAB = process.env.ACABAMENTOS_PASTA ?? 'capturas-027/acabamentos';
+const acab = (item: string) => !SO_ACAB.length || SO_ACAB.includes(item);
+for (const tela of FOTOS_ACAB)
+  test(`fotos dos acabamentos (${tela})`, async ({ browser }) => {
+    test.setTimeout(900_000);
+    const page = await abrir(browser, tela, `acabamentos-027-${tela}`, true);
+    const telaNome = tela === 'pc' ? 'computador' : tela;
+    const foto = async (item: string, nome: string, espera = 1500) => {
+      const pasta = `${PASTA_ACAB}/${item}/${telaNome}`;
+      mkdirSync(pasta, { recursive: true });
+      await page.waitForTimeout(espera);
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
+      console.log(`FOTO ${pasta}/${nome}`);
+    };
+    const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>
+      page.evaluate(({ p, a, fov }) => ((window as unknown as { __cam: unknown }).__cam = p ? { p, a, fov } : null), { p, a, fov });
+    const hora = (h: number) => page.evaluate((h) => (window.__brumaluz!.hora = h), h);
+    const encaixar = (v: boolean) => page.evaluate((v) => ((window as unknown as { __encaixar: boolean }).__encaixar = v), v);
+    const quadros = (n: number) =>
+      page.evaluate(async (n) => {
+        for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r));
+      }, n);
+    const { balanco: b } = await planos(page);
+    const longe = tela === 'empe' ? 1.5 : 1;
+    const y = b.y;
+    if (acab('abobora')) {
+      const ab = await page.evaluate(() => {
+        const q = window.__brumaluz!.baile!()!.pecas.find((p) => p.tipo === 'abobora-gigante')!;
+        return { x: q.x, y: q.y, z: q.z, dir: q.dir, n: q.n ?? 12 };
+      });
+      const [fx, fz] = [
+        [0, 1],
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+      ][ab.dir];
+      await irPara(page, [b.x + 0.4, b.y, b.z + 3.4], [b.x, b.z]);
+      for (const [h, nome] of [
+        [DIA, 'dia'],
+        [NOITE, 'noite'],
+      ] as const) {
+        await hora(h);
+        // de frente, de onde quem nasce a vê, e a três quartos (como do balanço)
+        await camera([ab.x + fx * 16 * longe, ab.y + 3, ab.z + fz * 16 * longe], [ab.x, ab.y + ab.n * 0.35, ab.z], 0.9);
+        await foto('abobora', `de-frente-${nome}`, 2500);
+        const [lx, lz] = [(fx + fz) / Math.SQRT2, (fz - fx) / Math.SQRT2];
+        // (mirando a cara, na frente da casca: mirando o meio, a cara saía na beira da tela)
+        await camera(
+          [ab.x + lx * 14 * longe, ab.y + 2.5, ab.z + lz * 14 * longe],
+          [ab.x + fx * ab.n * 0.4, ab.y + ab.n * 0.35, ab.z + fz * ab.n * 0.4],
+          0.9,
+        );
+        await foto('abobora', `de-lado-${nome}`, 1500);
+        await camera(null);
+      }
+      // sentada no balanço, de noite, de fora e pela câmera do jogo (a abóbora atrás)
+      await page.evaluate((q) => window.__brumaluz!.bailePasseios!.sentar(q), 2);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      await hora(NOITE);
+      await camera([b.x - 1.5 * longe, y + 2.4, b.z + 5 * longe], [b.x, y + 1.3, b.z], 0.95);
+      await foto('abobora', 'balanco-noite', 1500);
+      await camera(null);
+      await encaixar(true);
+      await quadros(3);
+      await foto('abobora', 'balanco-a-bordo-noite', 1500);
+      await encaixar(false);
+      await hora(DIA);
+      await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+    }
+    await page.context().close();
+  });
+
 // ------------------------------------------------------------------------------ as mãos
 /**
  * As fotos das mãos (acerto do dono, só com `FOTOS_MAOS`, com `E2E_MODO_TESTE=0`): de perto, de
