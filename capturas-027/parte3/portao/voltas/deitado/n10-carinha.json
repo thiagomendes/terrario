@@ -1,12 +1,15 @@
 {
   "dica": {
-    "area": 167,
+    "area": 1729,
+    "largura": 60,
     "maoSobre": 0,
     "comMao": true
   },
   "tchau": {
-    "area": 909,
-    "maoSobre": 257,
+    "area": 2887,
+    "largura": 80,
+    "maoSobre": 0,
     "comMao": true
-  }
+  },
+  "deFora": false
 }
