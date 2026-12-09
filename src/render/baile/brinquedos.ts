@@ -98,8 +98,8 @@ export const PESCOCO_MORCEGO = {
   de: [0, -0.29, 0.53],
   curva: [0, -0.17, 1.12],
   ate: [0, 0.3, 1.14],
-  raio: 0.125,
-  raioCima: 0.17,
+  raio: 0.145,
+  raioCima: 0.18,
 } as const;
 /** `n + 1` pontos do pescoço, do peito à cabeça (o meio e o raio de cada um). */
 export function pontosDoPescoco(n: number): { c: [number, number, number]; r: number }[] {

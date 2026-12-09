@@ -542,6 +542,8 @@ for (const tela of FOTOS)
  *
  * - `abobora`: a abóbora gigante de frente e de lado, de dia e de noite, e de noite atrás do
  *   balanço (a criança sentada, de fora e pela câmera do jogo).
+ * - `morcego`: o morceguinho de montar de perto (de três quartos e de lado), o carrossel inteiro e
+ *   ela montada (de fora e pela câmera do jogo), de dia e de noite.
  */
 const FOTOS_ACAB = (process.env.FOTOS_ACABAMENTOS ?? '').split(',').filter(Boolean) as Tamanho[];
 const SO_ACAB = (process.env.ACABAMENTOS_SO ?? '').split(',').filter(Boolean);
@@ -611,6 +613,69 @@ for (const tela of FOTOS_ACAB)
       await quadros(3);
       await foto('abobora', 'balanco-a-bordo-noite', 1500);
       await encaixar(false);
+      await hora(DIA);
+      await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
+      await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
+    }
+    if (acab('morcego')) {
+      // o morceguinho de montar (acerto do dono, 9 dez: um bicho só, com o tronco, a cabeça e as
+      // asas presos): de perto (de três quartos pela frente e de lado), o carrossel inteiro e ela
+      // montada, de dia e de noite
+      const { carrossel: c } = await planos(page);
+      await irPara(page, [c.x + c.beira + 1.6, c.y, c.z + 0.3], [c.x, c.z]);
+      const perto = async () => {
+        const m = await page.evaluate(() => window.__brumaluz!.baileBrinquedos!()!.carrossel.morcegos);
+        const q = m.reduce((a, p) => (p[2] > a[2] ? p : a));
+        const d = Math.hypot(q[0] - c.x, q[2] - c.z);
+        return { q, ux: (q[0] - c.x) / d, uz: (q[2] - c.z) / d };
+      };
+      for (const [h, nome] of [
+        [DIA, 'dia'],
+        [NOITE, 'noite'],
+      ] as const) {
+        await hora(h);
+        await page.waitForTimeout(1200);
+        // (fora, 3 blocos; e 1,6 para a frente do giro dele, para ver a carinha)
+        let { q, ux, uz } = await perto();
+        await camera([q[0] + ux * 3 + uz * 1.6, q[1] + 1.1, q[2] + uz * 3 - ux * 1.6], [q[0], q[1] + 0.25, q[2]], 0.8);
+        await foto('morcego', `de-perto-${nome}`, 120);
+        // de lado (de fora da roda, na altura dele): o tronco do rabinho à cabeça
+        ({ q, ux, uz } = await perto());
+        await camera([q[0] + ux * 3.2, q[1] + 0.5, q[2] + uz * 3.2], [q[0], q[1] + 0.1, q[2]], 0.8);
+        await foto('morcego', `de-lado-${nome}`, 120);
+        // o carrossel inteiro, de fora e de cima (em pé, mais longe: mais alto, acima dos postes e
+        // das placas do caminho)
+        await camera([c.x + 5 * longe, c.y + 2.2 + 2 * longe, c.z + 5 * longe], [c.x, c.y + 0.8, c.z], 0.95);
+        await foto('morcego', `carrossel-${nome}`, 1500);
+        await camera(null);
+      }
+      // montada: de fora (a câmera atrás dela, acompanhando o giro) e pela câmera do jogo
+      await page.evaluate((b) => window.__brumaluz!.bailePasseios!.sentar(b), 1);
+      await page.waitForFunction(() => window.__brumaluz!.bailePasseios!.noLugar(), undefined, { timeout: 30_000 });
+      await quadros(3);
+      for (const [h, nome] of [
+        [DIA, 'dia'],
+        [NOITE, 'noite'],
+      ] as const) {
+        await hora(h);
+        const p = await pes(page);
+        const [dx, dz] = [p[0] - c.x, p[2] - c.z];
+        const d = Math.hypot(dx, dz) || 1;
+        await page.evaluate(
+          ({ p, a, s }) => ((window as unknown as { __cam: unknown }).__cam = { p, a, fov: 0.9, segue: s }),
+          {
+            p: [c.x + (dx / d) * 6 * longe, c.y + 4.4, c.z + (dz / d) * 6 * longe],
+            a: [p[0], p[1] + 0.7, p[2]],
+            s: { c: [c.x, c.z] as [number, number], longe: 6 * longe, y: c.y + 4.4, ay: 0.7 },
+          },
+        );
+        await foto('morcego', `montada-${nome}`, 2500);
+        await camera(null);
+        await encaixar(true);
+        await quadros(3);
+        await foto('morcego', `montada-a-bordo-${nome}`, 1500);
+        await encaixar(false);
+      }
       await hora(DIA);
       await page.evaluate(() => window.__brumaluz!.sairDoBrinquedo!());
       await page.waitForFunction(() => !window.__brumaluz!.noBrinquedo!(), undefined, { timeout: 30_000 });
