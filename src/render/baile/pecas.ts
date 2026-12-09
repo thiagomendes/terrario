@@ -350,23 +350,37 @@ export function rostoDaAbobora(
     const u = -1 + (2 * i) / N;
     boca.push([0.31 * k * u, cy - 0.05 * k - 0.2 * k * (1 - u * u) - 0.055 * k]);
   }
-  // a gigante, de noite: os olhinhos rindo, dois arquinhos (∩) de pontas finas
+  // a gigante, de noite: os olhinhos rindo, dois arquinhos (∩) grossos, de pontas redondas
+  // (revisão: os arcos finos de ponta fina, vistos de lado, viravam um olhar de malvado)
+  const GROSSO = 0.062 * k;
+  const arquinho = (ox: number, u: number): [number, number] => [ox + 0.13 * k * u, oy - 0.03 * k + 0.09 * k * (1 - u * u)];
   const rindo = (ox: number): Array<[number, number]> => {
     const cima: Array<[number, number]> = [];
     const baixo: Array<[number, number]> = [];
     const M = 14;
     for (let i = 0; i <= M; i++) {
       const u = -1 + (2 * i) / M;
-      const v = oy - 0.04 * k + 0.1 * k * (1 - u * u);
-      const g = 0.047 * k * (0.45 + 0.55 * Math.sqrt(1 - u * u));
-      cima.push([ox + 0.14 * k * u, v + g]);
-      baixo.push([ox + 0.14 * k * u, v - g]);
+      const [x, v] = arquinho(ox, u);
+      // (a grossura na perpendicular da curva: na vertical, as pontas inclinadas afinavam e a
+      // bolinha da ponta saía maior que o arco)
+      const [tx, tv] = [0.13 * k, -0.18 * k * u];
+      const l = Math.hypot(tx, tv);
+      const [nx, nv] = [(-tv / l) * GROSSO, (tx / l) * GROSSO];
+      cima.push([x + nx, v + nv]);
+      baixo.push([x - nx, v - nv]);
     }
     return [...cima, ...baixo.reverse()];
   };
   const pintar = (destino: Pecas, cor: string, desloca: number, olhosRindo = false) => {
     if (olhosRindo) {
-      for (const ox of [-0.2 * k, 0.2 * k]) pelicula(r, destino, L, gomos, base, rindo(ox), [ox, oy], cor, desloca, true);
+      for (const ox of [-0.2 * k, 0.2 * k]) {
+        pelicula(r, destino, L, gomos, base, rindo(ox), [ox, oy], cor, desloca, true);
+        // as pontas redondas
+        for (const u of [-1, 1]) {
+          const [x, v] = arquinho(ox, u);
+          pelicula(r, destino, L, gomos, base, circulo(GROSSO, 12, x, v), [x, v], cor, desloca);
+        }
+      }
     } else {
       pelicula(r, destino, L, gomos, base, olho(-0.2 * k, false), [-0.2 * k, oy], cor, desloca);
       const direito = olho(0.2 * k, tipo === 'piscadinha');
@@ -402,6 +416,9 @@ export function rostoDaAbobora(
       const bochecha = circulo(0.075 * k, 16, bx, by).map(([u, v]) => [bx + (u - bx) * 1.25, v] as [number, number]);
       // (um rosa claro: de noite, a casca escurece, e o rosa forte virava uma mancha vinho de lado)
       pelicula(r, r.d.corpo, L, gomos, base, bochecha, [bx, by], '#ffab98', folga);
+      // de noite, por cima, a bochecha um pouco acesa num rosa médio (revisão: apagada, de noite,
+      // ela ficava marrom-escura, como um buraco)
+      pelicula(r, d.noite, L, gomos, base, bochecha, [bx, by], '#cf877e', folga + 0.008);
     }
 }
 
