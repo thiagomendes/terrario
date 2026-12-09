@@ -12,6 +12,11 @@ export interface EstadoMovimento {
   noChao: boolean;
   velocidadeHoriz: number;
   correndo: boolean;
+  /**
+   * Spec 027: os pés não tocam o chão (montada na vassoura, que voa baixinho): sem passos.
+   * Pulo e aterrissagem continuam.
+   */
+  semPes?: boolean;
 }
 
 export interface DetectorMovimento {
@@ -37,7 +42,8 @@ export function criarDetectorMovimento(): DetectorMovimento {
       }
       estavaNoChao = estado.noChao;
 
-      const andando = estado.noChao && estado.velocidadeHoriz > VELOCIDADE_MINIMA_PASSO;
+      const andando =
+        estado.noChao && !estado.semPes && estado.velocidadeHoriz > VELOCIDADE_MINIMA_PASSO;
       if (!andando) {
         relogioPasso = 0;
         return eventos;
