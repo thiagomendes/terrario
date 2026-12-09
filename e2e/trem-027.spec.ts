@@ -724,7 +724,9 @@ for (const tela of FOTOS)
       // da tela estreita do celular em pé. Ela entra na janela vindo do lado de -z, com os vagões
       // atrás: em pé, a câmera mais aberta e mirando esse lado)
       if (tela === 'empe') await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], [cx + meio + raio, y + 0.8, cz - 1.8], 1.4);
-      else await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], [cx + meio + raio, y + 0.8, cz]);
+      // (3ª rodada: no computador a locomotiva saía cortada na beira da direita: a câmera mira o
+      // lado de onde ela vem, como em pé)
+      else await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], [cx + meio + raio, y + 0.8, cz - 2.2]);
       const x = await congelarNoTrecho({ x0: cx + meio + raio * 0.8, x1: cx + meio + raio + 1, z: cz, dz: raio, loco: true });
       const escondido = await page.evaluate(() => {
         const w = window as unknown as { __escondido?: number };
@@ -736,14 +738,6 @@ for (const tela of FOTOS)
         `FOTO passando-noite tentativa ${tentativa} ${x !== null ? `x=${x.toFixed(2)}` : 'pulou o trecho'} (quadros com o trem escondido: ${escondido})`,
       );
       if (x !== null) {
-        // (3ª rodada: no computador a locomotiva saía cortada na beira da direita. Com o trem
-        // parado, a câmera mira entre a locomotiva e o segundo vagão)
-        const carros = await page.evaluate(() => window.__brumaluz!.baileTrem!()?.carros ?? []);
-        if (carros.length > 1) {
-          const k = Math.min(2, carros.length - 1);
-          const alvo: V3 = [(carros[0].x + carros[k].x) / 2, y + 0.8, (carros[0].z + carros[k].z) / 2];
-          await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], alvo, tela === 'empe' ? 1.4 : 0.9);
-        }
         await foto('passando-noite', 300);
         await retomar();
       }
