@@ -345,8 +345,12 @@ export const ACENO_DA_SAIDA = { meio: -0.1, amplo: 0.25, tchau: -0.2 } as const;
 export const CARINHA = { y: 0.575, frente: 0.27, largura: 0.42, altura: 0.2 } as const;
 /** O braço do desenho do fantasminha: o ombro (x de cada lado, y, z) e o comprimento até a ponta. */
 const OMBRO_FANTASMA = { x: 0.25, y: 0.45, z: 0.05, ponta: 0.22 } as const;
-/** A frente da barra do lençol, no desenho do fantasminha (embaixo da carinha). */
-const BARRA_FANTASMA: V3 = [0, 0.14, 0.17];
+/**
+ * Logo abaixo da barra do lençol, na frente, no desenho do fantasminha: a ponta do dedo da
+ * mãozinha encosta nele por baixo (3ª revisão: no meio da barra, a mão pendurada tapava a parte
+ * de baixo do corpo; as bolinhas da barra descem até uns 0,08).
+ */
+const BARRA_FANTASMA: V3 = [0, 0.08, 0.17];
 /** O fantasminha da saída é o último da lista dos fantasminhas do túnel. */
 const DA_SAIDA = 3;
 /**

@@ -146,7 +146,8 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
           ? !!e.baileArcos?.()?.arcos.some((a) => a.pulsando)
           : c === 'dica'
             ? !!e.baileTchau?.() && e.dicaBaile?.()?.chave === 'tchau' && naVista()
-            : (e.baileTrem?.()?.respondendo.length ?? 0) > 0 && (!!w.__camVoltas || naVista());
+            : // (3ª revisão: o aceno de volta já sem a mãozinha, que some com o tchau aceito)
+              (e.baileTrem?.()?.respondendo.length ?? 0) > 0 && e.dicaBaile?.()?.chave !== 'tchau' && (!!w.__camVoltas || naVista());
       noQuadro = ok && (c === 'arco' || cheia) ? c : null;
       // (para o relatório, se nenhum quadro pegar: os quadros desenhados na passagem)
       const tc = e.baileTchau?.();
@@ -679,6 +680,8 @@ for (const tela of FOTOS)
     console.log(`CARINHA n10-tchau (${tela}): ${JSON.stringify(noTchau)}`);
     if (!deFora) expect(noTchau?.largura ?? 0, 'a carinha na foto do tchau').toBeGreaterThanOrEqual(CARINHA_NA_TELA - 1);
     else expect(noTchau?.area ?? 0, 'a carinha na foto do tchau').toBeGreaterThan(40);
+    // (portão visual da parte 3, 3ª revisão: com ele acenando de volta, a mãozinha já sumiu)
+    expect(noTchau?.comMao, 'a mãozinha na foto do aceno de volta').toBe(false);
     writeFileSync(`${pasta}/n10-carinha.json`, JSON.stringify({ dica: naDica, tchau: noTchau, deFora }, null, 2));
     await retomar();
     // (e, dado o tchau, a mãozinha some: ela não volta na mesma passagem)

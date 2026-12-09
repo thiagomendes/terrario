@@ -31,7 +31,7 @@ import {
 import { amigoNoPasseio, criarPasseiosNaTela } from '../../src/render/baile/passeios';
 import { BEIRADA_VAGAO, COSTELA_TUNEL, ESCALA_DA_SAIDA, cascaDoTunelNoPonto, fantasminhaDaSaida } from '../../src/render/baile/trem';
 import { naJanelaDoTunel } from '../../src/jogo/tremBaile';
-import { CAIXA_DA_MAO, CARINHA_NA_TELA, MARGEM_DA_MAO } from '../../src/ui/alma/dicaToque';
+import { CAIXA_DA_MAO, MARGEM_DA_MAO, carinhaNaTela } from '../../src/ui/alma/dicaToque';
 import {
   ALTURA_PIVO,
   ALTURA_PIVO_TOQUE,
@@ -673,7 +673,7 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
           // (a largura, de uma bochecha à outra embaixo: a mesma conta do jogo, `CARINHA_NA_TELA`)
           const larg = Math.hypot(px[0][0] - px[1][0], px[0][1] - px[1][1]);
           resumo.largura = Math.max(resumo.largura, larg);
-          if (naMao && larg >= CARINHA_NA_TELA) resumo.grande++;
+          if (naMao && larg >= carinhaNaTela(W, H)) resumo.grande++;
           if (naMao) {
             const mx = sm![0] * W;
             const my = sm![1] * H;

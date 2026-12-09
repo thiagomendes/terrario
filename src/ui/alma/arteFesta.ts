@@ -154,20 +154,36 @@ const estrela = (cx: number, cy: number, r: number, cor: string) => {
 };
 
 /**
- * A vassoura-patinete de lado (a do porta-vassouras): a palha deitada é o deque, o cabo em pé com
- * o guidão roxo e o lacinho laranja, e o rastro de estrelinhas douradas e lilases atrás.
+ * A vassoura da n9, voando em diagonal (portão visual da parte 3, 3ª revisão: a vassoura-patinete
+ * de lado, no tamanho do celular, parecia um patinete ou um carrinho de mão). O que diz "vassoura"
+ * é a palha: grande e aberta em leque embaixo, com os fios e as pontas soltas, amarrada pela fita
+ * laranja; o cabo sobe até a bolinha roxa, e as estrelinhas do rastro ficam no alto.
  */
-const vassoura = `
-  ${sombra(32, 55, 24)}
-  ${estrela(12, 24, 5, '#ffd45a')}${estrela(23, 15, 3.6, '#c9a6f0')}${estrela(6, 12, 3, '#ffd45a')}
-  <path d="M8 40 L10 50 H46 Q48 45 46 40 Z" fill="#e6bd52" ${s(2.6)}/>
-  <path d="M13 45 H43" stroke="#cf9f38" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M6 41 L2 37 M6 49 L1 50" stroke="#cf9f38" stroke-width="2.6" stroke-linecap="round"/>
-  <rect x="17" y="38" width="4" height="14" rx="1.5" fill="${ROXO}" ${s(1.6)}/>
-  <rect x="37" y="38" width="4" height="14" rx="1.5" fill="${ROXO}" ${s(1.6)}/>
-  <path d="M47 45 L53 13" stroke="#9a6a3a" stroke-width="5" stroke-linecap="round"/>
-  <path d="M45 12 H61" stroke="${ROXO_ESCURO}" stroke-width="6" stroke-linecap="round"/>
-  <path d="M48 28 l-5 -3 v6 Z M52 29 l5 -3 v6 Z" fill="${LARANJA}" ${s(1.4)}/>`;
+const vassoura = (() => {
+  // (o eixo da vassoura, da fita para a ponta do cabo, e o lado dele)
+  const [tx, ty] = [27, 35];
+  const [dx, dy] = [0.753, -0.659];
+  const [nx, ny] = [0.659, 0.753];
+  const p = (a: number, b: number) => `${(tx + dx * a + nx * b).toFixed(1)} ${(ty + dy * a + ny * b).toFixed(1)}`;
+  // a palha, da fita (meia largura 5) ao leque (meia largura 12, a 21 para trás), com a beira
+  // de baixo em dentes
+  const dentes: string[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const b = 12 - (24 * i) / 8;
+    dentes.push(p(i % 2 ? -23 : -20.5, b));
+  }
+  const palha = `M${p(0, -5)} L${p(0, 5)} L${dentes.join(' L')} Z`;
+  const fios = [-0.75, -0.25, 0.25, 0.75].map((k) => `M${p(-2, k * 4)} L${p(-21, k * 10)}`).join(' ');
+  return `
+  ${sombra(30, 60, 22)}
+  ${estrela(10, 14, 5, '#ffd45a')}${estrela(21, 7, 3.4, '#c9a6f0')}${estrela(5, 27, 3, '#ffd45a')}
+  <path d="M${p(0, 0)} L${p(36, 0)}" stroke="#9a6a3a" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="${p(37, 0).split(' ')[0]}" cy="${p(37, 0).split(' ')[1]}" r="4" fill="${ROXO}" ${s(1.6)}/>
+  <path d="${palha}" fill="#f0c95a" stroke="${C}" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="${fios}" stroke="#c99a32" stroke-width="2" stroke-linecap="round"/>
+  <path d="M${p(0, -6.5)} L${p(0, 6.5)}" stroke="${LARANJA}" stroke-width="5" stroke-linecap="round"/>
+  <path d="M${p(0, -6.5)} L${p(0, 6.5)}" stroke="${C}" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>`;
+})();
 
 /**
  * O arco de lanternas (o da rua e da praça), como ele é no mundo (portão visual da parte 3, M3: o
@@ -424,7 +440,9 @@ export const ARTE_FESTA: Record<string, string> = {
   // (4ª rodada: o selo do canto, que já é o arco, tampava o pé do cabo e a ponta da palha, e o
   // guidão cobria o arco pequeno. Agora a vassoura sobe para o canto de cima, um tico menor, toda
   // fora do selo, e o arco fica só no selo: um arco, e não dois)
-  vassoura: svg(dentro(vassoura, -1, -4, 56)),
+  // (3ª revisão: no celular, ainda parecia um patinete; agora a vassoura em diagonal, com a palha
+  // grande e aberta embaixo à esquerda e o cabo subindo, longe do selo do canto de baixo)
+  vassoura: svg(dentro(vassoura, -2, -2, 60)),
   /** n9: o arco de lanternas apagado (o selo) e aceso (a bolinha e a placa do guia). */
   arcoLanternas: svg(arcoLanternas(false)),
   arcoAceso: svg(arcoLanternas(true)),

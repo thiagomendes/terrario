@@ -3512,6 +3512,8 @@ export function criarCena(
   };
   /** O último tchau mandado (s da tela): um por vez, para o "sair" nunca esperar por ele. */
   let tchauEm = -Infinity;
+  /** A volta em que esta tela já deu o tchau (o fantasminha acenou de volta). */
+  let tchauDadoNaVez = -1;
   /**
    * T36 (n10, dono, 7 dez, D3): qualquer toque na passagem do túnel é o tchau. O fantasminha mais
    * perto acena de volta já na tela (com a risadinha); o núcleo confere pelo relógio e conta.
@@ -3526,6 +3528,10 @@ export function criarCena(
   }
   /** O fantasminha mais perto de (x, z) acena de volta, com a risadinha. */
   function fantasminhaResponde(x: number, z: number): void {
+    // (portão visual da parte 3, 3ª revisão: aceito o tchau, a mãozinha some na hora, sem esperar
+    // a conta do núcleo voltar; ela ficava apontando com ele já acenando de volta)
+    const w = naJanelaAgora();
+    if (w) tchauDadoNaVez = w.vez;
     tremNaTela?.responder(x, z, performance.now() / 1000);
     const g = tremNaTela?.fantasminhaPerto(x, z);
     if (g) somBaile?.tocar('risadinha', { x: g[0], z: g[2] }, ouvinteFesta());
@@ -3550,7 +3556,8 @@ export function criarCena(
     const a = c ? estado.telaDoPonto?.(c[1][0], c[1][1], c[1][2]) : null;
     const b = c ? estado.telaDoPonto?.(c[2][0], c[2][1], c[2][2]) : null;
     const largura = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-    return { vez: w.vez, ponto, contou: cliente.baile.estado?.tv === w.vez, aVista: aVistaDaLente(ponto), largura };
+    const contou = cliente.baile.estado?.tv === w.vez || tchauDadoNaVez === w.vez;
+    return { vez: w.vez, ponto, contou, aVista: aVistaDaLente(ponto), largura };
   };
   /**
    * Portão visual da parte 3 (a n10): nada entre a lente e o meio dele (a parede do túnel, o morro

@@ -20,6 +20,7 @@ import {
   pontoDoTrilho,
   saidaDoTrem,
   seguraCameraNoTunel,
+  trechoDaJanela,
   tunelDoTrem,
 } from '../../src/jogo/tremBaile';
 import {
@@ -128,6 +129,33 @@ describe('spec 027 (T34): o laço do trem no gramado, em qualquer semente', () =
           expect(blocos.get(`${Math.floor(x)},${y + dy},${Math.floor(z)}`) ?? Bloco.AR).toBe(Bloco.AR);
       }
     }
+  });
+
+  it('nenhum tronco nem folha a menos de 3 blocos do trilho, em qualquer altura (fora da sombra do túnel)', () => {
+    // (revisão do núcleo, 9 dez: a faixa sem árvore em volta do laço. A câmera a bordo abre para
+    // fora nas curvas, e uma copa perto a puxava para a criança. A árvore fixa do meio da beira de
+    // baixo fica a 3,5, atrás do túnel: dali a câmera não a vê, a parede fica no meio. A sombra:
+    // o comprimento do túnel, do lado de fora do laço, além da parede)
+    const ARVORE = new Set<number>([Bloco.FOLHAS_LARANJA, Bloco.FOLHAS_BETULA, Bloco.FOLHAS_OUTONO, Bloco.FOLHAGEM, Bloco.MADEIRA_RETORCIDA]);
+    const FAIXA = 3;
+    let menor = Infinity;
+    for (const semente of SEMENTES) {
+      const p = planoDoBaile(semente, RELEVO);
+      const t = p.passeios.trem;
+      const tun = tunelDoTrem(t);
+      const naSombra = (x: number, z: number) =>
+        x + 1 > tun.x0 && x < tun.x1 && z - tun.z > TUNEL_TREM.raio + TUNEL_TREM.espessura;
+      for (const [k, id] of blocosPerto(p)) {
+        if (!ARVORE.has(id)) continue;
+        const [x, , z] = k.split(',').map(Number);
+        if (naSombra(x, z)) continue;
+        // (a beira da célula mais perto do trilho)
+        const d = distanciaAoTrilho(t, x + 0.5, z + 0.5) - Math.SQRT1_2;
+        menor = Math.min(menor, d);
+        if (d < FAIXA) expect.fail(`${semente}: árvore (${id}) em ${k}, a ${d.toFixed(2)} do trilho`);
+      }
+    }
+    console.log(`ÁRVORES: a mais perto do trilho, fora da sombra do túnel, a ${menor.toFixed(2)}`);
   });
 
   it('a cerca é fechada: os pedaços emendam, e nas bocas do túnel o poste da moldura fecha o vão', () => {
@@ -264,6 +292,22 @@ describe('spec 027 (T34): o túnel', () => {
     expect(naJanelaDoTunel(trem, (t.x0 + t.x1) / 2, t.z - 1.5)).toBe(false);
     expect(naJanelaDoTunel(trem, (t.x0 + t.x1) / 2, cz - raio)).toBe(false);
     expect(naJanelaDoTunel(trem, cx - meio - raio, cz - 1)).toBe(false);
+  });
+
+  it('a janela do túnel acaba antes da emenda do laço (a distância no trilho volta a 0 lá)', () => {
+    // (revisão do núcleo, 9 dez: um `depois` maior no futuro, passando da emenda, faria o fim da
+    // janela sumir sem aviso, porque `andadoNoTrilho` volta a 0 no começo da reta de cima)
+    for (const semente of SEMENTES) {
+      const t = planoDoBaile(semente, RELEVO).passeios.trem;
+      const [a, b] = trechoDaJanela(t);
+      const L = comprimentoDoTrilho(t);
+      expect(a, `${semente}`).toBeGreaterThan(0);
+      expect(b, `${semente}`).toBeLessThan(L - 1);
+      // (e o fim fica onde o `depois` manda, depois da boca de saída)
+      const tun = tunelDoTrem(t);
+      const saida = andadoNoTrilho(t, tun.x0, tun.z);
+      expect(b - saida, `${semente}`).toBeCloseTo(JANELA_TUNEL.depois, 6);
+    }
   });
 
   it('a câmera a bordo fica dentro do vão do túnel, em qualquer rumo, inclinação e distância', () => {

@@ -11,7 +11,7 @@ import type { EstadoDepuracao } from '../../render/cena';
 import { tocarSomInterface } from '../../audio/somInterface';
 import { balcoesDoBaile, MAX_POR_LANCHE } from '../../jogo/compra';
 import { DESENHOS } from '../../art/itens';
-import { CARINHA_NA_TELA, boaParaDica, criarDicaToque, maoBoaParaDica } from './dicaToque';
+import { boaParaDica, carinhaNaTela, criarDicaToque, maoBoaParaDica } from './dicaToque';
 import type { AlmaUi } from './index';
 import {
   MISSOES_BAILE,
@@ -229,7 +229,8 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // vista conta desde que ele aparece inteiro na tela, ainda pequeno: deitado, a passagem acaba
       // logo depois de a carinha ficar grande, e a mão só piscava no fim)
       const visto = !!t && tchau.aVista;
-      const boa = visto && tchau.largura >= CARINHA_NA_TELA && maoBoaParaDica(t, innerWidth, innerHeight);
+      // (3ª revisão: na tela grande, maior, `carinhaNaTela`)
+      const boa = visto && tchau.largura >= carinhaNaTela(innerWidth, innerHeight) && maoBoaParaDica(t, innerWidth, innerHeight);
       const mostrando = maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO;
       vistoDesde = visto ? (vistoDesde ?? agora) : null;
       if (t && boa && (mostrando || agora - (vistoDesde ?? agora) >= FIRME_PARA_MAO)) maoDoTchau = { vez: tchau.vez, t, em: agora };
