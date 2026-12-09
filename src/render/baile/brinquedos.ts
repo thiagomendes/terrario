@@ -221,7 +221,7 @@ export const ALCA_ARO = 0.35;
  * pescoço, o guidão e o varão de sempre.
  */
 function morcegoDeMontar(k: Kit): void {
-  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, pescoco: pontosDoPescoco(6), guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
+  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, pescoco: pontosDoPescoco(12), guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
 }
 /**
  * Quanto o balanço de teia escurece de noite (as outras peças escurecem 0,38): as duas

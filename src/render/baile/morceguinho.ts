@@ -18,10 +18,52 @@
  */
 import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { dadosPlaca } from '../formas';
 import { COR, type Kit } from './trem';
 
 type V3 = [number, number, number];
+
+/**
+ * Um tubo liso pelos pontos (o meio e o raio de cada um), sem tampas: os anéis seguem a curva e
+ * as normais são as do tubo, sem quina nas juntas. Para curvas no plano y-z (x = 0), como o
+ * pescoço do morceguinho: o lado de cada anel é o eixo x.
+ */
+export function tuboLiso(k: Kit, pontos: readonly { c: readonly number[]; r: number }[], cor: string, lados = 10): void {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const ind: number[] = [];
+  const n = pontos.length;
+  pontos.forEach((p, i) => {
+    const a = pontos[Math.max(0, i - 1)].c;
+    const b = pontos[Math.min(n - 1, i + 1)].c;
+    const ty = b[1] - a[1];
+    const tz = b[2] - a[2];
+    const tl = Math.hypot(ty, tz) || 1;
+    // (a normal no plano da curva: a tangente virada um quarto de volta em torno de x)
+    const ny = -tz / tl;
+    const nz = ty / tl;
+    for (let j = 0; j <= lados; j++) {
+      const t = (j / lados) * Math.PI * 2;
+      const [cx, cs] = [Math.cos(t), Math.sin(t)];
+      const v = [cx, cs * ny, cs * nz];
+      pos.push(p.c[0] + v[0] * p.r, p.c[1] + v[1] * p.r, p.c[2] + v[2] * p.r);
+      nor.push(v[0], v[1], v[2]);
+    }
+  });
+  const anel = lados + 1;
+  for (let i = 0; i < n - 1; i++)
+    for (let j = 0; j < lados; j++) {
+      const a = i * anel + j;
+      const b = a + anel;
+      ind.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  const vd = new VertexData();
+  vd.positions = pos;
+  vd.normals = nor;
+  vd.indices = ind;
+  k.dados(vd, Matrix.Identity(), cor);
+}
 type P2 = [number, number];
 
 /** As cores do morceguinho (os roxos, o creme da barriga e os da carinha). */
@@ -354,22 +396,13 @@ export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   k.caixa(sl.t, sl.c, COR.laranja, 0.03);
   k.bola(1, [corpo.c[0], corpo.c[1], sl.c[2]], COR.creme, [corpo.r[0] + 0.008, corpo.r[1] + 0.006, 0.03], undefined, 8);
   // o pescoço que liga a cabeça ao corpo, subindo para a frente, por baixo dos pés de quem monta
-  // (pedaços de tubo entre os pontos da curva, cada um passando um tico da junta para dentro do
-  // vizinho, o que fecha a quina de fora da dobra; uma bolinha só nas pontas, a de baixo saindo do
+  // (um tubo liso pela curva, `tuboLiso`, com uma bolinha só nas pontas, a de baixo saindo do
   // peito e a de cima na cabeça. Com uma bolinha de 10 gomos em cada junta, os oito pescoços
-  // somavam 32 mil triângulos e o laço com o trem passando ia a 456 mil, acima do teto de 450 mil)
+  // somavam 32 mil triângulos e o laço com o trem passando ia a 456 mil, acima do teto de 450 mil;
+  // com pedaços de tubo cruzados nas juntas, cada junta ficava um anel, como uma minhoca)
   const pd = m.pescoco;
-  const passa = 0.03;
-  pd.forEach((p, i) => {
-    const c: V3 = [p.c[0], p.c[1], p.c[2]];
-    if (i === 0 || i === pd.length - 1) k.bola(p.r, c, MC.corpo, [1, 1, 1], undefined, 7);
-    const q = pd[i + 1];
-    if (!q) return;
-    const d = [q.c[0] - c[0], q.c[1] - c[1], q.c[2] - c[2]];
-    const n = Math.hypot(d[0], d[1], d[2]) || 1;
-    const u = d.map((v) => (v / n) * passa);
-    haste(k, [c[0] - u[0], c[1] - u[1], c[2] - u[2]], [q.c[0] + u[0], q.c[1] + u[1], q.c[2] + u[2]], p.r, MC.corpo, 10, q.r);
-  });
+  tuboLiso(k, pd, MC.corpo, 12);
+  for (const p of [pd[0], pd[pd.length - 1]]) k.bola(p.r, [p.c[0], p.c[1], p.c[2]], MC.corpo, [1, 1, 1], undefined, 7);
   // a cabeça (lá na frente, erguida, na frente do varão), as orelhonas e a carinha
   const { y: cy, z: cz } = m.cabeca;
   k.bola(0.25, [0, cy, cz], MC.corpo, [1.12, 1, 1]);
