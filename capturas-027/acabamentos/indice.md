@@ -59,3 +59,7 @@ Fotos com `E2E_MODO_TESTE=0`, na placa, pelo `e2e/brinquedos-027.spec.ts` ("foto
 | `capa-estrelas-andando` | a capa de estrelas da lojinha (premium nas costas) |
 | `bruxinha-andando` | a capa curta da bruxinha da festa |
 | `principe-andando` | a capa curta da realeza (só o príncipe a usa; a princesa não tem capa) |
+
+## A lista 1a do backlog (item 4, 9 dez): `item4/`
+
+- `item4/capa-curta/` (`GOLA_QUEM=capas`, mesmos nomes de `depois-2/capas/`): a capa curta da bruxinha e do príncipe, que de costas parecia babador, agora abre dos ombros até a barra, mais larga que as costas, com três pontas redondas na barra.

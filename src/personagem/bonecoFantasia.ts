@@ -270,6 +270,30 @@ function perfilCapa(cima: number, baixo: number, comprimento: number): P2[] {
   return pts.reverse();
 }
 
+/**
+ * O contorno da capa curta: abre dos ombros (`cima`) até a barra (`baixo`), e a barra tem `gomos`
+ * pontas redondas, como um pano recortado (de costas, reta, ela lia como um babador).
+ */
+export function perfilCapaCurta(cima: number, baixo: number, comprimento: number, gomos = 3, fundo = 0.06): P2[] {
+  const pts: P2[] = [
+    [-cima / 2, 0],
+    [cima / 2, 0],
+  ];
+  const yBeira = -comprimento + fundo;
+  const PASSOS = 6;
+  for (let g = 0; g < gomos; g++) {
+    const xa = baixo / 2 - (g * baixo) / gomos;
+    const xb = baixo / 2 - ((g + 1) * baixo) / gomos;
+    for (let i = 0; i <= PASSOS; i++) {
+      if (g > 0 && i === 0) continue;
+      const s = i / PASSOS;
+      pts.push([xa + (xb - xa) * s, yBeira - fundo * Math.sin(Math.PI * s)]);
+    }
+  }
+  // sentido anti-horário
+  return pts.reverse();
+}
+
 // ---------------------------------------------------------------------------
 
 export interface FantasiaNoBoneco {
@@ -1024,26 +1048,16 @@ export function vestirFantasia(
         // (3ª rodada: ainda era um leque duro, e as bolinhas brancas da barra pareciam dentinhos.
         // Agora é uma capa curta, colada nas costas, até a cintura: as dobras quase retas e só a
         // gola de pelúcia)
-        const comp = 0.34;
-        pano('capa-pano', c, 0.36, 0.44, comp, 0.035);
-        const dobra = escurecer(c, 0.16);
-        const y0 = -0.14;
-        const y1 = -comp + 0.04;
-        for (const x of [-0.15, -0.05, 0.05, 0.15]) {
-          // (de cima, x * 0,9; embaixo, x: quase retas)
-          const xc = x * 0.95;
-          const giro = Math.atan2(x * 0.1, y0 - y1);
-          caixa(
-            `capa-dobra${x > 0 ? 'D' : 'E'}${Math.abs(x) > 0.1 ? 2 : 1}`,
-            'capa',
-            'tronco',
-            [0.042, y0 - y1, 0.022],
-            [xc, (y0 + y1) / 2, -0.064],
-            dobra,
-            0.01,
-            { rot: [0, 0, giro], brilho: 0.28 },
-          );
-        }
+        // (acabamento de 9 dez: de costas, estreita como as costas e com as quatro dobras
+        // terminando retas na barra, lia como um babador com franja; mais larga e com duas dobras,
+        // lia como uma mochila de bolsos. Agora ela abre dos ombros até a barra, mais larga que as
+        // costas, e a barra tem três pontas redondas, de pano recortado, sem dobras)
+        // (a barra a 0,57: mais larga, a ponta da trança comprida, dançando, entrava no pano)
+        const comp = 0.37;
+        const esp = 0.035;
+        placa('capa-pano', 'capa', 'tronco', perfilCapaCurta(0.36, 0.57, comp), esp, [0, -0.005, -0.025 - esp / 2], c, {
+          brilho: 0.28,
+        });
         for (let i = 0; i < 6; i++)
           bola(
             `capa-pelucia${i}`,

@@ -704,8 +704,11 @@ export interface ProblemaBalanco {
 /** Pernas (com sapato e bota), braços (com a mão) e o tronco: o que a capa não pode cortar. */
 const EH_PERNA = /^perna[ED]-(perna|sapato|bota)/;
 const EH_BRACO = /^braco[ED]-(manga|ombro|punho|mao|bufante|dragona|xadrez)/;
-/** O que enfeita a beira de cima da capa, preso no tronco: a gola alta e a golinha, a pelúcia e os broches. */
-const EH_ENFEITE_DA_CAPA = /^(gola-(alta|pala)|capa-(gola|pelucia|broche))/;
+/**
+ * O que enfeita a beira de cima da capa, preso no tronco: a gola alta (com o rolinho da beira, 9
+ * dez) e a golinha, a pelúcia e os broches.
+ */
+const EH_ENFEITE_DA_CAPA = /^(gola-(alta|pala|beira)|capa-(gola|pelucia|broche))/;
 
 /**
  * Capa, saia e rabo balançando sem atravessar o boneco (spec 017, pedido do dono), numa pose:
