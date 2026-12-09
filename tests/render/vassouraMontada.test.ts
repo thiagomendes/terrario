@@ -6,7 +6,14 @@ import { FANTASIAS, FANTASIAS_DE_MORADOR, FANTASIAS_PREMIUM } from '../../src/pe
 import { planoBoneco, type Peca } from '../../src/personagem/boneco';
 import { PREMIUM } from '../../src/jogo/alma';
 import type { EstadoAndar } from '../../src/personagem/brinquedoAndar';
-import { pedacosDoCabo, poseNaVassoura, varetasDaVassoura, VASSOURA } from '../../src/personagem/vassouraBoneco';
+import {
+  comprimentoDaCapa,
+  levantaCapaNaVassoura,
+  pedacosDoCabo,
+  poseNaVassoura,
+  varetasDaVassoura,
+  VASSOURA,
+} from '../../src/personagem/vassouraBoneco';
 import { atravessado, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 
 /**
@@ -76,7 +83,7 @@ function medir(a: Aparencia, e: EstadoAndar, so: (p: Peca) => boolean): MedidaSe
   return medirSentado(a, POSE, false, {
     so,
     volta: 8,
-    ajustar: (r, plano) => poseNaVassoura(r, POSE, e, plano.juntas.pernaE.pos[1]),
+    ajustar: (r, plano) => poseNaVassoura(r, POSE, e, plano.juntas.pernaE.pos[1], comprimentoDaCapa(plano.pecas)),
   });
 }
 
@@ -140,4 +147,19 @@ describe('spec 027 (parte 3): montada na vassoura, nada atravessa a vassoura', (
     },
     900_000,
   );
+
+  it('portão visual (3ª rodada): cada capa levanta pelo comprimento dela; a curta da bruxinha cai, e a comprida de estrelas voa longe da palha', () => {
+    const base = aparenciaPadrao(IDS_MODELOS[0]);
+    const capa = (a: Aparencia) => comprimentoDaCapa(planoBoneco(a).pecas);
+    const bruxinha = capa({ ...base, fantasia: { id: 'bruxinha-festa', cor: 0 } });
+    const vampiro = capa({ ...base, fantasia: { id: 'vampirinho-festa', cor: 0 } });
+    const estrelas = capa({ ...base, premium: { costas: 'capa-estrelas' } });
+    console.log(`CAPA na vassoura: bruxinha ${bruxinha.toFixed(3)} (${levantaCapaNaVassoura(bruxinha).toFixed(2)}), vampiro ${vampiro.toFixed(3)} (${levantaCapaNaVassoura(vampiro).toFixed(2)}), estrelas ${estrelas.toFixed(3)} (${levantaCapaNaVassoura(estrelas).toFixed(2)})`);
+    expect(bruxinha).toBeLessThan(vampiro);
+    expect(vampiro).toBeLessThan(estrelas);
+    // (sem capa, nada; a curta quase nada: cai, e as dobras ficam à vista)
+    expect(comprimentoDaCapa(planoBoneco(base).pecas)).toBe(0);
+    expect(levantaCapaNaVassoura(bruxinha)).toBeLessThanOrEqual(VASSOURA.capaSentada.curta + 1e-9);
+    expect(levantaCapaNaVassoura(estrelas)).toBeCloseTo(VASSOURA.capaSentada.longa, 1);
+  });
 });

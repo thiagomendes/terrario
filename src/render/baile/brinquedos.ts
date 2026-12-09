@@ -89,14 +89,20 @@ export const VARAO_MORCEGO = 0.94;
  */
 export const CABECA_MORCEGO = { y: 0.46, z: 1.3 } as const;
 /**
- * O pescoço que liga a cabeça ao corpo, subindo para a frente (três bolas: o meio e os raios de
- * cada uma), por baixo dos pés de quem monta; o varão passa na de cima.
+ * O pescoço que liga a cabeça ao corpo: um tubo redondo (de ponta redonda) que sobe para a frente,
+ * do peito (`de`) até debaixo da cabeça (`ate`), por baixo dos pés de quem monta; o varão passa no
+ * meio dele. (Em bolas soltas, lia uma lagarta de contas.)
  */
-export const PESCOCO_MORCEGO: readonly { c: readonly [number, number, number]; r: readonly [number, number, number] }[] = [
-  { c: [0, -0.22, 0.62], r: [0.13, 0.13, 0.22] },
-  { c: [0, -0.02, 0.83], r: [0.14, 0.15, 0.17] },
-  { c: [0, 0.2, 1.03], r: [0.14, 0.16, 0.18] },
-];
+export const PESCOCO_MORCEGO = { de: [0, -0.29, 0.53], ate: [0, 0.3, 1.14], raio: 0.125 } as const;
+/** O pescoço em bolas encavaladas (a 3 cm uma da outra), para as medidas dos testes. */
+export function bolasDoPescoco(): { c: [number, number, number]; r: [number, number, number] }[] {
+  const { de, ate, raio } = PESCOCO_MORCEGO;
+  const n = Math.ceil(Math.hypot(ate[0] - de[0], ate[1] - de[1], ate[2] - de[2]) / 0.03);
+  return Array.from({ length: n + 1 }, (_, i) => ({
+    c: [0, 1, 2].map((e) => de[e] + ((ate[e] - de[e]) * i) / n) as [number, number, number],
+    r: [raio, raio, raio],
+  }));
+}
 /**
  * O guidão dourado do morceguinho (acerto do dono: montada, a criança segura com as duas mãos):
  * uma barra de lado a lado na frente do peito, abaixo do queixo, presa no varão por uma haste

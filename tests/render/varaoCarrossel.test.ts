@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../../src/temas/todos';
-import { CABECA_MORCEGO, GUIDAO_MORCEGO, PESCOCO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
+import { CABECA_MORCEGO, GUIDAO_MORCEGO, VARAO_MORCEGO, bolasDoPescoco } from '../../src/render/baile/brinquedos';
 import { pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
 import { atravessado, cabecas, corpos, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 import { COMPLETO, posesDoCarrossel } from './posesDoCarrossel';
@@ -47,7 +47,7 @@ const EIXOS: { nome: string; a: V3; c: V3; raio: number }[] = [
 /** As bolas do morceguinho perto de quem monta (o meio e os raios). */
 const BOLAS: { nome: string; c: V3; r: V3 }[] = [
   { nome: 'cabeça', c: [0, CABECA_MORCEGO.y, CABECA_MORCEGO.z], r: [0.28, 0.25, 0.25] },
-  ...PESCOCO_MORCEGO.map((p) => ({ nome: 'pescoço', c: [...p.c] as V3, r: [...p.r] as V3 })),
+  ...bolasDoPescoco().map((p) => ({ nome: 'pescoço', c: p.c, r: p.r })),
   ...[-1, 1].map((s) => orelhona(s)),
 ];
 /**
@@ -168,9 +168,9 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
     const folgaCabeca = -cabeca - R;
     const orelhas = Math.min(...pontosDasOrelhonas(CABECA_MORCEGO).map((p) => Math.hypot(p[0], p[2] - VARAO_MORCEGO))) - R - 0.03;
     // (e dentro do pescoço: algum trecho do varão inteiro dentro de uma bola dele)
-    const dentro = PESCOCO_MORCEGO.some((p) => {
+    const dentro = bolasDoPescoco().some((p) => {
       const dz = (VARAO_MORCEGO - p.c[2]) / p.r[2];
-      return dz * dz < 1 && R < p.r[0] * Math.sqrt(1 - dz * dz);
+      return dz * dz < 1 && R < p.r[0] * Math.sqrt(1 - dz * dz) - 0.04;
     });
     console.log(`VARAO no pescoço: a cabeça a ${folgaCabeca.toFixed(3)}, as orelhonas a ${orelhas.toFixed(3)}, dentro do pescoço ${dentro}`);
     expect(folgaCabeca).toBeGreaterThan(0.02);

@@ -4,7 +4,7 @@ import { CORPOS, IDS_MODELOS, aparenciaPadrao, aplicarCorpo, type Aparencia } fr
 import { FANTASIAS, FANTASIAS_DE_MORADOR, FANTASIAS_PREMIUM } from '../../src/personagem/fantasias';
 import type { Peca } from '../../src/personagem/boneco';
 import { PREMIUM } from '../../src/jogo/alma';
-import { CABECA_MORCEGO, PESCOCO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
+import { CABECA_MORCEGO, VARAO_MORCEGO, bolasDoPescoco } from '../../src/render/baile/brinquedos';
 import { CORPO_MORCEGO, SELA_MORCEGO, pecasFinasDaAsa, pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
 import { ALTURA_SOBE_DESCE_MORCEGO, MORCEGOS_CARROSSEL } from '../../src/jogo/brinquedosBaile';
 import { JUNTAS_PASSEIO } from '../../src/render/baile/passeios';
@@ -109,7 +109,7 @@ function folgaDoVizinho(d: number, dy: number): { f: number; onde: string } {
     // uma bola na frente dela que vai até 5 cm à frente, de bochecha a bochecha, e mais `LONGE`
     // de folga: portão visual da parte 3, 3ª rodada, a asa de um passava na carinha do outro)
     { nome: 'carinha', c: [0, CABECA_MORCEGO.y - 0.02, CABECA_MORCEGO.z + 0.14], r: [0.24 + LONGE, 0.17 + LONGE, 0.16 + LONGE] },
-    ...PESCOCO_MORCEGO.map((p) => ({ nome: 'pescoço', c: [...p.c], r: [...p.r] })),
+    ...bolasDoPescoco().map((p) => ({ nome: 'pescoço', c: p.c, r: p.r })),
     ...CORPO_MORCEGO,
   ];
   let m = { f: Infinity, onde: '' };
@@ -167,7 +167,7 @@ function vestidos(): { rotulo: string; a: Aparencia }[] {
  */
 function retasDoCorpo(): { nome: string; a: V3; c: V3 }[] {
   const out: { nome: string; a: V3; c: V3 }[] = [];
-  const bolas = [...CORPO_MORCEGO, ...PESCOCO_MORCEGO.map((p) => ({ nome: 'pescoço', c: [...p.c] as V3, r: [...p.r] as V3 }))];
+  const bolas = [...CORPO_MORCEGO, ...bolasDoPescoco().map((p) => ({ nome: 'pescoço', c: p.c, r: p.r }))];
   const passo = 0.02;
   for (const b of bolas)
     for (let y = b.c[1] - b.r[1]; y <= b.c[1] + b.r[1]; y += passo)

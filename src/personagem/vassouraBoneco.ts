@@ -89,11 +89,15 @@ export const VASSOURA = {
    */
   capaNoVento: 0.05,
   /**
-   * O quanto a capa levanta para trás com ela sentada (rad), para longe da palha. (3ª rodada do
-   * portão: a capa comprida de estrelas, a premium, encosta na palha com 0,45, e é a junta de
-   * todas as capas: a da bruxinha ficou mais curta no lugar, `vassouraMontada.test.ts` confere.)
+   * O quanto a capa levanta para trás com ela sentada (rad), para longe da palha, pelo comprimento
+   * dela (`levantaCapaNaVassoura`): `curta` para as capas que chegam até `ate.curta` (do ombro à
+   * barra), `longa` para as que chegam a `ate.longa` ou mais, e no meio, em linha. (Portão visual da
+   * parte 3, 3ª rodada: era uma junta só para todas as capas, levantada 0,9 por causa da comprida
+   * de estrelas; a curta da bruxinha, que nem chega na palha, voava deitada, uma bandeja. Medido em
+   * `vassouraMontada.test.ts`: a de estrelas precisa de 0,65, as de herói e de vampiro de 0,55, e
+   * as curtas, de nada.)
    */
-  capaSentada: 0.9,
+  capaSentada: { curta: 0.2, longa: 0.9, ate: { curta: 0.45, longa: 0.73 } },
   /** A largura da barra larga do pano (o vestido de baile, o lençol), como sentada nos passeios. */
   pano: 0.5,
 } as const;
@@ -226,13 +230,41 @@ export function avancarVassoura(e: EstadoAndar, dt: number, vel: number): void {
 }
 
 /**
+ * Do ombro (a junta da capa) até a barra da capa mais comprida das peças (blocos, no desenho do
+ * boneco, antes da escala); 0 sem capa. As peças penduradas: a placa pelo contorno, a malha pelos
+ * pontos e o resto pela metade da altura.
+ */
+export function comprimentoDaCapa(pecas: readonly Peca[]): number {
+  let m = 0;
+  for (const p of pecas) {
+    if (p.junta !== 'capa') continue;
+    let baixo = -p.tamanho[1] / 2;
+    if (p.perfil) baixo = Math.min(...p.perfil.map((q) => q[1]));
+    else if (p.malha) for (let i = 1; i < p.malha.pos.length; i += 3) baixo = Math.min(baixo, p.malha.pos[i]);
+    m = Math.min(m, p.pos[1] + baixo);
+  }
+  return m < 0 ? -m : 0;
+}
+
+/** O quanto a capa de `comprimento` levanta com ela sentada na vassoura (rad; `VASSOURA.capaSentada`). */
+export function levantaCapaNaVassoura(comprimento: number): number {
+  const c = VASSOURA.capaSentada;
+  const k = Math.min(1, Math.max(0, (comprimento - c.ate.curta) / (c.ate.longa - c.ate.curta)));
+  return c.curta + (c.longa - c.curta) * k;
+}
+
+/** A capa mais comprida do jogo (a de estrelas, a premium): sem saber a capa, levanta como ela. */
+const CAPA_LONGA = 0.73;
+
+/**
  * A pose na vassoura (muda `alvo` no lugar): o fundo do quadril em cima do cabo (`quadril`, o alto
  * do quadril do modelo), as pernas para a frente e um tico abertas (andando, balançam devagar,
  * como quem voa), o tronco um tico para a frente, a cabeça desfazendo quase todo o inclinar (olha
  * para a frente, e não para o chão) e os braços para a frente (as mãos fecham no cabo depois, no
- * desenho). Durante um gesto, o gesto manda nos braços.
+ * desenho). Durante um gesto, o gesto manda nos braços. `capa`: o comprimento da capa vestida
+ * (`comprimentoDaCapa`).
  */
-export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar, quadril: number): void {
+export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar, quadril: number, capa = CAPA_LONGA): void {
   alvo.corpoY = VASSOURA.assento + 0.12 - quadril;
   alvo.escala = 1;
   const vai = Math.sin(e.t * VASSOURA.balanca.ritmo) * VASSOURA.balanca.tanto * e.andando;
@@ -246,7 +278,7 @@ export function poseNaVassoura(alvo: RotacoesPose, pose: Pose, e: EstadoAndar, q
   // palha não fica por dentro do vestido de baile nem do lençol) e a capa voa para trás, com o
   // vento da vassoura, longe da palha
   const sentado = Math.min(1, -VASSOURA.perna / 1.2);
-  alvo.capa = [0.08 + VASSOURA.capaSentada * sentado + VASSOURA.capaNoVento + 0.04 * Math.sin(e.t * 3.1), 0, alvo.capa[2]];
+  alvo.capa = [0.08 + levantaCapaNaVassoura(capa) * sentado + VASSOURA.capaNoVento + 0.04 * Math.sin(e.t * 3.1), 0, alvo.capa[2]];
   alvo.saia = [-0.75 * sentado, 0, alvo.saia[2]];
   alvo.saiaEscala = [1 + 0.2 * sentado, 1 - 0.15 * sentado, 1 + 0.2 * sentado];
   alvo.pano = VASSOURA.pano;

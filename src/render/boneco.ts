@@ -42,7 +42,14 @@ import {
   poseNoBrinquedo,
 } from '../personagem/brinquedoAndar';
 import { SAIA_DA_ROUPA, medidaDaPerna, pernaNoPedal, type MedidaPerna } from '../personagem/joelho';
-import { VASSOURA, VASSOURA_NA_MAO, avancarVassoura, pecasDaVassoura, poseNaVassoura } from '../personagem/vassouraBoneco';
+import {
+  VASSOURA,
+  VASSOURA_NA_MAO,
+  avancarVassoura,
+  comprimentoDaCapa,
+  pecasDaVassoura,
+  poseNaVassoura,
+} from '../personagem/vassouraBoneco';
 import type { ModoVassoura } from '../jogo/vassoura';
 
 /**
@@ -544,6 +551,8 @@ export function criarBoneco(
   let saiaDaRoupa = false;
   let saiaLarga = false;
   let quadrilDoPlano = 0.34;
+  /** Spec 027 (parte 3): o comprimento da capa vestida (na vassoura, a capa comprida levanta mais). */
+  let capaDoPlano = 0;
   let pesoPes = 0;
   /** Spec 023: os nós próprios dos premium (as asas do dragão). */
   let subjuntas: Partial<Record<SubjuntaPremium, TransformNode>> = {};
@@ -918,6 +927,7 @@ export function criarBoneco(
     subjuntas.brinquedo?.setEnabled(montado);
     // spec 038 (T02): a perna com joelho e o quadril do plano
     quadrilDoPlano = plano.juntas.pernaE.pos[1];
+    capaDoPlano = comprimentoDaCapa(plano.pecas);
     medidaPerna = subjuntas.joelhoE && subjuntas.joelhoD ? medidaDaPerna(plano) : null;
     saiaDaRoupa = plano.pecas.some((p) => p.nome === SAIA_DA_ROUPA);
     saiaLarga = temSaiaLarga(plano);
@@ -1432,7 +1442,7 @@ export function criarBoneco(
       vassoura === 'pes' && !montado && !deSkate && Math.min(alvo.pernaD[0], alvo.pernaE[0]) > -0.9;
     if (naVassoura) {
       if (extras) avancarVassoura(andarVassoura, dt, (extras.vista?.passada ?? 0) * VEL_ANDAR_BONECO);
-      poseNaVassoura(alvo, pose, andarVassoura, quadrilDoPlano);
+      poseNaVassoura(alvo, pose, andarVassoura, quadrilDoPlano, capaDoPlano);
     }
     // spec 036: o tesouro da mão esquerda (a varinha, o guarda-chuva, a pipa): o braço segura no
     // alto, menos durante um gesto (o gesto manda no braço). Na vassoura, ele fica guardado
