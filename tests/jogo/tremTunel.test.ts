@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALTO_DO_LACO,
+  andadoNoTrilho,
   CARROS_TREM,
   CERCA_TREM,
   JANELA_TUNEL,
@@ -187,10 +188,10 @@ describe('spec 027 (T34): o túnel', () => {
   it('fica na reta de baixo, no meio do trilho, com o vão de dentro de duas células por três', () => {
     expect(t.x1 - t.x0).toBe(TUNEL_TREM.comprimento);
     expect(Number.isInteger(t.z)).toBe(true);
-    // a reta inteira de baixo cobre o túnel e a janela dele
+    // a reta de baixo cobre o túnel e a janela dele antes da entrada
     const { cx, meio } = trem.trilho;
-    expect(t.x0 - JANELA_TUNEL).toBeGreaterThanOrEqual(cx - meio - 1e-9);
-    expect(t.x1 + JANELA_TUNEL).toBeLessThanOrEqual(cx + meio + 1e-9);
+    expect(t.x0).toBeGreaterThanOrEqual(cx - meio - 1e-9);
+    expect(t.x1 + JANELA_TUNEL.antes).toBeLessThanOrEqual(cx + meio + 1e-9);
     for (let x = Math.floor(t.x0); x < Math.ceil(t.x1); x++) {
       for (const z of [t.z - 1, t.z])
         for (let y = Y; y < Y + 3; y++) expect(seguraCameraNoTunel(trem, x, y, z), `${x},${y},${z}`).toBe(false);
@@ -230,6 +231,39 @@ describe('spec 027 (T34): o túnel', () => {
     }
     console.log(`JANELA do túnel: ${menor.toFixed(2)} s (o lugar que menos fica)`);
     expect(menor).toBeGreaterThanOrEqual(4);
+  });
+
+  it('a janela do túnel segue pelo trilho depois da saída (a reta de baixo e o começo da curva): cada lugar fica nela pelo menos 3,5 s depois da boca de saída', () => {
+    const t = tunelDoTrem(trem);
+    const vez = 40;
+    const dt = 0.01;
+    // (a conta da distância no trilho é a volta da de `pontoDoTrilho`)
+    for (let s = 0; s < comprimentoDoTrilho(trem); s += 0.37) {
+      const q = pontoDoTrilho(trem, s);
+      expect(andadoNoTrilho(trem, q.x, q.z)).toBeCloseTo(s, 6);
+    }
+    let menor = Infinity;
+    for (let i = 0; i < LUGARES_TREM; i++) {
+      let saiu = -1;
+      let fim = -1;
+      for (let tt = vez; tt <= vez + VOLTA_TREM; tt += dt) {
+        const l = lugarNoTrem(trem, i, tt, vez);
+        const na = naJanelaDoTunel(trem, l.x, l.z);
+        if (saiu < 0 && na && l.x < t.x0 && Math.abs(l.z - t.z) < 0.01) saiu = tt;
+        if (saiu >= 0 && !na && fim < 0) fim = tt;
+        // (nunca volta depois de sair dela)
+        if (fim >= 0) expect(na).toBe(false);
+      }
+      expect(saiu).toBeGreaterThan(0);
+      menor = Math.min(menor, fim - saiu);
+    }
+    console.log(`JANELA depois da saída: ${menor.toFixed(2)} s (o lugar que menos fica)`);
+    expect(menor).toBeGreaterThanOrEqual(3.5);
+    // e longe do trilho (a plataforma, o miolo, o outro lado do laço) nunca está na janela
+    const { cx, cz, meio, raio } = trem.trilho;
+    expect(naJanelaDoTunel(trem, (t.x0 + t.x1) / 2, t.z - 1.5)).toBe(false);
+    expect(naJanelaDoTunel(trem, (t.x0 + t.x1) / 2, cz - raio)).toBe(false);
+    expect(naJanelaDoTunel(trem, cx - meio - raio, cz - 1)).toBe(false);
   });
 
   it('a câmera a bordo fica dentro do vão do túnel, em qualquer rumo, inclinação e distância', () => {

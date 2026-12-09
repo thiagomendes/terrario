@@ -88,11 +88,16 @@ export const CERCA_TREM = { afastada: 1.6, altura: 0.85, solida: 1.5, espessura:
 export const PORTAL_TREM = { poste: 0.26, alto: 3.2 } as const;
 
 /**
- * A janela do túnel (a n10, T36): o trecho da reta de baixo do túnel e `JANELA_TUNEL` blocos antes
- * e depois dele, onde o tchau aos fantasminhas conta. Na velocidade do meio da volta, cada lugar
- * passa nela pelo menos 4 s (o teste confere).
+ * A janela do túnel (a n10, T36): o trecho do trilho do túnel, `antes` blocos antes da boca de
+ * entrada e `depois` blocos depois da de saída (pela reta de baixo e o começo da curva), onde o
+ * tchau aos fantasminhas conta. Na velocidade do meio da volta, cada lugar passa nela pelo menos
+ * 4 s (o teste confere).
+ *
+ * (Portão visual da parte 3, 3ª rodada: com 3 depois da saída, a janela acabava 1 s depois de a
+ * carinha do fantasminha da saída ficar grande na tela deitada. Agora ele vai junto do vagão da
+ * criança por esse trecho, e a mãozinha da dica fica uns 3 s à vista em toda tela.)
  */
-export const JANELA_TUNEL = 3;
+export const JANELA_TUNEL = { antes: 3, depois: 10.5 } as const;
 
 /** Até onde (blocos, no chão) da plataforma da estação a criança alcança o trem para sentar. */
 export const ALCANCE_ESTACAO = 3;
@@ -328,10 +333,37 @@ export function seguraCameraNaCerca(p: PlanoTrem, x: number, y: number, z: numbe
   return (menor <= a && maior >= a) || (menor <= -a && maior >= -a);
 }
 
-/** O lugar está na janela do túnel (o trecho dele e `JANELA_TUNEL` antes e depois)? */
-export function naJanelaDoTunel(p: PlanoTrem, x: number, z: number): boolean {
+/**
+ * A distância no trilho (de 0 ao comprimento do laço, como em `pontoDoTrilho`) do ponto do meio
+ * do trilho mais perto de (x, z): pela reta ou pela curva do lado dele.
+ */
+export function andadoNoTrilho(p: PlanoTrem, x: number, z: number): number {
+  const { cx, cz, meio, raio } = p.trilho;
+  const L1 = 2 * meio;
+  const L2 = L1 + Math.PI * raio;
+  const L3 = L2 + 2 * meio;
+  if (x > cx + meio) return L1 + raio * Math.atan2(x - cx - meio, cz - z);
+  if (x < cx - meio) return L3 + raio * Math.atan2(cx - meio - x, z - cz);
+  return z < cz ? x - (cx - meio) : L2 + (cx + meio - x);
+}
+
+/**
+ * A janela do túnel na distância do trilho (`andadoNoTrilho`): de `JANELA_TUNEL.antes` antes da
+ * boca de entrada a `JANELA_TUNEL.depois` depois da boca de saída.
+ */
+export function trechoDaJanela(p: PlanoTrem): [number, number] {
   const t = tunelDoTrem(p);
-  return x >= t.x0 - JANELA_TUNEL && x <= t.x1 + JANELA_TUNEL && Math.abs(z - t.z) <= 1;
+  const { cx, meio, raio } = p.trilho;
+  const L2 = 2 * meio + Math.PI * raio;
+  return [L2 + (cx + meio - t.x1) - JANELA_TUNEL.antes, L2 + (cx + meio - t.x0) + JANELA_TUNEL.depois];
+}
+
+/** O lugar está na janela do túnel (no trilho, do trecho dela: `trechoDaJanela`)? */
+export function naJanelaDoTunel(p: PlanoTrem, x: number, z: number): boolean {
+  if (distanciaAoTrilho(p, x, z) > 1) return false;
+  const u = andadoNoTrilho(p, x, z);
+  const [a, b] = trechoDaJanela(p);
+  return u >= a && u <= b;
 }
 
 /**

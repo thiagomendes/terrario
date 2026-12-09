@@ -50,6 +50,7 @@ import {
   CERCA_TREM,
   PORTAL_TREM,
   TUNEL_TREM,
+  andadoNoTrilho,
   carroDoTrem,
   cercaDoTrem,
   comprimentoDoTrilho,
@@ -120,6 +121,10 @@ export interface QuadroTrem {
   noite: number;
   /** A criança desta tela vai sentada no trem (a câmera a bordo: sem fumacinha por cima). */
   aBordo: boolean;
+  /** Onde ela vai sentada no trem (o lugar dela): o fantasminha da saída vai junto (`saidaJunto`). */
+  voce?: { x: number; z: number } | null;
+  /** A tela é mais larga que alta (o celular deitado e o computador). */
+  deitada?: boolean;
 }
 
 export interface TremNaTela {
@@ -352,6 +357,72 @@ export function fantasminhaDaSaida(p: PlanoTrem): V3 {
   const t = tunelDoTrem(p);
   const { lado, fora, dz, pe } = FANTASMA_DA_SAIDA;
   return [t.x0 - fora, p.trilho.y + pe + 0.33, t.z + lado * dz];
+}
+/**
+ * O fantasminha da saída vai junto do vagão da criança desta tela (a n10, portão visual da parte 3,
+ * 3ª rodada: parado, a carinha dele ficava grande na tela só 1 s antes de a janela do túnel acabar,
+ * e a criança de 3 anos não dava conta de tocar). Pelo trilho (blocos, na distância do trilho da
+ * criança):
+ * - `frente`: ele vai isso na frente dela; na tela em pé, estreita, mais longe (mais perto, ele
+ *   saía pelo lado da tela); na deitada, baixa, mais perto (mais longe, a carinha não chegava a
+ *   `CARINHA_NA_TELA`);
+ * - `arranca`: sai do lugar dele com a criança `frente + arranca / 2` atrás e ganha a velocidade
+ *   do trem nisso;
+ * - `ate`: anda junto, pela reta e o começo da curva, do lado do miolo, e para devagar (no
+ *   `arranca`) com a criança isso depois do lugar dele, um tico antes de a janela do túnel acabar
+ *   (`JANELA_TUNEL.depois` - `FANTASMA_DA_SAIDA.fora`): ela passa por ele acenando;
+ * - `sobe`: indo junto, flutua isso mais alto (na tela em pé, na curva, a cabeça da criança o
+ *   tapava);
+ * - `espera` depois de parar, volta para o lugar dele, em `volta`.
+ */
+export const VAI_JUNTO = {
+  frente: { emPe: 3, deitada: 1.1 },
+  sobe: { emPe: 0.5, deitada: 0 },
+  arranca: 1.4,
+  ate: 8.2,
+  espera: 3,
+  volta: 8,
+} as const;
+/** Uma rampa macia: 0 até 0, a parábola até `w` e depois a reta (`d - w / 2`). */
+const rampa = (d: number, w: number): number => (d <= 0 ? 0 : d < w ? (d * d) / (2 * w) : d - w / 2);
+/**
+ * Onde o fantasminha da saída fica (o meio dele, mundo) e o giro dele, com a criança desta tela
+ * sentada no trem em `u` (a distância no trilho do lugar dela: `andadoNoTrilho`; null: ela não
+ * está no trem, e ele fica no lugar dele). Do lado do miolo, a `dz` do meio do trilho como parado,
+ * e virado para o trilho do mesmo jeito. `deitada`: a tela mais larga que alta.
+ */
+export function saidaJunto(
+  p: PlanoTrem,
+  u: number | null,
+  deitada = false,
+): { x: number; y: number; z: number; giro: number; andou: number } {
+  const [x0, y, z0] = fantasminhaDaSaida(p);
+  const S = FANTASMA_DA_SAIDA;
+  const giro0 = GIRO_DA_SAIDA;
+  if (u === null) return { x: x0, y, z: z0, giro: giro0, andou: 0 };
+  const J = VAI_JUNTO;
+  const w = J.arranca;
+  const frente = deitada ? J.frente.deitada : J.frente.emPe;
+  const u0 = andadoNoTrilho(p, x0, z0 - S.lado * S.dz);
+  // (d: o quanto ela já passou de onde ele sai; ele anda `trecho` e para com ela em `ate`)
+  const d = u + frente + w / 2 - u0;
+  const trecho = J.ate - w / 2 + frente;
+  const fim = trecho + w + J.espera;
+  const k = d <= fim ? 0 : d >= fim + J.volta ? 1 : ((d - fim) / J.volta) ** 2 * (3 - (2 * (d - fim)) / J.volta);
+  const andou = (rampa(d, w) - rampa(d - trecho, w)) * (1 - k);
+  if (andou <= 0) return { x: x0, y, z: z0, giro: giro0, andou: 0 };
+  const q = pontoDoTrilho(p, u0 + andou);
+  // (o lado do miolo: o trilho virado um quarto de volta para dentro do laço)
+  const nx = -q.dz;
+  const nz = q.dx;
+  const sobe = Math.min(1, andou / 2);
+  return {
+    x: q.x - S.lado * S.dz * nx,
+    y: y + (deitada ? J.sobe.deitada : J.sobe.emPe) * sobe * sobe * (3 - 2 * sobe),
+    z: q.z - S.lado * S.dz * nz,
+    giro: Math.atan2(-q.dx, -q.dz) + S.lado * S.vira,
+    andou,
+  };
 }
 /** T36: quanto tempo (s) o fantasminha acena de volta o tchau. */
 export const RESPOSTA_TCHAU = 1.6;
@@ -970,6 +1041,8 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
   const puxoes: { x: number; y: number; z: number; idade: number }[] = [];
   let noTunel = false;
   let acenoForte = false;
+  /** Onde o fantasminha da saída está agora (no chão, mundo), o giro dele e o relógio da tela. */
+  let junto: { x: number; y: number; z: number; giro: number; t: number; y0: number } | null = null;
   const respondendo: number[] = [];
   /** O fantasminha mais perto de (x, z), no chão (-1: nenhum). */
   const maisPerto = (x: number, z: number): number => {
@@ -1018,7 +1091,7 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
   ligar(false);
 
   return {
-    quadro({ t, tNucleo, partida, noite, aBordo }) {
+    quadro({ t, tNucleo, partida, noite, aBordo, voce, deitada }) {
       const ver = pedacos.every(([a, b]) => opcoes.temMalha(a, b));
       if (ver !== visivel) {
         visivel = ver;
@@ -1083,6 +1156,28 @@ export function criarTremNaTela(scene: Scene, plano: PlanoBaile, opcoes: OpcoesT
       const cabeca = carroDoTrem(p, 1, tn, vez);
       acenoForte = andando && naJanelaDoTunel(p, cabeca.x, cabeca.z);
       const ritmo = acenoForte ? 11 : 6;
+      // o da saída vai junto do vagão da criança desta tela (`saidaJunto`); se ela desce ou some
+      // no meio do caminho, ele volta flutuando para o lugar dele, sem pular
+      const gs = fantasminhas[DA_SAIDA];
+      if (gs) {
+        const alvo = saidaJunto(p, voce && aBordo && andando ? andadoNoTrilho(p, voce.x, voce.z) : null, !!deitada);
+        const dt = junto ? Math.min(1, Math.max(0, t - junto.t)) : 1;
+        const longe = junto ? Math.hypot(alvo.x - junto.x, alvo.z - junto.z) : 0;
+        const passo = 3 * dt;
+        const k = !junto || longe <= passo + 0.2 + 4 * dt ? 1 : passo / longe;
+        // (y0: do meio dele, da conta, ao y da raiz do desenho; na primeira vez, ele está parado)
+        const j = junto ?? { ...alvo, t, y0: gs.y - fantasminhaDaSaida(p)[1] };
+        j.x += (alvo.x - j.x) * k;
+        j.y += (alvo.y - j.y) * k;
+        j.z += (alvo.z - j.z) * k;
+        j.giro += Math.atan2(Math.sin(alvo.giro - j.giro), Math.cos(alvo.giro - j.giro)) * k;
+        j.t = t;
+        junto = j;
+        gs.x = j.x;
+        gs.y = j.y + j.y0;
+        gs.z = j.z;
+        gs.giro = j.giro;
+      }
       respondendo.length = 0;
       fantasminhas.forEach((q, k) => {
         const r = q.m.raiz;

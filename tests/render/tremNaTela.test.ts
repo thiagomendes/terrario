@@ -533,10 +533,13 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
         }
         if (!na && entrou !== null && saiu < 0) saiu = m.t;
         if (saiu > 0 && m.t >= saiu + 1.5 - 0.5 / fps) return { resumo, entrou: entrou!, depois: dif(cam.yaw, l.yaw), cam };
+        // (o trem a cada quadro, como no jogo: o fantasminha da saída vai junto do lugar dela)
+        const deitada = T.px[0] > T.px[1];
+        trem.quadro({ t: m.t, tNucleo: m.tn, partida: 100, noite: 0, aBordo: true, voce: l, deitada });
         if (!na) continue;
         // (no tchau, ele acena de volta a passagem inteira)
         if (tchau) trem.responder(l.x, l.z, m.t);
-        trem.quadro({ t: m.t, tNucleo: m.tn, partida: 100, noite: 0, aBordo: true });
+        if (tchau) trem.quadro({ t: m.t, tNucleo: m.tn, partida: 100, noite: 0, aBordo: true, voce: l, deitada });
         for (const k of tapam) k.computeWorldMatrix(true);
         resumo.quadros++;
         const o = r.posicao;
@@ -723,11 +726,12 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
       expect(r.fantasma / fps).toBeGreaterThanOrEqual(fps === 2 ? 1.5 : 1.6);
       // (portão visual da parte 3, 2ª rodada: a mãozinha só aparece com a carinha grande na tela,
       // `CARINHA_NA_TELA` de largura, de uma bochecha à outra (uns 28 px de lado na conta da área,
-      // o tamanho do tchau na foto deitada que o portão aprovou); e ela cabe nele assim: no
-      // computador 2 s ou mais; em pé 1 s (no banco do meio, 1,1 s; no da frente, 1,5 s); deitado,
-      // a passagem acaba (a janela do túnel, do núcleo) uns 0,8 s depois de ela ficar grande na
-      // tela baixa)
-      if (fps === 30) expect(r.grande / fps, tela).toBeGreaterThanOrEqual(({ pc: 2, empe: 1, deitado: 0.75 } as Record<string, number>)[tela]);
+      // o tamanho do tchau na foto deitada que o portão aprovou). 3ª rodada: com o fantasminha
+      // indo junto do vagão dela (`saidaJunto`), a câmera mais perto na passagem
+      // (`ZOOM_NO_TUNEL`) e a janela do túnel mais comprida depois da saída, ela cabe nele assim:
+      // no computador quase 6 s; em pé uns 5 s (no banco do meio, 4,7 s); deitado, 4 s (antes,
+      // 1 s: a janela acabava logo depois de a carinha ficar grande na tela baixa))
+      if (fps === 30) expect(r.grande / fps, tela).toBeGreaterThanOrEqual(({ pc: 5, empe: 4, deitado: 3.5 } as Record<string, number>)[tela]);
       expect(r.mao).toBeGreaterThanOrEqual(r.grande);
       // (portão visual da parte 3, n10: a carinha de frente e grande o bastante para se ver no
       // celular, a mãozinha nunca em cima dela, e o bracinho do aceno à vista quase sempre)

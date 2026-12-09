@@ -7780,6 +7780,8 @@ export function criarCena(
       partida: cliente.baile.estado?.pa?.tr,
       noite: noiteVila,
       aBordo: !!passeiosBaile?.noLugar(),
+      voce: passeiosBaile?.sentado()?.b === 'trem' ? passeiosBaile.lugar() : null,
+      deitada: engine.getRenderWidth() > engine.getRenderHeight(),
     });
     brinquedosNaTela?.quadro({ tNucleo: cliente.baile.tempo(performance.now() / 1000), noite: noiteVila });
     arcosNaTela?.quadro({ t: tempo, acesos: cliente.baile.estado?.ar, noite: noiteVila });

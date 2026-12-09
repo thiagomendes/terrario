@@ -42,9 +42,9 @@ import type { Lugar } from '../../jogo/cadeiras';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import { aplicarJuntas, type Juntas } from '../../personagem/gestos';
 import type { Pose } from '../../personagem/poses';
-import { CARROS_TREM, LUGARES_POR_VAGAO, carroDoTrem, naJanelaDoTunel, vagaoDoLugar } from '../../jogo/tremBaile';
+import { CARROS_TREM, LUGARES_POR_VAGAO, andadoNoTrilho, carroDoTrem, naJanelaDoTunel, vagaoDoLugar } from '../../jogo/tremBaile';
 import type { Pegada, PegadasDasMaos } from '../personagem';
-import { BEIRADA_VAGAO, fantasminhaDaSaida } from './trem';
+import { BEIRADA_VAGAO, FANTASMA_DA_SAIDA, VAI_JUNTO, saidaJunto } from './trem';
 import { GUIDAO_MORCEGO, alcaDoBalanco } from './brinquedos';
 import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
 import { ALTURA_PIVO_TOQUE } from '../../player/camera';
@@ -274,8 +274,18 @@ export const PITCH_NO_TUNEL = { emPe: 0.3, deitada: 0.5 } as const;
 export const VIRA_NO_TUNEL = { emPe: 0.2, deitada: 0.05 } as const;
 /** O fantasminha a esta distância na frente dela (blocos) ou mais: a câmera vira inteira para ele. */
 const VIRA_INTEIRA_A = 0.8;
+/** Na curva, a câmera vira até isto (rad) a mais para o fantasminha que vai junto. */
+const VIRA_NA_CURVA = 0.4;
 /** Depois da passagem, quanto tempo (s) a câmera leva para voltar para onde olhava. */
 const VOLTA_DO_TUNEL = 1.5;
+/**
+ * Na passagem do túnel a câmera chega até esta distância da criança (blocos; de mais longe, vem
+ * devagar no `ENTRA_NO_TUNEL`, e volta para a de antes depois da passagem). Dentro do túnel a
+ * parede já a deixa aí; fora dele, com o fantasminha da saída indo junto do vagão (portão visual
+ * da parte 3, 3ª rodada), ele fica do mesmo tamanho na tela a passagem inteira: de mais longe, a
+ * carinha dele não chegava a `CARINHA_NA_TELA` na tela deitada.
+ */
+export const ZOOM_NO_TUNEL = 3.4;
 
 /**
  * No carrossel da festa o olhar fica um pouco de cima (rad), baixo o bastante para a vista passar
@@ -344,12 +354,20 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     dela: boolean;
     /** Quando chegou na passagem (s, o relógio da tela). */
     entrou: number;
+    /** O zoom de antes da passagem e o posto agora (null: a criança mexeu no zoom, é dela). */
+    zoom: { antes: number; posto: number } | null;
     /** Para onde olhava ao sair (do rumo do trem, e o pitch): a volta começa daqui. */
     de?: [number, number];
   } | null = null;
   /** No computador, montada no carrossel, a vista está baixada (`vistaNoCarrossel`). */
   let vistaBaixa = false;
+  /** O zoom de antes da passagem do túnel volta (se a criança não mexeu nele). */
+  const devolverZoomDoTunel = () => {
+    if (noTunel?.zoom) d.camera?.definirZoom(noTunel.zoom.antes);
+    if (noTunel) noTunel.zoom = null;
+  };
   const devolverZoom = () => {
+    devolverZoomDoTunel();
     if (zoomAntes !== null) d.camera?.definirZoom(zoomAntes);
     zoomAntes = null;
     if (vistaBaixa) d.camera?.baixarVista?.(0);
@@ -424,11 +442,23 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     const trem = d.plano.passeios.trem;
     const na = naJanelaDoTunel(trem, l.x, l.z);
     if (na && (!noTunel || noTunel.saiu !== null))
-      noTunel = { rel: dif(cam.yaw(), l.yaw), pitch: cam.pitch(), entrou: t, saiu: null, dela: false };
+      noTunel = { rel: dif(cam.yaw(), l.yaw), pitch: cam.pitch(), entrou: t, saiu: null, dela: false, zoom: { antes: cam.zoom(), posto: cam.zoom() } };
     if (!noTunel) return;
     if (!na && noTunel.saiu === null) {
       noTunel.saiu = t;
       noTunel.de = [dif(cam.yaw(), l.yaw), cam.pitch()];
+      devolverZoomDoTunel();
+    }
+    // a distância: de onde estava até `ZOOM_NO_TUNEL`, pelo relógio, como o olhar (se a criança
+    // mexe no zoom, ele é dela até o fim da passagem)
+    const z = noTunel.zoom;
+    if (na && z) {
+      if (Math.abs(cam.zoom() - z.posto) > 1e-6) noTunel.zoom = null;
+      else {
+        const kz = suave((t - noTunel.entrou) / ENTRA_NO_TUNEL);
+        cam.definirZoom(z.antes + (Math.min(z.antes, ZOOM_NO_TUNEL) - z.antes) * kz);
+        z.posto = cam.zoom();
+      }
     }
     if (t - cam.mexeuEm() <= ESPERA_SEGUIR) noTunel.dela = true;
     if (noTunel.dela) {
@@ -443,16 +473,24 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       if (k >= 1) noTunel = null;
       return;
     }
-    const [gx, , gz] = fantasminhaDaSaida(trem);
+    // (onde o fantasminha da saída está: ele vai junto do vagão dela por um trecho, `saidaJunto`)
+    const deitada = !!cam.deitada?.();
+    const { x: gx, z: gz } = saidaJunto(trem, andadoNoTrilho(trem, l.x, l.z), deitada);
     // (o fantasminha na frente dela e de que lado; passado ele, a câmera volta para o trilho)
     const sy = Math.sin(l.yaw);
     const cy = Math.cos(l.yaw);
     const frente = (gx - l.x) * sy + (gz - l.z) * cy;
     const lado = (gx - l.x) * cy - (gz - l.z) * sy;
-    const deitada = !!cam.deitada?.();
     const vira = deitada ? VIRA_NO_TUNEL.deitada : VIRA_NO_TUNEL.emPe;
     const pitch = deitada ? PITCH_NO_TUNEL.deitada : PITCH_NO_TUNEL.emPe;
-    const rel = Math.sign(lado) * vira * suave(frente / VIRA_INTEIRA_A);
+    // (na curva, o fantasminha que vai junto, na frente e do lado de dentro, fica mais para o lado
+    // dela, visto de onde a câmera está; a câmera vira um tico mais que esse tanto (girando em
+    // volta dela, a câmera também vai para o lado), até `VIRA_NA_CURVA`: na tela em pé, estreita,
+    // ele saía pela beira)
+    const atras = cam.zoom() * Math.cos(pitch);
+    const naReta = Math.atan2(FANTASMA_DA_SAIDA.dz, (deitada ? VAI_JUNTO.frente.deitada : VAI_JUNTO.frente.emPe) + atras);
+    const mais = Math.min(VIRA_NA_CURVA, 1.6 * Math.max(0, Math.atan2(Math.abs(lado), frente + atras) - naReta));
+    const rel = Math.sign(lado) * (vira + mais) * suave(frente / VIRA_INTEIRA_A);
     // de onde ela olhava ao entrar (do rumo do trem) até o enquadramento do túnel, pelo relógio:
     // depois de `ENTRA_NO_TUNEL` a câmera fica nele, mesmo com o trem andando (e num aparelho
     // lento, que desenha poucos quadros na passagem, chega lá do mesmo jeito)
