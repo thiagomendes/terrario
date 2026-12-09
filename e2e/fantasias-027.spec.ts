@@ -129,6 +129,57 @@ test('as fantasias da festa na criança, de dia e de noite', async ({ browser })
 });
 
 /**
+ * Acabamento de 9 dez: a gola da Vampirinha pela câmera do jogo de verdade (a de trás da criança,
+ * mais alta que a das rajadas), andando para a frente na praça, numa rajada de quadros, no
+ * computador e em pé. Só com GOLA_ANDANDO=1 e GOLA_JOGO=1; as fotos vão para `GOLA_PASTA`, com o
+ * nome `jogo-vampirinha-andando-<quadro>-<tela>.jpg`.
+ */
+test('a gola pela câmera do jogo, andando', async ({ browser }) => {
+  test.skip(!process.env.GOLA_ANDANDO || !process.env.GOLA_JOGO, 'só com GOLA_ANDANDO=1 e GOLA_JOGO=1');
+  const pasta = process.env.GOLA_PASTA ?? 'capturas-027/acabamentos/depois/gola';
+  const telas = (process.env.GOLA_TELAS ?? 'pc,empe').split(',') as Array<keyof typeof TAMANHOS>;
+  for (const tela of telas) {
+    const page = await (await browser.newContext(TAMANHOS[tela])).newPage();
+    page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('terrario:config', JSON.stringify({ distancia: 4, mostrarFps: false, mostrarAtalhos: false, qualidade: 'alta' }));
+      } catch {
+        // sem armazenamento
+      }
+    });
+    await criarMundo(page, 'fotos-gola-jogo', 'noite-das-fantasias', {}, 1337);
+    await page.goto('/?mundo=fotos-gola-jogo&escala=1');
+    await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
+      const e = window.__brumaluz!;
+      e.pausarDia = true;
+      e.hora = 0.7;
+      e.definirClima?.('limpo');
+      e.personagem!.definir({ corpo: 'feminino', cabeloEstilo: 5, pele: 1, fantasia: { id: 'vampirinho-festa', cor: 0 } } as never);
+    });
+    await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
+    const base = await page.evaluate(() => {
+      const b = window.__brumaluz!.baile!()!;
+      return { x: b.nascimento.x, z: b.nascimento.z };
+    });
+    // (na praça aberta, como as rajadas dos amigos; o rumo é o de quem nasce)
+    await page.evaluate(({ x, z }) => window.__brumaluz!.teleportar!(x, z), { x: base.x - 16, z: base.z + 6 });
+    await page.waitForTimeout(8000);
+    mkdirSync(pasta, { recursive: true });
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(700);
+    for (let n = 1; n <= 5; n++) {
+      await page.screenshot({ path: `${pasta}/jogo-vampirinha-andando-${n}-${tela}.jpg`, type: 'jpeg', quality: 86 });
+      await page.waitForTimeout(110);
+    }
+    await page.keyboard.up('KeyW');
+    await page.context().close();
+  }
+});
+
+/**
  * Acerto do dono (9 dez): a gola da Vampirinha andando. Amigos de mentirinha parados no lugar,
  * mas andando e correndo (a passada roda como a de quem anda): a Vampirinha de cabelo comprido
  * andando, o Vampirinho correndo e o Herói Relâmpago correndo (a golinha da capa). De lado, de três
@@ -188,7 +239,14 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
     const z = base.z + 6;
     await page.evaluate(({ x, z }) => window.__brumaluz!.teleportar!(x, z), { x: base.x - 16, z });
     await page.waitForTimeout(8000);
-    const quem = [
+    // (`GOLA_QUEM=capas`: as três capas que ficaram de fora, andando: a capa de estrelas da
+    // lojinha, a capa curta da bruxinha e a da realeza, que só o príncipe usa)
+    const capas = [
+      { id: 'capa-estrelas-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 0, premium: { costas: 'capa-estrelas' } }, vel: 3.2, correndo: false },
+      { id: 'bruxinha-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 2, fantasia: { id: 'bruxinha-festa', cor: 0 } }, vel: 3.2, correndo: false },
+      { id: 'principe-andando', aparencia: { corpo: 'masculino', cabeloEstilo: 3, pele: 1, fantasia: { id: 'realeza-estrelas', cor: 0 } }, vel: 3.2, correndo: false },
+    ];
+    const quem = process.env.GOLA_QUEM === 'capas' ? capas : [
       { id: 'vampirinha-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 1, fantasia: { id: 'vampirinho-festa', cor: 0 } }, vel: 3.2, correndo: false },
       { id: 'vampirinho-correndo', aparencia: { corpo: 'masculino', cabeloEstilo: 0, pele: 2, fantasia: { id: 'vampirinho-festa', cor: 0 } }, vel: 6, correndo: true },
       { id: 'heroi-correndo', aparencia: { corpo: 'masculino', cabeloEstilo: 0, pele: 0, fantasia: { id: 'heroi-relampago', cor: 0 } }, vel: 6, correndo: true },
