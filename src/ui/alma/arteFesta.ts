@@ -414,14 +414,17 @@ export const ARTE_FESTA: Record<string, string> = {
     <path d="M19 16 L26 24 L33 16" fill="none" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`),
   // ---- parte 3 (T36)
   /**
-   * n9, o principal do cartão: o arco de lanternas apagado com a vassoura-patinete passando por
-   * baixo dele (portão visual da parte 3: só a vassoura, de lado, parecia um trenó).
+   * n9, o principal do cartão: a vassoura-patinete, com o arco de lanternas apagado no selo do
+   * canto (portão visual da parte 3: só a vassoura, de lado, parecia um trenó).
    */
   // (portão visual da parte 3, 2ª rodada: em metade do cartão, a vassoura ficava miudinha; agora
   // em três quartos, passando na frente das lanterninhas)
   // (3ª rodada: atrás dos postes e das lanterninhas, a vassoura virava um cabo solto; agora ela é
   // o desenho, grande e na frente, e o arco fica pequeno lá atrás, no canto de cima)
-  vassoura: svg(`${dentro(arcoLanternas(false), 17, 0, 30)}${dentro(vassoura, 1, 6, 62)}`),
+  // (4ª rodada: o selo do canto, que já é o arco, tampava o pé do cabo e a ponta da palha, e o
+  // guidão cobria o arco pequeno. Agora a vassoura sobe para o canto de cima, um tico menor, toda
+  // fora do selo, e o arco fica só no selo: um arco, e não dois)
+  vassoura: svg(dentro(vassoura, -1, -4, 56)),
   /** n9: o arco de lanternas apagado (o selo) e aceso (a bolinha e a placa do guia). */
   arcoLanternas: svg(arcoLanternas(false)),
   arcoAceso: svg(arcoLanternas(true)),

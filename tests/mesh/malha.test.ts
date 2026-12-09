@@ -123,4 +123,34 @@ describe('malha de chunk', () => {
       expect(texto).not.toContain('@babylonjs');
     }
   });
+
+  it('spec 027 (portão visual da parte 3): o chão em volta do lampião posto tem a luz e a sombra de canto sem degrau (sem o quadradinho aceso de noite)', () => {
+    // o lampião é a peça redonda, e não um cubo: o chão debaixo dele aparece, e a borda dele não
+    // pode ficar com a sombra de canto de um cubo de um lado e sem ela do outro
+    const c = vazio();
+    for (let x = 0; x < 11; x++) for (let z = 0; z < 11; z++) c[indice(x, 5, z)] = Bloco.TERRA_MUSGOSA;
+    c[indice(5, 6, 5)] = Bloco.LAMPIAO_ABOBORA;
+    const b = gerarMalha(c).solido;
+    const pontos = new Map<string, { ao: number[]; luz: number[] }>();
+    for (let v = 0; v < b.posicoes.length / 3; v++) {
+      if (b.normais[v * 3 + 1] < 0.9999) continue;
+      const [x, y, z] = [0, 1, 2].map((k) => b.posicoes[v * 3 + k]);
+      if (Math.abs(y - 6) > 1e-4) continue;
+      // os cantos da célula do lampião e os do meio das bordas dela
+      if (x < 4.99 || x > 6.01 || z < 4.99 || z > 6.01) continue;
+      if (Math.abs(x * 2 - Math.round(x * 2)) > 1e-4 || Math.abs(z * 2 - Math.round(z * 2)) > 1e-4) continue;
+      if (x > 5.01 && x < 5.99 && z > 5.01 && z < 5.99) continue;
+      const k = `${x.toFixed(2)},${z.toFixed(2)}`;
+      const p = pontos.get(k) ?? { ao: [], luz: [] };
+      p.ao.push(b.cores[v * 4]);
+      p.luz.push(b.luz[v * 2 + 1]);
+      pontos.set(k, p);
+    }
+    expect(pontos.size).toBeGreaterThanOrEqual(4);
+    let degrau = 0;
+    for (const p of pontos.values()) {
+      degrau = Math.max(degrau, Math.max(...p.ao) - Math.min(...p.ao), Math.max(...p.luz) - Math.min(...p.luz));
+    }
+    expect(degrau).toBeLessThan(0.02);
+  });
 });

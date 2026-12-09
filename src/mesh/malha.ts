@@ -516,8 +516,13 @@ export function gerarMalha(
     return viz[indice(lx, y, lz)];
   }
 
+  // (spec 027, portão visual da parte 3: o lampião e o caldeirão postos são a peça redonda, e não
+  // um cubo; contados como cubo, o chão em volta ganhava a sombra de canto e o chão debaixo dele
+  // não, e de noite ficava um quadradinho aceso com a beira dura. Para a sombra e a luz dos cantos,
+  // são ar)
   function opaco(x: number, y: number, z: number): number {
-    return OPACO_T[ler(x, y, z)];
+    const v = ler(x, y, z);
+    return SEM_CUBO_T[v] ? 0 : OPACO_T[v];
   }
 
   function adicionarFace(id: number, x: number, y: number, z: number, f: Face): void {
