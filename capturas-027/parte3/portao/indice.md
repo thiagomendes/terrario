@@ -19,6 +19,19 @@ de jogo (o pescoço em curva). As fotos agora vigiam os olhos e saem de novo se 
 | 8. piscada e fotos sem o assunto | a foto vigia os olhos; os dois brinquedos em pé de mais longe e do alto; a teia de frente, sem o pé do pórtico; a locomotiva no meio de `passando-noite`; no carrossel de fantasia, a cabeça do morceguinho dela tem que estar na foto, longe da beira | `trem/empe/a-bordo-sentada-dia`, `brinquedos/deitado/balanco-a-bordo-noite`, `trem/computador/passando-noite`, `brinquedos/empe/os-dois-*`, `fantasias/*/carrossel-*`, `brinquedos/computador/teia-de-perto-dia` |
 | 9. o carrossel de noite | o chão em oito gomos de dois lilases; o chão, as bolinhas laranja e o babado vão no plástico que as lâmpadas da beira alumiam (escurecem pouco de noite) | `brinquedos/*/carrossel-noite`, `carrossel-a-bordo-noite` |
 
+O pescoço do morceguinho saiu, por último, num tubo liso de 12 anéis pela curva (com uma bolinha
+de 10 gomos em cada junta, o laço com o trem passando foi a 456 mil triângulos). As fotos do
+carrossel e de `../desenhos/*/morcego-*` são depois disso.
+
+**Contagem** (modo de teste `{"escala":2.5,"leve":true,"desenhoMs":1000}`, vista da T34, em
+`contagem/`): os brinquedos 79 mil triângulos em 15 malhas (eram 67,6 mil na T36); o laço parado
+390 mil e 84 desenhos; com o trem passando 433,5 mil e 99 desenhos no máximo (teto 450 mil, folga
+de 16,5 mil; era 431,5 mil em 8 dez). Teste novo: os brinquedos abaixo de 80 mil.
+
+**Fica fraco:** a linha escura embaixo do capuz do fantasminha é a sombra da beira dele (6); de
+perto, a junta do pescoço com a bolinha do peito faz uma faixa um pouco mais escura. A contagem
+foi antes do tubo liso (o tubo soma 0,4 mil nos brinquedos: o laço passando fica em uns 434 mil).
+
 ## 3ª rodada (8 dez, noite)
 
 Regravadas depois do commit 523a8fd6, na placa, com `E2E_MODO_TESTE=0`:
