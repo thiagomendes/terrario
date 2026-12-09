@@ -27,6 +27,7 @@ import { COR, Kit } from './trem';
 import { haste, morceguinhoDeMontar } from './morceguinho';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import {
+  GIRO_MORCEGO,
   LUGARES_BALANCO,
   MORCEGOS_CARROSSEL,
   NA_BEIRADA,
@@ -316,9 +317,11 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     k.bola(0.07, [0, TOLDO_CARROSSEL + 0.52, 0], COR.ouro);
     // os varões dourados (um por morceguinho, no pescoço dele) e a bolinha em cada ponta
     for (let i = 0; i < MORCEGOS_CARROSSEL; i++) {
+      // (o varão vai com o morceguinho, virado um tico para fora: `GIRO_MORCEGO`)
       const a = (i * Math.PI * 2) / MORCEGOS_CARROSSEL;
-      const x = Math.sin(a) * c.raio + Math.cos(a) * VARAO_MORCEGO;
-      const z = Math.cos(a) * c.raio - Math.sin(a) * VARAO_MORCEGO;
+      const rumo = a + Math.PI / 2 + GIRO_MORCEGO;
+      const x = Math.sin(a) * c.raio + Math.sin(rumo) * VARAO_MORCEGO;
+      const z = Math.cos(a) * c.raio + Math.cos(rumo) * VARAO_MORCEGO;
       haste(k, [x, P, z], [x, yT - 0.06, z], 0.045, COR.ouro);
       k.bola(0.07, [x, yT - 0.06, z], COR.ouro);
       k.bola(0.07, [x, P + 0.03, z], COR.ouro);
@@ -336,7 +339,7 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       const no = new TransformNode(`baile-carrossel-morcego${i}`, scene);
       no.parent = roda;
       no.position.set(Math.sin(a) * c.raio, 0, Math.cos(a) * c.raio);
-      no.rotation.y = a + Math.PI / 2;
+      no.rotation.y = a + Math.PI / 2 + GIRO_MORCEGO;
       const m = base.createInstance(`baile-carrossel-morcego${i}-m`);
       m.parent = no;
       m.isPickable = false;

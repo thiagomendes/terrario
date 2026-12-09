@@ -46,7 +46,7 @@ import { CARROS_TREM, LUGARES_POR_VAGAO, andadoNoTrilho, carroDoTrem, naJanelaDo
 import type { Pegada, PegadasDasMaos } from '../personagem';
 import { BEIRADA_VAGAO, FANTASMA_DA_SAIDA, VAI_JUNTO, saidaJunto } from './trem';
 import { GUIDAO_MORCEGO, alcaDoBalanco } from './brinquedos';
-import { anguloDoBalanco } from '../../jogo/brinquedosBaile';
+import { GIRO_MORCEGO, anguloDoBalanco } from '../../jogo/brinquedosBaile';
 import { ALTURA_PIVO_TOQUE } from '../../player/camera';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -430,7 +430,9 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         if (kv >= 1) viraDesde = null;
       }
       const k = 1 - Math.exp(-dt * SEGUE_NO_CARROSSEL);
-      cam.apontar(yaw + dif(l.yaw + inclinaNoCarrossel(!!cam.deitada?.()), yaw) * k, pitch);
+      // (o olhar é o da volta, e não o do corpo dela, que vira um tico para fora com o morceguinho:
+      // `GIRO_MORCEGO`; a câmera fica onde ficava, longe do mastro e do babado)
+      cam.apontar(yaw + dif(l.yaw - GIRO_MORCEGO + inclinaNoCarrossel(!!cam.deitada?.()), yaw) * k, pitch);
     }
     // a linha para trás da criança não entra no mastro: se chega nele, a câmera fica mais perto
     const c = d.plano.passeios.carrossel;

@@ -638,7 +638,9 @@ for (const tela of FOTOS_ACAB)
         await page.waitForTimeout(1200);
         // (fora, 3 blocos; e 1,6 para a frente do giro dele, para ver a carinha)
         let { q, ux, uz } = await perto();
-        await camera([q[0] + ux * 3 + uz * 1.6, q[1] + 1.1, q[2] + uz * 3 - ux * 1.6], [q[0], q[1] + 0.25, q[2]], 0.8);
+        // (deitado, mais perto: o vizinho da esquerda ficava com a cabeça atrás dos botões)
+        const [fo, fr] = tela === 'deitado' ? [2.3, 1.25] : [3, 1.6];
+        await camera([q[0] + ux * fo + uz * fr, q[1] + 1.1, q[2] + uz * fo - ux * fr], [q[0], q[1] + 0.25, q[2]], 0.8);
         await foto('morcego', `de-perto-${nome}`, 120);
         // de lado (de fora da roda, na altura dele): o tronco do rabinho à cabeça
         ({ q, ux, uz } = await perto());
@@ -683,7 +685,12 @@ for (const tela of FOTOS_ACAB)
           ({ p, a, s }) => ((window as unknown as { __cam: unknown }).__cam = { p, a, fov: 0.9, segue: s }),
           // (`gira` positivo vai para a frente dela; com 0,32, de fora da roda, ela saía quase de
           // lado e o cabelo tapava o rosto)
-          { p: [0, 0, 0], a: [0, 0, 0], s: { c: [c.x, c.z] as [number, number], longe: 2.2 + 3 * longe, y: c.y + 2.8, ay: 0.6, gira: 0.75 } },
+          // (na tela deitada, mirando mais baixo: a barra dos itens cortava o queixo do morceguinho)
+          {
+            p: [0, 0, 0],
+            a: [0, 0, 0],
+            s: { c: [c.x, c.z] as [number, number], longe: 2.2 + 3 * longe, y: c.y + 2.8, ay: tela === 'empe' ? 0.6 : 0.3, gira: 0.75 },
+          },
         );
         await foto('morcego', `montada-perto-${nome}`, 1500);
         await camera(null);
