@@ -8,6 +8,7 @@ Fotos com `E2E_MODO_TESTE=0`, na placa, pelo `e2e/brinquedos-027.spec.ts` ("foto
 - `opcoes/pescoco-fino|pescoco-grosso/`: a primeira prancha, do pescoço (fina e grossa), que o dono trocou pela de baixo.
 - `prancha/opcao-a|opcao-b/`: a prancha do dono; ele escolheu a `B` (o peito gordinho sem pescoço, a cabeça baixa e as asas abertas como bracinhos).
 - `depois/morcego/<tela>/`: a `B` acabada (sem os pezinhos escuros de baixo, a nuca sem emenda, a beira das orelhonas lisa), regravada depois do último ajuste.
+- `depois-2/morcego/<tela>/` (os médios da revisão de 9 dez, mesmos nomes): cada morceguinho virado um tico para fora (a cabeça do de trás passa ao lado das costas de quem monta no da frente), a barriga creme como um peitinho de beira limpa, a sela redonda atrás das coxas (e não a bandeja), a bolinha do pulso da asa menor, a beira da orelhona sem degrau; no deitado, a `montada-perto` com o queixo livre da barra e a `de-perto` mais perto, longe dos botões.
 
 | Foto | O que mostra |
 |---|---|
@@ -46,3 +47,15 @@ Fotos com `E2E_MODO_TESTE=0`, na placa, pelo `e2e/brinquedos-027.spec.ts` ("foto
 | `lado` | de lado |
 | `tres-quartos` | três quartos pela frente |
 | `costas` | três quartos por trás |
+
+### Depois da revisão de 9 dez (`depois-2/`)
+
+- `depois-2/gola/`: a gola alta em V atrás (baixa na nuca, alta dos lados) e com uma beira em rolinho, que dá espessura de lado; mesmos nomes de cima.
+- `depois-2/gola/jogo-vampirinha-andando-<n>-<tela>.jpg`: a vampirinha andando pela câmera do jogo de verdade, de costas, com a interface (`GOLA_JOGO=1`, teste "a gola pela câmera do jogo, andando").
+- `depois-2/capas/` (`GOLA_QUEM=capas`), as três capas que faltavam, andando, nas mesmas tomadas e telas:
+
+| Quem | O que mostra |
+|---|---|
+| `capa-estrelas-andando` | a capa de estrelas da lojinha (premium nas costas) |
+| `bruxinha-andando` | a capa curta da bruxinha da festa |
+| `principe-andando` | a capa curta da realeza (só o príncipe a usa; a princesa não tem capa) |
