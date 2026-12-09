@@ -716,8 +716,9 @@ describe('spec 027 (T34): o Trem das Risadas na tela', () => {
       // uns 0,14 dela na tela larga)
       expect(r.costela).toBeGreaterThan(0.15);
       // (na deitada, olhando mais de cima, o canto da tela passava a 0,4 de cada costela na
-      // conferência da placa com a lente a 0,23 delas: lá a câmera chega mais perto dela)
-      if (tela === 'deitado') expect(r.costela).toBeGreaterThan(0.35);
+      // conferência da placa com a lente a 0,23 delas: lá a câmera chega mais perto dela; e no
+      // computador, com o pivô mais alto, a 0,41 com a lente a 0,19: lá ela olha mais reto)
+      if (tela !== 'empe') expect(r.costela, tela).toBeGreaterThan(0.35);
       // (a luzinha mais perto, pelos cantos dela: longe dos 0,45 da conferência na placa, com a
       // folga do tamanho da lanterninha)
       expect(r.lente, r.lenteEm).toBeGreaterThan(0.6);

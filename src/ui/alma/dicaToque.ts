@@ -167,9 +167,9 @@ export const CARINHA_NA_TELA = 40;
 /**
  * E na tela grande, na proporção do lado menor dela (3ª revisão: no computador, com 40 px, o
  * fantasminha ficava com uns 70 px numa tela de 1280 e a mão chegava com ele ainda longe). No
- * celular, em pé e deitado (390 de lado menor), fica nos 40; no computador de 1280 por 720, 50.
+ * celular, em pé e deitado (390 de lado menor), fica nos 40; no computador de 1280 por 720, 47.
  */
-export const CARINHA_NA_TELA_FRACAO = 0.07;
+export const CARINHA_NA_TELA_FRACAO = 0.065;
 export function carinhaNaTela(largura: number, altura: number): number {
   return Math.max(CARINHA_NA_TELA, CARINHA_NA_TELA_FRACAO * Math.min(largura, altura));
 }

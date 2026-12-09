@@ -262,6 +262,29 @@ export const ENTRA_NO_TUNEL = 0.8;
  */
 export const PITCH_NO_TUNEL = { emPe: 0.3, deitada: 0.5 } as const;
 /**
+ * O olhar da passagem do túnel com o pivô da órbita dela (a conferência na placa, 9 dez: no
+ * computador o pivô fica 0,55 mais alto que no celular, e com o mesmo olhar a lente subia rente
+ * ao teto, a 0,19 de cada costela; o canto da tela passava a 0,4 delas). Mais baixo, o bastante
+ * para a lente ficar na altura da do celular (`ZOOM_NO_TUNEL`), na distância `zoomNoTunel`.
+ */
+export function pitchNoTunel(deitada: boolean, alturaPivo: number): number {
+  const p = deitada ? PITCH_NO_TUNEL.deitada : PITCH_NO_TUNEL.emPe;
+  const z0 = deitada ? ZOOM_NO_TUNEL.deitada : ZOOM_NO_TUNEL.emPe;
+  const z = zoomNoTunel(deitada, alturaPivo);
+  const acima = Math.max(0, alturaPivo - ALTURA_PIVO_TOQUE);
+  return Math.asin(Math.max(0.1, (Math.sin(p) * z0 - acima) / z));
+}
+/**
+ * A distância da passagem do túnel (`ZOOM_NO_TUNEL`); com o pivô mais alto que o do celular (o
+ * computador), `PERTO_COM_PIVO_ALTO` mais perto: olhando mais reto (`pitchNoTunel`), de 3 a
+ * carinha do fantasminha demorava a chegar aos 50 px da mãozinha (`carinhaNaTela`).
+ */
+const PERTO_COM_PIVO_ALTO = 0.5;
+export function zoomNoTunel(deitada: boolean, alturaPivo: number): number {
+  const z = deitada ? ZOOM_NO_TUNEL.deitada : ZOOM_NO_TUNEL.emPe;
+  return alturaPivo > ALTURA_PIVO_TOQUE + 1e-6 ? z - PERTO_COM_PIVO_ALTO : z;
+}
+/**
  * Até quanto (rad, do rumo do trem) a câmera vira para o lado do fantasminha da saída, com ele
  * ainda na frente (passado ele, volta para a linha do trilho): mais que isso, a câmera encosta na
  * parede do túnel e chega perto da criança. Em pé e deitada, pela área visível. (Portão visual da
@@ -469,7 +492,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       if (Math.abs(cam.zoom() - z.posto) > 1e-6) noTunel.zoom = null;
       else {
         const kz = suave((t - noTunel.entrou) / ENTRA_NO_TUNEL);
-        const zt = cam.deitada?.() ? ZOOM_NO_TUNEL.deitada : ZOOM_NO_TUNEL.emPe;
+        const zt = zoomNoTunel(!!cam.deitada?.(), cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE);
         cam.definirZoom(z.antes + (Math.min(z.antes, zt) - z.antes) * kz);
         z.posto = cam.zoom();
       }
@@ -496,7 +519,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
     const frente = (gx - l.x) * sy + (gz - l.z) * cy;
     const lado = (gx - l.x) * cy - (gz - l.z) * sy;
     const vira = deitada ? VIRA_NO_TUNEL.deitada : VIRA_NO_TUNEL.emPe;
-    const pitch = deitada ? PITCH_NO_TUNEL.deitada : PITCH_NO_TUNEL.emPe;
+    const pitch = pitchNoTunel(deitada, cam.alturaPivo?.() ?? ALTURA_PIVO_TOQUE);
     // (na curva, o fantasminha que vai junto, na frente e do lado de dentro, fica mais para o lado
     // dela, visto de onde a câmera está; a câmera vira um tico mais que esse tanto (girando em
     // volta dela, a câmera também vai para o lado), até `VIRA_NA_CURVA`: na tela em pé, estreita,
