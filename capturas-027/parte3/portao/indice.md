@@ -1,5 +1,51 @@
 # Spec 027, parte 3: as fotos do portão visual (8 dez)
 
+## 2ª rodada (8 dez, noite): o que mudou e onde ver
+
+Todas na placa, com `E2E_MODO_TESTE=0`.
+- As de `vassoura/` e as de `../desenhos/computador/vassoura-*` saíram depois do commit 71d7f401 (a capa na vassoura).
+- As outras saíram depois do commit af0062d1. O 71d7f401 só mexe na capa montada na vassoura.
+
+| Apontamento | O que mudou | Fotos |
+|---|---|---|
+| 1. n10: a carinha à vista e a mão do lado | o fantasminha da saída mais alto e virado para o trem; a câmera vira um tico para ele | `voltas/*/n10-dica`, `n10-tchau` e `n10-carinha.json` (a área da carinha e a mão em cima dela, em px²) |
+| 2. o lençol de noite | o pano pega o luar (`LUAR_DO_LENCOL`) | `luar/<tela>/` e `medidas.json` (o lençol contra o macacão branco do astronauta, de dia e de noite, de frente e de costas) |
+| 3. as janelinhas do túnel | os dois fantasminhas olham para fora; nenhuma janela vazia | `trem/*/tunel-*`, `a-bordo-no-tunel-*` |
+| 4. `morcego-princesa-montada-dia` | era a câmera da foto (dentro de um varão), e não a do jogo: a foto só sai com a lente livre e sem piscada | `../desenhos/computador/morcego-*` |
+| 5. carrossel com a cabeça cortada | era a câmera da foto. Agora de três quartos, pelo lado de fora e baixa; só sai com a cabeça, o pé, o morceguinho e a sela na tela | `fantasias/*/carrossel-*` |
+| 6. porta-vassouras tapado pela nuca | a câmera da foto, de lado; nenhum raio da lente até ele bate em nada | `vassoura/*/porta-vassouras-*` |
+| 7. a capa dura | quatro dobras em leque no lugar do forro dourado liso; na vassoura ela voa menos e cai | `../desenhos/computador/vassoura-bruxinha-de-costas-dia`, `vassoura/*/parada-*`, `fantasias/computador/trem-bruxinha-tunel` |
+| 8. o retângulo claro na abóbora | era o contorno da mira em volta da abóbora no caminho dela, visto da câmera solta. Sai das fotos de câmera solta, como nas dos moradores; no jogo, fica | `vassoura/computador/andando-noite` |
+| 9. o túnel sem teto visto de cima | as costelas roxas do teto, com as lanterninhas nelas | `trem/*/a-bordo-no-tunel-*`, `tunel-*` |
+| 10. a barra tapando o carrossel deitado | na tela deitada a vista montada baixa mais 0,1 da distância (`VISTA_DEITADA_NO_CARROSSEL`): ela e o morceguinho sobem na tela, e a câmera fica mais longe do babado | `brinquedos/deitado/carrossel-a-bordo-*` |
+
+Detalhes:
+- **Ícones** (`voltas/*/quadro`):
+  - a vassoura da n9 ocupa três quartos do cartão;
+  - o resultado da n10 é a parede de tábuas com as duas janelinhas redondas, com um fantasminha em cada.
+- **Carrossel** (`brinquedos/*`):
+  - o toldo ganhou um forro lilás por baixo;
+  - de noite, os gomos creme do babado escurecem menos.
+- **Sela do morceguinho:** uma cinta creme em volta do corpo, no lugar da beirada creme (`brinquedos/empe/morceguinho-de-perto-dia`).
+- **Lanternas da n9 apagadas:** vidro lilás claro, com a velinha apagada em cada face.
+- **Capuz do fantasminha:** sem a costura de costas (`../desenhos/computador/fantasminha-*-de-costas-dia`).
+- **A princesa piscando:** as fotos de perto esperam a piscada acabar.
+- **A corda do balanço no chapéu:** a corda passa atrás da aba, sem encostar. A régua dá 0,042 de folga no pior chapéu parado. Não mexi.
+
+Contagem (`contagem/`), na mesma vista de antes:
+
+| Arquivo | Modo | Parado | Com o trem passando |
+|---|---|---|---|
+| `contagem-ramo.json` | modo de teste | 362,0 mil triângulos e 82 desenhos | 434,7 mil triângulos e 95 desenhos (99 no máximo) |
+| `contagem-ramo-desenho-cheio.json` | desenho cheio | 730,2 mil e 156 desenhos | 830,8 mil e 178 desenhos |
+| `contagem-brinquedos.json` | modo de teste, na vista da T35 | 324,2 mil e 94 desenhos | até 325,7 mil e 79 desenhos |
+
+- **Trem:** as malhas foram de 206.424 para 200.680 triângulos. Saiu um fantasminha e entraram as costelas.
+- **Brinquedos:** foram de 14 para 15 malhas, com o babado à parte. Os triângulos foram de 61.500 para 74.560, com a cinta da sela e o forro do toldo.
+- **Teto:** o do modo de teste é de 450 mil, e a folga ficou em 15,3 mil.
+
+## 1ª rodada
+
 Todas na placa de vídeo, com `E2E_MODO_TESTE=0`: sombra, brilho e resolução cheia. Foram tiradas depois do
 último commit de jogo (9ec07d5f, a faixa sem árvore em volta do laço). Há uma pasta por tela:
 `empe` (390 × 844), `deitado` (844 × 390) e `computador` (1280 × 720).

@@ -8,28 +8,28 @@
   "temTrem": true,
   "parado": {
     "trem": {
-      "malhas": 54,
+      "malhas": 51,
       "vistas": 25,
-      "triangulos": 206424
+      "triangulos": 200680
     },
-    "desenhos": 86,
-    "maisDesenhos": 87,
-    "triangulos": 390675,
-    "malhas": 796,
+    "desenhos": 82,
+    "maisDesenhos": 84,
+    "triangulos": 362009,
+    "malhas": 794,
     "quadros": 3,
-    "vazios": 163
+    "vazios": 151
   },
   "passando": {
     "trem": {
-      "malhas": 54,
+      "malhas": 51,
       "vistas": 25,
-      "triangulos": 206424
+      "triangulos": 200680
     },
-    "desenhos": 99,
-    "maisDesenhos": 103,
-    "triangulos": 443307,
-    "malhas": 819,
+    "desenhos": 95,
+    "maisDesenhos": 99,
+    "triangulos": 434696,
+    "malhas": 831,
     "quadros": 3,
-    "vazios": 178
+    "vazios": 177
   }
 }
