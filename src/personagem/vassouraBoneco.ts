@@ -82,8 +82,12 @@ export const VASSOURA = {
   abre: 0.34,
   tronco: 0.36,
   balanca: { tanto: 0.06, ritmo: 2.4 },
-  /** O quanto a capa voa para trás a mais, com o vento da vassoura (rad). */
-  capaNoVento: 0.3,
+  /**
+   * O quanto a capa voa para trás a mais, com o vento da vassoura (rad). (Portão visual da parte 3,
+   * 2ª rodada: com 0,3, somado ao tronco inclinado, a capa voava quase deitada e, de costas, era uma
+   * bandeja de pé; com 0,05 ela cai mais, as dobras ficam à vista e lê como pano.)
+   */
+  capaNoVento: 0.05,
   /** A largura da barra larga do pano (o vestido de baile, o lençol), como sentada nos passeios. */
   pano: 0.5,
 } as const;
