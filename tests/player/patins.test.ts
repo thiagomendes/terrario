@@ -20,15 +20,15 @@ const foraDaPista = { pista: () => false };
 const DT = 1 / 60;
 
 /** Anda 1 s para a frente e solta: quanto tempo ainda se mexe, e quanto andou. */
-function soltar(patins?: ComandoMovimento['patins'], correr = false) {
+function soltar(deslize?: ComandoMovimento['deslize'], correr = false) {
   const j = criarJogador(0.5, 0, 0.5);
   j.noChao = true;
-  for (let i = 0; i < 60; i++) passoFisica(j, { ...parado, frente: 1, correr, patins }, DT, chao);
+  for (let i = 0; i < 60; i++) passoFisica(j, { ...parado, frente: 1, correr, deslize }, DT, chao);
   const zAndou = j.z;
   let mexendo = 0;
   for (let i = 0; i < 120; i++) {
     const antes = j.z;
-    passoFisica(j, { ...parado, patins }, DT, chao);
+    passoFisica(j, { ...parado, deslize }, DT, chao);
     if (j.z - antes > 1e-6) mexendo += DT;
   }
   return { zAndou, mexendo, j };
@@ -64,12 +64,12 @@ describe('os patins (spec 026)', () => {
     const j = criarJogador(0.5, 0, 0.5);
     j.noChao = true;
     for (let i = 0; i < 30; i++)
-      passoFisica(j, { ...parado, frente: 1, patins: naPista }, DT, chao);
+      passoFisica(j, { ...parado, frente: 1, deslize: naPista }, DT, chao);
     const x0 = j.x;
     // vira 90° e anda: o x muda, o z quase nada
     const z0 = j.z;
     for (let i = 0; i < 30; i++)
-      passoFisica(j, { ...parado, frente: 1, yaw: Math.PI / 2, patins: naPista }, DT, chao);
+      passoFisica(j, { ...parado, frente: 1, yaw: Math.PI / 2, deslize: naPista }, DT, chao);
     expect(j.x - x0).toBeGreaterThan(1);
     expect(Math.abs(j.z - z0)).toBeLessThan(1e-6);
   });

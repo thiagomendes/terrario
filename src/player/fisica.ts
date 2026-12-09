@@ -40,13 +40,16 @@ export interface EstadoJogador {
   /** Corpo dentro da água (nadando). */
   naAgua?: boolean;
   /**
-   * Spec 026 (patins): o último embalo (blocos por segundo) e quanto do deslize ainda resta (s).
-   * Só no aparelho: a posição continua indo ao núcleo como sempre.
+   * Spec 026 (patins; 027, a vassoura): o último embalo (blocos por segundo) e quanto do deslize
+   * ainda resta (s). Só no aparelho: a posição continua indo ao núcleo como sempre.
    */
   embalo?: { vx: number; vz: number; t: number };
 }
 
-/** Spec 026: soltando o controle de patins na pista, o embalo dura este tanto (s). */
+/**
+ * Spec 026: soltando o controle de patins na pista, o embalo dura este tanto (s). Spec 027
+ * (T32): o mesmo na vassoura-patinete, na pedrinha lilás.
+ */
 export const DESLIZE_PATINS = 0.5;
 
 export interface ResultadoFisica {
@@ -67,12 +70,14 @@ export interface ComandoMovimento {
   /** Pulo automático: andando contra um degrau de um bloco, pula sozinho. */
   puloAutomatico?: boolean;
   /**
-   * Spec 026: de patins. Na pista (`pista(x, z)`), a velocidade máxima é a de andar (nunca mais
-   * rápido) e, ao soltar o controle, desliza meio segundo. Fora da pista (dono, 16 nov 2026:
-   * "andar e correr de patins fora do rinque é ruim") os patins não mudam nada: anda e corre
-   * como sempre e para na hora. Virar é direto (nada de gelo) e nunca cai.
+   * Spec 026: de patins; spec 027 (T32): na vassoura-patinete. O deslize: na pista
+   * (`pista(x, z, y)`: o rinque dos patins, a pedrinha lilás da vassoura), a velocidade máxima é a
+   * de andar (nunca mais rápido) e, ao soltar o controle, desliza meio segundo. Fora da pista
+   * (dono, 16 nov 2026: "andar e correr de patins fora do rinque é ruim") não muda nada: anda e
+   * corre como sempre e para na hora. Virar é direto (nada de gelo) e nunca cai. Nadando e
+   * voando, também nada muda.
    */
-  patins?: { pista(x: number, z: number): boolean };
+  deslize?: { pista(x: number, z: number, y: number): boolean };
 }
 
 export function criarJogador(x: number, y: number, z: number): EstadoJogador {
@@ -349,9 +354,9 @@ export function passoFisica(
       ? VEL_CORRER
       : VEL_ANDAR;
   if (agua) vel *= 0.55;
-  const patins = !!cmd.patins && !e.voando && !agua;
-  // (só na pista: fora dela, de patins, a criança anda e corre como sempre)
-  if (patins && cmd.patins!.pista(e.x, e.z)) vel = Math.min(vel, VEL_ANDAR);
+  const desliza = !!cmd.deslize && !e.voando && !agua;
+  // (só na pista: fora dela, de patins ou de vassoura, a criança anda e corre como sempre)
+  if (desliza && cmd.deslize!.pista(e.x, e.z, e.y)) vel = Math.min(vel, VEL_ANDAR);
   let mx = cmd.direita * Math.cos(cmd.yaw) + cmd.frente * Math.sin(cmd.yaw);
   let mz = -cmd.direita * Math.sin(cmd.yaw) + cmd.frente * Math.cos(cmd.yaw);
   const norma = Math.hypot(mx, mz);
@@ -361,9 +366,9 @@ export function passoFisica(
   }
   let px = mx * vel;
   let pz = mz * vel;
-  if (!patins) e.embalo = undefined;
+  if (!desliza) e.embalo = undefined;
   else if (norma > 0.05) e.embalo = { vx: px, vz: pz, t: DESLIZE_PATINS };
-  else if (e.embalo && e.embalo.t > 0 && cmd.patins!.pista(e.x, e.z)) {
+  else if (e.embalo && e.embalo.t > 0 && cmd.deslize!.pista(e.x, e.z, e.y)) {
     // o embalo some aos poucos (linear até parar), só nos ladrilhos da pista
     const k = e.embalo.t / DESLIZE_PATINS;
     px = e.embalo.vx * k;

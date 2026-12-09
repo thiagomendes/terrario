@@ -19,8 +19,10 @@ import { Skeleton } from '@babylonjs/core/Bones/skeleton';
 import { Bone } from '@babylonjs/core/Bones/bone';
 import type { Aparencia } from '../personagem/aparencia';
 import {
+  PANO_DO_TRONCO,
   planoBoneco,
   rotacoesDaPose,
+  temSaiaLarga,
   type Junta,
   type Peca,
   type PlanoBoneco,
@@ -40,6 +42,33 @@ import {
   poseNoBrinquedo,
 } from '../personagem/brinquedoAndar';
 import { SAIA_DA_ROUPA, medidaDaPerna, pernaNoPedal, type MedidaPerna } from '../personagem/joelho';
+import {
+  VASSOURA,
+  VASSOURA_NA_MAO,
+  avancarVassoura,
+  comprimentoDaCapa,
+  pecasDaVassoura,
+  poseNaVassoura,
+} from '../personagem/vassouraBoneco';
+import type { ModoVassoura } from '../jogo/vassoura';
+
+/**
+ * Spec 027, parte 3 (T32): o mundo de agora tem a vassoura-patinete (a Noite das Fantasias). Só
+ * nele o que a mão esquerda segura (a varinha e o cetro da fantasia, o tesouro da mão) vira uma
+ * malha à parte no boneco dos jogadores, que a vassoura apaga sem refazer o boneco (nos outros
+ * mundos, nada muda: as mesmas malhas de sempre). A cena diz ao abrir o mundo.
+ */
+let mundoDaVassoura = false;
+export function definirMundoDaVassoura(sim: boolean): void {
+  mundoDaVassoura = sim;
+}
+/**
+ * A peça que a mão esquerda segura (some na vassoura): a varinha e o cetro da fantasia, a
+ * lanterninha do Conde Dudu e os tesouros da mão (a varinha de bolhas, o guarda-chuva, a pipa).
+ * Só o que se segura: a roupa da mão (a luva, as garrinhas do dragão) fica.
+ */
+const seguraNaMaoE = (p: Peca): boolean =>
+  p.junta === 'maoE' && /^(varinha|cetro|lanterninha|guardachuva|pipa)-/.test(p.nome);
 
 /**
  * Spec 038 (portão): a saia montada num brinquedo de pedal ou de apoio: inclinada para a frente
@@ -51,8 +80,6 @@ const SAIA_MONTADA = { giro: -0.55, altura: 0.7, largura: 0.96 };
  * até a roda de trás; ele inclina menos, encurta mais e fecha um tico.
  */
 const SAIA_LARGA_MONTADA = { giro: -0.3, altura: 0.42, largura: 0.86 };
-/** A partir de que raio (no pé da saia) ela é um vestido de baile. */
-const RAIO_SAIA_LARGA = 0.35;
 import { luzPremium, texturaAquario } from './premiumLuzes';
 import type { Pose } from '../personagem/poses';
 import {
@@ -73,7 +100,7 @@ import {
 } from './formas';
 import { docinhosNaSacola, modeloNaMao, type ModeloItem } from './itensBrinquedo';
 import { PONTOS_LOJINHA } from '../personagem/bonecoPremiumLojinha';
-import type { ExtrasPose, Personagem } from './personagem';
+import type { ExtrasPose, PegadasDasMaos, Personagem } from './personagem';
 
 export const MAXIMO_MALHAS_BONECO = 90;
 
@@ -90,8 +117,8 @@ export function montarPeca(scene: Scene, mats: Plasticos, p: Peca, prefixo: stri
   }
   // a tinta da fantasia vai nos vértices, num material só por brilho (spec 017)
   const mat = p.viva
-    ? mats.tinta(p.brilho ?? 0.28, p.alfa ?? 1)
-    : mats.cor(p.cor, p.brilho ?? 0.28, p.alfa ?? 1);
+    ? mats.tinta(p.brilho ?? 0.28, p.alfa ?? 1, p.luar)
+    : mats.cor(p.cor, p.brilho ?? 0.28, p.alfa ?? 1, false, p.luar);
   const nome = `${prefixo}-${p.nome}`;
   let m: Mesh;
   if (p.forma === 'caixa')
@@ -316,7 +343,7 @@ function materialDaPeca(scene: Scene, mats: Plasticos, p: Peca): StandardMateria
   if (p.luz) return luzPremium(scene, p.luz);
   if (p.textura) return mats.textura(texturaAquario(scene), p.brilho ?? 0.28);
   const b = brilhoDaPeca(p);
-  return p.viva ? mats.tinta(b, p.alfa ?? 1) : mats.cor(p.cor, b, p.alfa ?? 1);
+  return p.viva ? mats.tinta(b, p.alfa ?? 1, p.luar) : mats.cor(p.cor, b, p.alfa ?? 1, false, p.luar);
 }
 
 /** As espécies de dados de vértice da peça (só junta malhas com as mesmas). */
@@ -342,6 +369,36 @@ const INCLINA_MIN = -0.07;
 const DENTRO_DO_PUNHO = 0.03;
 /** A folga entre o cabo e a cabeça: 3 cm, mais a grossura do cabo e o balanço dele. */
 const FOLGA_GUARDA = 0.08;
+
+/**
+ * Spec 027 (parte 3): o ponto do trecho de `a` a `b` a `alcance` de `o` (onde fecha a mão do
+ * braço que sai de `o`): se dois, o mais perto de `b`. Se nenhum ponto do trecho fica a essa
+ * distância, o ponto dele cuja distância chega mais perto dela (a mão vai o mais perto que dá).
+ */
+export function pontoNoAlcance(o: Vector3, alcance: number, a: Vector3, b: Vector3): Vector3 {
+  const ab = b.subtract(a);
+  const ao = a.subtract(o);
+  const A = ab.lengthSquared();
+  if (A < 1e-12) return a.clone();
+  // |a + u·ab − o|² = A·u² + B·u + (C + alcance²)
+  const B = 2 * Vector3.Dot(ab, ao);
+  const C = ao.lengthSquared() - alcance * alcance;
+  const delta = B * B - 4 * A * C;
+  if (delta >= 0) {
+    const r = Math.sqrt(delta);
+    for (const u of [(-B + r) / (2 * A), (-B - r) / (2 * A)]) if (u >= 0 && u <= 1) return a.add(ab.scale(u));
+  }
+  let melhor = 0;
+  let erro = Infinity;
+  for (const u of [0, 1, Math.max(0, Math.min(1, -B / (2 * A)))]) {
+    const e = Math.abs(Math.sqrt(Math.max(0, A * u * u + B * u + C + alcance * alcance)) - alcance);
+    if (e < erro) {
+      erro = e;
+      melhor = u;
+    }
+  }
+  return a.add(ab.scale(melhor));
+}
 /** A altura de cada fatia do perfil da cabeça. */
 const PERFIL_FATIA = 0.04;
 
@@ -391,6 +448,30 @@ export function bracoDoTesouro(id: string, t: number): [number, number, number] 
   return null;
 }
 
+/**
+ * Spec 023: o giro do nó de cada asa do dragão (`s`: -1 a esquerda, 1 a direita; x, y, z como no
+ * Babylon) na fase `fase` da batida: devagar parado (mas sempre se vê), rápido correndo e forte no
+ * ar (`forte` de 0 a 1). Parado, a batida sobe menos do que desce: de frente, as pontas não
+ * espetam acima do capuz (o vaivém continua bem maior que 15°).
+ *
+ * Spec 027 (T34): `recolhe` (0 a 1) fecha as asas para cima, rente às costas, com um balanço
+ * pequeno: sentada no trem, o túnel é estreito (abertas, as pontas passavam da parede de tábua).
+ */
+export function giroDaAsa(s: number, fase: number, forte: number, recolhe = 0): [number, number, number] {
+  const amp = 0.34 + forte * 0.5;
+  const sobe = 0.55 + forte * 0.45;
+  const bate = Math.sin(fase);
+  const y = s * (0.42 + Math.sin(fase + 0.9) * amp * 0.45);
+  const z = s * (-0.06 + forte * 0.2 + (bate > 0 ? bate * sobe : bate) * amp);
+  if (recolhe <= 0) return [-0.12, y, z];
+  const zr = s * (ASA_RECOLHIDA.z + Math.sin(fase) * ASA_RECOLHIDA.balanco);
+  const k = Math.min(1, recolhe);
+  return [-0.12, y + (s * 0.42 - y) * k, z + (zr - z) * k];
+}
+
+/** Spec 027 (T34): as asas recolhidas (o giro para cima, em z, e o balanço que sobra). */
+export const ASA_RECOLHIDA = { z: 0.9, balanco: 0.06 } as const;
+
 function naVista(m: Mesh): void {
   m.alwaysSelectAsActiveMesh = true;
   m.doNotSyncBoundingInfo = true;
@@ -437,6 +518,30 @@ export function criarBoneco(
   let andarVestido: string | null = null;
   let montado = false;
   /**
+   * Spec 027 (T32): a vassoura-patinete (null: sem ela), nos pés ou na mão esquerda. O nó dela
+   * (`noVassoura`, com as peças num nó de dentro) é montado na primeira vez e só muda de lugar,
+   * acende e apaga; as malhas dela ficam fora de `malhas` (não contam no boneco). Na vassoura,
+   * as malhas do que a mão esquerda segura (`guardaveis`) apagam.
+   */
+  let vassoura: ModoVassoura | null = null;
+  let noVassoura: TransformNode | null = null;
+  let noPecasVassoura: TransformNode | null = null;
+  let malhasVassoura: Mesh[] = [];
+  let guardaveis: Mesh[] = [];
+  /**
+   * Spec 027 (revisão de 8 dez): as malhas do pano comprido preso no tronco (o sino do lençol, à
+   * parte das outras peças do tronco), que estreitam sentada num passeio da festa (`alvo.pano`).
+   * No boneco com esqueleto (o público do show), o lençol vai fundido e não estreita.
+   */
+  let panos: { m: Mesh; x: number; z: number }[] = [];
+  /**
+   * Spec 027 (T34): sentada no trem, o tesouro da mão fica guardado (como na vassoura) e as asas
+   * do dragão se recolhem (`recolheAsa`, de 0 a 1, devagar): o túnel é estreito e baixo para a
+   * pipa no alto e para as asas abertas.
+   */
+  let guardado = false;
+  let recolheAsa = 0;
+  /**
    * Spec 038 (T02): a perna com joelho (só com brinquedo de pedal ou de apoio vestido), a altura
    * do quadril do plano (para sentar no assento) e o peso dos pés no pedal (0 a pé, 1 montada,
    * suave ao montar e ao descer).
@@ -446,6 +551,8 @@ export function criarBoneco(
   let saiaDaRoupa = false;
   let saiaLarga = false;
   let quadrilDoPlano = 0.34;
+  /** Spec 027 (parte 3): o comprimento da capa vestida (na vassoura, a capa comprida levanta mais). */
+  let capaDoPlano = 0;
   let pesoPes = 0;
   /** Spec 023: os nós próprios dos premium (as asas do dragão). */
   let subjuntas: Partial<Record<SubjuntaPremium, TransformNode>> = {};
@@ -479,6 +586,12 @@ export function criarBoneco(
   let maoOcupada = false;
   /** Spec 032: a boca no espaço da cabeça (a frente do rosto é +z). */
   let bocaNaCabeca: [number, number, number] = [0, -0.18, 0.3];
+  /**
+   * O item da barra sai da mão (e continua na barra): sentada num passeio da festa e, portão
+   * visual da parte 3, montada na vassoura (as duas mãos no guidão). Com a vassoura na mão
+   * esquerda (dentro das casas), a direita segue com o item.
+   */
+  const itemFora = (): boolean => guardado || vassoura === 'pes';
   const naMao = {
     definir(bloco: number | null, item: string | null, qtd?: number) {
       // (spec 027: a sacola de doces mostra quantos docinhos restam; as outras não mudam com a pilha)
@@ -505,18 +618,18 @@ export function criarBoneco(
         modelo.no.position.set(0, -0.02, 0.1);
         modelo.no.scaling.setAll(1.6);
       } else modelo.no.position.set(0, -0.05, 0.09);
-      for (const m of modelo.malhas) m.setEnabled(visivel && !maoOcupada);
+      for (const m of modelo.malhas) m.setEnabled(visivel && !maoOcupada && !itemFora());
     },
     segurando: () => modelo !== null || maoOcupada,
     definirLuz(_f: number) {
       // os materiais são os mesmos do boneco (seguem a mesma luz)
     },
     definirVisivel(v: boolean) {
-      if (modelo) for (const m of modelo.malhas) m.setEnabled(v && !maoOcupada);
+      if (modelo) for (const m of modelo.malhas) m.setEnabled(v && !maoOcupada && !itemFora());
     },
     ocupar(o: boolean) {
       maoOcupada = o;
-      if (modelo) for (const m of modelo.malhas) m.setEnabled(visivel && !o);
+      if (modelo) for (const m of modelo.malhas) m.setEnabled(visivel && !o && !itemFora());
     },
     descartar() {
       if (modelo) {
@@ -527,7 +640,100 @@ export function criarBoneco(
     },
   };
 
+  /** Spec 027 (T32): a vassoura sai antes das juntas (o nó dela fica dentro de uma). */
+  function descartarVassoura(): void {
+    for (const m of malhasVassoura) m.dispose();
+    malhasVassoura = [];
+    noPecasVassoura?.dispose();
+    noVassoura?.dispose();
+    noPecasVassoura = null;
+    noVassoura = null;
+  }
+
+  /**
+   * Spec 027 (T32): monta as peças da vassoura uma vez (fundidas por material, como o boneco:
+   * a cor nos vértices, poucas malhas), num nó próprio.
+   */
+  function montarVassoura(): void {
+    noVassoura = new TransformNode(`${prefixo}-vassoura`, scene);
+    noPecasVassoura = new TransformNode(`${prefixo}-vassoura-pecas`, scene);
+    noPecasVassoura.parent = noVassoura;
+    const grupos = new Map<string, { material: StandardMaterial; dados: VertexData[] }>();
+    for (const p of pecasDaVassoura()) {
+      const cv = !p.viva && !p.luz && !p.textura && !p.luar && (p.alfa ?? 1) >= 1 ? mats.corVertice(brilhoDaPeca(p)) : null;
+      const material = cv ?? materialDaPeca(scene, mats, p);
+      const k = `${material.uniqueId}|${tiposDaPeca(p, !!cv)}`;
+      let g = grupos.get(k);
+      if (!g) grupos.set(k, (g = { material, dados: [] }));
+      g.dados.push(dadosDaPeca(p, undefined, !!cv, false));
+    }
+    let i = 0;
+    for (const { material, dados } of grupos.values()) {
+      const vd = dados.length === 1 ? dados[0] : dados[0].merge(dados.slice(1), true);
+      const f = new Mesh(`${prefixo}-vassoura-fundida-${i++}`, scene);
+      vd.applyToMesh(f);
+      f.material = material;
+      f.hasVertexAlpha = false;
+      f.isPickable = false;
+      f.receiveShadows = false;
+      f.parent = noPecasVassoura;
+      f.visibility = opacidade;
+      if (sempreNaVista) naVista(f);
+      malhasVassoura.push(f);
+    }
+  }
+
+  /** Spec 027 (T32): a vassoura no lugar do modo de agora (ou apagada) e a mão esquerda junto. */
+  function colocarVassoura(): void {
+    for (const m of guardaveis) m.setEnabled(visivel && !emLonge && vassoura === null && !guardado);
+    if (vassoura === null || !juntas.prancha || !juntas.maoE) {
+      noVassoura?.setEnabled(false);
+      return;
+    }
+    if (!noVassoura) montarVassoura();
+    const no = noVassoura!;
+    const pecas = noPecasVassoura!;
+    if (vassoura === 'pes') {
+      no.parent = juntas.prancha;
+      no.position.setAll(0);
+      no.rotation.setAll(0);
+      no.scaling.setAll(1);
+      pecas.position.setAll(0);
+    } else {
+      // na mão esquerda, presa pelo cabo onde as mãos fecham
+      const [, yBar, zBar] = VASSOURA.guidao.D;
+      no.parent = juntas.maoE;
+      no.position.set(...VASSOURA_NA_MAO.pos);
+      no.rotation.set(...VASSOURA_NA_MAO.giro);
+      no.scaling.setAll(VASSOURA_NA_MAO.escala);
+      pecas.position.set(0, -yBar, -zBar);
+    }
+    no.setEnabled(visivel && !emLonge);
+  }
+
+  /** Spec 027 (T32): pega, guarda ou muda a vassoura de lugar, sem refazer o boneco. */
+  function definirVassoura(modo: ModoVassoura | null): void {
+    if (modo === vassoura) return;
+    vassoura = modo;
+    colocarVassoura();
+    naMao.definirVisivel(visivel);
+  }
+
+  /**
+   * Spec 027 (T34): sentada num passeio da festa (true), o tesouro da mão se guarda e as asas do
+   * dragão se recolhem; ao descer (false), voltam. Decisão do orquestrador (7 dez): o item da
+   * barra também sai da mão (como a varinha na vassoura: as mãos seguram no brinquedo); ele
+   * continua na barra e volta à mão ao descer.
+   */
+  function definirGuardado(sim: boolean): void {
+    if (sim === guardado) return;
+    guardado = sim;
+    colocarVassoura();
+    naMao.definirVisivel(visivel);
+  }
+
   function limpar(): void {
+    descartarVassoura();
     pega.parent = null;
     for (const m of malhas) m.dispose();
     for (const m of malhasLonge ?? []) m.dispose();
@@ -552,6 +758,10 @@ export function criarBoneco(
     maoPremium = a.premium?.mao;
     andarVestido = a.premium?.andar && !a.patins && !a.skate ? a.premium.andar : null;
     montado = !!a.montado && !!andarVestido;
+    guardaveis = [];
+    panos = [];
+    // spec 027 (T32): a mão esquerda à parte só nos jogadores, no mundo da vassoura
+    const separarMaoE = mundoDaVassoura && fundir && !comEsqueleto;
     const plano = ajustarPlano ? ajustarPlano(planoBoneco(a)) : planoBoneco(a);
     escalar.scaling.setAll(plano.escala);
     // spec 032: onde fica a boca (na cabeça), para a comida parar na frente dela
@@ -584,6 +794,10 @@ export function criarBoneco(
         no?: TransformNode;
         /** Spec 027 (T22): as peças do grupo, para o boneco de longe (com esqueleto). */
         fontes: FontePeca[];
+        /** Spec 027 (T32): o que a mão esquerda segura (apaga na vassoura). */
+        guardavel?: boolean;
+        /** Spec 027 (revisão de 8 dez): o pano comprido do tronco (estreita sentada). */
+        pano?: boolean;
       }
     >();
     const materialDe = (p: Peca) => materialDaPeca(scene, mats, p);
@@ -593,7 +807,7 @@ export function criarBoneco(
      * peças da mesma junta viram uma malha só (de ~22 para ~9 malhas por morador).
      */
     const corVertice = (p: Peca) =>
-      !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1
+      !p.viva && !p.luz && !p.textura && !p.luar && (p.alfa ?? 1) >= 1
         ? mats.corVertice(brilhoDaPeca(p))
         : null;
     // spec 023: os nós próprios dos premium (as asas), dentro da junta deles
@@ -630,7 +844,9 @@ export function criarBoneco(
           junta = junta === 'maoE' ? 'bracoE' : 'bracoD';
         }
         const sub = p.subjunta?.nome ?? '';
-        const k = `${par ?? ''}|${junta}|${sub}|${material.uniqueId}|${tiposDaPeca(p, !!cv)}`;
+        const guardavel = separarMaoE && !par && seguraNaMaoE(p);
+        const pano = !par && !comEsqueleto && PANO_DO_TRONCO.has(p.nome);
+        const k = `${par ?? ''}|${junta}|${sub}|${material.uniqueId}|${tiposDaPeca(p, !!cv)}${guardavel ? '|guarda' : ''}${pano ? '|pano' : ''}`;
         let g = paraFundir.get(k);
         if (!g)
           paraFundir.set(
@@ -641,11 +857,13 @@ export function criarBoneco(
                   junta,
                   material,
                   dados: [],
-                  nome: sub || junta,
+                  nome: pano ? `${junta}-pano` : sub || junta,
                   n: 0,
                   // a mão já foi para a junta do braço (deslocada): o nó próprio é só das asas
                   no: p.subjunta ? noDaPeca(p) : undefined,
                   fontes: [],
+                  guardavel,
+                  pano,
                 }),
           );
         g.dados.push(dadosDaPeca(p, deslocar, !!cv, comEsqueleto));
@@ -667,6 +885,7 @@ export function criarBoneco(
       m.setEnabled(visivel);
       m.visibility = opacidade;
       malhas.push(m);
+      if (PANO_DO_TRONCO.has(p.nome) && !p.subjunta) panos.push({ m, x: m.scaling.x, z: m.scaling.z });
     }
     const esq = comEsqueleto && fundir && Object.keys(subjuntas).length === 0;
     /** Os nós que piscam e falam (com esqueleto: nós próprios; sem ele: as malhas). */
@@ -677,7 +896,7 @@ export function criarBoneco(
       olhosNos = r.olhos;
       bocaNo = r.boca;
     } else
-      for (const { junta, material, dados, nome, pivo, n, no } of paraFundir.values()) {
+      for (const { junta, material, dados, nome, pivo, n, no, guardavel, pano } of paraFundir.values()) {
         const vd = dados.length === 1 ? dados[0] : dados[0].merge(dados.slice(1), true);
         const f = new Mesh(`${prefixo}-${nome}-fundida`, scene);
         vd.applyToMesh(f);
@@ -692,6 +911,8 @@ export function criarBoneco(
         f.setEnabled(visivel);
         f.visibility = opacidade;
         malhas.push(f);
+        if (guardavel) guardaveis.push(f);
+        if (pano) panos.push({ m: f, x: 1, z: 1 });
       }
     pega.parent = juntas.maoD;
     pega.position.set(0, 0, 0);
@@ -706,10 +927,14 @@ export function criarBoneco(
     subjuntas.brinquedo?.setEnabled(montado);
     // spec 038 (T02): a perna com joelho e o quadril do plano
     quadrilDoPlano = plano.juntas.pernaE.pos[1];
+    capaDoPlano = comprimentoDaCapa(plano.pecas);
     medidaPerna = subjuntas.joelhoE && subjuntas.joelhoD ? medidaDaPerna(plano) : null;
     saiaDaRoupa = plano.pecas.some((p) => p.nome === SAIA_DA_ROUPA);
-    saiaLarga = plano.pecas.some((p) => p.junta === 'saia' && p.forma === 'cilindro' && p.tamanho[1] > RAIO_SAIA_LARGA);
+    saiaLarga = temSaiaLarga(plano);
     pesoPes = montado && medidaPerna ? 1 : 0;
+    // spec 027 (T32): com a vassoura na aparência, ela volta onde estava (nos pés, de começo)
+    vassoura = a.vassoura ? (vassoura ?? 'pes') : null;
+    colocarVassoura();
   }
 
   /** Spec 036 (T04): montar e descer sem refazer o boneco (só o nó do brinquedo e a pose). */
@@ -836,7 +1061,7 @@ export function criarBoneco(
     let bocaNo: TransformNode | null = null;
     for (const p of bocas) {
       const cv =
-        !p.viva && !p.luz && !p.textura && (p.alfa ?? 1) >= 1
+        !p.viva && !p.luz && !p.textura && !p.luar && (p.alfa ?? 1) >= 1
           ? mats.corVertice(brilhoDaPeca(p))
           : null;
       const material = cv ?? materialDaPeca(scene, mats, p);
@@ -1021,6 +1246,8 @@ export function criarBoneco(
    * volta) e a nuvem boia junto com a criança. O estado anda em `aplicarPose`, antes da pose.
    */
   const andar = estadoAndar();
+  /** Spec 027 (T32): o impulso na vassoura (o tempo e o andar dela). */
+  const andarVassoura = estadoAndar();
   const mInv = new Matrix();
   /**
    * Spec 036 (T05, acerto do dono): os braços apontam do ombro para o ponto do guidão (o punho, o
@@ -1028,8 +1255,10 @@ export function criarBoneco(
    * impulso e no pedal. O braço gira em z e depois em x (o jeito do Babylon): a direção
    * (sen z, −cos z·cos x, −cos z·sen x) leva o braço, que pende para baixo, até o ponto.
    */
-  function maosNoGuidao(id: string, w: number): void {
-    const g = GUIDAO[id as keyof typeof GUIDAO];
+  function maosNoGuidao(
+    g: { E: readonly [number, number, number]; D: readonly [number, number, number] } | undefined,
+    w: number,
+  ): void {
     if (!g || w <= 0 || !juntas.prancha || !juntas.tronco) return;
     for (const n of [raiz, escalar, juntas.corpo, juntas.tronco, juntas.prancha]) n.computeWorldMatrix(true);
     juntas.tronco.getWorldMatrix().invertToRef(mInv);
@@ -1042,6 +1271,47 @@ export function criarBoneco(
         mInv,
       ).subtractInPlace(braco.position);
       const d = alvo.normalize();
+      const rz = Math.asin(Math.max(-1, Math.min(1, d.x)));
+      const rx = Math.atan2(-d.z, -d.y);
+      braco.rotation.x += (rx - braco.rotation.x) * w;
+      braco.rotation.z += (rz - braco.rotation.z) * w;
+      braco.rotation.y *= 1 - w;
+    }
+  }
+  /**
+   * Spec 027 (parte 3, acerto do dono): sentada num passeio da festa, as mãos fecham onde seguram
+   * (o guidão do morceguinho, as cordas do balanço, a beirada do vagão). A pegada chega no espaço
+   * da raiz (`definirMaos`, a cada quadro); aqui ela vai para o espaço do tronco deste quadro e o
+   * braço aponta, como no guidão, para o ponto dela a um braço do ombro: o punho fica nela.
+   */
+  let pegadas: PegadasDasMaos | null = null;
+  let querPegar = false;
+  let pesoPegada = 0;
+  const vA = new Vector3();
+  const vB = new Vector3();
+  function definirMaos(m: PegadasDasMaos | null): void {
+    querPegar = !!m;
+    if (m) pegadas = m;
+  }
+  function maosNaPegada(w: number): void {
+    const m = pegadas;
+    if (!m || w <= 0 || !juntas.tronco) return;
+    for (const n of [raiz, escalar, juntas.corpo, juntas.tronco]) n.computeWorldMatrix(true);
+    juntas.tronco.getWorldMatrix().invertToRef(mInv);
+    const mr = raiz.getWorldMatrix();
+    for (const [lado, braco, mao] of [
+      ['E', juntas.bracoE, juntas.maoE],
+      ['D', juntas.bracoD, juntas.maoD],
+    ] as const) {
+      const p = m[lado];
+      if (!p || !mao) continue;
+      vA.set(p[0][0], p[0][1], p[0][2]);
+      vB.set(p[1][0], p[1][1], p[1][2]);
+      Vector3.TransformCoordinatesToRef(vA, mr, vA);
+      Vector3.TransformCoordinatesToRef(vA, mInv, vA);
+      Vector3.TransformCoordinatesToRef(vB, mr, vB);
+      Vector3.TransformCoordinatesToRef(vB, mInv, vB);
+      const d = pontoNoAlcance(braco.position, mao.position.length(), vA, vB).subtractInPlace(braco.position).normalize();
       const rz = Math.asin(Math.max(-1, Math.min(1, d.x)));
       const rx = Math.atan2(-d.z, -d.y);
       braco.rotation.x += (rx - braco.rotation.x) * w;
@@ -1071,8 +1341,7 @@ export function criarBoneco(
     if (w <= 0) {
       if (jE) jE.rotation.x = 0;
       if (jD) jD.rotation.x = 0;
-      j.pernaE.rotation.z = 0;
-      j.pernaD.rotation.z = 0;
+      // (o giro para o lado fica o da pose: as pernas abertas no morceguinho e na vassoura)
       return;
     }
     for (const n of [raiz, escalar, j.corpo, j.prancha]) n.computeWorldMatrix(true);
@@ -1167,9 +1436,18 @@ export function criarBoneco(
       const sentar = corpoNoAssento(andarVestido, quadrilDoPlano);
       if (sentar !== null) alvo.corpoY = sentar;
     }
+    // spec 027 (T32): na vassoura (nos pés), o pé no deque, o impulso do de trás e as mãos no
+    // cabo; sentada (o gesto), a pose é a de sentar
+    const naVassoura =
+      vassoura === 'pes' && !montado && !deSkate && Math.min(alvo.pernaD[0], alvo.pernaE[0]) > -0.9;
+    if (naVassoura) {
+      if (extras) avancarVassoura(andarVassoura, dt, (extras.vista?.passada ?? 0) * VEL_ANDAR_BONECO);
+      poseNaVassoura(alvo, pose, andarVassoura, quadrilDoPlano, capaDoPlano);
+    }
     // spec 036: o tesouro da mão esquerda (a varinha, o guarda-chuva, a pipa): o braço segura no
-    // alto, menos durante um gesto (o gesto manda no braço)
-    const segura = maoPremium ? bracoDoTesouro(maoPremium, pose.tempo ?? 0) : null;
+    // alto, menos durante um gesto (o gesto manda no braço). Na vassoura, ele fica guardado
+    const segura =
+      maoPremium && vassoura === null && !guardado ? bracoDoTesouro(maoPremium, pose.tempo ?? 0) : null;
     if (segura) {
       const w = 1 - Math.min(1, Math.max(0, pose.pesoGesto ?? 0));
       alvo.bracoE = [
@@ -1191,6 +1469,10 @@ export function criarBoneco(
     j.tronco.rotation.z = suave('troncoZ', alvo.tronco[2], k);
     j.pernaD.rotation.x = suave('pernaD', alvo.pernaD[0], k);
     j.pernaE.rotation.x = suave('pernaE', alvo.pernaE[0], k);
+    // spec 027 (parte 3, M1): as pernas abertas (montada no morceguinho e na vassoura); no
+    // brinquedo de pedal, a conta dos pés manda nelas depois (`pesNoPedal`)
+    j.pernaD.rotation.z = suave('pernaDZ', alvo.pernaD[2], k);
+    j.pernaE.rotation.z = suave('pernaEZ', alvo.pernaE[2], k);
     j.bracoD.rotation.x = suave('bracoD', alvo.bracoD[0], k);
     j.bracoE.rotation.x = suave('bracoE', alvo.bracoE[0], k);
     j.bracoD.rotation.z = suave('bracoDZ', alvo.bracoD[2], k);
@@ -1199,7 +1481,15 @@ export function criarBoneco(
     j.bracoE.rotation.y = suave('bracoEY', alvo.bracoE[1], k);
     // spec 036 (T05, acerto do dono): montada, as mãos fecham no guidão e no volante de verdade,
     // como quer que o tronco esteja (fora de um gesto, que manda nos braços)
-    if (montado && andarVestido) maosNoGuidao(andarVestido, 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
+    if (montado && andarVestido)
+      maosNoGuidao(GUIDAO[andarVestido as keyof typeof GUIDAO], 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
+    // spec 027 (T32): na vassoura, as duas mãos fecham no cabo, na dobra de cima
+    if (naVassoura) maosNoGuidao(VASSOURA.guidao, 1 - Math.min(1, Math.max(0, (pose.pesoGesto ?? 0) / 0.3)));
+    // spec 027 (parte 3, acerto do dono): sentada num passeio da festa, as mãos onde seguram (a
+    // pegada entra e sai devagar: o gesto da roda e o sentar não dão tranco nos braços)
+    pesoPegada += ((querPegar ? 1 : 0) - pesoPegada) * k;
+    if (!querPegar && pesoPegada < 0.002) pesoPegada = 0;
+    maosNaPegada(pesoPegada);
     // spec 038 (T02): os pés no pedal (ou no apoio), depois da suavização, a cada quadro
     pesNoPedal(k);
     j.cabeca.rotation.x = suave('cabecaX', alvo.cabeca[0], k);
@@ -1212,31 +1502,35 @@ export function criarBoneco(
     j.capa.rotation.z = suave('capaZ', alvo.capa[2], kLento);
     j.saia.rotation.x = suave('saiaX', alvo.saia[0], k);
     j.saia.rotation.z = suave('saiaZ', alvo.saia[2], kLento);
-    const abre = subirJunto('saiaAbre', alvo.saiaEscala[0], kLento);
+    // spec 027 (revisão de 8 dez): sentada nos passeios da festa, a barra larga do pano (o vestido
+    // de baile e o lençol do fantasminha) estreita em x e z (a saia comum não muda)
+    const pj = suave('pano', alvo.pano, k);
+    const abre = subirJunto('saiaAbre', alvo.saiaEscala[0], kLento) * (saiaLarga ? pj : 1);
     j.saia.scaling.set(abre, suave('saiaY', alvo.saiaEscala[1], k), abre);
+    for (const pn of panos) {
+      pn.m.scaling.x = pn.x * pj;
+      pn.m.scaling.z = pn.z * pj;
+    }
     // spec 038 (portão): com brinquedo de pedal ou de apoio vestido, a saia e o vestido
     ajustarSaia();
     j.rabo.rotation.x = subirJunto('raboX', alvo.rabo[0], kLento);
     j.rabo.rotation.y = suave('raboY', alvo.rabo[1], k);
     // spec 023: as asas do dragão batem: devagar parado (mas sempre se vê), rápido correndo e
     // forte no ar; a fase anda com o tempo (mudar o ritmo não dá tranco)
+    // (spec 027, T34: guardada no trem, elas se recolhem devagar e voltam ao descer)
+    recolheAsa += ((guardado ? 1 : 0) - recolheAsa) * (1 - Math.exp(-dt * 4));
+    if (Math.abs(recolheAsa - (guardado ? 1 : 0)) < 1e-3) recolheAsa = guardado ? 1 : 0;
     if (subjuntas.asaE || subjuntas.asaD) {
       const v = extras?.vista;
       const forte = Math.max(v?.noAr ?? 0, Math.min(1, (v?.passada ?? 0) / 1.5));
       faseAsa += dt * (1.15 + forte * 2.9) * Math.PI * 2;
-      const amp = 0.34 + forte * 0.5;
-      // parado, a batida sobe menos do que desce: de frente, as pontas não espetam acima do
-      // capuz (o vaivém continua bem maior que 15°)
-      const sobe = 0.55 + forte * 0.45;
-      const bate = Math.sin(faseAsa);
       for (const [no, s] of [
         [subjuntas.asaE, -1],
         [subjuntas.asaD, 1],
       ] as const) {
         if (!no) continue;
-        no.rotation.y = s * (0.42 + Math.sin(faseAsa + 0.9) * amp * 0.45);
-        no.rotation.z = s * (-0.06 + forte * 0.2 + (bate > 0 ? bate * sobe : bate) * amp);
-        no.rotation.x = -0.12;
+        const [x, y, z] = giroDaAsa(s, faseAsa, forte, recolheAsa);
+        no.rotation.set(x, y, z);
       }
     }
     animarTesouros(dt, extras?.vista);
@@ -1257,6 +1551,11 @@ export function criarBoneco(
     aplicarAparencia,
     definirMontado,
     montado: () => montado,
+    definirVassoura,
+    vassoura: () => vassoura,
+    definirGuardado,
+    guardado: () => guardado,
+    definirMaos,
     aplicarPose,
     posicionar(x, y, z, yaw) {
       raiz.position.set(x, y, z);
@@ -1281,6 +1580,7 @@ export function criarBoneco(
       for (const m of malhas) m.setEnabled(v && !emLonge);
       for (const m of malhasLonge ?? []) m.setEnabled(v && emLonge);
       naMao.definirVisivel(v);
+      colocarVassoura();
     },
     definirLonge(sim) {
       if (sim && !malhasLonge) {
@@ -1291,6 +1591,7 @@ export function criarBoneco(
       emLonge = sim;
       for (const m of malhas) m.setEnabled(visivel && !emLonge);
       for (const m of malhasLonge ?? []) m.setEnabled(visivel && emLonge);
+      colocarVassoura();
       return true;
     },
     deLonge: () => emLonge,
@@ -1299,7 +1600,7 @@ export function criarBoneco(
       if (n === opacidade) return;
       opacidade = n;
       mats.definirSoFrente(n < 1);
-      for (const m of [...malhas, ...(malhasLonge ?? [])]) {
+      for (const m of [...malhas, ...(malhasLonge ?? []), ...malhasVassoura]) {
         m.visibility = n;
         // meio transparente, a ordem de desenho das peças usa a caixa de cada uma
         if (sempreNaVista) m.doNotSyncBoundingInfo = n >= 1;

@@ -323,6 +323,17 @@ async function iniciar(app: HTMLElement): Promise<void> {
       semTela: true,
       aoEscolher: () => window.__brumaluz?.vilaSkate?.(false),
     });
+  // spec 027 (parte 3, T32): "Guardar vassoura" na roda, só na Noite das Fantasias e só enquanto
+  // a criança está na vassoura (como o skate: pegar é só no porta-vassouras da Vovó)
+  if (temaMundo.id === 'noite-das-fantasias' && !EXTRAS_RODA.some((x) => x.id === 'guardar-vassoura'))
+    EXTRAS_RODA.push({
+      id: 'guardar-vassoura',
+      nome: 'Guardar vassoura',
+      icone: arteAlma('guardarVassoura'),
+      visivel: () => !!window.__brumaluz?.personagem?.aparencia().vassoura,
+      semTela: true,
+      aoEscolher: () => window.__brumaluz?.baileVassoura?.(false),
+    });
   // 28 nov 2026 (dono: "solta e pega outro"): "Soltar balão" na roda, só enquanto a criança leva
   // o balão de presente da Dona Flor (a f6); ele sobe embora, e a Dona Flor dá outro
   if (temaMundo.id === 'vila-neon' && !EXTRAS_RODA.some((x) => x.id === 'soltar-balao'))
@@ -336,14 +347,15 @@ async function iniciar(app: HTMLElement): Promise<void> {
     });
   // spec 026 (parte 2): "Sair do brinquedo" na roda, só enquanto a criança está sentada num
   // brinquedo do parque (a mesma regra dos patins: o item só aparece quando serve)
-  if (temaMundo.id === 'vila-neon' && !EXTRAS_RODA.some((x) => x.id === 'sair-brinquedo'))
+  // (spec 027, parte 3: em qualquer mundo, num brinquedo de tema: o parque da Vila, o trem da festa)
+  if (!EXTRAS_RODA.some((x) => x.id === 'sair-brinquedo'))
     EXTRAS_RODA.push({
       id: 'sair-brinquedo',
       nome: 'Sair do brinquedo',
       icone: arteAlma('sairBrinquedo'),
-      visivel: () => !!window.__brumaluz?.vilaParque?.sentado(),
+      visivel: () => !!window.__brumaluz?.noBrinquedo?.(),
       semTela: true,
-      aoEscolher: () => window.__brumaluz?.vilaParque?.sair(),
+      aoEscolher: () => window.__brumaluz?.sairDoBrinquedo?.(),
     });
   // spec 036 (T04): montar nos brinquedos de andar em 2 toques (abrir a roda e escolher o
   // brinquedo, pelo desenho dele), em qualquer mundo. Um item por brinquedo comprado, só quando

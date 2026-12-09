@@ -11,7 +11,7 @@ import type { EstadoDepuracao } from '../../render/cena';
 import { tocarSomInterface } from '../../audio/somInterface';
 import { balcoesDoBaile, MAX_POR_LANCHE } from '../../jogo/compra';
 import { DESENHOS } from '../../art/itens';
-import { boaParaDica, criarDicaToque } from './dicaToque';
+import { boaParaDica, carinhaNaTela, criarDicaToque, maoBoaParaDica } from './dicaToque';
 import type { AlmaUi } from './index';
 import {
   MISSOES_BAILE,
@@ -32,6 +32,16 @@ import {
   USOS_POCAO,
 } from '../../jogo/baile';
 import { caminhoDaTorre, lugarNaTorre, pertoDoPeDaTorre, SUBIDA_TORRE } from '../../jogo/torreBaile';
+import { ALCANCE_PORTA_VASSOURAS } from '../../jogo/vassoura';
+import { M_TCHAU } from '../../jogo/arcosBaile';
+import { ALCANCE_ESTACAO, PORTAL_TREM, distanciaDaEstacao } from '../../jogo/tremBaile';
+import { BALANCO_BAILE, CARROSSEL_BAILE, PASSEIOS_BAILE, brinquedoDoBaile } from '../../jogo/passeiosBaile';
+
+/**
+ * T34: o toque na estação do trem vale até este tanto antes do alcance do núcleo (a criança anda
+ * enquanto o pedido viaja: na beira, o núcleo recusaria).
+ */
+const FOLGA_ESTACAO = 0.3;
 
 const RAIO_TOQUE = 60;
 /**
@@ -61,6 +71,13 @@ function esperarFestaDoPalco(e: EstadoDepuracao): Promise<void> {
 /** Até onde (blocos) a dica de comprar aparece, e quanto a criança se afasta para ela voltar. */
 const PERTO_DA_DICA = 3.6;
 const LONGE_DA_DICA = 6;
+/**
+ * T36 (n10): por quanto tempo (ms) a mãozinha do tchau espera onde estava com o fantasminha tapado
+ * ou fora da tela (um quadro tapado por um poste não a faz piscar); depois disso ela some.
+ */
+const ESPERA_DA_MAO = 400;
+/** Portão visual da parte 3 (a n10): por quanto tempo (ms) ele fica à vista antes de a mão chegar. */
+const FIRME_PARA_MAO = 450;
 
 /** O desenho do item (o mesmo da barrinha, 16 × 16) como figura da dica. */
 function figuraDoItem(id: string): string {
@@ -186,7 +203,43 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
   const comprando = () => !!e.baileCompras?.estado().some((q) => q.quem === e.voce);
   let usada: { i: number } | null = null;
   let pertoDe: { i: number; desde: number } | null = null;
+  /** T36 (n10): onde a mãozinha do tchau ficou nesta passagem (a volta `vez`). */
+  let maoDoTchau: { vez: number; t: { x: number; y: number }; em: number } | null = null;
+  /** Desde quando ele está à vista, sem parar, num lugar bom para a mão (ms). */
+  let vistoDesde: number | null = null;
   const dicaDeComprar = () => {
+    // T36 (n10): sentada no trem, na passagem do túnel, com a n10 aberta e o tchau desta volta
+    // ainda por dar: a mãozinha toca no fantasminha (sem palavras; qualquer toque na tela vale).
+    // Ela aparece quando o fantasminha mais perto está na tela e fica até a passagem acabar: o
+    // fantasminha mais perto troca e sai da tela com o trem andando, e a mãozinha piscava 5 ou 6
+    // vezes numa passagem; agora ela segue o fantasminha na tela e, fora dela, espera onde estava
+    // (portão visual da parte 3: e nunca em cima do controle de andar, dos botões ou da barra; o
+    // fantasminha é o da janelinha de dentro, que a câmera a bordo segue no meio da tela)
+    // (portão visual da parte 3, a n10: e só com ele à vista. Chegando no túnel, ele ainda está
+    // atrás da parede e do morro, e a mãozinha apontava para o nada; tapado ou fora da tela por
+    // mais que `ESPERA_DA_MAO`, ela some, e volta quando ele aparece de novo)
+    const tchau = aberta(M_TCHAU) && noJogo() ? e.baileTchau?.() : null;
+    if (tchau && !tchau.contou) {
+      const t = tela(tchau.ponto[0], tchau.ponto[1], tchau.ponto[2]);
+      const agora = performance.now();
+      // (e ela só chega com ele à vista por `FIRME_PARA_MAO` seguidos: deitado, entrando no túnel,
+      // ele aparecia um instante pela boca do túnel e sumia atrás da parede, e a mão piscava)
+      // (portão visual da parte 3, 2ª rodada: e só com a carinha grande na tela, `CARINHA_NA_TELA`:
+      // longe, a mão apontava para um fantasminha de 16 px e o aceno de volta não se via. O tempo à
+      // vista conta desde que ele aparece inteiro na tela, ainda pequeno: deitado, a passagem acaba
+      // logo depois de a carinha ficar grande, e a mão só piscava no fim)
+      const visto = !!t && tchau.aVista;
+      // (3ª revisão: na tela grande, maior, `carinhaNaTela`)
+      const boa = visto && tchau.largura >= carinhaNaTela(innerWidth, innerHeight) && maoBoaParaDica(t, innerWidth, innerHeight);
+      const mostrando = maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO;
+      vistoDesde = visto ? (vistoDesde ?? agora) : null;
+      if (t && boa && (mostrando || agora - (vistoDesde ?? agora) >= FIRME_PARA_MAO)) maoDoTchau = { vez: tchau.vez, t, em: agora };
+      if (maoDoTchau?.vez === tchau.vez && agora - maoDoTchau.em <= ESPERA_DA_MAO)
+        return dica.mostrar({ chave: 'tchau', t: maoDoTchau.t, figura: '', texto: '', semBalao: true });
+    } else {
+      maoDoTchau = null;
+      vistoDesde = null;
+    }
     const pes = e.jogadorPes?.();
     if (!pes || !noJogo() || comprando()) {
       pertoDe = null;
@@ -343,6 +396,12 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // inclina a cabecinha e ronrona (desenho e som só desta tela)
       if (!naHorta && gato) conferir(gato.x, gato.y + 0.3, gato.z, 5, () => e.baileToque?.({ a: 'tufinho' }));
       conferir(...pm.parreira, MISSOES_BAILE.parreira - 0.5, () => e.baileMissao?.({ a: 'uva' }));
+      // parte 3 (T32): o porta-vassouras da varanda da Vovó: um toque pega a vassoura-patinete,
+      // outro devolve (só do aparelho, como o skate da Vila; o núcleo recebe a aparência)
+      const [vx, vy, vz] = plano.pontos.portaVassouras;
+      const vassoura = () => e.baileVassoura?.(!e.personagem?.aparencia().vassoura);
+      conferir(vx, vy + 1.1, vz, ALCANCE_PORTA_VASSOURAS, vassoura);
+      conferir(vx, vy + 0.45, vz, ALCANCE_PORTA_VASSOURAS, vassoura);
       // parte 2 (T27): o cabide de cada arara da loja veste a fantasia inteira (o núcleo confere e
       // responde; tocar de novo volta a de antes); o espelho mágico vira a câmera (só desenho)
       const dentro = plano.dentro;
@@ -380,6 +439,46 @@ export function ligarBaile(e: EstadoDepuracao, ui?: AlmaUi): void {
       // um ponto só de 60 px, e de dentro do poço nenhum)
       if (!e.baileDentro?.passeio() && pertoDoPeDaTorre(plano, pes[0], pes[1], pes[2]))
         for (const [qx, qy, qz] of pontosDaEscada) conferir(qx, qy, qz, Infinity, () => e.baileDentro?.torre());
+      // parte 3 (T34): na plataforma da estação, um toque no trem (em qualquer carro, onde ele
+      // estiver) ou no arco da estação senta; com o trem fora, a criança espera na fila e entra
+      // quando ele volta (o núcleo escolhe o lugar e confere o alcance)
+      const trem = plano.passeios.trem;
+      if (
+        e.bailePasseios &&
+        !e.bailePasseios.sentado() &&
+        !e.baileDentro?.passeio() &&
+        distanciaDaEstacao(trem, pes[0], pes[2]) <= ALCANCE_ESTACAO - FOLGA_ESTACAO
+      ) {
+        const sentar = () => e.bailePasseios?.sentar(PASSEIOS_BAILE.indexOf('trem'));
+        const Y = trem.trilho.y;
+        conferir(trem.portal.x, Y + 1.3, trem.portal.z, Infinity, sentar);
+        conferir(trem.portal.x, Y + PORTAL_TREM.alto - 0.6, trem.portal.z, Infinity, sentar);
+        const naTela = e.baileTrem?.();
+        if (naTela?.visivel) for (const c of naTela.carros) conferir(c.x, c.y + 0.85, c.z, Infinity, sentar);
+      }
+      // T35: perto do carrossel de morcegos, um toque num morceguinho (onde ele estiver) ou no
+      // mastro senta; perto do balanço de teia, um toque no balanço ou na viga (o núcleo escolhe
+      // o lugar, do lado do amigo, e confere o alcance)
+      const naTelaB = e.baileBrinquedos?.();
+      if (e.bailePasseios && !e.bailePasseios.sentado() && !e.baileDentro?.passeio() && naTelaB) {
+        const { carrossel, balanco } = plano.passeios;
+        const alcance = (b: number) => {
+          const br = brinquedoDoBaile(plano, b);
+          return !!br && br.distancia(pes[0], pes[2]) <= br.alcance - FOLGA_ESTACAO;
+        };
+        if (naTelaB.carrossel.visivel && alcance(CARROSSEL_BAILE)) {
+          const sentar = () => e.bailePasseios?.sentar(CARROSSEL_BAILE);
+          for (const [x, y, z] of naTelaB.carrossel.morcegos) conferir(x, y + 0.05, z, Infinity, sentar);
+          conferir(carrossel.x, carrossel.y + 1.4, carrossel.z, Infinity, sentar);
+        }
+        if (naTelaB.balanco.visivel && alcance(BALANCO_BAILE)) {
+          const sentar = () => e.bailePasseios?.sentar(BALANCO_BAILE);
+          const [ax, ay, az] = naTelaB.balanco.assento;
+          conferir(ax, ay, az, Infinity, sentar);
+          for (const [x, y, z] of naTelaB.balanco.lugares) conferir(x, y, z, Infinity, sentar);
+          conferir(balanco.x, balanco.y + balanco.alto, balanco.z, Infinity, sentar);
+        }
+      }
       // T14: o docinho, a caneca ou a surpresa de uva no balcão: um toque e a entrega acontece
       // (com 3 do mesmo, ou no meio da entrega, quem vende só acena)
       balcoes.forEach((b, i) =>

@@ -94,6 +94,12 @@ export interface Peca {
   /** Brilho do plástico (0 fosco). */
   brilho?: number;
   /**
+   * Portão visual da 027 (o lençol do fantasminha): pano claro que pega o luar. A luz do lugar
+   * nele vai vezes isto, até a do dia: de noite fica branco e morno, e não cinza de pedra; de dia,
+   * igual. Num material à parte (um desenho a mais por junta com ele).
+   */
+  luar?: number;
+  /**
    * Enfeite (acessório, e as fantasias da spec 017): onde ele se apoia. O teste de encaixe
    * mede a distância entre cada enfeite e essa parte do boneco (nada solto, nada atravessando).
    */
@@ -1211,9 +1217,29 @@ export interface RotacoesPose {
   capa: [number, number, number];
   saia: [number, number, number];
   saiaEscala: [number, number, number];
+  /**
+   * Spec 027 (revisão de 8 dez): a largura da barra larga do pano (`Pose.panoJusto`, 1: a de
+   * sempre). Vale só para o vestido de baile (`temSaiaLarga`: multiplica o x e o z da escala da
+   * saia) e para o lençol do fantasminha (`PANO_DO_TRONCO`, em x e z); a saia comum não muda.
+   */
+  pano: number;
   rabo: [number, number, number];
   corpoY: number;
   escala: number;
+}
+
+/**
+ * Spec 027 (revisão de 8 dez): as peças de pano comprido presas no tronco (o sino do lençol do
+ * fantasminha), que estreitam com `RotacoesPose.pano` (em volta do meio do tronco, em x e z).
+ */
+export const PANO_DO_TRONCO = new Set(['lencol-sino']);
+
+/** Spec 038 (portão): a partir de que raio (no pé da saia) ela é um vestido de baile. */
+export const RAIO_SAIA_LARGA = 0.35;
+
+/** O plano tem a saia larga do vestido de baile (como o da realeza)? */
+export function temSaiaLarga(plano: PlanoBoneco): boolean {
+  return plano.pecas.some((p) => p.junta === 'saia' && p.forma === 'cilindro' && p.tamanho[1] > RAIO_SAIA_LARGA);
 }
 
 /**
@@ -1222,7 +1248,8 @@ export interface RotacoesPose {
  * no pulo a capa sobe, na aterrissagem a saia abre e achata; sentado, a capa se espalha atrás
  * (sem entrar no chão), a saia inclina por cima das pernas e o rabo levanta.
  */
-function balancoDasPecas(pose: Pose): Pick<RotacoesPose, 'capa' | 'saia' | 'saiaEscala' | 'rabo'> {
+function balancoDasPecas(pose: Pose): Pick<RotacoesPose, 'capa' | 'saia' | 'saiaEscala' | 'pano' | 'rabo'> {
+  const pano = Math.max(0, Math.min(1, pose.panoJusto ?? 1));
   const t = pose.tempo ?? 0;
   const pD = pose.pernaDireita;
   const pE = pose.pernaEsquerda;
@@ -1260,6 +1287,7 @@ function balancoDasPecas(pose: Pose): Pick<RotacoesPose, 'capa' | 'saia' | 'saia
       1 - 0.15 * amortece - 0.15 * sentado,
       1 + 0.4 * passo + 0.12 * noAr + 0.15 * amortece + 0.2 * sentado,
     ],
+    pano,
     rabo: [
       0.6 * pernaAtras + 0.3 * noAr + 0.7 * sentado + 0.05 * Math.sin(t * 2),
       0.3 * Math.sin(t * 4) * (1 - 0.5 * limitar(passo)),
@@ -1285,8 +1313,9 @@ export function rotacoesDaPose(pose: Pose, olhar: number, segurando: boolean): R
     escala: pose.escala ?? 1,
     corpo: [pose.corpoX ?? 0, 0, pose.corpoZ ?? 0],
     tronco: [pose.troncoX ?? 0, pose.troncoY ?? 0, pose.troncoZ ?? 0],
-    pernaD: [pose.pernaDireita, 0, 0],
-    pernaE: [pose.pernaEsquerda, 0, 0],
+    // (as pernas abertas: z positivo leva a direita, em +x, para fora; a esquerda, z negativo)
+    pernaD: [pose.pernaDireita, 0, pose.pernasAbre ?? 0],
+    pernaE: [pose.pernaEsquerda, 0, -(pose.pernasAbre ?? 0)],
     // segurando algo, o antebraço fica um pouco à frente; "abre" positivo leva o braço para
     // fora (o direito fica em +x: z positivo o afasta do corpo; o esquerdo, em −x, z negativo)
     bracoD: [

@@ -141,6 +141,130 @@ const porta = `
   <path d="M20 58 V26 Q20 14 32 14 Q44 14 44 26 V58" fill="none" stroke="#5e3670" stroke-width="2.5"/>
   <circle cx="42" cy="38" r="2.4" fill="#ffc93d" ${s(1.8)}/>`;
 
+// ------------------------------------------------------------------ parte 3 (T36): n9 e n10
+/** A estrelinha de cinco pontas (o rastro da vassoura, o brilho dos arcos acesos), de raio `r`. */
+const estrela = (cx: number, cy: number, r: number, cor: string) => {
+  const p: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const k = i % 2 ? r * 0.45 : r;
+    p.push(`${(cx + Math.cos(a) * k).toFixed(1)} ${(cy + Math.sin(a) * k).toFixed(1)}`);
+  }
+  return `<path d="M${p.join(' L')} Z" fill="${cor}" ${s(1.3)}/>`;
+};
+
+/**
+ * A vassoura da n9, voando em diagonal (portão visual da parte 3, 3ª revisão: a vassoura-patinete
+ * de lado, no tamanho do celular, parecia um patinete ou um carrinho de mão). O que diz "vassoura"
+ * é a palha: grande e aberta em leque embaixo, com os fios e as pontas soltas, amarrada pela fita
+ * laranja; o cabo sobe até a bolinha roxa, e as estrelinhas do rastro ficam no alto.
+ */
+const vassoura = (() => {
+  // (o eixo da vassoura, da fita para a ponta do cabo, e o lado dele)
+  const [tx, ty] = [27, 35];
+  const [dx, dy] = [0.753, -0.659];
+  const [nx, ny] = [0.659, 0.753];
+  const p = (a: number, b: number) => `${(tx + dx * a + nx * b).toFixed(1)} ${(ty + dy * a + ny * b).toFixed(1)}`;
+  // a palha, da fita (meia largura 5) ao leque (meia largura 12, a 21 para trás), com a beira
+  // de baixo em dentes
+  const dentes: string[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const b = 12 - (24 * i) / 8;
+    dentes.push(p(i % 2 ? -23 : -20.5, b));
+  }
+  const palha = `M${p(0, -5)} L${p(0, 5)} L${dentes.join(' L')} Z`;
+  const fios = [-0.75, -0.25, 0.25, 0.75].map((k) => `M${p(-2, k * 4)} L${p(-21, k * 10)}`).join(' ');
+  return `
+  ${sombra(30, 60, 22)}
+  ${estrela(10, 14, 5, '#ffd45a')}${estrela(21, 7, 3.4, '#c9a6f0')}${estrela(5, 27, 3, '#ffd45a')}
+  <path d="M${p(0, 0)} L${p(36, 0)}" stroke="#9a6a3a" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="${p(37, 0).split(' ')[0]}" cy="${p(37, 0).split(' ')[1]}" r="4" fill="${ROXO}" ${s(1.6)}/>
+  <path d="${palha}" fill="#f0c95a" stroke="${C}" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="${fios}" stroke="#c99a32" stroke-width="2" stroke-linecap="round"/>
+  <path d="M${p(0, -6.5)} L${p(0, 6.5)}" stroke="${LARANJA}" stroke-width="5" stroke-linecap="round"/>
+  <path d="M${p(0, -6.5)} L${p(0, 6.5)}" stroke="${C}" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>`;
+})();
+
+/**
+ * O arco de lanternas (o da rua e da praça), como ele é no mundo (portão visual da parte 3, M3: o
+ * desenho era um arco curvo, e o do mundo é reto): os dois postes roxos quadrados com as duas
+ * argolas laranja e o pé largo escuro, a trave reta roxa escura por cima com a faixa laranja
+ * embaixo, a abóbora no meio dela e três lanterninhas penduradas; acesas, o vidro amarelo e o
+ * brilho em volta.
+ */
+const arcoLanternas = (acesas: boolean) => {
+  const TRAVE = 21;
+  const lanterninha = (x: number) => {
+    const y = TRAVE + 4;
+    return `
+    <path d="M${x} ${TRAVE} V${y}" stroke="${C}" stroke-width="2"/>
+    ${acesas ? `<circle cx="${x}" cy="${y + 8}" r="9.5" fill="#ffd96a" opacity="0.4"/>` : ''}
+    <rect x="${x - 4.5}" y="${y}" width="9" height="3.5" rx="1.5" fill="${ROXO_ESCURO}" ${s(1.8)}/>
+    <rect x="${x - 4}" y="${y + 3.5}" width="8" height="10" rx="2" fill="${acesas ? '#ffe27a' : '#8b8796'}" ${s(2)}/>
+    ${acesas ? `<ellipse cx="${x}" cy="${y + 8.5}" rx="2.2" ry="3.4" fill="#fff6c8"/>` : ''}
+    <rect x="${x - 3}" y="${y + 13.5}" width="6" height="2.5" rx="1" fill="${ROXO_ESCURO}" ${s(1.5)}/>`;
+  };
+  return `
+  ${sombra(32, 58, 27)}
+  <rect x="4.5" y="51" width="13" height="7" rx="2" fill="#4a2a6a" ${s(2.2)}/>
+  <rect x="46.5" y="51" width="13" height="7" rx="2" fill="#4a2a6a" ${s(2.2)}/>
+  <rect x="7.5" y="18" width="7" height="34" rx="1.5" fill="${ROXO}" ${s(2.5)}/>
+  <rect x="49.5" y="18" width="7" height="34" rx="1.5" fill="${ROXO}" ${s(2.5)}/>
+  <path d="M10.5 24 V48 M52.5 24 V48" stroke="#b58ae6" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="6.5" y="30" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="48.5" y="30" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="6.5" y="42" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="48.5" y="42" width="9" height="3" rx="1" fill="${LARANJA}" ${s(1.5)}/>
+  <rect x="3" y="11" width="58" height="9" rx="2.5" fill="${ROXO_ESCURO}" ${s(2.5)}/>
+  <path d="M5.5 ${TRAVE - 1.2} H58.5" stroke="${LARANJA}" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M7 14 H22" stroke="#9a72d0" stroke-width="1.8" stroke-linecap="round"/>
+  ${lanterninha(20)}${lanterninha(32)}${lanterninha(44)}
+  <path d="M32 6 Q33 3.5 35 3" fill="none" stroke="#4a8a3a" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="32" cy="8.5" rx="5.5" ry="3.6" fill="${LARANJA}" ${s(1.6)}/>
+  <path d="M32 5.5 V11.5" stroke="#e07a1a" stroke-width="1.2" stroke-linecap="round"/>`;
+};
+
+/**
+ * O vagãozinho do Trem das Risadas, como o primeiro do mundo (portão visual da parte 3, M3: o
+ * desenho era laranja, e o vagão onde a criança senta é roxo): a banheira roxa aberta com a
+ * beirada creme, as bolinhas de abóbora do lado, o encosto de madeira do banco aparecendo e as
+ * rodas escuras de miolo laranja.
+ */
+const vagaozinho = `
+  ${sombra(32, 58, 25)}
+  <rect x="13" y="16" width="38" height="12" rx="2" fill="#9a6a3a" ${s(2.5)}/>
+  <path d="M17 21 H47" stroke="#c8925a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M7 27 H57 V45 Q57 50 52 50 H12 Q7 50 7 45 Z" fill="${ROXO}" ${s()}/>
+  <rect x="5" y="23" width="54" height="7" rx="3" fill="#fff3dc" ${s(2.5)}/>
+  <path d="M12 34 Q11.5 40 13 45" fill="none" stroke="#b58ae6" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="22" cy="39" rx="3.4" ry="4" fill="${LARANJA}" ${s(1.8)}/>
+  <ellipse cx="42" cy="39" rx="3.4" ry="4" fill="${LARANJA}" ${s(1.8)}/>
+  <path d="M22 35 V33.5 M42 35 V33.5" stroke="#4a8a3a" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="8" y="49" width="48" height="4" rx="1.5" fill="#4a2a6a" ${s(2)}/>
+  <circle cx="18" cy="53" r="5.5" fill="#4a3a5a" ${s(2.5)}/><circle cx="46" cy="53" r="5.5" fill="#4a3a5a" ${s(2.5)}/>
+  <circle cx="18" cy="53" r="2" fill="${LARANJA}"/><circle cx="46" cy="53" r="2" fill="${LARANJA}"/>`;
+
+/** A mãozinha acenando (a palma aberta, os dedinhos para cima) com os risquinhos do aceno. */
+const maozinha = `
+  ${sombra(34, 60, 14)}
+  <path d="M8 14 Q4 20 7 27 M13 10 Q9 15 11 21" fill="none" stroke="${C}" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M57 14 Q61 20 58 27 M52 8 Q56 13 54 19" fill="none" stroke="${C}" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M25 58 L21 45 L14 35 Q11 31 14.5 29 Q17.5 27.5 20 31 L23 35 L23 17 Q23 13 26.5 13 Q30 13 30 17 L30 31 L30 13 Q30 9 33.5 9 Q37 9 37 13 L37 31 L37 15 Q37 11 40.5 11 Q44 11 44 15 L44 32 L44 21 Q44 17 47.5 17 Q51 17 51 21 L51 42 Q51 53 45 58 Z" fill="#f6d2b4" ${s()}/>
+  <path d="M25 22 Q25.5 18 27.5 16.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.8"/>`;
+
+/** O fantasminha de lençol acenando (a carinha sorrindo, o bracinho para cima). */
+const fantasminha = `
+  ${sombra(32, 59, 17)}
+  <path d="M45 33 Q54 25 52 13" fill="none" stroke="${C}" stroke-width="10.5" stroke-linecap="round"/>
+  <path d="M45 33 Q54 25 52 13" fill="none" stroke="#f4f0fa" stroke-width="6" stroke-linecap="round"/>
+  <path d="M57 7 Q61 11 59 16 M47 6 Q50 4 53 5" fill="none" stroke="${C}" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M14 56 Q12 30 18 20 Q24 9 32 9 Q40 9 46 20 Q52 30 50 56 Q46 52 42 56 Q37 52 32 56 Q27 52 22 56 Q18 52 14 56 Z" fill="#f4f0fa" ${s()}/>
+  <ellipse cx="26" cy="29" rx="2.8" ry="3.6" fill="${C}"/><ellipse cx="38" cy="29" rx="2.8" ry="3.6" fill="${C}"/>
+  <circle cx="27" cy="27.6" r="1.1" fill="#fff"/><circle cx="39" cy="27.6" r="1.1" fill="#fff"/>
+  <circle cx="22" cy="35" r="2.4" fill="#ff9aa8" opacity="0.7"/><circle cx="42" cy="35" r="2.4" fill="#ff9aa8" opacity="0.7"/>
+  <path d="M27 36 Q32 42 37 36 Z" fill="#c8506a" ${s(2)}/>
+  <path d="M19 27 Q20 19 26 15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
+
 // ------------------------------------------------------------------ os nomes das missões
 export const ARTE_FESTA: Record<string, string> = {
   /** n1: a sacola vazia (o que fazer), a sacola cheia de doces (como fica). */
@@ -288,4 +412,66 @@ export const ARTE_FESTA: Record<string, string> = {
     <rect x="6" y="6" width="52" height="52" rx="12" fill="${ROXO_ESCURO}" ${s()}/>
     ${dentro(aboboraCarinha, 10, 10, 44)}
     <circle cx="48" cy="15" r="4" fill="#fff6c8"/>`),
+  /**
+   * Parte 3 (T32): "Guardar vassoura" na roda: a vassoura-patinete de lado (a palha deitada, o
+   * cabo em pé com os pegadores roxos e o lacinho laranja) e a setinha laranja que desce.
+   */
+  guardarVassoura: svg(`
+    ${sombra(30, 50, 22)}
+    <path d="M8 36 L10 46 H46 Q48 41 46 36 Z" fill="#e6bd52" ${s(2.6)}/>
+    <path d="M13 41 H43" stroke="#cf9f38" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M6 37 L2 33 M6 45 L1 46" stroke="#cf9f38" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="17" y="34" width="4" height="14" rx="1.5" fill="${ROXO}" ${s(1.6)}/>
+    <rect x="37" y="34" width="4" height="14" rx="1.5" fill="${ROXO}" ${s(1.6)}/>
+    <path d="M47 41 L52 10" stroke="#9a6a3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M44 9 H60" stroke="${ROXO_ESCURO}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M47 24 l-5 -3 v6 Z M51 25 l5 -3 v6 Z" fill="${LARANJA}" ${s(1.4)}/>
+    <path d="M26 6 V22" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M19 16 L26 24 L33 16" fill="none" stroke="${LARANJA}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`),
+  // ---- parte 3 (T36)
+  /**
+   * n9, o principal do cartão: a vassoura-patinete, com o arco de lanternas apagado no selo do
+   * canto (portão visual da parte 3: só a vassoura, de lado, parecia um trenó).
+   */
+  // (portão visual da parte 3, 2ª rodada: em metade do cartão, a vassoura ficava miudinha; agora
+  // em três quartos, passando na frente das lanterninhas)
+  // (3ª rodada: atrás dos postes e das lanterninhas, a vassoura virava um cabo solto; agora ela é
+  // o desenho, grande e na frente, e o arco fica pequeno lá atrás, no canto de cima)
+  // (4ª rodada: o selo do canto, que já é o arco, tampava o pé do cabo e a ponta da palha, e o
+  // guidão cobria o arco pequeno. Agora a vassoura sobe para o canto de cima, um tico menor, toda
+  // fora do selo, e o arco fica só no selo: um arco, e não dois)
+  // (3ª revisão: no celular, ainda parecia um patinete; agora a vassoura em diagonal, com a palha
+  // grande e aberta embaixo à esquerda e o cabo subindo, longe do selo do canto de baixo)
+  vassoura: svg(dentro(vassoura, -2, -2, 60)),
+  /** n9: o arco de lanternas apagado (o selo) e aceso (a bolinha e a placa do guia). */
+  arcoLanternas: svg(arcoLanternas(false)),
+  arcoAceso: svg(arcoLanternas(true)),
+  /** n9: os três arcos acesos, com as estrelinhas (o resultado). */
+  arcosAcesos: svg(`
+    ${dentro(arcoLanternas(true), 0, 4, 30)}
+    ${dentro(arcoLanternas(true), 34, 4, 30)}
+    ${dentro(arcoLanternas(true), 12, 20, 42)}
+    ${estrela(32, 7, 4, '#ffd45a')}${estrela(5, 44, 3, '#ffd45a')}${estrela(59, 44, 3, '#c9a6f0')}`),
+  /** n10: o vagãozinho do trem (o principal e a placa do guia). */
+  vagaozinho: svg(vagaozinho),
+  /** n10: a mãozinha acenando (o selo). */
+  maozinha: svg(maozinha),
+  /** n10: o fantasminha acenando (a bolinha de cada embarque). */
+  fantasminhaAcenando: svg(fantasminha),
+  /**
+   * n10: a parede de tábuas do túnel com as duas janelinhas redondas de moldura creme, um
+   * fantasminha acenando em cada, e o da saída na frente (o resultado). (Portão visual da parte 3,
+   * 2ª rodada: era a boca do túnel em arco, e a janela do jogo é redonda.)
+   */
+  fantasminhasAcenando: svg(`
+    ${sombra(32, 61, 28)}
+    <rect x="3" y="6" width="58" height="50" rx="3" fill="#a07a52" ${s()}/>
+    <path d="M5 16 H59 M5 46 H59 M5 51 H59" stroke="#86603c" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="18" cy="26" r="12" fill="#c9b6e6" stroke="${C}" stroke-width="8"/>
+    <circle cx="18" cy="26" r="12" fill="none" stroke="#fff3dc" stroke-width="4"/>
+    <circle cx="46" cy="26" r="12" fill="#c9b6e6" stroke="${C}" stroke-width="8"/>
+    <circle cx="46" cy="26" r="12" fill="none" stroke="#fff3dc" stroke-width="4"/>
+    ${dentro(fantasminha, 7, 15, 22)}
+    ${dentro(fantasminha, 35, 15, 22)}
+    ${dentro(fantasminha, 18, 33, 29)}`),
 };

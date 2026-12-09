@@ -1122,7 +1122,7 @@ export function criarRenderCriaturas(
         m.parado +=
           ((m.vel < 0.15 && Math.abs(m.giro) < 0.6 ? 1 : 0) - m.parado) * Math.min(1, dt * 3);
         const flutua =
-          mov.flutua > 0 ? mov.flutua * 1.5 + Math.sin(tempo * 2 + c.id) * mov.flutua : 0;
+          (mov.voa ?? 0) + (mov.flutua > 0 ? mov.flutua * 1.5 + Math.sin(tempo * 2 + c.id) * mov.flutua : 0);
         const pulinho = mov.saltita * Math.abs(seno) * andando;
         // as patas no chão: girada, a pata sobe um tiquinho; o corpo desce o mesmo tanto para
         // o pé de apoio continuar encostado no chão (e balança duas vezes por passo)

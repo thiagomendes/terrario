@@ -82,7 +82,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
-// necessário para scene.createPickingRay (mira pelo toque)
+// necessário para scene.createPickingRay (mira pelo toque) e o scene.pick (a dica da n10)
 import '@babylonjs/core/Culling/ray';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
@@ -128,6 +128,18 @@ import { celulaTomadaPelaVila, indiceDoMundo } from '../world/vilaSolidos';
 import { criarBrinquedosVila } from './vila/brinquedos';
 import { criarParqueVila, type ToqueParque } from './vila/parque';
 import { criarPasseio, lugarDoAmigo, JUNTAS_SENTADO } from './vila/passeio';
+import { amigoNoPasseio, criarPasseiosNaTela, inclinarBoneco } from './baile/passeios';
+import { noPasseioDaVista } from '../jogo/passeiosBaile';
+import { lugarNaJanela } from '../jogo/arcosBaile';
+/**
+ * T36: o tempo (s) mínimo entre dois tchaus desta tela (a criança que toca sem parar não gasta os
+ * 6 toques por segundo da festa no núcleo, que o "sair" também usa).
+ */
+const ESPERA_TCHAU = 0.7;
+import { cascaDoTunelNoPonto, criarTremNaTela } from './baile/trem';
+import { criarBrinquedosNaTela } from './baile/brinquedos';
+import { criarArcosNaTela } from './baile/arcos';
+import { bichoForaDoLaco, carroDoTrem, seguraCameraNaCerca, seguraCameraNoTunel } from '../jogo/tremBaile';
 import { carrinhoLivrePerto } from '../jogo/parque';
 import { pilotoDoBate, type Batida } from '../jogo/bate';
 import { criarReplicaBate } from '../cliente/bate';
@@ -215,6 +227,7 @@ import {
   type BrinquedoVila,
 } from '../audio/somVila';
 import { criarSomBaile, type SomBaile, type SomFesta } from '../audio/somBaile';
+import { criarSomPasseiosFesta, type SomPasseiosFesta } from '../audio/somPasseiosFesta';
 import { criarProgressoObra } from '../ui/progressoObra';
 import { MAO } from '../ui/dicaMira';
 import { EVENTO_ROLETA } from '../ui/roleta';
@@ -418,6 +431,7 @@ import {
   passoDaRoda,
   recentrar as recentrarCamera,
   type BloqueiaCamera,
+  type BloqueiaPonto,
 } from '../player/camera';
 import { chave, chunksDesejados, planejar, respostaObsoleta } from './gerenciador';
 import { criarAnimador } from '../player/animacao';
@@ -437,6 +451,8 @@ import {
   type MotivoSemMontar,
   type SituacaoMontar,
 } from '../personagem/montar';
+import { definirMundoDaVassoura } from './boneco';
+import { modoDaVassoura, naPedrinhaLilas, type ModoVassoura } from '../jogo/vassoura';
 import { SOM_DO_BRINQUEDO, quadroSomItens, type RelogiosSomItens } from '../audio/somItens';
 import type { CamadaPose, Pose } from '../personagem/poses';
 import { criarPersonagem } from './personagem';
@@ -700,6 +716,8 @@ export interface EstadoDepuracao {
   tocarBrinquedoVila?: (qual: BrinquedoVila, i?: number) => boolean;
   /** Spec 027 (T21, testes): o ambiente da festa (o lugar, os pesos) e um som da festa agora. */
   somBaile?: () => ReturnType<SomBaile['info']> | null;
+  /** Parte 3 (T37, testes): o realejo do carrossel, os rangidos do balanço e os apitos do trem. */
+  somPasseios?: () => ReturnType<SomPasseiosFesta['info']> | null;
   /** (parte 2: `indice`, a versão certa, como a nota do órgão) */
   tocarFesta?: (som: SomFesta, onde: { x: number; z: number } | null, indice?: number) => boolean;
   /** Spec 027 (T21): onde o Tufinho está desenhado agora (em pé fora do banquinho, ou sentado nele). */
@@ -711,6 +729,15 @@ export interface EstadoDepuracao {
   /** Spec 026 (parte 3): pega ou guarda o skate (o suporte da pista e o "Guardar skate" da roda). */
   vilaSkate?: (pegar: boolean) => void;
   skateTrocas?: number;
+  /**
+   * Spec 027 (T32): pega ou guarda a vassoura-patinete (o porta-vassouras da varanda da Vovó e o
+   * "Guardar vassoura" da roda). Só na Noite das Fantasias.
+   */
+  baileVassoura?: (pegar: boolean) => void;
+  /** Spec 027 (T32, testes): quantas vezes a vassoura foi pega ou guardada. */
+  vassouraTrocas?: number;
+  /** Spec 027 (T32, testes): onde a vassoura está no desenho agora (nos pés, na mão ou null). */
+  vassouraNoDesenho?: () => ModoVassoura | null;
   /**
    * Spec 026 (parte 3): a Casa anos 80 (os toques da sala e do quarto, o sofá, se a criança está
    * lá dentro, a sala do núcleo) e o trilho da rampa de skate.
@@ -760,6 +787,43 @@ export interface EstadoDepuracao {
     /** Testes e medidas: a previsão do carrinho da criança e as batidas que ela já viu. */
     bate(): { pendentes: number; refeitos: number; maiorErro: number; seq: number; batidas: number };
   };
+  /**
+   * Spec 027 (parte 3, T33): os passeios de sentar da festa (o trem): sentar, sair, em qual lugar
+   * está (também na fila da estação) e onde o boneco fica.
+   */
+  bailePasseios?: {
+    sentado(): import('../jogo/passeiosBaile').NoPasseio | null;
+    noLugar(): boolean;
+    lugar(): import('../jogo/cadeiras').Lugar | null;
+    sentar(b: number): void;
+    sair(): void;
+  };
+  /** Testes e fotos (T34): o Trem das Risadas na tela (os carros, a fumacinha, os fantasminhas). */
+  baileTrem?: () => ReturnType<import('./baile/trem').TremNaTela['estado']> | null;
+  /** O toque, os testes e as fotos (T35): o carrossel de morcegos e o balanço de teia na tela. */
+  baileBrinquedos?: () => import('./baile/brinquedos').EstadoBrinquedos | null;
+  /** Testes e fotos (T36): os três arcos de lanternas da n9 na tela. */
+  baileArcos?: () => import('./baile/arcos').EstadoArcos | null;
+  /**
+   * T36 (n10): sentada no trem, na janela do túnel: a volta (`vez`) e onde está o fantasminha mais
+   * perto (a mãozinha da dica toca nele); null fora dela. `contou`: o tchau desta volta já contou.
+   * `aVista`: nada entre a lente e ele (a parede do túnel, o morro, o trem, a criança).
+   * `largura`: a largura da carinha dele na tela (px da página).
+   */
+  baileTchau?: () => { vez: number; ponto: [number, number, number]; contou: boolean; aVista: boolean; largura: number } | null;
+  /** Testes: os tchaus mandados desta tela e os eventos `baileArco` e `baileTchau` que chegaram. */
+  tchausMandados?: number;
+  eventosVoltas?: (import('../nucleo/baileVoltas').EventoVoltas & { recebido: number })[];
+  /** Testes: quantas vezes a criança entrou num passeio da festa. */
+  baileSentou?: number;
+  /** Testes: os eventos dos passeios (sentou, desceu) que chegaram do núcleo. */
+  eventosPasseios?: (import('../nucleo/passeiosBaile').EventoPasseio & { recebido: number })[];
+  /**
+   * Spec 027 (parte 3, T33): sentada num brinquedo de tema, em qualquer mundo (o parque da Vila,
+   * os passeios da festa), e o "Sair do brinquedo" da roda.
+   */
+  noBrinquedo?: () => boolean;
+  sairDoBrinquedo?: () => void;
   /** Testes: quantas vezes a criança sentou e quantos toques de brinquedo do parque. */
   parqueSentou?: number;
   parqueToques?: number;
@@ -873,6 +937,11 @@ export interface EstadoDepuracao {
   interagir?: (acao: AcaoInteracao) => boolean;
   selecionarSlot?: (i: number) => void;
   apontar?: (yaw: number, pitch: number) => void;
+  /**
+   * Spec 027, parte 3 (fotos): a câmera que segue o boneco vai direto para ele no próximo quadro
+   * (desenhando por software, um quadro a cada poucos segundos, ela fica para trás de quem anda).
+   */
+  encaixarCamera?: () => void;
   bloco?: (x: number, y: number, z: number) => number;
   meta?: (x: number, y: number, z: number) => number;
   /**
@@ -1716,6 +1785,11 @@ export function criarCena(
   delete aparencia.skate;
   // spec 036: nem montada no brinquedo de andar (entra a pé)
   delete aparencia.montado;
+  // spec 027 (T32): nem de vassoura (ela vem só do porta-vassouras, e só na Noite das Fantasias)
+  delete aparencia.vassoura;
+  // (neste mundo, o que a mão esquerda segura fica à parte no boneco: a vassoura o guarda sem
+  // refazer o boneco, nem o dos amigos)
+  definirMundoDaVassoura(temaAtual.id === 'noite-das-fantasias');
   const personagem = criarPersonagem(scene, aparencia);
   {
     // spec 036 (testes): quantas vezes o boneco da criança foi refeito inteiro (montar não refaz)
@@ -2269,6 +2343,8 @@ export function criarCena(
   let floresVarinha: FloresDaVarinha | null = null;
   /** T21: os sons da festa e o ambiente de cada lugar (criados com as vozes, mais abaixo). */
   let somBaile: SomBaile | null = null;
+  /** T37: o realejo do carrossel de morcegos, o rangido do balanço e a hora do apito. */
+  let somPasseios: SomPasseiosFesta | null = null;
   const ouvinteFesta = () => ({ x: controle.jogador.x, z: controle.jogador.z });
   /** T19: a vista da alma desta criança (as missões abertas e os lugares já vistos). */
   const almaVista = () =>
@@ -2780,7 +2856,7 @@ export function criarCena(
     aparencia = normalizarAparencia({ ...aparencia, patins: calcar ? true : undefined });
     if (!calcar) delete aparencia.patins;
     personagem.aplicarAparencia(aparencia);
-    controle.definirPatins(calcar ? pistaDosPatins : null);
+    controle.definirDeslize(calcar ? pistaDosPatins : null);
     enviar({
       t: 'aparencia',
       aparencia: semDesbloqueios({ ...aparencia }) as Record<string, unknown>,
@@ -2852,6 +2928,78 @@ export function criarCena(
     estado.skateTrocas = (estado.skateTrocas ?? 0) + 1;
     window.dispatchEvent(new CustomEvent('brumaluz:skate', { detail: { pegou: pegar } }));
   };
+  /** Spec 027 (T32): na vassoura, o deslize vale na pedrinha lilás (a praça e os caminhos). */
+  const pistaDaVassoura = (x: number, z: number, y: number) =>
+    naPedrinhaLilas((bx, by, bz) => blocoEm(bx, by, bz), x, z, y);
+  /**
+   * Spec 027 (T32): pegar e guardar a vassoura-patinete (o porta-vassouras da varanda da Vovó e o
+   * "Guardar vassoura" da roda). Como o skate da Vila: só quando a criança escolhe, de graça, e o
+   * boneco não é refeito (nem o dos amigos): a vassoura acende debaixo dos pés. Montada, desce
+   * antes, com o puf. Pegando, o brilhinho dourado e lilás e o "plim"; guardando, o de guardar.
+   */
+  estado.baileVassoura = (pegar) => {
+    if (!planoBaile || pegar === !!aparencia.vassoura) return;
+    if (pegar) descerDoBrinquedo();
+    const nova = normalizarAparencia({ ...aparencia, vassoura: pegar ? true : undefined });
+    if (!pegar) delete nova.vassoura;
+    // (só a vassoura muda: o resto da aparência é o mesmo, e o boneco fica)
+    aparencia = nova;
+    if (personagem.definirVassoura) personagem.definirVassoura(pegar ? modoDaVassouraAgora() : null);
+    else personagem.aplicarAparencia(aparencia);
+    controle.definirDeslize(pegar ? pistaDaVassoura : null);
+    enviarAparenciaDeAgora();
+    const j = controle.jogador;
+    tocarSomInterface(pegar ? 'plim' : 'mochila');
+    const cores: [number, number, number][] = pegar
+      ? [
+          [1, 0.83, 0.35],
+          [0.79, 0.66, 1],
+          [1, 0.91, 0.63],
+        ]
+      : [
+          [0.96, 0.92, 0.8],
+          [0.85, 0.78, 0.95],
+        ];
+    const n = pegar ? 16 : 8;
+    pool.emitir(
+      Array.from({ length: n }, (_, i) => {
+        const ang = (i / n) * Math.PI * 2 + rngFx() * 0.4;
+        const v = pegar ? 1.3 + rngFx() * 0.9 : 0.7 + rngFx() * 0.5;
+        return {
+          x: j.x + Math.cos(ang) * 0.3,
+          y: j.y + 0.15,
+          z: j.z + Math.sin(ang) * 0.3,
+          vx: Math.cos(ang) * v,
+          vy: pegar ? 1.6 + rngFx() * 1.2 : 0.8 + rngFx() * 0.5,
+          vz: Math.sin(ang) * v,
+          cor: cores[i % cores.length],
+          tipo: CONFETE,
+        };
+      }),
+    );
+    estado.vassouraTrocas = (estado.vassouraTrocas ?? 0) + 1;
+    window.dispatchEvent(new CustomEvent('brumaluz:vassoura', { detail: { pegou: pegar } }));
+  };
+  estado.vassouraNoDesenho = () => personagem.vassoura?.() ?? null;
+  // os amigos de vassoura: dentro das casas e na água, ela vai para a mão deles também
+  if (planoBaile)
+    outrosJogadores.definirOndeVassoura((x, y, z) => ({
+      dentroDeCasa: !!dentroDoBaile(planoBaile, x, y, z),
+      nadando: blocoEm(Math.floor(x), Math.floor(y + 0.3), Math.floor(z)) === Bloco.AGUA,
+    }));
+  /**
+   * Spec 027 (T32): onde a vassoura vai no desenho agora: nos pés andando; na mão dentro das
+   * casas e do castelinho, voando, nadando e sentada (o móvel, a torre, os passeios).
+   */
+  function modoDaVassouraAgora(): ModoVassoura {
+    const j = controle.jogador;
+    return modoDaVassoura({
+      dentroDeCasa: !!planoBaile && !!dentroDoBaile(planoBaile, j.x, j.y, j.z),
+      voando: !!j.voando,
+      nadando: !!j.naAgua,
+      sentada: !!meuAssento || !!naTorreAgora() || brinquedosDeTema.agora().length > 0,
+    });
+  }
   // spec 027 (T18): a festa desta criança e os toques das missões (a lanterna acende e a porta
   // abre na hora, pela previsão; o núcleo confere e manda o resto)
   estado.baileEstado = () => (planoBaile ? cliente.baile.estado : null);
@@ -2880,11 +3028,85 @@ export function criarCena(
   }
   /** A fase da torre no quadro de antes (o "uiii" sai na virada para a descida). */
   let faseDaTorreAntes: LugarTorre['fase'] | null = null;
+  // ---- spec 027, parte 3 (T33): os passeios de sentar (o trem), na tela. O núcleo é dono do
+  // lugar; aqui o boneco fica onde ele está, com a pose de sentado
+  const passeiosBaile = planoBaile
+    ? criarPasseiosNaTela({
+        plano: planoBaile,
+        voce,
+        vista: () => cliente.baile.estado?.pa,
+        tempoNucleo: () => cliente.baile.tempo(performance.now() / 1000),
+        jogador: controle.jogador,
+        aoSentar: () => {
+          somEfeito('sentar');
+          estado.baileSentou = (estado.baileSentou ?? 0) + 1;
+        },
+        aoDescer: () => somEfeito('sentar'),
+        // (T35: do carrossel e do balanço, empurrar o controle também desce)
+        andando: () => {
+          const t = controle.teclas;
+          return !!(t.frente || t.tras || t.esquerda || t.direita);
+        },
+        sair: () => estado.bailePasseios?.sair(),
+        // (T35: no carrossel a câmera vai junto do morceguinho, por baixo do toldo)
+        camera: {
+          yaw: () => camera.rotation.y,
+          pitch: () => camera.rotation.x,
+          apontar: (y, p) => controle.apontar(y, p, true),
+          mexeuEm: () => controle.mexeuEm,
+          zoom: () => orbita.zoom(),
+          definirZoom: (d) => void orbita.definirZoom(d),
+          // (portão visual da parte 3: no trem, na passagem do túnel, o fantasminha da janela)
+          olharPara: (x, y, z) => olharPara(x, y, z),
+          // (e no carrossel, a vista pela altura do pivô: no computador ele é mais alto, e a vista
+          // baixa até a do celular)
+          alturaPivo: () => orbita.alturaPivo(),
+          baixarVista: (k) => orbita.baixarVista(k),
+          // (e, no túnel, quanto a câmera vira para o fantasminha, pela área visível)
+          deitada: () => engine.getRenderWidth() > engine.getRenderHeight(),
+        },
+      })
+    : null;
+  // T34: o Trem das Risadas na tela (o laço, o túnel, a estação e o trem andando pelo relógio do
+  // núcleo), só com o chão do laço desenhado
+  const tremNaTela = planoBaile
+    ? criarTremNaTela(scene, planoBaile, {
+        temMalha: (cx, cz) => malhas.has(chave(cx, cz)),
+        tapaOGlow,
+        brilha: brilhaNaVila,
+        semBrilho: (m) => glow.addExcludedMesh(m),
+      })
+    : null;
+  estado.baileTrem = () => tremNaTela?.estado() ?? null;
+  // T35: o carrossel de morcegos e o balanço de teia, girando e balançando pelo relógio do núcleo
+  const brinquedosNaTela = planoBaile
+    ? criarBrinquedosNaTela(scene, planoBaile, {
+        temMalha: (cx, cz) => malhas.has(chave(cx, cz)),
+        tapaOGlow,
+        brilha: brilhaNaVila,
+      })
+    : null;
+  estado.baileBrinquedos = () => brinquedosNaTela?.estado() ?? null;
+  // T36: os três arcos de lanternas da n9 (acesos pela vista `ar` da festa)
+  const arcosNaTela = planoBaile
+    ? criarArcosNaTela(scene, planoBaile, {
+        temMalha: (cx, cz) => malhas.has(chave(cx, cz)),
+        tapaOGlow,
+        brilha: brilhaNaVila,
+      })
+    : null;
+  estado.baileArcos = () => arcosNaTela?.estado() ?? null;
+  // (e o bichinho premium que segue a criança não entra no laço: com ela no trem, espera na
+  // plataforma)
+  if (planoBaile) efeitosPremium(scene).definirFora(bichoForaDoLaco(planoBaile.passeios.trem));
   if (planoBaile)
-    // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha)
+    // os amigos no passeio da torre: no caminho certo (subindo em pé, descendo sentados na calha);
+    // (parte 3: e nos passeios de sentar, no lugar deles)
     outrosJogadores.definirAssento((id) => {
       const l = naTorreDe(id);
-      return l ? { x: l.x, y: l.y, z: l.z, yaw: l.yaw, juntas: l.fase === 'desce' ? JUNTAS_SOFA : {} } : null;
+      if (l) return { x: l.x, y: l.y, z: l.z, yaw: l.yaw, juntas: l.fase === 'desce' ? JUNTAS_SOFA : {} };
+      const tn = cliente.baile.tempo(performance.now() / 1000);
+      return tn === null ? null : amigoNoPasseio(planoBaile, cliente.baile.estado?.pa, id, tn);
     });
   estado.baileDentro = {
     cabide: (i) => {
@@ -3257,7 +3479,155 @@ export function criarCena(
     : undefined;
   // (spec 039, T06: e o assento do móvel, em todos os mundos)
   // (spec 027, parte 2: e o passeio da torre do Castelinho, o trilho do núcleo)
-  controle.definirAssento(() => passeio?.lugar() ?? casaCena?.lugar() ?? naTorreAgora() ?? lugarNoMovel());
+  // (spec 027, parte 3: e os passeios de sentar da festa, o trem)
+  controle.definirAssento(
+    () => passeio?.lugar() ?? passeiosBaile?.lugar() ?? casaCena?.lugar() ?? naTorreAgora() ?? lugarNoMovel(),
+  );
+  /**
+   * Spec 027 (parte 3): sentada num brinquedo de tema, de qualquer mundo (o parque da Vila, os
+   * passeios da festa): o dedo é do brinquedo, a 1ª pessoa sai. (Na fila da estação do trem ela
+   * ainda está em pé.)
+   */
+  const sentadaNoBrinquedo = (): boolean => !!passeio?.sentado() || !!passeiosBaile?.noLugar();
+  /** Levada por um brinquedo de tema agora (o boneco vai com o lugar, sem passos nem abrigo). */
+  const levadaPorBrinquedo = (): boolean => !!passeio?.lugar() || !!passeiosBaile?.lugar();
+  /**
+   * O toque de quem está sentada num brinquedo de tema é do brinquedo (true: já foi usado). No
+   * parque da Vila, o "tum", o empurrãozinho ou o realejo; no trem, o tchau aos fantasminhas na
+   * passagem do túnel (a n10, T36; fora dela, nada).
+   */
+  const toqueNoBrinquedo = (): boolean => {
+    if (estado.vilaParque?.toqueSentado()) return true;
+    if (!passeiosBaile?.noLugar()) return false;
+    tchauNoTunel();
+    return true;
+  };
+  /** T36: no trem, a volta e o lugar desta criança se ela está na janela do túnel agora. */
+  const naJanelaAgora = (): { vez: number; i: number } | null => {
+    if (!planoBaile || !passeiosBaile?.noLugar()) return null;
+    const s = noPasseioDaVista(cliente.baile.estado?.pa, voce);
+    const tn = cliente.baile.tempo(performance.now() / 1000);
+    if (!s || s.b !== 'trem' || tn === null) return null;
+    return lugarNaJanela(planoBaile.passeios.trem, s.i, s.vez, tn) ? { vez: s.vez, i: s.i } : null;
+  };
+  /** O último tchau mandado (s da tela): um por vez, para o "sair" nunca esperar por ele. */
+  let tchauEm = -Infinity;
+  /** A volta em que esta tela já deu o tchau (o fantasminha acenou de volta). */
+  let tchauDadoNaVez = -1;
+  /**
+   * T36 (n10, dono, 7 dez, D3): qualquer toque na passagem do túnel é o tchau. O fantasminha mais
+   * perto acena de volta já na tela (com a risadinha); o núcleo confere pelo relógio e conta.
+   */
+  function tchauNoTunel(): void {
+    const agora = performance.now() / 1000;
+    if (!naJanelaAgora() || agora - tchauEm < ESPERA_TCHAU) return;
+    tchauEm = agora;
+    fantasminhaResponde(controle.jogador.x, controle.jogador.z);
+    estado.tchausMandados = (estado.tchausMandados ?? 0) + 1;
+    enviar({ t: 'baile', a: 'tchau' } as Comando);
+  }
+  /** O fantasminha mais perto de (x, z) acena de volta, com a risadinha. */
+  function fantasminhaResponde(x: number, z: number): void {
+    // (portão visual da parte 3, 3ª revisão: aceito o tchau, a mãozinha some na hora, sem esperar
+    // a conta do núcleo voltar; ela ficava apontando com ele já acenando de volta)
+    const w = naJanelaAgora();
+    if (w) tchauDadoNaVez = w.vez;
+    tremNaTela?.responder(x, z, performance.now() / 1000);
+    const g = tremNaTela?.fantasminhaPerto(x, z);
+    if (g) somBaile?.tocar('risadinha', { x: g[0], z: g[2] }, ouvinteFesta());
+  }
+  // (o "acenar" da roda vale o mesmo: o núcleo conta pelo gesto; aqui, a resposta na hora)
+  if (planoBaile)
+    window.addEventListener('brumaluz:gesto', (ev) => {
+      if ((ev as CustomEvent<unknown>).detail !== 'acenar' || !naJanelaAgora()) return;
+      fantasminhaResponde(controle.jogador.x, controle.jogador.z);
+    });
+  estado.baileTchau = () => {
+    const w = naJanelaAgora();
+    if (!w) return null;
+    const j = controle.jogador;
+    // (portão visual da parte 3: a mãozinha toca no fantasminha da saída do túnel, o que olha para
+    // ela, bem na frente da câmera a bordo na passagem; o mais perto podia ser um de costas)
+    const ponto = tremNaTela?.fantasminhaDaSaida() ?? tremNaTela?.fantasminhaPerto(j.x, j.z);
+    if (!ponto) return null;
+    // (portão visual da parte 3, 2ª rodada: a largura da carinha dele na tela, em px da página,
+    // de um canto de baixo ao outro: a mãozinha só chega com ela grande, `CARINHA_NA_TELA`)
+    const c = tremNaTela?.estado().saida?.carinha;
+    const a = c ? estado.telaDoPonto?.(c[1][0], c[1][1], c[1][2]) : null;
+    const b = c ? estado.telaDoPonto?.(c[2][0], c[2][1], c[2][2]) : null;
+    const largura = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    const contou = cliente.baile.estado?.tv === w.vez || tchauDadoNaVez === w.vez;
+    return { vez: w.vez, ponto, contou, aVista: aVistaDaLente(ponto), largura };
+  };
+  /**
+   * Portão visual da parte 3 (a n10): nada entre a lente e o meio dele (a parede do túnel, o morro
+   * de blocos, o trem, a criança), a não ser o corpo dele mesmo. A mãozinha da
+   * dica só aparece com o fantasminha à vista. A conta é pelo pixel onde ele aparece na tela (a
+   * mesma projeção de `telaDoPonto`): a linha reta da lente até ele, no computador, passava livre
+   * enquanto o pixel já mostrava a viga do túnel. É refeita quando ele ou a lente andam (a bordo,
+   * a lente anda com o trem).
+   */
+  const PERTO_DO_MEIO = 0.05;
+  const MALHA_DO_FANTASMINHA = 'baile-trem-fantasminha';
+  let vistaDaLente = { em: -Infinity, x: NaN, y: NaN, z: NaN, olho: [NaN, NaN, NaN], ok: false };
+  function aVistaDaLente([x, y, z]: [number, number, number]): boolean {
+    const agora = performance.now();
+    const v = vistaDaLente;
+    // (a vista e a projeção da lente de agora, refeitas: as da cena são as do último quadro
+    // desenhado, e a bordo, com a lente andando com o trem, o pixel dele ficava ao lado, fora da
+    // viga do túnel que já o tapava)
+    const vp = cameraVisao.getTransformationMatrix();
+    const c = cameraVisao.globalPosition;
+    const [ox, oy, oz] = v.olho;
+    if (agora - v.em < 100 && Math.hypot(x - v.x, y - v.y, z - v.z) < 0.05 && Math.hypot(c.x - ox, c.y - oy, c.z - oz) < 0.05) return v.ok;
+    // (pelo pixel onde a mãozinha aponta, a mesma conta da tela de `telaDoPonto`: a linha da
+    // posição da lente até ele passava livre por fora da viga do túnel, e o pixel dele, na tela, já
+    // mostrava a viga)
+    const motor = scene.getEngine();
+    const w = motor.getRenderWidth();
+    const h = motor.getRenderHeight();
+    const s = Vector3.Project(new Vector3(x, y, z), Matrix.IdentityReadOnly, vp, cameraVisao.viewport.toGlobal(w, h));
+    let ok = false;
+    if (s.z >= 0 && s.z <= 1) {
+      const d = Math.hypot(x - c.x, y - c.y, z - c.z);
+      // (todas as malhas desenhadas, as que não se tocam também: a criança, o trem; menos ele
+      // mesmo, e então nada na frente do meio dele)
+      // (o `pick` quer o ponto na escala da página: ele divide pela escala do desenho; com a
+      // resolução mudada, o pixel do desenho mirava em outro lugar, a cabeça dela ou o chão)
+      const hsl = motor.getHardwareScalingLevel();
+      const bate = scene.pick(
+        s.x * hsl,
+        s.y * hsl,
+        (m) => m.isEnabled() && m.isVisible && m.visibility > 0 && !m.name.startsWith(MALHA_DO_FANTASMINHA),
+        false,
+        cameraVisao,
+      );
+      ok = !bate?.hit || bate.distance > d - PERTO_DO_MEIO;
+    }
+    vistaDaLente = { em: agora, x, y, z, olho: [c.x, c.y, c.z], ok };
+    return ok;
+  }
+  estado.noBrinquedo = () => !!passeio?.sentado() || !!passeiosBaile?.sentado();
+  estado.sairDoBrinquedo = () => {
+    if (passeio?.sentado()) estado.vilaParque?.sair();
+    else if (passeiosBaile?.sentado()) estado.bailePasseios?.sair();
+  };
+  if (passeiosBaile)
+    estado.bailePasseios = {
+      sentado: () => passeiosBaile.sentado(),
+      noLugar: () => passeiosBaile.noLugar(),
+      lugar: () => passeiosBaile.lugar(),
+      sentar: (b) => {
+        if (passeiosBaile.sentado()) return;
+        // (um lugar por vez: montada, desce antes; o núcleo confere de novo)
+        descerDoBrinquedo();
+        enviarTelemetria(true);
+        enviar({ t: 'baile', a: 'sentar', b } as Comando);
+      },
+      sair: () => {
+        if (passeiosBaile.sentado()) enviar({ t: 'baile', a: 'sair' } as Comando);
+      },
+    };
   if (casaCena)
     estado.vilaCasa = {
       tocar: (qual) => casaCena.tocar(qual),
@@ -4016,7 +4386,16 @@ export function criarCena(
   let celulasEdicoes = -1;
   let caixasCamera: [number, number, number, number, number, number][] = [];
   let caixasCameraQuadro = -1;
-  const bloqueiaCamera: BloqueiaCamera = (x, y, z) => {
+  /**
+   * Portão visual da parte 3: a órbita e a mira contam o túnel do trem pelo ponto
+   * (`bloqueiaPontoCamera`), e não pela célula inteira (o vão redondo ficava estreito e baixo).
+   */
+  const bloqueiaCameraOrbita: BloqueiaCamera = (x, y, z) => celulaDaCamera(x, y, z, false);
+  const bloqueiaCamera: BloqueiaCamera = (x, y, z) => celulaDaCamera(x, y, z, true);
+  const bloqueiaPontoCamera: BloqueiaPonto | undefined = planoBaile
+    ? (x, y, z) => cascaDoTunelNoPonto(planoBaile.passeios.trem, x, y, z)
+    : undefined;
+  function celulaDaCamera(x: number, y: number, z: number, comTunel: boolean): boolean {
     if (celulasQuadro !== quadroAtual || celulasEdicoes !== edicoes.versaoGeral) {
       celulasCamera.clear();
       celulasQuadro = quadroAtual;
@@ -4027,6 +4406,13 @@ export function criarCena(
     // (spec 027, parte 2: e nos três lugares da Noite das Fantasias)
     const naCasa = casaCena?.seguraCamera(x, y, z) ?? salaBaile?.seguraCamera(x, y, z);
     if (naCasa !== undefined) return naCasa;
+    // spec 027 (parte 3, T34): a casca do túnel do trem segura a câmera; o vão de dentro não (a
+    // câmera a bordo chega perto da criança e nunca atravessa a parede de tábuas). A órbita
+    // confere o túnel pelo ponto
+    if (comTunel && planoBaile && seguraCameraNoTunel(planoBaile.passeios.trem, x, y, z)) return true;
+    // T37: a bordo do trem, a cerquinha do laço também segura (ela não passa na frente da cabeça)
+    if (planoBaile && passeiosBaile?.sentado()?.b === 'trem' && seguraCameraNaCerca(planoBaile.passeios.trem, x, y, z))
+      return true;
     const k = ((x + 131072) * 1024 + (y + 512)) * 262144 + (z + 131072);
     const ja = celulasCamera.get(k);
     if (ja !== undefined) return ja;
@@ -4057,7 +4443,7 @@ export function criarCena(
     }
     celulasCamera.set(k, v);
     return v;
-  };
+  }
 
   /**
    * Mira em terceira pessoa (spec 015): o raio do centro da tela passa pelo pivô da câmera
@@ -4075,9 +4461,10 @@ export function criarCena(
       s,
       camera.rotation.y,
       camera.rotation.x,
-      bloqueiaCamera,
+      bloqueiaCameraOrbita,
       LADO_OMBRO,
       orbita.alturaPivo(),
+      bloqueiaPontoCamera,
     );
   }
 
@@ -4968,6 +5355,7 @@ export function criarCena(
     window.dispatchEvent(new CustomEvent('brumaluz:slot', { detail: { semNome: true } }));
   };
   estado.apontar = (yaw, pitch) => controle.apontar(yaw, pitch);
+  estado.encaixarCamera = () => orbita.encaixar();
   estado.teleportar = (x, z, yFixo) => {
     const j = controle.jogador;
     // spec 039 (T06): quem vai para outro lugar de uma vez larga o móvel (o núcleo levanta junto)
@@ -5192,8 +5580,10 @@ export function criarCena(
     situacao: () => ({
       modoFoto: !!estado.modoFoto?.ativo(),
       casa: !!casaCena && (casaCena.dentro() || !!casaCena.lugar() || !!casaCena.noTrilho()),
-      sentadaNoParque: !!passeio?.sentado(),
-      montada: !!aparencia.montado || !!aparencia.skate,
+      // (spec 027, parte 3: e os passeios da festa, o mesmo "sentada num brinquedo de tema")
+      sentadaNoParque: sentadaNoBrinquedo(),
+      // (spec 027, T32: a vassoura conta como montada: a câmera passa para a de fora)
+      montada: !!aparencia.montado || !!aparencia.skate || !!aparencia.vassoura,
       dormindo,
       desmaiada: modo === 'sobrevivencia' && sobrevivenciaMorto(),
     }),
@@ -5255,8 +5645,8 @@ export function criarCena(
   // spec 032 (só nos testes de tela): o ajuste da comida na boca (o braço e a comida na mão)
   if (ehTesteDeTela())
     estado.ajusteComer = { pose: AJUSTE_COMER, mao: NA_MAO_COMENDO, boca: NA_BOCA };
-  /** Vira o olhar para o raio do centro da tela passar pelo ponto (o pivô muda com o olhar). */
-  estado.mirarPonto = (ax, ay, az) => {
+  /** O olhar (yaw, pitch) com que o raio do centro da tela passa pelo ponto (o pivô muda com ele). */
+  function olharPara(ax: number, ay: number, az: number): { yaw: number; pitch: number } {
     let yaw = camera.rotation.y;
     let pitch = camera.rotation.x;
     for (let i = 0; i < 6; i++) {
@@ -5264,13 +5654,18 @@ export function criarCena(
       // (de dentro, a mira do meio sai dos olhos)
       const p = mirandoDeDentro()
         ? primeiraPessoa.olhosPara(yaw)
-        : pivoCamera(s, yaw, pitch, bloqueiaCamera, LADO_OMBRO, orbita.alturaPivo());
+        : pivoCamera(s, yaw, pitch, bloqueiaCameraOrbita, LADO_OMBRO, orbita.alturaPivo(), bloqueiaPontoCamera);
       const dx = ax - p.x;
       const dy = ay - p.y;
       const dz = az - p.z;
       yaw = Math.atan2(dx, dz);
       pitch = -Math.atan2(dy, Math.hypot(dx, dz));
     }
+    return { yaw, pitch };
+  }
+  /** Vira o olhar para o raio do centro da tela passar pelo ponto (o pivô muda com o olhar). */
+  estado.mirarPonto = (ax, ay, az) => {
+    const { yaw, pitch } = olharPara(ax, ay, az);
     controle.apontar(yaw, pitch);
     raioToque = null;
     alvoMemoQuadro = -1;
@@ -5366,7 +5761,8 @@ export function criarCena(
       olhos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
       yaw: camera.rotation.y,
       pitch: camera.rotation.x,
-      bloqueia: bloqueiaCamera,
+      bloqueia: bloqueiaCameraOrbita,
+      bloqueiaPonto: bloqueiaPontoCamera,
     });
     cameraVisao.position.set(r.posicao.x, r.posicao.y, r.posicao.z);
     // spec 026 (parte 3): dentro da Casa anos 80 o campo de visão abre (a sala inteira na tela)
@@ -5467,7 +5863,9 @@ export function criarCena(
     // spec 026 (parte 2): sentado num brinquedo do parque, o corpo olha para onde a cadeira vai
     // (parte 3: no trilho da rampa de skate, o corpo olha para onde o skate vai)
     // (parte 3B: sentada no sofá da casa, o corpo olha para a TV)
-    const cadeira = passeio?.lugar() ?? casaCena?.noTrilho() ?? casaCena?.noSofa() ?? null;
+    // (spec 027, parte 3: no trem, o corpo olha para onde o vagão vai)
+    const cadeira =
+      passeio?.lugar() ?? passeiosBaile?.lugar() ?? casaCena?.noTrilho() ?? casaCena?.noSofa() ?? null;
     if (cadeira) animador.definirYaw(cadeira.yaw);
     // (spec 027, parte 2: no passeio da torre, o corpo olha para onde o caminho vai)
     const torre = naTorreAgora();
@@ -5503,6 +5901,13 @@ export function criarCena(
       olharYaw: yawAbraco ?? camera.rotation.y,
     });
     if (passeio) pose = passeio.pose(pose);
+    // (spec 027, parte 3: no banco do trem; com um gesto da roda tocando, os braços são dele)
+    if (passeiosBaile) pose = passeiosBaile.pose(pose, gestoDoAnimador(animador) !== null);
+    // (acerto do dono: e as mãos onde seguram, o guidão, as cordas ou a beirada, fora do gesto)
+    if (passeiosBaile) personagem.definirMaos?.(passeiosBaile.maos(gestoDoAnimador(animador) !== null));
+    // (T34: no banco do trem, o tesouro da mão fica guardado e as asas, dobradas: o boneco cabe no
+    // vagão e no túnel)
+    if (passeiosBaile) personagem.definirGuardado?.(passeiosBaile.noLugar());
     if (casaCena) pose = casaCena.pose(pose);
     // (spec 027, parte 2: no escorregador da torre, sentada na calha)
     if (torre?.fase === 'desce') pose = aplicarJuntas(pose, JUNTAS_SOFA, 1);
@@ -5541,6 +5946,11 @@ export function criarCena(
     personagem.posicionar(j.x, j.y, j.z, animador.yaw() + giroCorpo);
     // parte 3: na curva da rampa o boneco deita junto com a prancha
     personagem.raiz.rotation.x = -(casaCena?.noTrilho()?.inclina ?? 0) * 0.85;
+    personagem.raiz.rotation.z = 0;
+    // (spec 027, parte 3, acerto do dono: no balanço da festa, inclinada junto com ele, e as
+    // cordas ficam paradas em volta dela)
+    const inclinaBalanco = passeiosBaile?.inclina() ?? 0;
+    if (inclinaBalanco) inclinarBoneco(personagem.raiz, animador.yaw() + giroCorpo, inclinaBalanco);
     // spec 039 (T05): sentada no sofá ou na cadeira, deitada na cama
     poseMovel.aplicar(personagem, meuAssento, 'eu');
     gestos?.atualizar(dt); // spec 015: balão do gesto
@@ -5590,6 +6000,8 @@ export function criarCena(
       // suporte do rinque); fora da Vila Neon os patins nunca vão (decisão 7 do dono)
       const dePatins = !!planoVila && !!aparencia.patins;
       const deSkate = !!planoVila && !!aparencia.skate;
+      // spec 027 (T32): a vassoura também continua, e só vem do porta-vassouras
+      const deVassoura = !!planoBaile && !!aparencia.vassoura;
       const montadaAntes = !!aparencia.montado;
       const antes = montadaAntes ? JSON.stringify(aparencia) : '';
       aparencia = normalizarAparencia({ ...aparencia, ...parcial });
@@ -5598,6 +6010,10 @@ export function criarCena(
       // (parte 3: o skate também continua, e nunca vem de outro lugar)
       if (deSkate && !dePatins) aparencia.skate = true;
       else delete aparencia.skate;
+      if (deVassoura) {
+        aparencia.vassoura = true;
+        delete aparencia.montado;
+      } else delete aparencia.vassoura;
       // spec 036: montada no brinquedo de andar continua (vestir em "Meus tesouros" não desmonta)
       aparencia = manterMontado(montadaAntes, aparencia);
       // T04: montada, o tesouro da mão fica guardado e volta quando ela descer
@@ -5622,10 +6038,16 @@ export function criarCena(
       // provar entrar); T06: o brinquedo de andar se prova montada (só na tela dela)
       provando = premium !== null;
       if (provando) descerDoBrinquedo();
+      // (spec 027, T32: provando um brinquedo de andar montada, a vassoura sai do look de provar)
       personagem.aplicarAparencia(
         premium === null
           ? aparencia
-          : normalizarAparencia({ ...aparencia, premium, montado: montada ? true : undefined }),
+          : normalizarAparencia({
+              ...aparencia,
+              premium,
+              montado: montada ? true : undefined,
+              vassoura: montada ? undefined : aparencia.vassoura,
+            }),
       );
     },
     vitrineBicho: (id, x = 0, y = 0, z = 0, yaw = 0) => {
@@ -5748,11 +6170,14 @@ export function criarCena(
   /**
    * Os brinquedos de tema em que a criança pode estar (o "pode montar" olha todos): o parque da
    * Vila Neon (carrossel, roda-gigante, bate-bate, com o pulinho de sentar e de descer) e a casa
-   * (o sofá e o trilho da rampa). Os da 027 parte 3 se registram aqui também.
+   * (o sofá e o trilho da rampa); os passeios da Noite das Fantasias (o trem, também na fila da
+   * estação). Estar num deles também leva a vassoura para a mão (T32).
    */
   const brinquedosDeTema = criarBrinquedosDeTema();
   if (passeio) brinquedosDeTema.registrar('parque', () => !!passeio.sentado() || !!passeio.lugar());
   if (casaCena) brinquedosDeTema.registrar('casa', () => !!casaCena.lugar());
+  if (passeiosBaile)
+    brinquedosDeTema.registrar('passeios', () => !!passeiosBaile.sentado() || !!passeiosBaile.lugar());
   /** O que a cena sabe da criança agora, para o "pode montar". */
   function situacaoMontar(a: Aparencia = aparencia): SituacaoMontar {
     const j = controle.jogador;
@@ -6688,7 +7113,7 @@ export function criarCena(
   function atualizarAbrigoSom(): void {
     const j = controle.jogador;
     // levado por um brinquedo, montado ou de skate: o abrigo esquece (de fora, transparente)
-    const levado = !!passeio?.lugar() || !!aparencia.montado || !!aparencia.skate;
+    const levado = levadaPorBrinquedo() || !!aparencia.montado || !!aparencia.skate;
     if (levado) {
       if (abrigoSom.ultima || abrigoSom.estado !== 'fora') abrigoSom.zerar();
     } else abrigoSom.quadro(j, j.noChao || !!j.naAgua || noAssento?.fase === 'sentado');
@@ -6794,7 +7219,7 @@ export function criarCena(
         // (parte 2: sem o pacote, a arara faz o "plim" de antes; o órgão e o escorregador calam,
         // em vez de um som fora da nota)
         else if (som === 'arara') tocarSomInterface('plim');
-        else if (som === 'orgao' || som === 'escorregador') return;
+        else if (som === 'orgao' || som === 'escorregador' || som === 'apito') return;
         else somEfeito(som === 'campainha' || som === 'abobora' ? 'coleta' : 'brilho', 80, lugar);
       },
       natureza: () => configAtual?.volumeAmbiente ?? 0.8,
@@ -6827,8 +7252,42 @@ export function criarCena(
   let calarDoParque = 0;
   let calarDaCasa = 0;
   let calarDosMoveis = 0;
+  let calarDosPasseios = 0;
   const calarTrilha = () =>
-    ambiente?.definirCalar(Math.max(calarDaVila, calarDoParque, calarDaCasa, calarDosMoveis));
+    ambiente?.definirCalar(
+      Math.max(calarDaVila, calarDoParque, calarDaCasa, calarDosMoveis, calarDosPasseios),
+    );
+  // spec 027 (parte 3, T37): os sons dos passeios da festa, feitos na hora (nada no pacote): o
+  // realejo do carrossel de morcegos, o rangido do balanço; e a hora do apito do trem (o som é o
+  // do pacote, pelo somBaile)
+  if (planoBaile) {
+    const pp = planoBaile.passeios;
+    const sp = criarSomPasseiosFesta({
+      motor: motorAudio,
+      carrossel: { x: pp.carrossel.x, z: pp.carrossel.z },
+      balanco: { x: pp.balanco.x, z: pp.balanco.z },
+      musica: () => configAtual?.volumeMusica ?? 0.6,
+      aoCalarTrilha: (f) => {
+        calarDosPasseios = f;
+        calarTrilha();
+      },
+      apitar: () => {
+        const vez = cliente.baile.estado?.pa?.tr;
+        if (vez === undefined) return;
+        const loco = carroDoTrem(pp.trem, 0, vez, vez);
+        somBaile?.tocar('apito', { x: loco.x, z: loco.z }, ouvinteFesta());
+      },
+      aoTocar: ehTesteDeTela()
+        ? (id) => {
+            sonsTocados.push(`passeio:${id}`);
+            if (sonsTocados.length > 300) sonsTocados.shift();
+          }
+        : undefined,
+    });
+    somPasseios = sp;
+    window.addEventListener('pagehide', () => sp.liberar());
+    estado.somPasseios = () => sp.info();
+  }
   // ------------------------------------------------------------ spec 039b (T04): os sons dos móveis
   // a musiquinha do som (só os dois mais perto tocam, do ponto em que o núcleo diz); a TV que liga,
   // o fogão cozinhando, a porta da geladeira e o comer junto (um som de móvel por vez, perto)
@@ -7177,7 +7636,7 @@ export function criarCena(
     // spec 026 (parte 2): levado pela cadeira de um brinquedo do parque não é andar (sem passos,
     // sem o corpo virar, sem a câmera voltar sozinha para trás dele)
     // (spec 027, parte 2: na torre, subindo a escada ela anda; no escorregador, vai levada)
-    const levado = !!passeio?.lugar() || !!casaCena?.lugar() || naTorreAgora()?.fase === 'desce';
+    const levado = levadaPorBrinquedo() || !!casaCena?.lugar() || naTorreAgora()?.fase === 'desce';
     const vel = !levado && dt > 0 ? Math.hypot(j.x - ultimoX, j.z - ultimoZ) / dt : 0;
     velocidadeHoriz = vel;
     velX = !levado && dt > 0 ? (j.x - ultimoX) / dt : 0;
@@ -7235,6 +7694,9 @@ export function criarCena(
     const fotoAtiva = !!estado.modoFoto?.ativo();
     // spec 036 (T04): montada e não pode mais (carrossel, casa, água, voo): desce sozinha
     conferirMontada();
+    // spec 027 (T32): a vassoura vai para a mão (casa, voo, água, sentada) e volta aos pés (só o
+    // desenho: o boneco não é refeito)
+    if (aparencia.vassoura) personagem.definirVassoura?.(modoDaVassouraAgora());
     quadroSonsItens(dtQuadro);
     // desmaiado (ou esperando o teletransporte do renascer): o corpo não anda
     fisicaRodou = !(modo === 'sobrevivencia' && (sobrevivenciaMorto() || esperandoRenascer()));
@@ -7260,6 +7722,8 @@ export function criarCena(
     }
     // spec 026 (parte 2): sentado num brinquedo do parque, o boneco vai com a cadeira
     passeio?.quadro(performance.now() / 1000, Math.min(dtBruto, 0.1));
+    // spec 027 (parte 3): sentada num passeio da festa (o trem), o boneco vai com o lugar
+    passeiosBaile?.quadro(performance.now() / 1000);
     // parte 3: o trilho da rampa de skate e o pulinho até o sofá
     casaCena?.antesDaFisica(performance.now() / 1000, Math.min(dtBruto, 0.1));
     if (fisicaRodou) controle.atualizar(fotoAtiva ? 0 : dtBruto);
@@ -7317,6 +7781,17 @@ export function criarCena(
       noiteVila,
       planoBaile ? controle.jogador.y - (planoBaile.h + 1) : 0,
     );
+    tremNaTela?.quadro({
+      t: tempo,
+      tNucleo: cliente.baile.tempo(performance.now() / 1000),
+      partida: cliente.baile.estado?.pa?.tr,
+      noite: noiteVila,
+      aBordo: !!passeiosBaile?.noLugar(),
+      voce: passeiosBaile?.sentado()?.b === 'trem' ? passeiosBaile.lugar() : null,
+      deitada: engine.getRenderWidth() > engine.getRenderHeight(),
+    });
+    brinquedosNaTela?.quadro({ tNucleo: cliente.baile.tempo(performance.now() / 1000), noite: noiteVila });
+    arcosNaTela?.quadro({ t: tempo, acesos: cliente.baile.estado?.ar, noite: noiteVila });
     // spec 027 (parte 2, portão visual): na festa do palco desta criança, perto do palco, a câmera
     // olha o palco de frente (da praça para o fundo, a -z)
     if (salaBaile && planoBaile) {
@@ -7366,6 +7841,12 @@ export function criarCena(
     // spec 027 (T21): o ambiente do lugar da festa (cruza em ~1,5 s ao mudar de lugar)
     // (a noite dos bichos: o grilinho só canta de noite, nunca no entardecer)
     somBaile?.quadro(Math.min(dtBruto, 0.25), ouvinteFesta(), noiteDosBichos(hora));
+    // parte 3 (T37): o realejo do carrossel, o rangido do balanço e o apito na partida do trem
+    somPasseios?.quadro(
+      ouvinteFesta(),
+      cliente.baile.tempo(performance.now() / 1000),
+      cliente.baile.estado?.pa?.tr,
+    );
     // parte 2 (T31): o "uiii" alegre quando a criança começa a descer o escorregador da torre
     if (somBaile) {
       const fase = naTorreAgora()?.fase ?? null;
@@ -8561,7 +9042,12 @@ export function criarCena(
     },
     quebrar: (ativo) => {
       // spec 026 (parte 2): sentado num brinquedo do parque, o dedo é do brinquedo
-      if (ativo && passeio?.sentado()) return;
+      // (spec 027, parte 3: e num passeio da festa)
+      if (ativo && sentadaNoBrinquedo()) {
+        // (T36: no trem, o clique também é o tchau aos fantasminhas, como o toque)
+        if (passeiosBaile?.noLugar()) tchauNoTunel();
+        return;
+      }
       if (ativo) {
         if (amigoNaMira()) return;
         // no toque, segurar com comida na mão come em vez de quebrar (spec 032: em todo modo)
@@ -8575,7 +9061,7 @@ export function criarCena(
       }
     },
     usar: () => {
-      if (estado.vilaParque?.toqueSentado()) return;
+      if (toqueNoBrinquedo()) return;
       usarOuColocar(false);
     },
     mirar: (x, y) => {
@@ -8597,7 +9083,7 @@ export function criarCena(
     tocar: () => {
       // spec 026 (parte 2): sentado num brinquedo do parque, o toque é o "tum" (bate-bate), o
       // empurrãozinho (roda-gigante) ou o realejo (carrossel); o arrastar continua da câmera
-      if (estado.vilaParque?.toqueSentado()) return;
+      if (toqueNoBrinquedo()) return;
       // o corpo vira para o bloco tocado durante a animação (a mira do dedo solta já)
       const a = raioToque ? calcularAlvo() : null;
       const agora = performance.now();
@@ -8606,7 +9092,8 @@ export function criarCena(
     },
     dedoLonge: () =>
       // (sentado num brinquedo do parque nada está "longe": o toque é do brinquedo)
-      !passeio?.sentado() &&
+      // (spec 027, parte 3: nem num passeio da festa)
+      !sentadaNoBrinquedo() &&
       raioToque !== null &&
       !alvoComDistancia() &&
       !criaturaApontada() &&
@@ -9394,6 +9881,35 @@ export function criarCena(
         estado.eventosBaile?.push({ ...e, recebido: performance.now() / 1000 });
         if ((estado.eventosBaile?.length ?? 0) > 200) estado.eventosBaile!.splice(0, 100);
         break;
+      // spec 027 (parte 3, T33): os passeios de sentar (o "puf" e o descer são da tela; aqui, onde
+      // pisar ao descer)
+      case 'baileSentou':
+        estado.eventosPasseios = [...(estado.eventosPasseios ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      case 'baileDesceu':
+        if (e.quem === voce) passeiosBaile?.desceu(e.x, e.y, e.z);
+        estado.eventosPasseios = [...(estado.eventosPasseios ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      // T36: a n9 (o arco aceso ou que pisca, com o tilim da lanterna) e a n10 (o fantasminha que
+      // acena de volta para o amigo; o desta criança já acenou no toque)
+      case 'baileArco': {
+        const a = planoBaile?.passeios.arcos[e.i];
+        if (a) {
+          arcosNaTela?.piscar(e.i, performance.now() / 1000);
+          somBaile?.tocar('lanterna', { x: a.x, z: a.z }, ouvinteFesta(), e.acendeu ? 1 : 0.6);
+        }
+        estado.eventosVoltas = [...(estado.eventosVoltas ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      }
+      case 'baileTchau': {
+        if (e.quem !== voce && planoBaile) {
+          const tn = cliente.baile.tempo(performance.now() / 1000);
+          const l = tn === null ? null : amigoNoPasseio(planoBaile, cliente.baile.estado?.pa, e.quem, tn);
+          if (l) fantasminhaResponde(l.x, l.z);
+        }
+        estado.eventosVoltas = [...(estado.eventosVoltas ?? []).slice(-40), { ...e, recebido: performance.now() / 1000 }];
+        break;
+      }
       case 'veiculo':
         renderVeiculos?.evento(e.id, e.o);
         somDoVeiculo(e);
@@ -9679,6 +10195,8 @@ export function criarCena(
       case 'teleporte':
         // spec 026 (parte 2): quem vai para outro lugar de uma vez larga a cadeira do parque
         if (passeio?.largar()) enviar({ t: 'vila', a: 'sair' });
+        // (spec 027, parte 3: e o lugar no passeio da festa)
+        if (passeiosBaile?.largar()) enviar({ t: 'baile', a: 'sair' } as Comando);
         // spec 021: o pulo para perto tem o puf, a câmera de lado e o aceno
         if (e.pulo && e.y !== undefined && acharAmigo) {
           acharAmigo.pulou(e.x, e.y, e.z, e.pulo);

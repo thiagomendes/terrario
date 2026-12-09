@@ -145,6 +145,22 @@ export interface Juntas {
   troncoZ?: number;
   /** Soma na altura do corpo. */
   corpoY?: number;
+  /**
+   * Spec 027 (revisão de 7 dez): o corpo não sobe com o pulinho do gesto da roda (tira o
+   * `puloDoGesto` da pose). Sentada no balanço, a saia larga e o chapéu alto subiam até as
+   * cordas; os braços continuam fazendo o gesto.
+   */
+  semPulo?: boolean;
+  /**
+   * Spec 027 (revisão de 8 dez): o tronco e a cabeça não se dobram com o gesto da roda (tira o
+   * `dobraDoGesto` e o `cabecaDoGesto` da pose). Montada no carrossel, na reverência a cabeça
+   * entrava no varão; os braços continuam fazendo o gesto.
+   */
+  semDobra?: boolean;
+  /** Spec 027 (revisão de 8 dez): a largura do pano comprido (`Pose.panoJusto`). */
+  panoJusto?: number;
+  /** Spec 027 (parte 3, M1): as pernas abertas para os lados (`Pose.pernasAbre`). */
+  pernasAbre?: number;
   pernaD?: number;
   pernaE?: number;
   cabX?: number;
@@ -274,7 +290,14 @@ const mistura = (base: number, alvo: number, p: number) => base + (alvo - base) 
 export function aplicarGesto(pose: Pose, id: IdGesto, f: number): Pose {
   const p = pesoDoGesto(id, f);
   if (p <= 0) return pose;
-  return aplicarJuntas(pose, juntasDoGesto(id, f), p);
+  const j = juntasDoGesto(id, f);
+  const tronco = pose.troncoX ?? 0;
+  const cabeca = pose.cabeca;
+  aplicarJuntas(pose, j, p);
+  if (j.corpoY !== undefined) pose.puloDoGesto = j.corpoY * p;
+  pose.dobraDoGesto = (pose.troncoX ?? 0) - tronco;
+  pose.cabecaDoGesto = pose.cabeca - cabeca;
+  return pose;
 }
 
 /** As juntas de um gesto num instante (spec 026: a banda mistura gestos e poses próprias). */
@@ -302,6 +325,11 @@ export function aplicarJuntas(pose: Pose, j: Juntas, p: number): Pose {
   if (j.pernaD !== undefined) pose.pernaDireita = mistura(pose.pernaDireita, j.pernaD, p);
   if (j.pernaE !== undefined) pose.pernaEsquerda = mistura(pose.pernaEsquerda, j.pernaE, p);
   if (j.corpoY !== undefined) pose.corpoY = (pose.corpoY ?? pose.tronco) + j.corpoY * p;
+  if (j.semPulo && pose.puloDoGesto) pose.corpoY = (pose.corpoY ?? pose.tronco) - pose.puloDoGesto * p;
+  if (j.semDobra && pose.dobraDoGesto) pose.troncoX = (pose.troncoX ?? 0) - pose.dobraDoGesto * p;
+  if (j.semDobra && pose.cabecaDoGesto) pose.cabeca -= pose.cabecaDoGesto * p;
+  if (j.panoJusto !== undefined) pose.panoJusto = mistura(pose.panoJusto ?? 1, j.panoJusto, p);
+  if (j.pernasAbre !== undefined) pose.pernasAbre = mistura(pose.pernasAbre ?? 0, j.pernasAbre, p);
   // a cabeça vai junto com o tronco (o boneco compensa a inclinação do tronco na cabeça)
   if (j.cabX !== undefined || j.troncoX !== undefined)
     pose.cabeca = mistura(pose.cabeca, (j.cabX ?? 0) + (j.troncoX ?? 0), p);

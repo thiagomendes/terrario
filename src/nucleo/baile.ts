@@ -47,13 +47,23 @@ import {
   pertoDoPeDaTorre,
 } from '../jogo/torreBaile';
 import type { BaileVista } from '../jogo/baile';
-import { VERSAO_DENTRO_BAILE } from './baileDentro';
+import { VERSAO_DENTRO_BAILE, versaoDoDentro } from './baileDentro';
+import { presoNoLaco } from '../jogo/tremBaile';
+import { foraDosBrinquedos } from '../jogo/brinquedosBaile';
+import { criarPasseiosBaile, type ComandoPasseio, type EventoPasseio } from './passeiosBaile';
+import { criarVoltasDoBaile, type EventoVoltas } from './baileVoltas';
+import { foraDosArcos } from '../jogo/arcosBaile';
 
 /**
  * De cada item, no máximo tantos esperando o dono (um mundo salvo mexido não enche o chão); cabem
  * alguns baús cheios do mesmo bloco (27 pilhas de 64 cada um).
  */
 export const MAX_DEVOLVER = 10_000;
+/**
+ * T34: entre duas vezes em que a mesma criança é tirada do laço do trem (s): as posições que ela
+ * mandou antes de chegar na estação ainda caem no laço, e não viram outro salto.
+ */
+export const ESPERA_LACO = 1.5;
 
 /** A fantasia vestida da aparência como chega do perfil (só o id, a cor e as peças tiradas). */
 function fantasiaVestida(a: unknown): FantasiaVestida | null {
@@ -109,6 +119,8 @@ export interface JogadorBaile {
   y: number;
   z: number;
   morto: boolean;
+  /** Parte 3: quando a posição chegou (s do núcleo; os passeios só contam a recebida). */
+  em?: number;
 }
 
 export interface CtxBaile {
@@ -139,6 +151,13 @@ export interface CtxBaile {
    * ele, só blocos (`bloco:N`) passam.
    */
   itemValido?(item: string): boolean;
+  /** Parte 3: desceu do passeio; a saída (`onde`) vale mesmo longe da posição de antes. */
+  soltar?(id: string, onde: [number, number, number]): void;
+  /**
+   * Parte 3: sentou num passeio. Um lugar por vez: levanta do móvel (039) e desce do brinquedo de
+   * andar (036).
+   */
+  sentouNoPasseio?(id: string): void;
 }
 
 export type EventoBaile =
@@ -162,7 +181,11 @@ export type EventoBaile =
    */
   | { e: 'baileOrgao'; quem: string; i: number }
   /** T29: as n6 a n8 (as frutas, o caldeirão, os instrumentos e a festa do palco). */
-  | EventoFesta;
+  | EventoFesta
+  /** Parte 3 (T33): sentou e desceu dos passeios (o trem). */
+  | EventoPasseio
+  /** Parte 3 (T36): a n9 (o arco aceso ou piscando) e a n10 (o fantasminha acenando de volta). */
+  | EventoVoltas;
 
 /**
  * O comando `baile`: comprar o lanche `i` de `balcoesDoBaile` (T14); a varinha no ponto x, y, z
@@ -178,7 +201,11 @@ export type ComandoBaile =
   | { a: 'orgao'; i: number }
   /** T29: as n6 a n8 (a hortelã, a maçã, o caldeirão, o espelho e o instrumento `i`). */
   | ComandoFesta
-  | ComandoMissoesBaile;
+  | ComandoMissoesBaile
+  /** Parte 3 (T33): sentar no passeio `b` (0 o trem) e sair dele. */
+  | ComandoPasseio
+  /** Parte 3 (T36): o tchau aos fantasminhas do túnel (a n10), sentada no trem. */
+  | { a: 'tchau' };
 
 /** O abraço de agora (um por vez). */
 interface AbracoAgora {
@@ -412,6 +439,39 @@ export function criarBaile(ctx: CtxBaile) {
   /** As células do tubo (mundo), para quem volta ao mundo no meio do passeio. */
   const tubo = new Set(celulasDoTubo(ctx.plano).map(([x, y, z]) => `${x},${y},${z}`));
 
+  // ------------------------------------------------------------------ os passeios (parte 3)
+  // o trem (T33), com as cadeiras do parque da Vila; um lugar por vez: quem está no passeio da
+  // torre (ou na fila dela) não senta, e quem está sentado não sobe na torre
+  const passeios = criarPasseiosBaile({
+    plano: ctx.plano,
+    agora: ctx.agora,
+    jogador: ctx.jogador,
+    soltar: (id, onde) => ctx.soltar?.(id, onde),
+    sentou: (id) => ctx.sentouNoPasseio?.(id),
+    pode: (id) => !naTorre.has(id),
+    espalhar: ctx.espalhar,
+    sujar: ctx.sujar,
+  });
+  /** T34: quando cada criança foi tirada do laço por último (`tirarDoLaco`). */
+  const tiradoDoLaco = new Map<string, number>();
+
+  // ------------------------------------------------------------------ as missões n9 e n10 (T36)
+  // os arcos de lanternas (a vassoura vem da aparência, como os patins da f4) e o tchau no túnel
+  // (o lugar no trem é do núcleo: a janela é conferida pelo relógio)
+  const voltas = criarVoltasDoBaile({
+    plano: ctx.plano,
+    salvo: ctx.salvo,
+    agora: ctx.agora,
+    jogadores: () => ctx.jogadoresMissoes?.() ?? [],
+    jogador: (id) => ctx.jogadorMissoes?.(id),
+    vassoura: (id) => (ctx.aparencia?.(id) as { vassoura?: unknown } | null | undefined)?.vassoura === true,
+    sentado: (id) => passeios.sentado(id) || naTorre.has(id),
+    noTunel: (id) => passeios.noTunel(id),
+    evento: (id, chave) => ctx.evento?.(id, chave),
+    espalhar: ctx.espalhar,
+    sujar: ctx.sujar,
+  });
+
   // ------------------------------------------------------------------ a devolução (T26)
   /**
    * O que a conversão dos mundos de antes tirou do caminho da parte 2 (os blocos e o que estava
@@ -438,8 +498,11 @@ export function criarBaile(ctx: CtxBaile) {
         if (Array.isArray(t) && typeof t[0] === 'string' && Number.isInteger(t[1]) && t[1] > 0)
           porNaDevolucao(dono, t[0], Math.min(t[1], MAX_DEVOLVER), Number.isInteger(t[2]) && t[2] > 0 ? t[2] : undefined);
     }
-  /** A conversão da parte 2 já rodou neste mundo? */
-  let convertido = s0.v === VERSAO_DENTRO_BAILE;
+  /**
+   * Até que versão a conversão já rodou neste mundo (0: nenhuma; 2: a parte 2; 3: o laço do trem
+   * da parte 3). Uma versão maior, gravada por um núcleo mais novo, fica como está.
+   */
+  let versaoDentro = versaoDoDentro(s0.v);
 
   // ------------------------------------------------------------------ as missões n1 a n5 (T18)
   const missoes = criarMissoesDoBaile({
@@ -495,6 +558,8 @@ export function criarBaile(ctx: CtxBaile) {
       missoes.passo(n);
       festa.passo(n);
       cuidarDaTorre();
+      passeios.passo();
+      voltas.passo();
     },
     /**
      * O comando `baile` (já saneado): comprar numa barraca da festa; a varinha; as missões; o
@@ -506,7 +571,13 @@ export function criarBaile(ctx: CtxBaile) {
       if (c.a === 'comprar') compras.comando(id, c);
       else if (c.a === 'varinha') varinha(j, c);
       else if (c.a === 'cabide') cabide(j, c.i);
-      else if (c.a === 'torre') subirNaTorre(j);
+      else if (c.a === 'torre') {
+        if (!passeios.sentado(id)) subirNaTorre(j);
+      }
+      // (parte 3: sentar no trem e sair dele)
+      else if (c.a === 'sentar' || c.a === 'sair') passeios.comando(id, c);
+      // (T36: o tchau aos fantasminhas, sentada no trem, na janela do túnel)
+      else if (c.a === 'tchau') voltas.tchau(id);
       else if (c.a === 'orgao') {
         // (de perto do órgão; o limite de toques por segundo já passou)
         if (Number.isInteger(c.i) && c.i >= 0 && c.i < NOTAS_ORGAO && pertoNoChao(ctx.plano.dentro.orgao, j.x, j.y, j.z, ALCANCE_ORGAO))
@@ -522,7 +593,17 @@ export function criarBaile(ctx: CtxBaile) {
       }
     },
     /** T18: a missão foi escolhida (ou escolhida de novo): o que é dela volta ao lugar. */
-    preparar: (id: string, missao: string | null) => missoes.preparar(id, missao),
+    preparar: (id: string, missao: string | null) => {
+      missoes.preparar(id, missao);
+      voltas.preparar(id, missao);
+    },
+    /**
+     * T36: um gesto da roda que o núcleo aceitou (o limite de gestos já passou): o "acenar" vale o
+     * tchau aos fantasminhas do túnel (a n10), sentada no trem.
+     */
+    gesto(id: string, g: string): void {
+      if (g === 'acenar') voltas.tchau(id);
+    },
     /** T18: o que a tela desta criança sabe da festa (o quadro); T28: quem está na torre. */
     vistaDe: (id: string): BaileVista => {
       const v = missoes.vistaDe(id);
@@ -530,11 +611,16 @@ export function criarBaile(ctx: CtxBaile) {
       // (T29: o passo da n7 desta criança, para o guia e o cartão)
       const jm = ctx.jogadorMissoes?.(id);
       const dp = jm?.aberta(M_DESFILE) ? (jm.progresso?.(M_DESFILE) ?? 0) : undefined;
+      // (parte 3: o trem e quem está sentado nos passeios)
+      const pa = passeios.vista();
       return {
         ...v,
+        // (T36: os arcos acesos e os desta criança, e a volta em que o tchau dela já contou)
+        ...voltas.vistaDe(id),
         ...(naTorre.size ? { tr: Object.fromEntries(naTorre) } : {}),
         ...(fs ? { fs } : {}),
         ...(dp !== undefined ? { dp } : {}),
+        ...(pa ? { pa } : {}),
       };
     },
     /**
@@ -543,9 +629,12 @@ export function criarBaile(ctx: CtxBaile) {
      */
     salvar: () => {
       const m = missoes.salvar();
+      // (T36: os arcos acesos da n9 e os de cada criança)
+      const n9 = voltas.salvar();
       return {
         ...(Object.keys(m).length ? { m } : {}),
-        ...(convertido ? { v: VERSAO_DENTRO_BAILE } : {}),
+        ...(Object.keys(n9).length ? { n9 } : {}),
+        ...(versaoDentro > 0 ? { v: versaoDentro } : {}),
         ...(antesDoCabide.size ? { ac: Object.fromEntries(antesDoCabide) } : {}),
         ...(devolver.size
           ? {
@@ -557,14 +646,16 @@ export function criarBaile(ctx: CtxBaile) {
       };
     },
     // ---------------------------------------------------------------- a parte 2 (T26 a T28)
-    /** T26: a conversão dos mundos de antes já rodou? */
-    convertido: () => convertido,
+    /** T26: a conversão dos mundos de antes já rodou (até a versão de agora)? */
+    convertido: () => versaoDentro >= VERSAO_DENTRO_BAILE,
+    /** T34: até que versão a conversão já rodou (0: nenhuma): a próxima começa dela. */
+    versaoConvertida: () => versaoDentro,
     /**
      * T26: a conversão rodou; o que ela tirou espera o dono (`dono`: o id, '' o dono do mundo):
      * os blocos e o que estava dentro dos contêineres (com o desgaste das ferramentas).
      */
     converteu(tirados: readonly { dono: string; item: string; qtd: number; dur?: number }[]): void {
-      convertido = true;
+      versaoDentro = Math.max(versaoDentro, VERSAO_DENTRO_BAILE);
       for (const t of tirados) porNaDevolucao(t.dono, t.item, t.qtd, t.dur);
     },
     /**
@@ -603,7 +694,81 @@ export function criarBaile(ctx: CtxBaile) {
     /** T28: quem sai do mundo deixa o passeio (o "antes" do cabide fica, salvo com o mundo). */
     saiu(id: string): void {
       naTorre.delete(id);
+      passeios.saiu(id);
+      voltas.saiu(id);
+      tiradoDoLaco.delete(id);
     },
+    // ---------------------------------------------------------------- a parte 3 (T33)
+    /** No passeio (o trem), ou acabou de descer: a queda não machuca. */
+    noPasseio: (id: string): boolean => passeios.levado(id),
+    /**
+     * A posição que chega agora é a do lugar dela no passeio (sentada e perto do caminho da
+     * cadeira)? Então vale mesmo longe da última: a aba voltou do segundo plano, a rede soluçou.
+     */
+    noLugarDoPasseio: (id: string, x: number, y: number, z: number): boolean => passeios.noLugar(id, x, y, z),
+    /** Onde fica quem sai do mundo no meio do passeio (a estação), ou null. */
+    voltaDoPasseio: (id: string): [number, number, number] | null => passeios.volta(id),
+    /**
+     * T34: a posição (salva, ou de quem entra) cai no laço do trem, dentro da cerca? Então fica na
+     * estação, como no tubo da torre (ninguém fica preso dentro da cerca). T35: e dentro do
+     * carrossel ou do balanço (as caixas deles), na saída do brinquedo do lado dela.
+     */
+    presoNoPasseio(x: number, y: number, z: number): [number, number, number] | null {
+      const { trem: t, carrossel, balanco } = ctx.plano.passeios;
+      if (presoNoLaco(t, x, y, z)) return [...t.saida];
+      // (T36: e dentro de um poste ou da trave de um arco da n9, para a frente ou para trás dele)
+      return foraDosBrinquedos(carrossel, balanco, x, y, z) ?? foraDosArcos(ctx.plano.passeios.arcos, x, y, z);
+    },
+    /**
+     * Revisão de 7 dez: o lugar de nascer (só x e z, no chão da festa) que cai no laço do trem ou
+     * dentro de um brinquedo (a cama dela estava no miolo e saiu na conversão 3) passa para a
+     * saída dele; null quando está fora.
+     */
+    nascerForaDosPasseios(x: number, z: number): { x: number; z: number } | null {
+      const { trem: t, carrossel, balanco, arcos } = ctx.plano.passeios;
+      const y = t.trilho.y;
+      const f = presoNoLaco(t, x, y, z) ? t.saida : (foraDosBrinquedos(carrossel, balanco, x, y, z) ?? foraDosArcos(arcos, x, y, z));
+      return f ? { x: f[0], z: f[2] } : null;
+    },
+    /**
+     * T34: quem pisa no laço sem estar no trem (pulou de cima de um bloco, pousou voando) volta à
+     * estação: o lugar dela, ou null. Quem vai no trem, ou acabou de descer, não; e uma vez por
+     * `ESPERA_LACO` (as posições de antes do salto ainda chegam).
+     */
+    tirarDoLaco(id: string, x: number, y: number, z: number): [number, number, number] | null {
+      if (passeios.levado(id)) return null;
+      const t = ctx.plano.passeios.trem;
+      if (!presoNoLaco(t, x, y, z)) return null;
+      const agora = ctx.agora();
+      const antes = tiradoDoLaco.get(id);
+      if (antes !== undefined && agora - antes < ESPERA_LACO) return null;
+      tiradoDoLaco.set(id, agora);
+      return [...t.saida];
+    },
+    /**
+     * Revisão de 7 dez (o apontamento 1): logo depois de ir para a estação (até `ESPERA_LACO`), a
+     * posição que chega ainda de dentro do laço é velha (já estava a caminho quando ela foi
+     * levada): não vale. Antes, ela voltava a ser a posição da criança e a da estação, logo depois,
+     * era recusada como salto: na nuvem, quem caía no laço ficava indo e voltando.
+     */
+    posicaoVelhaNoLaco(id: string, x: number, y: number, z: number): boolean {
+      if (passeios.levado(id)) return false;
+      const antes = tiradoDoLaco.get(id);
+      if (antes === undefined || ctx.agora() - antes >= ESPERA_LACO) return false;
+      return presoNoLaco(ctx.plano.passeios.trem, x, y, z);
+    },
+    /** Sentou no móvel: solta o passeio (um lugar por vez). */
+    largarPasseio: (id: string): void => passeios.largar(id),
+    /**
+     * Revisão de 7 dez (o apontamento 5): montou no brinquedo de andar sentada num passeio. Desce
+     * como quem pede para sair (na saída, do lado de fora da cerca); na fila da estação, só sai
+     * dela.
+     */
+    sairDoPasseio: (id: string): void => passeios.comando(id, { a: 'sair' }),
+    /** Testes: as n9 e n10 (os arcos acesos e os de cada criança). */
+    voltas,
+    /** Testes: o trem e os lugares. */
+    passeios,
     /** Testes: quem está na torre. */
     torre: () => new Map(naTorre),
     /** Testes: as compras (os lanches a caminho). */

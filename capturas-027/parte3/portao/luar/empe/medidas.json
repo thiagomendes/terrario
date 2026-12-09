@@ -1,0 +1,38 @@
+{
+  "lencol-frente-dia": {
+    "brilho": 235,
+    "morno": 25
+  },
+  "lencol-frente-noite": {
+    "brilho": 234,
+    "morno": 20
+  },
+  "lencol-costas-dia": {
+    "brilho": 231,
+    "morno": 26
+  },
+  "lencol-costas-noite": {
+    "brilho": 225,
+    "morno": 21
+  },
+  "astronauta-frente-dia": {
+    "brilho": 84,
+    "morno": 43
+  },
+  "astronauta-frente-noite": {
+    "brilho": 44,
+    "morno": 12
+  },
+  "astronauta-costas-dia": {
+    "brilho": 192,
+    "morno": -9
+  },
+  "astronauta-costas-noite": {
+    "brilho": 115,
+    "morno": -12
+  },
+  "lencol-frente-fracao": 1,
+  "lencol-costas-fracao": 0.97,
+  "astronauta-frente-fracao": 0.52,
+  "astronauta-costas-fracao": 0.6
+}

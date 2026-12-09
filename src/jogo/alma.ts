@@ -720,6 +720,49 @@ export const MISSOES: readonly Missao[] = [
     habilidade: 'explorador',
     minutos: [2, 3],
   },
+  // ------------------------------------------------------------ Noite das Fantasias (parte 3)
+  // spec 027 (T36): n9 e n10, 4 + 4 = 8 moedinhas (o mundo fica com 45). As duas são de ação (voltam
+  // no bis). A regra de cada criança está no núcleo (`nucleo/baileVoltas.ts`); a habilidade e os
+  // minutos seguem a n2 (a irmã de ação mais parecida: um toque ou uma passada em cada lugar)
+  {
+    // os três arcos de lanternas (um na rua, dois na praça): passar de vassoura acende cada um; o
+    // arco já aceso por um amigo conta e pisca (o núcleo manda uma chave por arco desta criança)
+    id: 'n9',
+    mundo: 'noite-das-fantasias',
+    nome: 'Volta de vassoura',
+    desenho: {
+      tipo: 'arte',
+      principal: 'vassoura',
+      selo: 'arcoLanternas',
+      resultado: 'arcosAcesos',
+      bolinha: 'arcoAceso',
+      placa: 'arcoAceso',
+    },
+    conta: { tipo: 'evento', chave: 'vassoura:arco', meta: 3 },
+    moedas: 4,
+    habilidade: 'explorador',
+    minutos: [1, 2],
+  },
+  {
+    // o Trem das Risadas: em cada embarque, na passagem perto do túnel, um toque na tela (ou o
+    // "acenar" da roda) e o fantasminha acena de volta; três embarques (uma chave por embarque)
+    id: 'n10',
+    mundo: 'noite-das-fantasias',
+    nome: 'Tchau, fantasminhas!',
+    desenho: {
+      tipo: 'arte',
+      principal: 'vagaozinho',
+      selo: 'maozinha',
+      resultado: 'fantasminhasAcenando',
+      bolinha: 'fantasminhaAcenando',
+      placa: 'vagaozinho',
+    },
+    conta: { tipo: 'evento', chave: 'tchau:fantasminha', meta: 3 },
+    moedas: 4,
+    habilidade: 'explorador',
+    // (três voltas de uns 30 s, com a espera na estação)
+    minutos: [2, 3],
+  },
 ];
 
 const POR_ID: ReadonlyMap<string, Missao> = new Map(MISSOES.map((m) => [m.id, m]));
@@ -771,6 +814,10 @@ export const GANHO_DE_EVENTO: Readonly<
   'show:caixa': { xp: 2, hab: ['construtor', 0.3] },
   // spec 027: a lanterna do caminho do bosque (a n2), uma vez por lanterna de cada criança
   'acendeu:lanterna': { xp: 2, hab: ['explorador', 0.5] },
+  // spec 027 (T36): o arco de lanternas da n9 (uma vez por arco de cada criança em cada rodada) e
+  // o tchau no túnel da n10 (uma vez por embarque), no ganho da lanterna da n2
+  'vassoura:arco': { xp: 2, hab: ['explorador', 0.5] },
+  'tchau:fantasminha': { xp: 2, hab: ['explorador', 0.5] },
   // receita de comida (o pão e as outras): o núcleo manda a chave 'cozinhou' para o ganho
   cozinhou: { xp: 5, hab: ['cozinheiro', 1] },
   // receita que não é comida (ferramenta, bloco): pouco, e conta para o cozinheiro (pedido

@@ -130,9 +130,10 @@ describe('spec 027 (T18): as missões n1 a n5 no núcleo', () => {
   it('as contas da alma são as do núcleo; as coisas das missões são só deste mundo', () => {
     definirEstiloMundo(BAILE);
     limparPovoados();
-    // (parte 2, T29: a n6, a n7 e a n8 vêm depois, com 15 moedinhas; `baileFesta.test.ts`)
-    expect(missoesDoMundo('noite-das-fantasias').map((m) => m.id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8']);
-    expect(moedasDoMundo('noite-das-fantasias')).toBe(22 + 15);
+    // (parte 2, T29: a n6, a n7 e a n8 vêm depois, com 15 moedinhas; `baileFesta.test.ts`; parte
+    // 3, T36: a n9 e a n10, com 8; `baileVoltas.test.ts`)
+    expect(missoesDoMundo('noite-das-fantasias').map((m) => m.id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'n10']);
+    expect(moedasDoMundo('noite-das-fantasias')).toBe(22 + 15 + 8);
     expect(missaoPorId('n1')!.conta).toEqual({ tipo: 'lugares', usos: [...USOS_DOCES] });
     expect(missaoPorId('n2')!.conta).toEqual({ tipo: 'evento', chave: CHAVE_LANTERNA, meta: 5 });
     expect(missaoPorId('n3')!.conta).toEqual({ tipo: 'lugares', usos: [...USOS_LULU] });
@@ -385,8 +386,8 @@ describe('spec 027 (T18): as missões n1 a n5 no núcleo', () => {
     const n = abrir();
     const ls = plano().pontos.lanternas;
     // a Ana acabou a lista: a n2 é o bis dela (volta aberta); a Bia está no meio da n2
-    // (parte 2: a lista também tem a n6, a n7 e a n8)
-    fez(n, 'ana', 'n1', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8');
+    // (parte 2: a lista também tem a n6, a n7 e a n8; parte 3: a n9 e a n10)
+    fez(n, 'ana', 'n1', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'n10');
     alma(n, 'ana').progresso['n2'] = 0;
     for (const [q, is] of [['ana', [0, 1, 2, 3, 4]], ['bia', [0, 1]]] as const)
       for (const i of is) {

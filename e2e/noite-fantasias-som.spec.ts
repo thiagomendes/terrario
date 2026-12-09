@@ -314,3 +314,88 @@ test('T31: os sons de dentro na régua de -12 LUFS e o ambiente de cada sala', a
   for (const [nome, m] of Object.entries(medidas)) expect(m, nome).toBeLessThanOrEqual(-12);
   await page.context().close();
 });
+
+/**
+ * Parte 3 (T37): os sons dos passeios na saída do jogo, no entardecer (a trilha mais alta): o
+ * realejo do carrossel de morcegos (a trilha cala perto dele), o rangido do balanço de teia e o
+ * apito do trem, todos abaixo de -12 LUFS momentâneo. As gravações ficam em
+ * `capturas-027/parte3/som/` (para ouvir).
+ */
+test('T37: o realejo do carrossel, o rangido do balanço e o apito na régua de -12 LUFS', async ({ browser }) => {
+  const pasta = 'capturas-027/parte3/som';
+  mkdirSync(pasta, { recursive: true });
+  const page = await abrirMundo(browser, { id: 'som-027c', tema: 'noite-das-fantasias', tamanho: 'pc' });
+  await assentar(page);
+  await ligarSom(page);
+  const p = await page.evaluate(() => {
+    const b = window.__brumaluz!.baile!() as unknown as {
+      nascimento: { x: number; z: number; olhar: number };
+      passeios: {
+        carrossel: { x: number; y: number; z: number; beira: number };
+        balanco: { x: number; y: number; z: number };
+      };
+    };
+    return { nasce: b.nascimento, c: b.passeios.carrossel, b: b.passeios.balanco };
+  });
+  await page.evaluate(() => {
+    const e = window.__brumaluz!;
+    e.pausarDia = true;
+    e.hora = 0.86;
+  });
+  const medidas: Record<string, number> = {};
+  const gravar = async (nome: string, segundos: number, depois?: () => Promise<unknown>) => {
+    const g = page.evaluate((s) => window.__brumaluz!.gravarSom!(s), segundos);
+    await page.waitForTimeout(150);
+    if (depois) await depois();
+    const r = (await g) as Gravado | null;
+    expect(r, nome).not.toBeNull();
+    salvarWav(r!, `${pasta}/${nome}.wav`);
+    const { l, r: d } = canais(r!);
+    medidas[nome] = Math.round(lufsMomentaneoMax(l, d, r!.taxa) * 10) / 10;
+    console.log(`LUFS ${nome} ${medidas[nome]}`);
+  };
+  const tocados = () => page.evaluate(() => window.__brumaluz!.sonsTocados!());
+  const passeios = () => page.evaluate(() => window.__brumaluz!.somPasseios!()!);
+  const ficar = (x: number, y: number, z: number, ax: number, az: number) =>
+    page.evaluate(
+      ({ x, y, z, ax, az }) => {
+        const e = window.__brumaluz!;
+        e.voar?.(false);
+        e.teleportar!(x, z, y);
+        e.apontar!(Math.atan2(ax - x, az - z), 0.2);
+      },
+      { x, y, z, ax, az },
+    );
+
+  // ------------------------------------------------ o realejo, ao lado do carrossel
+  await ficar(p.c.x + p.c.beira + 1.6, p.c.y, p.c.z + 0.3, p.c.x, p.c.z);
+  await expect.poll(async () => (await passeios()).pronto, { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => (await passeios()).realejo, { timeout: 10_000 }).toBe(1);
+  expect((await tocados()).filter((s) => s === 'passeio:realejo').length).toBeGreaterThan(0);
+  // uma música por vez: a trilha cala inteira perto do carrossel
+  expect((await passeios()).calar).toBe(1);
+  await gravar('carrossel-realejo', 6);
+
+  // ------------------------------------------------ o rangido, ao lado do balanço (o realejo longe)
+  await ficar(p.b.x + 0.4, p.b.y, p.b.z + 3.4, p.b.x, p.b.z);
+  await expect.poll(async () => (await passeios()).realejo, { timeout: 10_000 }).toBe(0);
+  const antesRangido = (await tocados()).length;
+  await gravar('balanco-rangido', 6);
+  const rangidos = (await tocados()).slice(antesRangido).filter((s) => s.startsWith('passeio:rangido'));
+  console.log(`SONS balanco ${rangidos.join(' ')}`);
+  // (o vai e vem tem uma ponta a cada 2,2 s)
+  expect(rangidos.length).toBeGreaterThanOrEqual(2);
+
+  // ------------------------------------------------ o apito a 2 blocos, na praça
+  await ir(page, p.nasce.x, p.nasce.z, p.nasce.olhar);
+  await page.waitForTimeout(2500);
+  const antesApito = (await tocados()).length;
+  await gravar('trem-apito', 3.2, () =>
+    page.evaluate(({ x, z }) => window.__brumaluz!.tocarFesta!('apito', { x: x + 2, z }), { x: p.nasce.x, z: p.nasce.z }),
+  );
+  expect((await tocados()).slice(antesApito)).toContain('festa:apito');
+
+  writeFileSync(`${pasta}/medidas-lufs.json`, JSON.stringify(medidas, null, 1));
+  for (const [nome, m] of Object.entries(medidas)) expect(m, nome).toBeLessThanOrEqual(-12);
+  await page.context().close();
+});

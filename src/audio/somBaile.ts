@@ -38,7 +38,9 @@ export type SomFesta =
   | 'orgao'
   | 'escorregador'
   | 'arara'
-  | 'espelho';
+  | 'espelho'
+  // parte 3 (T37): o apito do trem saindo da estação (do esboço aprovado)
+  | 'apito';
 
 export const SONS_FESTA: readonly SomFesta[] = [
   'campainha',
@@ -55,6 +57,7 @@ export const SONS_FESTA: readonly SomFesta[] = [
   'escorregador',
   'arara',
   'espelho',
+  'apito',
 ];
 
 /** Intervalo mínimo (ms) entre dois toques do mesmo som. */
@@ -74,6 +77,8 @@ export const ESPERA_FESTA: Readonly<Record<SomFesta, number>> = {
   escorregador: 2500,
   arara: 300,
   espelho: 1200,
+  // (um por partida: o trem sai, no mínimo, a cada volta de 30 s)
+  apito: 3000,
 };
 
 /** Cheio até tantos blocos de onde soa, e some até tantos. */

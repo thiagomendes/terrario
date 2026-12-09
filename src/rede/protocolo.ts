@@ -128,8 +128,29 @@ import type { Brasao, IdBicho, IdCor, IdEnfeite } from './brasao';
  * do mundo. Não há volta: um servidor 21 não conhece o saguão nem a porta, e um navegador 21
  * contaria com o código no estado da sala. O servidor publica antes do site. A 027, parte 3,
  * passa para a 23.
+ *
+ * 23: spec 027, parte 3 (Os passeios), numa publicação só (dono, 7 dez, D2). T32: a `vassoura`
+ * na aparência (a vassoura-patinete do porta-vassouras; o núcleo a tira fora da Noite das
+ * Fantasias, e a varinha não age com ela). Um servidor 22 tiraria a vassoura da aparência (os
+ * amigos veriam a criança a pé), e um navegador 22 não desenha ninguém nela: por isso a parte 3
+ * sobe a versão inteira. As próximas tarefas da parte 3 (o sentar nos brinquedos, o trem, a n9 e a
+ * n10) somam aqui, sem subir de novo. O servidor publica antes do site.
+ * T33: o comando `baile` ganhou o `sentar` (o passeio 0 a 2; o 0 é o trem) e o `sair`, os
+ * eventos o `baileSentou` e o `baileDesceu`, e a vista da festa o `pa` (a partida do trem e quem
+ * está em qual lugar).
+ * T34: sem mensagem nova. O laço do trem no plano (a cerca que segura, as paredes do túnel e os
+ * postes do arco são sólidos para o núcleo e para a tela; o volume do laço é `PASSAGEM`); os
+ * mundos passam pela conversão 3 (`extras.baile.v`: o laço; o mundo com 2 passa só por ela); e
+ * quem pisa no laço fora do trem volta à estação pelo `teleporte` de sempre.
+ * T36: as missões n9 e n10. O comando `baile` ganhou o `tchau` (sem campos; o núcleo confere pelo
+ * relógio se o lugar dela no trem está na janela do túnel, e o "acenar" da roda vale o mesmo), os
+ * eventos o `baileArco` (o arco `i` acendeu ou piscou; `conta` quando contou) e o `baileTchau` (o
+ * fantasminha acenou de volta; `conta` quando contou o embarque), e a vista da festa o `ar` (os
+ * arcos acesos), o `am` (os que contaram para ela nesta rodada) e o `tv` (a volta do trem em que o
+ * tchau dela contou), todos opcionais. Os três arcos estão no plano (`passeios.arcos`, fora do
+ * hash), sólidos para o núcleo e para a tela, com o volume `PASSAGEM` e na conversão 3.
  */
-export const VERSAO_REDE = 22;
+export const VERSAO_REDE = 23;
 /** Jogadores por mundo. */
 export const MAX_JOGADORES = 8;
 

@@ -1,0 +1,35 @@
+{
+  "lugar": [
+    -7,
+    76,
+    -141,
+    -1.8207963267948966
+  ],
+  "temTrem": true,
+  "parado": {
+    "trem": {
+      "malhas": 51,
+      "vistas": 25,
+      "triangulos": 201760
+    },
+    "desenhos": 84,
+    "maisDesenhos": 84,
+    "triangulos": 390228,
+    "malhas": 780,
+    "quadros": 3,
+    "vazios": 170
+  },
+  "passando": {
+    "trem": {
+      "malhas": 51,
+      "vistas": 25,
+      "triangulos": 201760
+    },
+    "desenhos": 93,
+    "maisDesenhos": 99,
+    "triangulos": 433497,
+    "malhas": 817,
+    "quadros": 3,
+    "vazios": 178
+  }
+}

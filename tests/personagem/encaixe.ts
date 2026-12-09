@@ -265,7 +265,7 @@ const caixas = new WeakMap<Array<[number, number]>, [number, number, number, num
  * leva cada um para fora num ponto novo.
  */
 const guardados = new WeakMap<Peca, { n: number; chave: unknown[]; pts: V3[] }[]>();
-function pontosLocais(p: Peca, n = 10): V3[] {
+export function pontosLocais(p: Peca, n = 10): V3[] {
   const chave = [p.forma, p.tamanho, p.raio, p.perfil, p.malha];
   const lista = guardados.get(p) ?? [];
   const achado = lista.find((g) => g.n === n && g.chave.every((v, i) => v === chave[i]));

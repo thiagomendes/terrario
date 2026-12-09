@@ -95,6 +95,7 @@ import { corpoNaRua, criarTransito, type PessoaNaRua } from '../jogo/transito';
 import { arred } from '../jogo/veiculos';
 import { criarVila, FENO, type VilaNucleo, type VilaVista } from './vila';
 import { criarBaile, type BaileNucleo } from './baile';
+import { ESPERA_SAIDA_PASSEIO } from './passeiosBaile';
 import { converterDentroDoBaile } from './baileDentro';
 import {
   ATRASO_RESPOSTA,
@@ -138,7 +139,8 @@ import { MAX_AJUDANTES_OBRA, type ObraSalva } from './saneamento';
 import { COMBATE_PULO, ESPERA_CHAMAR, ESPERA_PULO } from '../jogo/acharAmigo';
 import { lugarDoPulo, type MundoDoPulo } from './lugarPulo';
 import { comPecas } from '../jogo/caminho';
-import { celulaTomadaPelaVila } from '../world/vilaSolidos';
+import { celulaTomadaPelaVila, celulaTomadaPeloBaile } from '../world/vilaSolidos';
+import { colunaDoLaco } from '../jogo/tremBaile';
 import {
   acesoOuApagado,
   assentosDoMovel,
@@ -1054,8 +1056,16 @@ export function criarNucleo(op: OpcoesNucleo) {
           })),
         jogador: (id) => {
           const o = jogadores.get(id);
+          // (parte 3: `em`, quando a posição chegou; nos passeios, só a recebida conta)
           return o
-            ? { id: o.id, x: o.tel.x, y: o.tel.y, z: o.tel.z, morto: o.sobrevivencia.estado.morto }
+            ? {
+                id: o.id,
+                x: o.tel.x,
+                y: o.tel.y,
+                z: o.tel.z,
+                morto: o.sobrevivencia.estado.morto,
+                em: o.passoTelemetria * PASSO,
+              }
             : undefined;
         },
         adicionar: (tipo, x, y, z) => populacao.adicionar(tipo, x, y, z),
@@ -1081,6 +1091,22 @@ export function criarNucleo(op: OpcoesNucleo) {
         },
         // T26: a devolução salva só aceita item que existe (bloco sem item não) e é deste tema
         itemValido: (item) => !!obterItem(item) && itemNoMundo(item, estiloMundo()),
+        // parte 3 (T33): desceu do passeio (a saída vale, mesmo longe) e, ao sentar, um lugar
+        // por vez: levanta do móvel e desce do brinquedo de andar
+        soltar: (id, [x, , z]) => {
+          const o = jogadores.get(id);
+          // (revisão de 7 dez: como o pulo para perto, só a saída vale, até ela chegar lá; a folga
+          // de 80 blocos do salto não abre. Um pulo ou um renascer ainda a caminho continua valendo.
+          // O parque da Vila segue com a folga: a Vila não muda nesta spec.)
+          if (!o || o.saltoPermitido || (o.destinoSalto && n <= o.destinoSalto.ate)) return;
+          o.destinoSalto = { x, z, ate: n + Math.round(ESPERA_SAIDA_PASSEIO / PASSO) };
+        },
+        sentouNoPasseio: (id) => {
+          const o = jogadores.get(id);
+          if (!o) return;
+          levantar(o);
+          descerDoMontado(o);
+        },
       })
     : null;
 
@@ -1179,7 +1205,11 @@ export function criarNucleo(op: OpcoesNucleo) {
     const legado = !oc;
     const salva = legado ? posSalva : oc.salvo?.pos;
     // spec 027 (parte 2): quem saiu no meio do passeio da torre (no ar) volta ao pé da escada
-    const pe = salva ? baile?.noTuboDaTorre(salva.x, salva.y, salva.z) : null;
+    // (parte 3, T34: e quem ficou salva no laço do trem, dentro da cerca, volta à estação; T35:
+    // dentro do carrossel ou do balanço, na saída dele)
+    const pe = salva
+      ? (baile?.noTuboDaTorre(salva.x, salva.y, salva.z) ?? baile?.presoNoPasseio(salva.x, salva.y, salva.z))
+      : null;
     const pos = salva && pe ? { ...salva, x: pe[0], y: pe[1], z: pe[2] } : salva;
     // spec 041: a visita que entra pela porta (sem posição guardada) chega ao lado do dono, no
     // lugar seguro do pulo da 021 (vindo do lado do nascimento); sem lugar, no nascimento
@@ -1258,7 +1288,10 @@ export function criarNucleo(op: OpcoesNucleo) {
       versaoDonos: -1,
       pedreiroViu: false,
       passoColher: -Infinity,
-      perfil: oc?.perfil ?? { apelido: 'Jogador', aparencia: {} },
+      // (spec 027, T32: a vassoura que chega na entrada, fora da Noite das Fantasias, sai)
+      perfil: oc?.perfil
+        ? { ...oc.perfil, aparencia: semVassouraForaDoBaile(oc.perfil.aparencia) }
+        : { apelido: 'Jogador', aparencia: {} },
       constroi: oc?.constroi ?? true,
       corpo: { x, y: y0, z, vivo: true, criativo: modo === 'criativo', mao: null, id },
     };
@@ -1325,7 +1358,10 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** Onde o jogador fica salvo: no meio do passeio da torre (no ar), no pé da escada (spec 027). */
   function posDeSalvar(j: Jogador): NonNullable<DadosJogador['pos']> {
-    const pe = baile?.voltaDaTorre(j.id);
+    // (parte 3: e quem sai no meio do passeio, ou dentro da cerca do laço, do carrossel ou do
+    // balanço, fica na saída dele)
+    const pe =
+      baile?.voltaDaTorre(j.id) ?? baile?.voltaDoPasseio(j.id) ?? baile?.presoNoPasseio(j.tel.x, j.tel.y, j.tel.z);
     const [x, y, z] = pe ?? [j.tel.x, j.tel.y, j.tel.z];
     return { x, y, z, yaw: j.tel.yaw, pitch: j.tel.pitch };
   }
@@ -2818,15 +2854,11 @@ export function criarNucleo(op: OpcoesNucleo) {
     return true;
   }
 
-  /** Ocupa os assentos (quem está montado desce antes) e conta a quem sentou. */
-  function ocupar(
-    j: Jogador,
-    m: MovelAchado,
-    chaves: string[],
-    l: { x: number; y: number; z: number; px: number; pz: number; deitado: boolean },
-  ): void {
-    levantar(j);
-    // quem está no brinquedo de andar desce antes de sentar
+  /**
+   * Quem está no brinquedo de andar desce antes de sentar (no móvel ou num passeio). Devolve se
+   * estava montada.
+   */
+  function descerDoMontado(j: Jogador): boolean {
     const montado = j.perfil.aparencia.montado === true;
     if (montado) {
       const { montado: _m, ...resto } = j.perfil.aparencia;
@@ -2840,6 +2872,20 @@ export function criarNucleo(op: OpcoesNucleo) {
       void _p;
       j.aparenciaPendente = resto;
     }
+    return montado;
+  }
+
+  /** Ocupa os assentos (quem está montado desce antes) e conta a quem sentou. */
+  function ocupar(
+    j: Jogador,
+    m: MovelAchado,
+    chaves: string[],
+    l: { x: number; y: number; z: number; px: number; pz: number; deitado: boolean },
+  ): void {
+    levantar(j);
+    // spec 027 (parte 3): um lugar por vez; sentar no móvel solta o passeio da festa
+    baile?.largarPasseio(j.id);
+    const montado = descerDoMontado(j);
     for (const k of chaves) assentos.set(k, j.id);
     j.sentado = {
       chaves,
@@ -3184,10 +3230,19 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** A aparência passada a limpo, em texto (as chaves saem sempre na mesma ordem). */
   const chaveAparencia = (a: unknown): string => JSON.stringify(normalizarAparencia(a));
+  /** Spec 027 (T32): fora da Noite das Fantasias, a aparência sem a vassoura (a de lá sai igual). */
+  function semVassouraForaDoBaile<T extends Record<string, unknown>>(a: T): T {
+    if (planoBaile || !('vassoura' in a)) return a;
+    const { vassoura: _v, ...resto } = a;
+    void _v;
+    return resto as T;
+  }
 
   function aplicarAparencia(j: Jogador, a: Record<string, unknown>): void {
     // spec 039 (T04): quem está sentado e monta no brinquedo de andar levanta (nunca os dois)
     if (j.sentado && a.montado === true) levantar(j);
+    // spec 027 (revisão de 7 dez): e quem está num passeio da festa desce dele, na saída
+    if (a.montado === true) baile?.sairDoPasseio(j.id);
     j.perfil = { ...j.perfil, aparencia: a };
     j.passoAparencia = n;
     perfisSujos = true;
@@ -3199,7 +3254,9 @@ export function criarNucleo(op: OpcoesNucleo) {
    * jogador. A que chega dentro da janela fica guardada (só a última) e entra quando a janela
    * fecha: o visual final sempre chega.
    */
-  function pedirAparencia(j: Jogador, a: Record<string, unknown>): void {
+  function pedirAparencia(j: Jogador, recebida: Record<string, unknown>): void {
+    // spec 027 (T32): a vassoura-patinete é só da Noite das Fantasias (nos outros mundos, sai)
+    const a = semVassouraForaDoBaile(recebida);
     const chave = chaveAparencia(a);
     if (chave === chaveAparencia(j.perfil.aparencia)) {
       j.aparenciaPendente = null;
@@ -3234,6 +3291,8 @@ export function criarNucleo(op: OpcoesNucleo) {
     j.passoGesto = n;
     const { x, y, z } = j.tel;
     espalharGesto(x, z, { e: 'gesto', gesto: g, jogador: j.id }, j);
+    // spec 027 (T36): no trem, na janela do túnel, o "acenar" é o tchau aos fantasminhas (a n10)
+    baile?.gesto(j.id, g);
     if (moradorResponde(g)) {
       const perto: [number, number][] = [];
       for (const c of populacao.lista) {
@@ -3440,6 +3499,10 @@ export function criarNucleo(op: OpcoesNucleo) {
    * da cama, então vai para o lado dela.
    */
   function foraDaCama(s: { x: number; z: number }): { x: number; z: number } {
+    // spec 027 (revisão de 7 dez): o lugar de nascer dentro do laço do trem ou de um brinquedo da
+    // festa (a cama estava no miolo do laço e voltou à mochila na conversão 3) vai para a saída
+    const fora = baile?.nascerForaDosPasseios(s.x, s.z);
+    if (fora) return fora;
     const x = Math.floor(s.x);
     const z = Math.floor(s.z);
     const livre = (y: number) => !obterBloco(mundo.bloco(x, y, z))?.solido;
@@ -3455,10 +3518,16 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   /** Spec 021: o mundo como o lugar do pulo o vê (blocos, proteção da 016 e donos). */
   const mundoDoPulo: MundoDoPulo = {
-    // spec 026: nunca cair dentro de um carro ou banco da Vila Neon
+    // spec 026: nunca cair dentro de um carro ou banco da Vila Neon (spec 027, T34: nem dentro da
+    // cerca do laço do trem, com o amigo sentado nele: cai do lado de fora; revisão de 7 dez: nem
+    // dentro das peças da festa, do carrossel, do balanço ou dos arcos)
     bloco: comPecas(
       (x, y, z) => mundo.bloco(x, y, z),
-      planoVila ? (x, y, z) => celulaTomadaPelaVila(planoVila, x, y, z) : null,
+      planoVila
+        ? (x, y, z) => celulaTomadaPelaVila(planoVila, x, y, z)
+        : planoBaile
+          ? (x, y, z) => colunaDoLaco(planoBaile.passeios.trem, x, z) || celulaTomadaPeloBaile(planoBaile, x, y, z)
+          : null,
     ),
     protecao: (x, y, z) => protecao.em(x, y, z),
     dono: (x, y, z) => donoNaCelula(edicoes, x, y, z, donoDoMundo),
@@ -3502,10 +3571,17 @@ export function criarNucleo(op: OpcoesNucleo) {
     const { quedas, pulos, golpes } = c;
     // spec 021: o pulo para perto vale por uns segundos (o cliente mostra o puf antes de ir)
     const destino = j.destinoSalto && n <= j.destinoSalto.ate ? j.destinoSalto : null;
+    // spec 027 (parte 3): sentada num passeio, o lugar é do núcleo; a posição do lugar dela vale
+    // mesmo longe da última (a aba voltou do segundo plano, a rede soluçou: o trem andou sem ela
+    // mandar nada). Quem se afasta do lugar passa pelas regras de sempre, e o passo a desce.
+    const noPasseio = !!baile &&Number.isFinite(c.x + c.y + c.z) && baile.noLugarDoPasseio(j.id, c.x, c.y, c.z);
     const chegouNoDestino = !!destino && Math.hypot(c.x - destino.x, c.z - destino.z) <= 8;
+    // revisão de 7 dez: logo depois de ir para a estação, a posição velha de dentro do laço (ainda
+    // a caminho) não vale; a da estação vale pelo destino do salto (abaixo, em `estacao`)
+    if (baile && Number.isFinite(c.x + c.y + c.z) && baile.posicaoVelhaNoLaco(j.id, c.x, c.y, c.z)) return;
     // depois de entrar ou renascer, a primeira posição ainda tem que ser perto de onde
     // o núcleo sabe que o jogador está (ou do ponto de renascer)
-    if (!confiar && !depuracao && j.saltoPermitido) {
+    if (!confiar && !depuracao && j.saltoPermitido && !noPasseio) {
       const pertoDe = (x: number, z: number) => Math.hypot(c.x - x, c.z - z) <= 80;
       if (!pertoDe(j.tel.x, j.tel.z) && !pertoDe(j.spawn.x, j.spawn.z) && !chegouNoDestino) {
         j.eventos.push({ e: 'teleporte', x: j.tel.x, z: j.tel.z, y: j.tel.y });
@@ -3513,7 +3589,7 @@ export function criarNucleo(op: OpcoesNucleo) {
       }
     }
     // na nuvem a posição tem que ser possível: andar, correr, voar e cair, não saltar
-    if (!confiar && !depuracao && !j.saltoPermitido && !chegouNoDestino) {
+    if (!confiar && !depuracao && !j.saltoPermitido && !chegouNoDestino && !noPasseio) {
       // ficar calado não dá direito a saltar mais longe depois
       const dt = Math.min((n - j.passoTelemetria) * PASSO, 1) + 0.3;
       const horiz = Math.hypot(c.x - j.tel.x, c.z - j.tel.z);
@@ -3533,11 +3609,26 @@ export function criarNucleo(op: OpcoesNucleo) {
     j.tel = { ...c, quedas: [], pulos: 0, golpes: 0 };
     // spec 039 (T04): andar, pular ou voar levanta do móvel
     assentoNaTelemetria(j, c);
+    // spec 027 (T34): quem pisa no laço do trem sem estar nele (pulou de cima de um bloco, pousou
+    // voando) volta à estação: ninguém fica preso dentro da cerca
+    const estacao =
+      baile && c.noChao && !c.voando && !j.sobrevivencia.estado.morto ? baile.tirarDoLaco(j.id, c.x, c.y, c.z) : null;
+    if (estacao) {
+      const [x, y, z] = estacao;
+      j.tel = { ...j.tel, x, y, z };
+      // (revisão de 7 dez: como o pulo para perto, só a estação vale por uns segundos; a folga de
+      // 80 blocos do salto não abre)
+      j.saltoPermitido = false;
+      j.destinoSalto = { x, z, ate: n + Math.round(3 / PASSO) };
+      j.eventos.push({ e: 'teleporte', x, z, y });
+    }
     if (golpes > 0) j.acoes[0] += Math.min(golpes, 20);
     for (let i = 0; i < golpes; i++) j.sobrevivencia.acao();
     if (modo !== 'sobrevivencia' || j.sobrevivencia.estado.morto) return;
     // spec 027 (parte 2): o passeio da torre (a subida e o escorregador) nunca machuca
-    if (!baile?.naTorre(j.id)) for (const q of quedas) if (q > 0) j.sobrevivencia.queda(q);
+    // (parte 3: nem o dos passeios, nem o pulinho de descer deles)
+    if (!baile?.naTorre(j.id) && !baile?.noPasseio(j.id))
+      for (const q of quedas) if (q > 0) j.sobrevivencia.queda(q);
     for (let i = 0; i < pulos; i++) j.sobrevivencia.pulo(c.correndo);
   }
 
@@ -3803,6 +3894,8 @@ export function criarNucleo(op: OpcoesNucleo) {
         else if (c.a === 'cabide') baile?.comando(j.id, { a: 'cabide', i: c.i });
         else if (c.a === 'orgao') baile?.comando(j.id, { a: 'orgao', i: c.i });
         else if (c.a === 'instrumento') baile?.comando(j.id, { a: 'instrumento', i: c.i });
+        // (parte 3: sentar no passeio `b` e sair dele)
+        else if (c.a === 'sentar') baile?.comando(j.id, { a: 'sentar', b: c.b });
         else baile?.comando(j.id, { a: c.a });
         break;
       case 'salvar':
@@ -4274,7 +4367,8 @@ export function criarNucleo(op: OpcoesNucleo) {
 
   // spec 027 (parte 2, T26): os mundos da festa salvos na parte 1 abrem com o lado de dentro:
   // uma vez por mundo, as edições do caminho da parte 2 (as salas, o poço e o tubo da torre)
-  // saem, e o bloco volta para a mochila do dono quando ele entrar
+  // saem, e o bloco volta para a mochila do dono quando ele entrar (parte 3, T34: e as do laço do
+  // trem; o mundo já convertido na parte 2 passa só pelo laço)
   if (baile && planoBaile && !baile.convertido())
     baile.converteu(
       converterDentroDoBaile(planoBaile, {
@@ -4286,7 +4380,7 @@ export function criarNucleo(op: OpcoesNucleo) {
         },
         // o que estava dentro do baú, da fornalha, da geladeira ou do fogão (nada some)
         esvaziar: (x, y, z) => conteineres.remover(x, y, z).filter((p) => !!p),
-      }),
+      }, baile.versaoConvertida()),
     );
 
   // spec 039: ao abrir o mundo, a peça solta de um móvel (a parte sem o móvel inteiro em

@@ -30,6 +30,7 @@ import { BOLO, CINEMA, F_BOLO, F_CINEMA, F_QUARTO, F_RAMPA, QUARTO, sentadoNoSof
 import { casaDaRede, passaFilme } from './casa';
 import { FITA_VIDEO, VITAMINA } from './exclusivos';
 import type { PlanoBaile } from '../world/noiteFantasias';
+import { ALTO_ARCO_BAILE, M_TCHAU, M_VASSOURA } from './arcosBaile';
 import {
   M_ABOBORA,
   M_DOCES,
@@ -137,6 +138,10 @@ export interface MundoDoGuia {
   baile?: PlanoBaile | null;
   /** Spec 027 (T19): a festa desta criança (as portas, as lanternas, o Tufinho). */
   estadoBaile?(): BaileVista | null;
+  /** Spec 027, parte 3 (T36): a criança está na vassoura (a n9: primeiro o porta-vassouras). */
+  comVassoura?(): boolean;
+  /** T36: a criança está sentada no trem, ou na fila dele (a n10: a trilha some). */
+  noTrem?(): boolean;
 }
 
 const caixaDoLoteCidade = (l: LoteCidade): CaixaChao => ({
@@ -622,6 +627,33 @@ function alvoNoBaile(
     const f = lista(faltam);
     if (f) return naFrente(f.q, f.chave, 1.4, 1.8, bolinhas[f.i] ?? figura);
     return vistos.has(USOS_BANDA[3]) ? null : noPalcoAlvo('palco', false, bolinhas[3] ?? figura);
+  }
+  // ---- parte 3 (T36): n9 e n10
+  if (m.id === M_VASSOURA) {
+    // a pé: o porta-vassouras da varanda da Vovó (um toque nele dá a vassoura); de vassoura, o
+    // arco mais perto que ainda não contou para ela nesta rodada (a trilha passa por dentro dele:
+    // o vão fica livre, os postes seguram)
+    if (!mundo.comVassoura?.()) {
+      // (a trilha acaba um tico na frente dele, do lado de quem chega pela entrada da varanda)
+      const [x, , z] = pt.portaVassouras;
+      const [vx, , vz] = pt.varanda;
+      const [ex, ez] = p.entradas.vovo;
+      const dl = Math.hypot(ex - vx, ez - vz) || 1;
+      const [fx, fz] = [(ex - vx) / dl, (ez - vz) / dl];
+      return alvo('portaVassouras', x + fx * 1.4, z + fz * 1.4, 1.2, [x, chao + 2.2, z], 'vassoura');
+    }
+    const meus = new Set(v?.am ?? []);
+    const a = lista(p.passeios.arcos.map((q, i) => ({ chave: `arcoBaile:${i}`, x: q.x, z: q.z, i })).filter((q) => !meus.has(q.i)));
+    return a ? alvo(a.chave, a.x, a.z, 1.2, [a.x, chao + ALTO_ARCO_BAILE + 0.9, a.z]) : null;
+  }
+  if (m.id === M_TCHAU) {
+    // em pé: a plataforma da estação (dali um toque no trem senta); no trem, nada (a mãozinha da
+    // dica mostra o tchau na passagem do túnel)
+    if (mundo.noTrem?.()) return null;
+    const tr = p.passeios.trem;
+    const e = tr.estacao;
+    const z = (e.z0 + e.z1) / 2;
+    return { ...alvo('estacao', tr.portal.x, z, 1.8, [tr.portal.x, e.y + 3, e.z1 + 0.6]), y: e.y };
   }
   return null;
 }

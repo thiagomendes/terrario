@@ -15,6 +15,9 @@
  *   núcleo (ou a previsão da tela) diz.
  */
 import { N_CARRINHOS, N_MORADORES_BATE } from './bate';
+import { livreMaisPerto, type BrinquedoDeCadeiras, type Lugar } from './cadeiras';
+
+export type { Lugar } from './cadeiras';
 
 export type Brinquedo = 'roda' | 'carrossel' | 'bate';
 export const BRINQUEDOS: readonly Brinquedo[] = ['roda', 'carrossel', 'bate'];
@@ -39,14 +42,6 @@ export const SOBE_DESCE = 3.2;
 export const ALTURA_SOBE_DESCE = 0.32;
 /** O "tum": quanto dura o balanço do carrinho (s). */
 export const DURA_TUM = 0.9;
-
-/** Um lugar no mundo com o rumo do corpo (yaw: frente = seno, cosseno). */
-export interface Lugar {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-}
 
 export interface RodaGigante {
   /** O eixo (o meio da roda, no alto). */
@@ -349,18 +344,28 @@ export function escolherCadeira(
     }
     return -1;
   }
-  let melhor = -1;
-  let dist = Infinity;
-  for (let i = 0; i < n; i++) {
-    if (ocupada(i)) continue;
-    const l = lugarDaCadeira(p, b, i, t, imp);
-    const d = Math.hypot(l.x - x, l.z - z);
-    if (d < dist) {
-      dist = d;
-      melhor = i;
-    }
-  }
-  return melhor;
+  return livreMaisPerto(brinquedoDaVila(p, b, imp), x, z, t, ocupada);
+}
+
+/**
+ * O brinquedo da Vila como brinquedo de cadeiras (`src/jogo/cadeiras.ts`), com as mesmas contas
+ * de sempre: o empurrão da roda e os carrinhos de agora vêm de quem chama (o núcleo, ou a
+ * previsão da tela).
+ */
+export function brinquedoDaVila(
+  p: ParqueVila,
+  b: Brinquedo,
+  imp: ImpulsoRoda = SEM_IMPULSO,
+  carros?: CarrinhosAgora,
+): BrinquedoDeCadeiras {
+  return {
+    cadeiras: CADEIRAS[b],
+    alcance: ALCANCE_SENTAR,
+    lugar: (i, t) => lugarDaCadeira(p, b, i, t, imp, carros),
+    saida: (i, t, chao) => saidaDaCadeira(p, b, i, t, chao, carros),
+    distancia: (x, z) => distanciaDoBrinquedo(p, b, x, z),
+    escolher: (x, z, t, ocupada) => escolherCadeira(p, b, x, z, t, ocupada, imp, carros),
+  };
 }
 
 /** Quem está sentado: o brinquedo, a cadeira e desde quando (s do núcleo). */

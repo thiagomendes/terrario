@@ -147,6 +147,40 @@ describe('fantasias no boneco (spec 017, T03)', () => {
     expect(falhas).toEqual([]);
   });
 
+  it('o vidro do capacete de bolha não acinzenta o rosto (portão visual da parte 3)', () => {
+    const plano = planoBoneco(vestido(aparenciaPadrao(), 'astronauta'));
+    const bolha = plano.pecas.find((p) => p.nome === 'bolha')!;
+    // (com 0,28 de cor e o brilho alto, o vidro punha um véu cinza na carinha; o vidro fica
+    // clarinho, e a bolha continua à vista na beirada)
+    expect(bolha.alfa).toBeGreaterThan(0.1);
+    expect(bolha.alfa).toBeLessThanOrEqual(0.18);
+    expect(bolha.brilho ?? 0).toBeLessThanOrEqual(0.5);
+  });
+
+  it('a camisa da caipira: o xadrez rente ao peito e sem branco (parecia uma grade), e o remendo do chapéu encostado na copa', () => {
+    for (const corpo of CORPOS) {
+      const plano = planoBoneco(vestido(aplicarCorpo(aparenciaPadrao(), corpo), 'caipira'));
+      const peito = plano.pecas.find((p) => p.nome === 'peito')!;
+      const xadrez = plano.pecas.filter((p) => /^festa-xadrez/.test(p.nome));
+      expect(xadrez.length, corpo).toBeGreaterThanOrEqual(5);
+      for (const p of xadrez) expect(p.cor.toLowerCase(), `${corpo} ${p.nome}`).not.toBe('#ffffff');
+      // (as listras do peito saltam no máximo meio centímetro de bloco de cada lado)
+      for (const p of xadrez.filter((p) => p.junta === 'tronco')) {
+        if (p.tamanho[0] > peito.tamanho[0]) expect(p.tamanho[0] - peito.tamanho[0], `${corpo} ${p.nome}`).toBeLessThanOrEqual(0.01);
+        expect(p.tamanho[2] - peito.tamanho[2], `${corpo} ${p.nome}`).toBeLessThanOrEqual(0.01);
+      }
+      // (o remendo: o fundo dele por dentro da copa e a frente por fora, na altura dele)
+      const copa = plano.pecas.find((p) => p.nome === 'festa-copa')!;
+      const rem = plano.pecas.find((p) => p.nome === 'festa-remendo')!;
+      const [h, r0, r1] = copa.tamanho;
+      const u = (rem.pos[1] - (copa.pos[1] - h / 2)) / h;
+      const rCopa = r0 + (r1 - r0) * u;
+      const rRem = Math.hypot(rem.pos[0] - copa.pos[0], rem.pos[2] - copa.pos[2]);
+      expect(rRem - rem.tamanho[2] / 2, corpo).toBeLessThan(rCopa);
+      expect(rRem + rem.tamanho[2] / 2, corpo).toBeGreaterThan(rCopa);
+    }
+  });
+
   it('com fantasia, braços, pernas e cabeça continuam presos em todas as poses', () => {
     const poses = posesDeTeste();
     const falhas: string[] = [];

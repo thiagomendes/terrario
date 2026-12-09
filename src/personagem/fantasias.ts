@@ -1046,9 +1046,12 @@ export function fantasiaPorId(id: unknown): FantasiaDef | undefined {
 
 /**
  * Spec 027 (T16): a criança está com a varinha na mão (a fantasia vestida tem a varinha e ela
- * não tirou)? `a` é a aparência como chega do perfil (no núcleo, sem conferir o resto).
+ * não tirou)? `a` é a aparência como chega do perfil (no núcleo, sem conferir o resto). Spec 027
+ * (T32): na vassoura-patinete, as duas mãos vão no cabo: a varinha se guarda e não age (volta ao
+ * guardar a vassoura).
  */
 export function temVarinha(a: unknown): boolean {
+  if ((a as { vassoura?: unknown } | null | undefined)?.vassoura === true) return false;
   const f = (a as { fantasia?: { id?: unknown; sem?: unknown }; corpo?: unknown } | null | undefined)?.fantasia;
   const def = f ? fantasiaPorId(f.id) : undefined;
   if (!def) return false;

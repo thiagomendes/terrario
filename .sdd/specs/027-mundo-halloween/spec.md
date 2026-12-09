@@ -620,6 +620,58 @@ Os pontos abaixo já trazem os ajustes da revisão de 28 nov (um `engenheiro-nuc
 - **O cabide e o espelho** respondem em até 100 ms, e a câmera vira em até 0,5 s.
 - **As n6 a n8** passam em até 3 minutos cada, como na parte 1.
 
+## Parte 3: o que mudou desde a aprovação (7 dez 2026)
+
+Entre a aprovação (21 nov) e a parte 3 foram publicadas a parte 2, a 036, a 037, a 038, a 039 (as duas partes), a 040, a 041 e a 042. Revisada contra a `main` de 7 dez (f3028d58) por um `engenheiro-nucleo-rede` novo: 5 altos, 10 médios e 4 baixos, todos com texto abaixo. **Onde esta seção e o texto de cima divergirem, vale esta.** As quatro decisões do dono [D1] a [D4] foram respondidas em 7 dez: D1, D3 e D4 com a recomendada; D2, uma publicação só.
+
+**Antes de tudo (os defeitos de base)**
+- **O hash da parte 2 nunca foi gravado.** O `tests/temas/paridade-festa.test.ts` ainda é o da parte 1 (tira os quatro lotes e não lê o `dentro`). Antes de qualquer código da parte 3, ele é gravado a partir da `main` de hoje: `LOTES` passa a ser só o `gramado`, o `dentro` entra na leitura, os valores da parte 1 ficam num bloco à parte como histórico, e entra `MUDA_NA_PARTE_3`, com o motivo de cada item.
+- **O que a parte 3 põe no plano** fica num campo novo, `p.passeios` (o trilho, a estação, o túnel, o carrossel, o balanço e os três arcos). A leitura do hash deixa o campo de fora; o teste confere que tudo dele cai no gramado, menos os três arcos, que são só peças, nunca blocos. `MUDA_NA_PARTE_3`: os arcos (pontos, peças e sólidos na rua e na praça), as chaves novas dos textos, as vozes (realejo, balanço, vassoura, tchau do fantasminha), o `resto` se o tema ganhar campo, a alma das n9 e n10 e a `VERSAO_REDE`. Nenhum bloco novo no atlas: o trilho, a estação e os brinquedos são peças, como no parque da Vila.
+- **Os volumes livres:** o volume de quem vai sentado no laço (com o túnel), a estação, o carrossel, o balanço e o vão dos três arcos viram `PASSAGEM` em `src/world/protecao.ts`, como o tubo da torre. Os mundos salvos (no criativo, a criança constrói no gramado desde 22 nov) passam por uma conversão de uma vez, `VERSAO_DENTRO_BAILE` 3, com as regras da parte 2: o bloco volta à mochila do dono, o móvel sai inteiro.
+- **Ninguém fica preso dentro da cerca.** Quem perde o lugar no trem por qualquer motivo (fica longe, cai da rede, sai do mundo) desce na estação: o núcleo manda o descer com a estação como chão e o `soltar`, e `posDeSalvar` e a entrada põem na estação quem estava sentado ou cai no volume do laço, como na torre. O balanço e o carrossel fazem o mesmo, com a saída deles.
+- **`VERSAO_REDE` 23** (a 22 ficou com a 041), para a parte inteira [D2]. O servidor publica antes do site.
+
+**A vassoura**
+- É um brinquedo de tema, como os patins e o skate da Vila: de graça, só deste mundo, um campo `vassoura` na aparência, nunca guardado (`persistencia.ts`) e tirado ao abrir qualquer mundo. Não é brinquedo de andar da 036 (`premium.andar`), mas usa a máquina dela: a pose, o nó debaixo dos pés que acende e apaga sem refazer o boneco (nem o dos amigos), e o "pode montar".
+- Um de cada vez: a vassoura não vale com patins, skate nem montado (`normalizarAparencia`, `manterMontado`). Pegar a vassoura montada desce do brinquedo antes, com o puf. De vassoura, a roda não oferece montar.
+- "Guardar vassoura" na roda só deste mundo, só enquanto ela está na vassoura.
+- Na pedrinha lilás, a velocidade máxima é a de andar e há o deslize de 0,5 s. Fora dela a vassoura não muda nada, como os patins (a física generaliza o `patins` para um `deslize`).
+- Vai para a mão, só no desenho: dentro das casas (`dentroDoBaile`), voando no criativo, nadando e sentada (móvel, trem, carrossel, balanço, torre); volta ao pousar ou descer. Na vassoura as duas mãos vão no cabo: a varinha da fantasia se guarda e não age, e volta ao descer.
+- Na 1ª pessoa (037), a vassoura conta como montada: a câmera passa para a 3ª pessoa e volta.
+- [D1] **Dono, 7 dez (a recomendada):** a vassoura vem só do porta-vassouras, e a Bruxinha vem sem ela (a regra dos patins, dono 16 nov: a Patinadora não calça sozinha). Substitui "A Bruxinha já vem com ela" do texto de cima.
+
+**A n9**
+- Três bolinhas, uma por arco; o guia leva primeiro ao porta-vassouras quando a criança está a pé.
+- Os arcos seguem a regra das lanternas da n2: acesos para todos, contados por criança, salvos no `extras.baile`; o arco já aceso conta e pisca. A geometria é a do arco do rinque (`dentroDoArco`).
+- O núcleo lê a vassoura da aparência, como a f4 lê os patins: ela sozinha não dá moedinha, e o arco é conferido pela posição.
+
+**Sentar nos brinquedos**
+- Um módulo puro de brinquedos de cadeiras: cada brinquedo diz as cadeiras, `lugar(i, t)`, `saida(i, t)` e o alcance. A roda-gigante, o carrossel e o bate-bate da Vila viram exemplos dele, sem mudar nenhum número nem teste da Vila. O comando é o `baile`, com `sentar`, `sair` e `tchau`, e a vista vai na `BaileVista`.
+- Um lugar por vez, conferido no núcleo: sentar num brinquedo levanta do móvel (039) e tira o montado; sentar no móvel solta o brinquedo.
+- Na tela, um "levado por brinquedo de tema" único vale para a 1ª pessoa, o som de dentro (040), o toque sentado (o dedo é do brinquedo), o "Sair do brinquedo" em qualquer mundo e o registro de brinquedos da 036.
+- Descer do balanço e do carrossel na sobrevivência não machuca.
+
+**O trem**
+- [D4] **Dono, 7 dez (a recomendada):** o trem espera na estação e sai ~3 s depois de a primeira criança sentar, com o apito; quem senta nesses 3 s vai junto. Quem chega com ele fora espera na estação e embarca na volta dele. Cada embarque é uma volta de ~30 s; sozinha, a criança nunca espera. A n10 são três embarques.
+- O núcleo guarda os lugares e a hora da partida; onde está cada vagão é conta do relógio, sem mensagem por quadro. A velocidade fica abaixo de 14 blocos/s.
+- Pelo menos 8 lugares (`MAX_JOGADORES`): 3 vagões de 3 lugares. Quem senta vai para o vagão que já tem alguém, e dois amigos vão juntos.
+- O laço fica sem bichos soltos, e o bicho premium que segue a criança não entra nele.
+
+**A n10**
+- [D3] **Dono, 7 dez (a recomendada):** na passagem perto do túnel, qualquer toque na tela conta, e o fantasminha mais perto acena; o `acenar` da roda também conta. Sentado, o dedo já é do brinquedo, como no parque da Vila, e acertar um alvo que passa de dentro de um trem andando é difícil aos 3 anos.
+- O núcleo confere: a n10 aberta, sentada no trem, o lugar na janela do túnel (pelo relógio, pelo menos 4 s) e uma vez por volta (o gancho `baile.gesto` no `gesto`).
+
+**A cobertura**
+- A paridade 36/36 roda (mexe no núcleo), mas só prova que o resto não mudou. A parte 3 é coberta por testes do núcleo no aparelho e no modo nuvem (`confiar: false`), com dois e três jogadores (o mesmo vagão, um que cai no meio, um que chega com o trem fora), e por uma sala de teste em `e2e-nuvem/` com a fase de antes e a de depois, como a `baile-027b`.
+
+**Experiência medida da parte 3**
+- **Em Vitest:** a velocidade, o deslize de 0,5 ± 0,1 s e o "nunca cai"; a FOLGA de pelo menos 0,5 contra todas as aparências do catálogo (fantasias, chapéus da 036, o unicórnio, o capuz); a câmera a bordo dentro da caixa do túnel; a janela do túnel de pelo menos 4 s; a distância até o núcleo de no máximo 0,3 bloco.
+- **Sozinha:** do toque na estação até o trem andar, até 3 s.
+- **Na nuvem, contagens:** as chamadas de desenho e os triângulos contra a `main`, com o trem passando na praça.
+- **Só no aparelho** (`soNoAparelho`, com o "conferirNoJogo"): os quadros do pior caso, o deslize sentido no dedo, o vídeo a bordo, o toque em até 100 ms, a roda sentada e as n9 e n10 em até 3 minutos. Os dois no mesmo vagão entram no `duasPaginas`.
+
+**Uma publicação só [D2]** (dono, 7 dez): a parte 3 sai inteira, como aprovado em 21 nov, com a `VERSAO_REDE` 23.
+
 ## Fora desta spec
 - Mudar os outros mundos, salvo a generalização de comprar e de sentar no brinquedo (que deixa a Vila igual) e o lampião arredondado (seção 13).
 - Trocar os nomes da plateia da Vila e do sorteio do Rancho.

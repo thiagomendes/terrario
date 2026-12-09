@@ -449,6 +449,8 @@ export function criarBracoPrimeiraPessoa(op: OpcoesBraco): BracoPrimeiraPessoa {
     // o mesmo boneco do jogador (sem o brinquedo de andar: só o braço aparece)
     const semMontar: Aparencia = { ...a };
     delete semMontar.montado;
+    // (spec 027, T32: nem a vassoura; de vassoura, a câmera já é a de fora)
+    delete semMontar.vassoura;
     // (sem fundir: a mão fica numa junta própria)
     vista = criarBoneco(scene, semMontar, 'pp-braco', undefined, false, true);
     const braco = scene.getTransformNodeByName('pp-braco-junta-bracoD');

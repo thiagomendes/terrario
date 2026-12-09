@@ -1005,10 +1005,34 @@ export function vestirFantasia(
         break;
       }
       case 'capa-curta': {
-        // capa curta com gola de pelúcia e forro dourado
-        const comp = 0.46;
-        pano('capa-pano', c, 0.36, 0.52, comp, 0.035);
-        pano('capa-forro', OURO, 0.32, 0.46, comp - 0.04, 0.012, -0.03);
+        // capa curta com gola de pelúcia
+        // (portão visual da parte 3: com o forro dourado liso por fora, a capa levantada na
+        // vassoura parecia uma tábua, ou um livro. No lugar dele, as dobras do pano: quatro gomos
+        // compridos um tom abaixo, abrindo em leque até a barra, do lado de fora (o de dentro
+        // encosta nas costas). De costas, de lado e levantada no vento, lê como pano)
+        // (3ª rodada: ainda era um leque duro, e as bolinhas brancas da barra pareciam dentinhos.
+        // Agora é uma capa curta, colada nas costas, até a cintura: as dobras quase retas e só a
+        // gola de pelúcia)
+        const comp = 0.34;
+        pano('capa-pano', c, 0.36, 0.44, comp, 0.035);
+        const dobra = escurecer(c, 0.16);
+        const y0 = -0.14;
+        const y1 = -comp + 0.04;
+        for (const x of [-0.15, -0.05, 0.05, 0.15]) {
+          // (de cima, x * 0,9; embaixo, x: quase retas)
+          const xc = x * 0.95;
+          const giro = Math.atan2(x * 0.1, y0 - y1);
+          caixa(
+            `capa-dobra${x > 0 ? 'D' : 'E'}${Math.abs(x) > 0.1 ? 2 : 1}`,
+            'capa',
+            'tronco',
+            [0.042, y0 - y1, 0.022],
+            [xc, (y0 + y1) / 2, -0.064],
+            dobra,
+            0.01,
+            { rot: [0, 0, giro], brilho: 0.28 },
+          );
+        }
         for (let i = 0; i < 6; i++)
           bola(
             `capa-pelucia${i}`,
@@ -1018,17 +1042,6 @@ export function vestirFantasia(
             [-0.15 + i * 0.06, 0.015, -0.035],
             BRANCO,
             [1, 1, 1],
-            { brilho: 0.28 },
-          );
-        for (let i = 0; i < 7; i++)
-          bola(
-            `capa-barra${i}`,
-            'capa',
-            'tronco',
-            0.035,
-            [-0.21 + i * 0.07, -comp + 0.03, -0.045],
-            BRANCO,
-            [1, 1, 0.8],
             { brilho: 0.28 },
           );
         break;
@@ -1320,9 +1333,11 @@ export function vestirFantasia(
         });
         break;
       case 'capacete-bolha':
+        // (portão visual da parte 3: com 0,28 e o brilho alto, o vidro punha um véu acinzentado no
+        // rosto; mais limpo, o rosto aparece com a cor dele e a bolha continua à vista na beirada)
         bola('bolha', 'cabeca', 'cabeca', 1, [0.0, 0.07, 0], c, [0.55, 0.53, 0.53], {
-          alfa: 0.28,
-          brilho: 0.9,
+          alfa: 0.16,
+          brilho: 0.5,
         });
         sobreCabelo('bolha');
         break;
@@ -1585,14 +1600,18 @@ export function vestirFantasia(
         // camisa xadrez de festa junina: o xadrez em duas cores (branco e o dourado do
         // emblema), a sianinha em zigue-zague no peito e nos punhos e florzinhas bordadas
         const ouro = corDaPeca(f, 'emblema');
+        // (portão visual da parte 3, M6: as listras brancas e finas, saltadas do peito, pareciam
+        // uma grade, e no balanço uma corda atravessando o peito. O xadrez é largo e rente, num
+        // claro da cor da camisa)
+        const xadrez = clarear(corDaPeca(f, 'principal'), 0.55);
         for (let i = 0; i < 3; i++)
           caixa(
             `festa-xadrez${i}`,
             'tronco',
             'tronco',
-            [larg + 0.01, 0.026, prof + 0.01],
+            [larg + 0.006, 0.05, prof + 0.006],
             [0, 0.07 + i * 0.12, 0],
-            c,
+            xadrez,
             0.012,
           );
         for (const x of [-0.3, 0.3])
@@ -1600,9 +1619,9 @@ export function vestirFantasia(
             `festa-xadrez-v${x}`,
             'tronco',
             'tronco',
-            [0.026, troncoH - 0.04, prof + 0.012],
+            [0.05, troncoH - 0.04, prof + 0.008],
             [x * larg, troncoH / 2, 0],
-            c,
+            xadrez,
             0.012,
           );
         // a sianinha atravessa o peito (frente) em zigue-zague
@@ -1643,9 +1662,9 @@ export function vestirFantasia(
               `${lado}-festa-xadrez${y}`,
               lado,
               'braco',
-              [0.142, 0.024, 0.152],
+              [0.142, 0.04, 0.152],
               [0, y, 0],
-              c,
+              xadrez,
               0.01,
             );
           caixa(
@@ -1730,13 +1749,16 @@ export function vestirFantasia(
           0.04,
           af,
         );
+        // (portão visual da parte 3, M6: a 0,335 do meio, o remendo ficava solto da copa, que ali
+        // tem 0,32 de raio; agora ele encosta nela, com o fundo um tico por dentro)
         const ar = -0.7;
+        const rr = 0.324;
         caixa(
           'festa-remendo',
           'cabeca',
           'cabeca',
           [0.12, 0.1, 0.02],
-          [Math.sin(ar) * 0.335, b + 0.25, Math.cos(ar) * 0.335],
+          [Math.sin(ar) * rr, b + 0.25, Math.cos(ar) * rr],
           '#5aa8e8',
           0.012,
           { rot: [-0.18, ar, 0.15] },
