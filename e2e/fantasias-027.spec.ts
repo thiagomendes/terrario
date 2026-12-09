@@ -10,7 +10,7 @@ import { criarMundo, TAMANHOS } from './guia-palco';
  * `capturas-027/parte1/fantasias-crianca/`.
  */
 declare const process: { env: Record<string, string | undefined> };
-test.skip(!process.env.FANTASIAS_027, 'só com FANTASIAS_027=1');
+test.skip(!process.env.FANTASIAS_027 && !process.env.GOLA_ANDANDO, 'só com FANTASIAS_027=1 ou GOLA_ANDANDO=1');
 test.setTimeout(600_000);
 
 type V3 = [number, number, number];
@@ -24,6 +24,7 @@ const SO = process.env.FANTASIAS_SO;
 const IDS = SO ? TODAS.filter((id) => id === SO) : TODAS;
 
 test('as fantasias da festa na criança, de dia e de noite', async ({ browser }) => {
+  test.skip(!process.env.FANTASIAS_027, 'só com FANTASIAS_027=1');
   const page = await (await browser.newContext(TAMANHOS.pc)).newPage();
   page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
   await page.addInitScript(() => {
@@ -125,4 +126,127 @@ test('as fantasias da festa na criança, de dia e de noite', async ({ browser })
     }
   }
   await page.context().close();
+});
+
+/**
+ * Acerto do dono (9 dez): a gola da Vampirinha andando. Amigos de mentirinha parados no lugar,
+ * mas andando e correndo (a passada roda como a de quem anda): a Vampirinha de cabelo comprido
+ * andando, o Vampirinho correndo e o Herói Relâmpago correndo (a golinha da capa). De lado, de três
+ * quartos pela frente e de três quartos por trás, cada tomada numa rajada de quadros (o meio do
+ * passo cai em alguns deles). Só com GOLA_ANDANDO=1; `GOLA_TELAS` escolhe as telas (pc,empe), e
+ * as fotos vão para `GOLA_PASTA` (`capturas-027/acabamentos/depois/gola`).
+ */
+test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => {
+  test.skip(!process.env.GOLA_ANDANDO, 'só com GOLA_ANDANDO=1');
+  const pasta = process.env.GOLA_PASTA ?? 'capturas-027/acabamentos/depois/gola';
+  const telas = (process.env.GOLA_TELAS ?? 'pc,empe').split(',') as Array<keyof typeof TAMANHOS>;
+  for (const tela of telas) {
+    const page = await (await browser.newContext(TAMANHOS[tela])).newPage();
+    page.on('pageerror', (e) => console.log(`erro na página: ${String(e)}`));
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('terrario:config', JSON.stringify({ distancia: 4, mostrarFps: false, mostrarAtalhos: false, qualidade: 'alta' }));
+      } catch {
+        // sem armazenamento
+      }
+    });
+    await criarMundo(page, 'fotos-gola', 'noite-das-fantasias', {}, 1337);
+    await page.goto('/?mundo=fotos-gola&escala=1');
+    await page.waitForFunction(() => window.__brumaluz?.ready === true, undefined, { timeout: 240_000 });
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('.entrada')?.setAttribute('hidden', '');
+      const e = window.__brumaluz!;
+      e.pausarDia = true;
+      e.hora = 0.7;
+      e.definirClima?.('limpo');
+      const w = window as unknown as { __camFixa: { p: V3; a: V3 } | null };
+      w.__camFixa = null;
+      e.cenaBabylon!().onBeforeCameraRenderObservable.add((c) => {
+        const f = w.__camFixa;
+        if (!f) return;
+        const cam = c as unknown as {
+          position: { set(...a: number[]): void; clone(): { set(...a: number[]): unknown } };
+          setTarget(v: unknown): void;
+        };
+        cam.position.set(...f.p);
+        const alvo = cam.position.clone();
+        alvo.set(...f.a);
+        cam.setTarget(alvo);
+        (c.getScene() as unknown as { setTransformMatrix(a: unknown, b: unknown): void }).setTransformMatrix(
+          (c as unknown as { getViewMatrix(f: boolean): unknown }).getViewMatrix(true),
+          (c as unknown as { getProjectionMatrix(f: boolean): unknown }).getProjectionMatrix(true),
+        );
+      });
+    });
+    await page.addStyleTag({ content: '.toast-area, .dica-mira { display: none !important; }' });
+    await page.waitForTimeout(10_000);
+    mkdirSync(pasta, { recursive: true });
+    const base = await page.evaluate(() => {
+      const b = window.__brumaluz!.baile!()!;
+      return { x: b.nascimento.x, z: b.nascimento.z, y: b.h + 1 };
+    });
+    const z = base.z + 6;
+    await page.evaluate(({ x, z }) => window.__brumaluz!.teleportar!(x, z), { x: base.x - 16, z });
+    await page.waitForTimeout(8000);
+    const quem = [
+      { id: 'vampirinha-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 1, fantasia: { id: 'vampirinho-festa', cor: 0 } }, vel: 3.2, correndo: false },
+      { id: 'vampirinho-correndo', aparencia: { corpo: 'masculino', cabeloEstilo: 0, pele: 2, fantasia: { id: 'vampirinho-festa', cor: 0 } }, vel: 6, correndo: true },
+      { id: 'heroi-correndo', aparencia: { corpo: 'masculino', cabeloEstilo: 0, pele: 0, fantasia: { id: 'heroi-relampago', cor: 0 } }, vel: 6, correndo: true },
+    ];
+    // (cada um longe dos outros, andando para o −z de verdade: o boneco de amigo só anda quando
+    // ele muda de lugar. A cada quadro, o lugar vem do relógio desde a última volta ao começo, e
+    // a câmera vai junto com quem está na foto: `__golaCam`, o desvio da câmera e do alvo)
+    const lista = quem.map((q, i) => ({ ...q, x: base.x - 6 + i * 6, y: base.y, z, yaw: Math.PI }));
+    await page.evaluate((l) => {
+      const w = window as unknown as {
+        __golaT0: number;
+        __golaCam: { i: number; p: V3; a: V3 } | null;
+        __camFixa: { p: V3; a: V3 } | null;
+      };
+      w.__golaT0 = performance.now();
+      w.__golaCam = null;
+      const e = window.__brumaluz!;
+      e.cenaBabylon!().onBeforeRenderObservable.add(() => {
+        const s = (performance.now() - w.__golaT0) / 1000;
+        const agora = l.map((a) => ({ ...a, z: a.z - a.vel * s }));
+        e.amigosDeTeste!(agora);
+        const c = w.__golaCam;
+        if (c) {
+          const q = agora[c.i];
+          w.__camFixa = { p: [q.x + c.p[0], q.y + c.p[1], q.z + c.p[2]], a: [q.x + c.a[0], q.y + c.a[1], q.z + c.a[2]] };
+        }
+      });
+    }, lista);
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => {
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('.rotulo-amigo'))) el.style.display = 'none';
+      const cena = document.getElementById('cena')!;
+      for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*')))
+        if (el !== cena && !el.contains(cena)) el.style.visibility = 'hidden';
+    });
+    // (em pé, a tela é estreita: a câmera um tico mais longe; os desvios são de quem está na foto)
+    const k = tela === 'empe' ? 1.5 : 1;
+    for (const i of lista.keys()) {
+      const tomadas: Array<[string, V3, V3]> = [
+        ['lado', [-2.6 * k, 1.3, 0], [0, 1.2, 0]],
+        ['tres-quartos', [-1.9 * k, 1.5, -1.9 * k], [0, 1.2, 0]],
+        ['costas', [-1.7 * k, 1.7, 2.0 * k], [0, 1.25, 0]],
+      ];
+      for (const [t, p, a] of tomadas) {
+        // (volta ao começo da praça a cada tomada, e espera o passo pegar o ritmo)
+        await page.evaluate(({ i, p, a }) => {
+          const w = window as unknown as { __golaT0: number; __golaCam: { i: number; p: V3; a: V3 } | null };
+          w.__golaT0 = performance.now();
+          w.__golaCam = { i, p, a };
+        }, { i, p, a });
+        await page.waitForTimeout(700);
+        // (uma rajada: a passada leva perto de meio segundo, e os quadros caem em pontos dela)
+        for (let n = 1; n <= 5; n++) {
+          await page.screenshot({ path: `${pasta}/${quem[i].id}-${t}-${n}-${tela}.jpg`, type: 'jpeg', quality: 86 });
+          await page.waitForTimeout(90);
+        }
+      }
+    }
+    await page.context().close();
+  }
 });

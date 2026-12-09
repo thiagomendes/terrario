@@ -29,3 +29,20 @@ Fotos com `E2E_MODO_TESTE=0`, na placa, pelo `e2e/brinquedos-027.spec.ts` ("foto
 | `de-lado-dia`, `de-lado-noite` | a três quartos |
 | `balanco-noite` | ela no balanço de noite, de fora, com a abóbora atrás |
 | `balanco-a-bordo-noite` | ela no balanço de noite, pela câmera do jogo |
+
+## A gola do vampiro e as capas, andando (acerto do dono, 9 dez)
+
+- `antes/gola/` e `depois/gola/`, em `pc` (1280×720) e `empe` (390×844); suíte `e2e/fantasias-027.spec.ts`, teste "a gola andando" (`GOLA_ANDANDO=1`, `GOLA_TELAS`, `GOLA_PASTA`).
+- Nome: `<quem>-<tomada>-<quadro>-<tela>.jpg`. Os bonecos andam de verdade pela praça, e a câmera vai junto; os quadros 1 a 5 são uma rajada no meio do passo.
+
+| Quem | O que mostra |
+|---|---|
+| `vampirinha-andando` | a vampirinha andando (gola alta) |
+| `vampirinho-correndo` | o vampirinho correndo (a passada larga, onde a pala subia na nuca) |
+| `heroi-correndo` | o herói do relâmpago correndo (a golinha da capa) |
+
+| Tomada | Câmera |
+|---|---|
+| `lado` | de lado |
+| `tres-quartos` | três quartos pela frente |
+| `costas` | três quartos por trás |

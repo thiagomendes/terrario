@@ -65,6 +65,17 @@ export interface MedidasBoneco {
 }
 
 /**
+ * Um ponto dado em volta da junta da capa (atrás dos ombros, `boneco.ts`), no espaço do tronco.
+ * A golinha, a pelúcia e os broches da capa vão presos no tronco, e não na capa (acerto do dono,
+ * 9 dez): a capa levanta para trás andando, e o que fica acima da junta dela girava para a frente,
+ * na cabeça. Ficam logo na frente da beira de cima do pano (z ≥ 0 aqui): o pano, que gira para
+ * trás, nunca passa por eles.
+ */
+export function noOmbroDaCapa(m: { troncoH: number; prof: number }, p: [number, number, number]): [number, number, number] {
+  return [p[0], m.troncoH - 0.03 + p[1], -m.prof / 2 + 0.02 + p[2]];
+}
+
+/**
  * O contorno da tampa de cabelo no corte z (visto de frente): sobe pelo lado esquerdo desde
  * `yMin`, passa por cima e desce pelo direito. Cada ponto vem com a normal para fora.
  */
@@ -1036,10 +1047,11 @@ export function vestirFantasia(
         for (let i = 0; i < 6; i++)
           bola(
             `capa-pelucia${i}`,
-            'capa',
+            'tronco',
             'tronco',
             0.05,
-            [-0.15 + i * 0.06, 0.015, -0.035],
+            // (no tronco, logo na frente da beira de cima do pano: `noOmbroDaCapa`)
+            noOmbroDaCapa(m, [-0.15 + i * 0.06, 0.015, 0.03]),
             BRANCO,
             [1, 1, 1],
             { brilho: 0.28 },
@@ -1051,14 +1063,15 @@ export function vestirFantasia(
         const emb = corDaPeca(f, 'emblema');
         const comp = Math.min(0.66, quadril + troncoH - 0.1);
         pano('capa-pano', c, 0.36, 0.62, comp, 0.04);
-        caixa('capa-gola', 'capa', 'tronco', [0.4, 0.075, 0.13], [0, 0.015, -0.035], emb, 0.035);
+        // (a golinha e os broches presos no tronco: `noOmbroDaCapa`)
+        caixa('capa-gola', 'tronco', 'tronco', [0.4, 0.075, 0.13], noOmbroDaCapa(m, [0, 0.015, 0.055]), emb, 0.035);
         for (const s of [-1, 1])
           bola(
             `capa-broche${s}`,
-            'capa',
+            'tronco',
             'tronco',
             0.045,
-            [s * 0.16, 0.03, 0.085],
+            noOmbroDaCapa(m, [s * 0.16, 0.03, 0.085]),
             emb,
             [1, 1, 0.8],
             { brilho: 0.5 },

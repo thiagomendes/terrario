@@ -704,6 +704,8 @@ export interface ProblemaBalanco {
 /** Pernas (com sapato e bota), braços (com a mão) e o tronco: o que a capa não pode cortar. */
 const EH_PERNA = /^perna[ED]-(perna|sapato|bota)/;
 const EH_BRACO = /^braco[ED]-(manga|ombro|punho|mao|bufante|dragona|xadrez)/;
+/** O que enfeita a beira de cima da capa, preso no tronco: a gola alta e a golinha, a pelúcia e os broches. */
+const EH_ENFEITE_DA_CAPA = /^(gola-(alta|pala)|capa-(gola|pelucia|broche))/;
 
 /**
  * Capa, saia e rabo balançando sem atravessar o boneco (spec 017, pedido do dono), numa pose:
@@ -769,14 +771,19 @@ export function conferirBalanco(
     for (const c of corpo)
       for (const pano of panos) {
         if (longe(c, pano)) continue;
+        // (a pala da gola alta, debaixo da gola, é o mesmo pano da capa, da mesma cor: a capa
+        // levantada passa por ela sem se ver)
+        if (c.peca.nome === 'gola-pala' && c.peca.cor === pano.peca.cor) continue;
         for (const q of c.pontos) {
           const l = pano.paraDentro(q);
           if (!dentroDoPerfil(pano.peca.perfil ?? [], l[0], l[1])) continue;
           // a frente do pano é o lado +z (o do corpo): nada pode ficar atrás dela
-          // o cabelo pode cair por cima da capa (atrás dela), só não pode cortar o pano
-          const cabelo = c.peca.junta === 'cabeca';
+          // o cabelo pode cair por cima da capa (atrás dela), só não pode cortar o pano; a gola,
+          // a golinha, a pelúcia e os broches da capa, presos no tronco (acerto do dono, 9 dez),
+          // também: com a capa levantada para trás, a gola fica por cima do pano, sem cortá-lo
+          const porCima = c.peca.junta === 'cabeca' || EH_ENFEITE_DA_CAPA.test(c.peca.nome);
           const meia = pano.peca.tamanho[2] / 2;
-          const entrou = cabelo ? meia - Math.abs(l[2]) : meia - l[2];
+          const entrou = porCima ? meia - Math.abs(l[2]) : meia - l[2];
           if (entrou > 0.003 && (!pior || entrou > pior.medida))
             pior = { medida: entrou, peca: c.peca.nome, outra: pano.peca.nome };
         }
