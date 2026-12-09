@@ -48,6 +48,7 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
    - código em `src/esboco/`, ligado só com `?esboco=<nome>`;
    - fotos e vídeo para o dono;
    - o esboço sai do código quando a spec é feita.
+   - **Desenho novo no meio da spec** (bicho, brinquedo, roupa) passa por uma prancha com 2 ou 3 opções para o dono antes de se construir em volta dele (dono, 9 dez). O trabalho segue com a recomendada até ele responder.
 3. **Spec** em `.sdd/specs/NNN-slug/spec.md` (Contexto, O que existia, Decisões do dono, O que muda, Experiência medida, Fora desta spec) e `tasks.md` (fases, tarefas P/M/G, Situação).
    - Um agente novo revisa a spec (o especialista da área principal) quando ela mexe no núcleo, na rede, no servidor ou traz visual novo; spec pequena, só de cliente e sem visual novo, o orquestrador revisa sozinho (dono, 5 dez 2026). Cada apontamento é ajustado ou justificado até o consenso.
    - Spec aprovada vira `status: APPROVED`.
@@ -55,7 +56,9 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
    - o especialista faz uma fase por vez; cada fase fecha com `npx tsc --noEmit -p .`, os testes que tocou, commit e fotos;
    - entrega o que foi pedido, no escopo pedido: se achar que o pedido está errado ou que há jeito melhor, diz numa frase e segue com o que foi pedido;
    - os agentes editam código só com Edit/Write (nada de sed, heredoc ou script reescrevendo arquivo);
-   - nenhum agente parado à toa: a vigia em segundo plano avisa quando um agente para (ver "Boletim para o dono").
+   - nenhum agente parado à toa: a vigia em segundo plano avisa quando um agente para (ver "Boletim para o dono");
+   - agente com 45 min numa causa sem avanço devolve o que tentou, em vez de seguir sozinho (dono, 9 dez);
+   - teste unitário acima de uns 30 s fica atrás de uma chave (como o `CARROSSEL_COMPLETO=1`): no laço roda a régua, e a varredura inteira roda uma vez no fim. A paridade roda no fim da fase que mexeu no núcleo e na conferência final, não a cada tarefa (dono, 9 dez).
 5. **Revisão de código só quando mexe no núcleo, na rede ou no servidor**, por um `engenheiro-nucleo-rede` novo, com o orquestrador intermediando até o consenso. Nas outras áreas, o próprio especialista confere o seu trabalho, e o orquestrador olha o resultado.
 6. **Nada voltou para trás, por área** (decisão do dono, 22 nov 2026: testar o que mudou, e não tudo, de dia, e medir se a qualidade cai):
    - `node scripts/conferir.ts` faz tudo pelo `git diff` do ramo (`--seco` mostra o plano; `--areas a,b` junta áreas; `--tudo` é o regime antigo):
@@ -74,6 +77,10 @@ Jogo voxel de brinquedo no navegador, para crianças (os testadores são os dois
    - fotos em pé de dia e de noite, e deitado (celular 390×844 e 844×390, computador 1280×720);
    - um `revisor-visual` novo só com as fotos;
    - o orquestrador confere as fotos principais antes de publicar.
+   - **Por peça, mais cedo** (dono, 9 dez): cada peça visual (brinquedo, bicho, roupa, missão) passa por um revisor novo assim que fica pronta, com 15 a 25 fotos, enquanto o especialista segue na próxima. O portão final antes de publicar continua.
+   - **1ª rodada do portão final:** dois revisores novos em paralelo, um em "a criança entende?" e o outro no acabamento (peça atravessando, interface por cima, noite).
+   - **Da 2ª rodada em diante:** o revisor novo recebe os achados anteriores e as fotos do que mudou, mais uma amostra do resto. Grave segura sempre. Médio em peça que não mudou vai para uma lista que é consertada logo depois de publicar e aparece no boletim.
+   - **Medidas novas:** a régua única das fotos (sem piscada, lente livre, assunto inteiro fora dos controles) e as medidas em pixels (tamanho do alvo da dica, controles tapando o assunto, claridade à noite) entram aos poucos, quando o problema aparece. Toda medida soma ao revisor e nunca o substitui.
 8. **Publicar:**
    - merge na `main` e `git push`; as Actions publicam o site (`publicar.yml`) e, se mexeu no núcleo ou no servidor, o servidor (`servidor.yml`);
    - acompanhar os deploys até o fim e conferir no ar;
