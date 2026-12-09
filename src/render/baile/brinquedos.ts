@@ -128,6 +128,8 @@ export const GUIDAO_MORCEGO = { y: 0.38, z: 0.3, meia: 0.34, pegador: 0.22 } as 
 export const CORDAS_BALANCO = { pe: 0.95, topo: 1.24, aro: 2.05, raio: 0.035 } as const;
 /** O chão da plataforma do carrossel (o lilás clarinho do barbante da festa). */
 export const CHAO_CARROSSEL = '#e4d8ee';
+/** Os gomos mais fundos do chão do carrossel, entre os do lilás clarinho (como os do toldo). */
+export const CHAO_CARROSSEL_GOMO = '#cfb9e6';
 /** O assento: onde as cordas do balanço começam, acima do fundo (no espaço do lugar). */
 export const PE_DA_CORDA = 0.04;
 /**
@@ -272,13 +274,20 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     k.anel(2 * R, 0.07, [0, P - 0.02, 0], COR.laranja);
     // (portão visual da parte 3: o chão da plataforma no lilás clarinho do barbante da festa, e não
     // no roxo: de noite os morceguinhos lilás sumiam nele)
-    k.cil(0.03, R - 0.12, R - 0.12, [0, P + 0.01, 0], CHAO_CARROSSEL, undefined, 28);
+    // (3ª rodada: de noite o chão ficava um cinza chapado e as bolinhas laranja, marrons. O chão
+    // vai em oito gomos de dois lilases, como o toldo, e ele, as bolinhas do chão e as do babado
+    // vão no plástico que as lâmpadas da beira alumiam: escurecem pouco de noite)
+    for (let i = 0; i < 8; i++) {
+      const vd = CreateCylinderVertexData({ height: 0.03, diameter: 2 * (R - 0.12), tessellation: 32, arc: 1 / 8 });
+      const giro = Matrix.RotationY((i * Math.PI * 2) / 8).multiply(Matrix.Translation(0, P + 0.01, 0));
+      babado.dados(vd, giro, i % 2 ? CHAO_CARROSSEL : CHAO_CARROSSEL_GOMO);
+    }
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       // (as luzinhas e as bolinhas são pequenas: poucos gomos, para caber no orçamento de triângulos)
       luz.bola(0.05, [Math.sin(a) * (R + 0.01), P * 0.62, Math.cos(a) * (R + 0.01)], '#ffcf4a', undefined, undefined, 4);
       // as bolinhas laranja no chão da plataforma, em roda
-      if (i % 2 === 0) k.bola(0.06, [Math.sin(a) * (R - 0.45), P + 0.02, Math.cos(a) * (R - 0.45)], COR.laranja, [1, 0.25, 1], undefined, 4);
+      if (i % 2 === 0) babado.bola(0.06, [Math.sin(a) * (R - 0.45), P + 0.02, Math.cos(a) * (R - 0.45)], COR.laranja, [1, 0.25, 1], undefined, 4);
     }
     // o mastro do meio de listras roxas e laranja, até o toldo
     const yT = TOLDO_CARROSSEL - 0.6;
@@ -305,13 +314,13 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       vd.transform(Matrix.RotationX(-Math.PI / 2).multiply(Matrix.Translation(0, yT - 0.065, 0)));
       const n = vd.normals!;
       for (let i = 0; i < n.length; i += 3) [n[i], n[i + 1], n[i + 2]] = [0, 1, 0];
-      k.dados(vd, Matrix.Identity(), CHAO_CARROSSEL);
+      babado.dados(vd, Matrix.Identity(), CHAO_CARROSSEL);
     }
     for (let i = 0; i < 16; i++) {
       const a = ((i + 0.5) / 16) * Math.PI * 2;
-      // (o babado: os gomos creme, entre as lâmpadas da beira, vão no plástico do babado, que
-      // escurece menos de noite, como o do balanço: de noite ficavam cinza)
-      (i % 2 ? babado : k).bola(0.24, [Math.sin(a) * RT, yT - 0.1, Math.cos(a) * RT], i % 2 ? COR.creme : COR.laranja, [1, 0.75, 0.3], [0, a, 0], 6);
+      // (o babado: os gomos, entre as lâmpadas da beira, vão no plástico do babado, que escurece
+      // menos de noite, como o do balanço: de noite os creme ficavam cinza e os laranja, marrons)
+      babado.bola(0.24, [Math.sin(a) * RT, yT - 0.1, Math.cos(a) * RT], i % 2 ? COR.creme : COR.laranja, [1, 0.75, 0.3], [0, a, 0], 6);
       const a2 = (i / 16) * Math.PI * 2;
       luz.bola(0.06, [Math.sin(a2) * (RT + 0.02), yT - 0.05, Math.cos(a2) * (RT + 0.02)], '#ffcf4a', undefined, undefined, 4);
     }

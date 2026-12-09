@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+import { fotoSemPiscar } from './sem-piscar';
 import { escolherNaRoleta } from './roleta-palco';
 import { ESPERA_TREM, folgaNoTunel, TUNEL_TREM, VOLTA_TREM } from '../src/jogo/tremBaile';
 import { aplicarCorpo } from '../src/personagem/aparencia';
@@ -504,7 +505,7 @@ for (const tela of FOTOS)
     mkdirSync(pasta, { recursive: true });
     const foto = async (nome: string, espera = 1500) => {
       await page.waitForTimeout(espera);
-      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
       console.log(`FOTO ${pasta}/${nome}`);
     };
     const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>
@@ -735,6 +736,14 @@ for (const tela of FOTOS)
         `FOTO passando-noite tentativa ${tentativa} ${x !== null ? `x=${x.toFixed(2)}` : 'pulou o trecho'} (quadros com o trem escondido: ${escondido})`,
       );
       if (x !== null) {
+        // (3ª rodada: no computador a locomotiva saía cortada na beira da direita. Com o trem
+        // parado, a câmera mira entre a locomotiva e o segundo vagão)
+        const carros = await page.evaluate(() => window.__brumaluz!.baileTrem!()?.carros ?? []);
+        if (carros.length > 1) {
+          const k = Math.min(2, carros.length - 1);
+          const alvo: V3 = [(carros[0].x + carros[k].x) / 2, y + 0.8, (carros[0].z + carros[k].z) / 2];
+          await camera([cx + meio - 1.5, y + 2.2, cz - 0.5], alvo, tela === 'empe' ? 1.4 : 0.9);
+        }
         await foto('passando-noite', 300);
         await retomar();
       }

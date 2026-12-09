@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
 import { escolherNaRoleta } from './roleta-palco';
+import { fotoSemPiscar } from './sem-piscar';
 import { aparenciaPadrao, aplicarCorpo } from '../src/personagem/aparencia';
 import { tunelDoTrem } from '../src/jogo/tremBaile';
 
@@ -397,7 +398,7 @@ for (const tela of FOTOS)
     mkdirSync(pasta, { recursive: true });
     const foto = async (nome: string, espera = 1500) => {
       await page.waitForTimeout(espera);
-      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
       console.log(`FOTO ${pasta}/${nome}`);
     };
     const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>
@@ -415,8 +416,16 @@ for (const tela of FOTOS)
       [NOITE, 'noite'],
     ] as const) {
       await page.evaluate((h) => (window.__brumaluz!.hora = h), h);
-      if (tela === 'empe') await camera([c.x - 12, y + 10, c.z - 3], [b.x - 6, y, b.z], 1.0);
-      else await camera([mx, y + 15, c.z + 12], [mx, y + 0.5, c.z - 1], 0.95);
+      // (3ª rodada: em pé, o carrossel saía cortado embaixo, atrás dos botões, e o balanço pequeno
+      // no meio. Agora a câmera fica do lado do carrossel de quem olha para o balanço, um tico de
+      // banda e do alto: o carrossel inteiro no meio de baixo e o balanço atrás, por cima do toldo)
+      if (tela === 'empe') {
+        const L = Math.hypot(c.x - b.x, c.z - b.z) || 1;
+        const [ux, uz] = [(c.x - b.x) / L, (c.z - b.z) / L];
+        const g = 0.45;
+        const [rx, rz] = [ux * Math.cos(g) - uz * Math.sin(g), ux * Math.sin(g) + uz * Math.cos(g)];
+        await camera([c.x + rx * 9.5, y + 9, c.z + rz * 9.5], [c.x + (b.x - c.x) * 0.4, y + 0.5, c.z + (b.z - c.z) * 0.4], 0.95);
+      } else await camera([mx, y + 15, c.z + 12], [mx, y + 0.5, c.z - 1], 0.95);
       await foto(`os-dois-${nome}`, 2500);
       await camera(null);
     }
@@ -514,7 +523,10 @@ for (const tela of FOTOS)
     // (fora, 3 blocos; e 1,6 para a frente do giro dele, para ver a carinha)
     await camera([q[0] + ux * 3 + uz * 1.6, q[1] + 1.1, q[2] + uz * 3 - ux * 1.6], [q[0], q[1] + 0.25, q[2]], 0.8);
     await foto('morceguinho-de-perto-dia', 120);
-    await camera([b.x + 2.4 * longe, y + 3.2, b.z + 2.6 * longe], [b.x, y + b.alto - b.corda, b.z], 0.8);
+    // (3ª rodada: de banda, o pé do pórtico passava na frente e a cabeça dela, recém-descida, no
+    // canto. Agora de frente, entre os dois pés, e ela longe, do lado de fora da viga)
+    await irPara(page, [b.x + b.meiaViga + 4, b.y, b.z + 3.4], [b.x, b.z]);
+    await camera([b.x + 0.4, y + 3.3, b.z + 3 * longe], [b.x, y + b.alto - b.corda, b.z], 0.8);
     await foto('teia-de-perto-dia', 1500);
     await camera(null);
     await page.context().close();
@@ -737,7 +749,7 @@ for (const tela of FOTOS_MAOS)
     const perto = await cameraNoLugar(page, tela === 'empe' ? 2.2 : 1);
     const foto = async (nome: string, espera = 1500) => {
       await page.waitForTimeout(espera);
-      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
       console.log(`FOTO ${pasta}/${nome}`);
     };
     const sentar = (b: number) => sentarNo(page, b);
@@ -830,7 +842,9 @@ const vistaNoCarrossel = (page: Page, alto: number, frente: number) =>
     for (const [nome, p] of [
       ['cabeça', [0, alto, 0]],
       ['pé', [Math.sin(frente) * 0.1, -0.35, Math.cos(frente) * 0.1]],
-      ['morceguinho', [Math.sin(frente) * 0.6, 0, Math.cos(frente) * 0.6]],
+      // (3ª rodada: o ponto do morceguinho era o pescoço, a 0,6, e a foto em pé saía com ela grande
+      // e só uma orelha dele: agora, a cabeça dele, lá na frente)
+      ['morceguinho', [Math.sin(frente) * 1.2, 0.3, Math.cos(frente) * 1.2]],
       ['sela', [-Math.sin(frente) * 0.25, 0, -Math.cos(frente) * 0.25]],
     ] as const) {
       const q = noMundo(p as unknown as number[]);
@@ -869,7 +883,7 @@ for (const tela of FOTOS_FANTASIAS)
     const vestir = (a: unknown) => page.evaluate((a) => window.__brumaluz!.personagem!.definir(a as never), a);
     const foto = async (nome: string, espera: number) => {
       await page.waitForTimeout(espera);
-      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
       console.log(`FOTO ${pasta}/${nome}`);
     };
     /** Sentada, uma foto de cada fantasia (`rumo`, `a` e `d` da câmera presa ao lugar). */
@@ -908,7 +922,8 @@ for (const tela of FOTOS_FANTASIAS)
           // barra; a Bruxinha, com o chapéu, mira mais alto e fica mais longe)
           const bx = nome === 'bruxinha';
           const empe = tela === 'empe';
-          await perto(rumo, [0, alto * (bx ? (empe ? 0.42 : 0.34) : 0.32), 0.15], (empe ? 2.6 : 3.6) + (bx ? (empe ? 0.4 : 0.9) : 0));
+          // (3ª rodada: mira entre ela e a cabeça do morceguinho, um tico mais longe)
+          await perto(rumo, [0, alto * (bx ? (empe ? 0.42 : 0.34) : 0.32), 0.45], (empe ? 3.2 : 3.9) + (bx ? (empe ? 0.4 : 0.9) : 0));
           await page.waitForTimeout(i < 2 ? 2500 : 400);
           const v = await vistaNoCarrossel(page, alto, 0);
           if (i % 8 === 0) console.log(`CARROSSEL-${nome} ${tela} ${i}: ${JSON.stringify(v)}`);

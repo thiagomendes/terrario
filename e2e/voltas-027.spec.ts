@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+import { fotoSemPiscar } from './sem-piscar';
 
 /**
  * A largura da carinha para a mãozinha da n10 aparecer, a mesma de `CARINHA_NA_TELA`
@@ -505,7 +506,7 @@ for (const tela of FOTOS)
     mkdirSync(pasta, { recursive: true });
     const foto = async (nome: string, espera = 1500) => {
       await page.waitForTimeout(espera);
-      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
       console.log(`FOTO ${pasta}/${nome}`);
     };
     const camera = (p: V3 | null, a: V3 = [0, 0, 0], fov = 0.9) =>

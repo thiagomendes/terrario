@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { criarMundo, TAMANHOS, type Tamanho } from './guia-palco';
+import { fotoSemPiscar } from './sem-piscar';
 
 /**
  * Spec 027, parte 3 (T32): a vassoura-patinete no jogo de verdade.
@@ -169,7 +170,7 @@ for (const tela of FOTOS)
     mkdirSync(pasta, { recursive: true });
     const foto = async (nome: string, espera = 1200) => {
       await page.waitForTimeout(espera);
-      await page.screenshot({ path: `${pasta}/${nome}.jpg`, type: 'jpeg', quality: 88 });
+      await fotoSemPiscar(page, `${pasta}/${nome}.jpg`);
       console.log(`FOTO ${pasta}/${nome}`);
     };
     const camera = (d: V3 | null, a: V3 = [0, 0.6, 0], fov = 0.9) =>
