@@ -567,8 +567,13 @@ for (const tela of FOTOS)
               const t = e.telaDoPonto?.(x, y, z);
               onde.push(`${n} (${x.toFixed(1)}, ${z.toFixed(1)}) em ${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'nada'}`);
               if (!t || t.x < innerWidth * 0.04 || t.x > innerWidth * 0.96 || t.y < innerHeight * 0.04 || t.y > innerHeight * 0.96) ruins.push(`${n} fora`);
-              else if (caixas.some((c) => t.x > c.left - 6 && t.x < c.right + 6 && t.y > c.top - 6 && t.y < c.bottom + 6))
-                ruins.push(`${n} embaixo dos controles em ${Math.round(t.x)},${Math.round(t.y)}`);
+              else {
+                // (acabamento de 9 dez: ela com folga de 30 px dos controles; com 6, deitado, os pés
+                // dela ficavam rente à barra e ela parecia atrás dela)
+                const f = /dela$|^ela$/.test(n) ? 30 : 6;
+                if (caixas.some((c) => t.x > c.left - f && t.x < c.right + f && t.y > c.top - f && t.y < c.bottom + f))
+                  ruins.push(`${n} embaixo dos controles em ${Math.round(t.x)},${Math.round(t.y)}`);
+              }
             }
             return { ruins, onde, carros: carros.length, pontos: pontos.map(([, x, , z]) => [x, z]) };
           },
@@ -582,7 +587,10 @@ for (const tela of FOTOS)
       const xs = tapados.pontos.map((q) => q[0]);
       const alvo: V3 = [(Math.min(...xs) + Math.max(...xs)) / 2, y, (tapados.pontos[0][1] + tz) / 2];
       for (let s = tela === 'empe' ? 1.3 : 1, i = 0; i < 12; s *= 1.08, i++) {
-        await camera([alvo[0], y + 16 * s, alvo[2] - 10.5 * s], alvo);
+        // (acabamento de 9 dez: de muito alto, de noite, o ar entre a câmera e o chão clareava o
+        // laço inteiro, e sem o céu roxo ele parecia de dia. Mais baixo e mais de longe, olhando
+        // mais deitado: menos ar no caminho e o céu da noite aparece em cima)
+        await camera([alvo[0], y + 9 * s, alvo[2] - 15 * s], [alvo[0], y, alvo[2] + 2 * s]);
         await page.waitForTimeout(400);
         tapados = await medir();
         if (!tapados.ruins.length) break;
