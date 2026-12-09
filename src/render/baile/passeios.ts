@@ -309,6 +309,17 @@ export const PITCH_NO_CARROSSEL_BAILE = 0.1;
 export function vistaNoCarrossel(alturaPivo: number, zoom: number, deitada = false): number {
   return Math.max(0, alturaPivo - ALTURA_PIVO_TOQUE) / Math.max(1, zoom) + (deitada ? VISTA_DEITADA_NO_CARROSSEL : 0);
 }
+/**
+ * Montada no carrossel da festa, o olhar vai ao longo da volta virado este tanto para dentro (rad):
+ * a câmera atrás e do lado de fora da criança. Na tela em pé, mais de lado (portão visual da parte
+ * 3, 3ª rodada: de trás, o corpo dela tapava o morceguinho, e a tela estreita mostrava só ela de
+ * costas e o varão; de lado, a cabeça erguida dele na frente, as asas e ela em cima). Na deitada,
+ * a do carrossel da vila (`INCLINA_NO_CARROSSEL`).
+ */
+export function inclinaNoCarrossel(deitada: boolean): number {
+  return deitada ? INCLINA_NO_CARROSSEL : INCLINA_EM_PE_NO_CARROSSEL;
+}
+export const INCLINA_EM_PE_NO_CARROSSEL = 1.05;
 /** Quanto a vista montada no carrossel baixa a mais na tela deitada (em vezes a distância). */
 export const VISTA_DEITADA_NO_CARROSSEL = 0.1;
 /** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
@@ -394,7 +405,7 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
         if (kv >= 1) viraDesde = null;
       }
       const k = 1 - Math.exp(-dt * SEGUE_NO_CARROSSEL);
-      cam.apontar(yaw + dif(l.yaw + INCLINA_NO_CARROSSEL, yaw) * k, pitch);
+      cam.apontar(yaw + dif(l.yaw + inclinaNoCarrossel(!!cam.deitada?.()), yaw) * k, pitch);
     }
     // a linha para trás da criança não entra no mastro: se chega nele, a câmera fica mais perto
     const c = d.plano.passeios.carrossel;

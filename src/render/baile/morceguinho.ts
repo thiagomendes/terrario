@@ -328,7 +328,7 @@ export function carinhaDeMorcego(k: Kit, cab: CabecaMorcego): void {
 /** O lugar do guidão e do varão (de `brinquedos.ts`, para não importar de volta). */
 export interface MedidasMontar {
   cabeca: { y: number; z: number };
-  pescoco: { c: readonly number[]; r: readonly number[] };
+  pescoco: readonly { c: readonly number[]; r: readonly number[] }[];
   guidao: { y: number; z: number; meia: number; pegador: number };
   varao: number;
 }
@@ -348,10 +348,9 @@ export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   const sl = SELA_MORCEGO;
   k.caixa(sl.t, sl.c, COR.laranja, 0.03);
   k.bola(1, [corpo.c[0], corpo.c[1], sl.c[2]], COR.creme, [corpo.r[0] + 0.008, corpo.r[1] + 0.006, 0.03], undefined, 8);
-  // o pescoço que liga a cabeça ao corpo, por baixo dos pés de quem monta
-  const p = m.pescoco;
-  k.bola(1, [p.c[0], p.c[1], p.c[2]], MC.corpo, [p.r[0], p.r[1], p.r[2]], undefined, 8);
-  // a cabeça (lá na frente, no varão), as orelhonas e a carinha
+  // o pescoço que liga a cabeça ao corpo, subindo para a frente, por baixo dos pés de quem monta
+  for (const p of m.pescoco) k.bola(1, [p.c[0], p.c[1], p.c[2]], MC.corpo, [p.r[0], p.r[1], p.r[2]], undefined, 8);
+  // a cabeça (lá na frente, erguida, na frente do varão), as orelhonas e a carinha
   const { y: cy, z: cz } = m.cabeca;
   k.bola(0.25, [0, cy, cz], MC.corpo, [1.12, 1, 1]);
   orelhonas(k, peDaOrelhona(m.cabeca));

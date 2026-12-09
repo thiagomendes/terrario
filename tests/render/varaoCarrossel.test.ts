@@ -47,7 +47,7 @@ const EIXOS: { nome: string; a: V3; c: V3; raio: number }[] = [
 /** As bolas do morceguinho perto de quem monta (o meio e os raios). */
 const BOLAS: { nome: string; c: V3; r: V3 }[] = [
   { nome: 'cabeça', c: [0, CABECA_MORCEGO.y, CABECA_MORCEGO.z], r: [0.28, 0.25, 0.25] },
-  { nome: 'pescoço', c: [...PESCOCO_MORCEGO.c] as V3, r: [...PESCOCO_MORCEGO.r] as V3 },
+  ...PESCOCO_MORCEGO.map((p) => ({ nome: 'pescoço', c: [...p.c] as V3, r: [...p.r] as V3 })),
   ...[-1, 1].map((s) => orelhona(s)),
 ];
 /**
@@ -153,4 +153,28 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
     },
     900_000,
   );
+
+  it('portão visual (3ª rodada): o varão passa no pescoço, atrás da cabeça e das orelhonas, e nunca sai do cocuruto', () => {
+    const R = 0.045;
+    // (a cabeça: a distância do eixo do varão até a casca, de cima a baixo dela)
+    const cab = BOLAS[0];
+    let cabeca = -Infinity;
+    for (let y = cab.c[1] - cab.r[1]; y <= cab.c[1] + cab.r[1]; y += 0.005) {
+      const u = 1 - ((y - cab.c[1]) / cab.r[1]) ** 2;
+      if (u <= 0) continue;
+      cabeca = Math.max(cabeca, VARAO_MORCEGO - (cab.c[2] - cab.r[2] * Math.sqrt(u)));
+    }
+    // (positiva: o varão fica atrás da cabeça; a folga é da casca do varão)
+    const folgaCabeca = -cabeca - R;
+    const orelhas = Math.min(...pontosDasOrelhonas(CABECA_MORCEGO).map((p) => Math.hypot(p[0], p[2] - VARAO_MORCEGO))) - R - 0.03;
+    // (e dentro do pescoço: algum trecho do varão inteiro dentro de uma bola dele)
+    const dentro = PESCOCO_MORCEGO.some((p) => {
+      const dz = (VARAO_MORCEGO - p.c[2]) / p.r[2];
+      return dz * dz < 1 && R < p.r[0] * Math.sqrt(1 - dz * dz);
+    });
+    console.log(`VARAO no pescoço: a cabeça a ${folgaCabeca.toFixed(3)}, as orelhonas a ${orelhas.toFixed(3)}, dentro do pescoço ${dentro}`);
+    expect(folgaCabeca).toBeGreaterThan(0.02);
+    expect(orelhas).toBeGreaterThan(0.02);
+    expect(dentro).toBe(true);
+  });
 });

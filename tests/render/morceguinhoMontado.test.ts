@@ -105,7 +105,11 @@ function folgaDoVizinho(d: number, dy: number): { f: number; onde: string } {
   const asas = [...pecasFinasDaAsa(-1), ...pecasFinasDaAsa(1)];
   const bolas = [
     { nome: 'cabeça', c: [0, CABECA_MORCEGO.y, CABECA_MORCEGO.z], r: [0.25 * 1.12, 0.25, 0.25] },
-    { nome: 'pescoço', c: [...PESCOCO_MORCEGO.c], r: [...PESCOCO_MORCEGO.r] },
+    // (a carinha: os olhos, o focinho e as bochechas saem até uns 3 cm da bola da cabeça; aqui,
+    // uma bola na frente dela que vai até 5 cm à frente, de bochecha a bochecha, e mais `LONGE`
+    // de folga: portão visual da parte 3, 3ª rodada, a asa de um passava na carinha do outro)
+    { nome: 'carinha', c: [0, CABECA_MORCEGO.y - 0.02, CABECA_MORCEGO.z + 0.14], r: [0.24 + LONGE, 0.17 + LONGE, 0.16 + LONGE] },
+    ...PESCOCO_MORCEGO.map((p) => ({ nome: 'pescoço', c: [...p.c], r: [...p.r] })),
     ...CORPO_MORCEGO,
   ];
   let m = { f: Infinity, onde: '' };
@@ -163,7 +167,7 @@ function vestidos(): { rotulo: string; a: Aparencia }[] {
  */
 function retasDoCorpo(): { nome: string; a: V3; c: V3 }[] {
   const out: { nome: string; a: V3; c: V3 }[] = [];
-  const bolas = [...CORPO_MORCEGO, { nome: 'pescoço', c: [...PESCOCO_MORCEGO.c] as V3, r: [...PESCOCO_MORCEGO.r] as V3 }];
+  const bolas = [...CORPO_MORCEGO, ...PESCOCO_MORCEGO.map((p) => ({ nome: 'pescoço', c: [...p.c] as V3, r: [...p.r] as V3 }))];
   const passo = 0.02;
   for (const b of bolas)
     for (let y = b.c[1] - b.r[1]; y <= b.c[1] + b.r[1]; y += passo)

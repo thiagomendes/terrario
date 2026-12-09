@@ -72,20 +72,31 @@ export interface BrinquedosNaTela {
 
 /**
  * O morceguinho de montar (o desenho do morceguinho da festa, crescido para a criança montar): a
- * origem é a sela (os pés de quem monta), a frente é +z. O varão passa na cabeça dele, na frente
+ * origem é a sela (os pés de quem monta), a frente é +z. O varão passa no pescoço dele, na frente
  * da sela, longe na frente de quem monta: a aba mais larga do catálogo (o chapéu caipira, com a
  * cabeça balançando) só fica livre dele a partir de 0,89 (revisão de 8 dez: a 0,48, o varão
  * atravessava os chapéus de aba, o capacete de astronauta e, na reverência, a cabeça).
  */
 export const VARAO_MORCEGO = 0.94;
 /**
- * A cabeça do morceguinho (o meio da bola): baixa, na altura do corpo, com o varão um pouco atrás
- * do meio dela, por baixo e na frente da barra da saia de princesa e do lençol do fantasminha
- * (sentada, o pano fica justo: `PANO_SENTADO`, de `passeios.ts`). `varaoCarrossel.test.ts` mede.
+ * A cabeça do morceguinho (o meio da bola): erguida, inteira na frente do varão, na frente da barra
+ * da saia de princesa e do lençol do fantasminha (sentada, o pano fica justo: `PANO_SENTADO`, de
+ * `passeios.ts`). `varaoCarrossel.test.ts` mede. (Portão visual da parte 3, 3ª rodada: com o varão
+ * atravessando a cabeça, de cima ele saía do cocuruto, um espeto. Agora a cabeça vai na frente,
+ * erguida como a do cavalinho, e o varão passa no pescoço. Baixa e na frente, ela entrava embaixo
+ * da asa do morceguinho da frente; erguida, a carinha passa longe dela,
+ * `morceguinhoMontado.test.ts`.)
  */
-export const CABECA_MORCEGO = { y: -0.24, z: 0.98 } as const;
-/** O pescoço que liga a cabeça ao corpo (o meio e os raios), por baixo dos pés de quem monta. */
-export const PESCOCO_MORCEGO = { c: [0, -0.27, 0.65], r: [0.14, 0.12, 0.2] } as const;
+export const CABECA_MORCEGO = { y: 0.46, z: 1.3 } as const;
+/**
+ * O pescoço que liga a cabeça ao corpo, subindo para a frente (três bolas: o meio e os raios de
+ * cada uma), por baixo dos pés de quem monta; o varão passa na de cima.
+ */
+export const PESCOCO_MORCEGO: readonly { c: readonly [number, number, number]; r: readonly [number, number, number] }[] = [
+  { c: [0, -0.22, 0.62], r: [0.13, 0.13, 0.22] },
+  { c: [0, -0.02, 0.83], r: [0.14, 0.15, 0.17] },
+  { c: [0, 0.2, 1.03], r: [0.14, 0.16, 0.18] },
+];
 /**
  * O guidão dourado do morceguinho (acerto do dono: montada, a criança segura com as duas mãos):
  * uma barra de lado a lado na frente do peito, abaixo do queixo, presa no varão por uma haste
