@@ -283,9 +283,11 @@ const VOLTA_DO_TUNEL = 1.5;
  * devagar no `ENTRA_NO_TUNEL`, e volta para a de antes depois da passagem). Dentro do túnel a
  * parede já a deixa aí; fora dele, com o fantasminha da saída indo junto do vagão (portão visual
  * da parte 3, 3ª rodada), ele fica do mesmo tamanho na tela a passagem inteira: de mais longe, a
- * carinha dele não chegava a `CARINHA_NA_TELA` na tela deitada.
+ * carinha dele não chegava a `CARINHA_NA_TELA` na tela deitada. Na deitada, mais perto: com o
+ * olhar mais de cima dela (`PITCH_NO_TUNEL`), a 3,4 a lente subia rente ao teto e o canto da tela
+ * passava a 0,4 de cada costela (a conferência do trem na placa).
  */
-export const ZOOM_NO_TUNEL = 3.4;
+export const ZOOM_NO_TUNEL = { emPe: 3.4, deitada: 3.0 } as const;
 
 /**
  * No carrossel da festa o olhar fica um pouco de cima (rad), baixo o bastante para a vista passar
@@ -467,7 +469,8 @@ export function criarPasseiosNaTela(d: DepsPasseios) {
       if (Math.abs(cam.zoom() - z.posto) > 1e-6) noTunel.zoom = null;
       else {
         const kz = suave((t - noTunel.entrou) / ENTRA_NO_TUNEL);
-        cam.definirZoom(z.antes + (Math.min(z.antes, ZOOM_NO_TUNEL) - z.antes) * kz);
+        const zt = cam.deitada?.() ? ZOOM_NO_TUNEL.deitada : ZOOM_NO_TUNEL.emPe;
+        cam.definirZoom(z.antes + (Math.min(z.antes, zt) - z.antes) * kz);
         z.posto = cam.zoom();
       }
     }

@@ -388,7 +388,9 @@ for (const tela of ['empe', 'deitado', 'pc'] as const)
     expect(piorFolga).toBeLessThan(TUNEL_TREM.raio + 1);
     // (portão visual da parte 3) nada tapa a cabeça dela, e nada fica encostado na lente
     const tapados = volta.amostras.filter((a) => a.tapa).map((a) => a.tapa);
-    const naLente = volta.amostras.filter((a) => a.lente < PERTO_DA_LENTE).map((a) => `${a.perto} a ${a.lente.toFixed(2)}`);
+    const naLente = volta.amostras
+      .filter((a) => a.lente < PERTO_DA_LENTE)
+      .map((a) => `${a.perto} a ${a.lente.toFixed(2)} (a lente em ${a.cam.map((v) => v.toFixed(2)).join(', ')}, ela em ${a.pes.map((v) => v.toFixed(2)).join(', ')})`);
     console.log(
       `TREM-027 ${tela} lente ${JSON.stringify({ menor: Math.min(...volta.amostras.map((a) => a.lente)).toFixed(2), tapados: tapados.length, naLente: naLente.length, exemplos: [...tapados.slice(0, 4), ...naLente.slice(0, 4)] })}`,
     );

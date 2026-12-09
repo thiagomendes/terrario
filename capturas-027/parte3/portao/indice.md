@@ -8,7 +8,7 @@ de jogo (o pescoço em curva). As fotos agora vigiam os olhos e saem de novo se 
 
 | Apontamento | O que mudou | Fotos |
 |---|---|---|
-| 0. a janela do túnel da n10 | no núcleo, `JANELA_TUNEL` vai 10,5 blocos depois da saída (pela distância no trilho); o fantasminha da saída vai junto do vagão dela e a câmera chega mais perto na passagem. A carinha grande com a mãozinha fica à vista 4,7 a 5,1 s em pé, 4 s deitado e 5,8 s no computador (era 1,1, 0,75 e 2 s) | `voltas/*/n10-dica`, `n10-tchau`, `n10-carinha.json` |
+| 0. a janela do túnel da n10 | no núcleo, `JANELA_TUNEL` vai 10,5 blocos depois da saída (pela distância no trilho); o fantasminha da saída vai junto do vagão dela e a câmera chega mais perto na passagem (3,4; deitado 3,0, para a lente ficar a 0,4 das costelas do teto, e não a 0,23). Parado o trecho dele, ele sai voando para dentro do laço e para cima, e não volta mais pelo trilho na frente da câmera (a conferência pegou ele tapando a criança). A carinha grande com a mãozinha fica à vista 4,7 a 5,1 s em pé, 4 s deitado e 5,8 s no computador (era 1,1, 0,75 e 2 s) | `voltas/*/n10-dica`, `n10-tchau`, `n10-carinha.json` |
 | 1. o varão no pescoço | a cabeça do morceguinho mais alta, e o pescoço sai baixinho do peito e sobe em curva até ela, como o de um cavalinho de carrossel; o varão passa no meio do pescoço | `brinquedos/*/morceguinho-de-perto-dia`, `carrossel-*`, `../desenhos/computador/morcego-*` |
 | 2. o montado em pé no carrossel | a câmera montada em pé mais inclinada (`INCLINA_EM_PE_NO_CARROSSEL`): ela em cima do morceguinho dela | `brinquedos/empe/carrossel-a-bordo-*` |
 | 3. a asa na carinha do vizinho | a régua mede a carinha do morceguinho de trás: a asa de quem vai na frente passa a 0,116 dela | `brinquedos/*/carrossel-*` |

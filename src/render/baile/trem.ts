@@ -373,15 +373,20 @@ export function fantasminhaDaSaida(p: PlanoTrem): V3 {
  *   (`JANELA_TUNEL.depois` - `FANTASMA_DA_SAIDA.fora`): ela passa por ele acenando;
  * - `sobe`: indo junto, flutua isso mais alto (na tela em pé, na curva, a cabeça da criança o
  *   tapava);
- * - `espera` depois de parar, volta para o lugar dele, em `volta`.
+ * - `espera` depois de parar, sai voando para dentro do laço e para cima (`afasta`, `voa`, em
+ *   `sai` blocos do trilho da criança), antes de a câmera, atrás dela, chegar onde ele parou (a
+ *   conferência do trem: voltando pelo trilho, ele passava pela lente e tapava a criança); fora
+ *   da janela, volta ao lugar dele.
  */
 export const VAI_JUNTO = {
   frente: { emPe: 3, deitada: 1.1 },
   sobe: { emPe: 0.5, deitada: 0 },
   arranca: 1.4,
   ate: 8.2,
-  espera: 3,
-  volta: 8,
+  espera: 0.8,
+  sai: 1.6,
+  afasta: 2.6,
+  voa: 1.2,
 } as const;
 /** Uma rampa macia: 0 até 0, a parábola até `w` e depois a reta (`d - w / 2`). */
 const rampa = (d: number, w: number): number => (d <= 0 ? 0 : d < w ? (d * d) / (2 * w) : d - w / 2);
@@ -408,18 +413,20 @@ export function saidaJunto(
   const d = u + frente + w / 2 - u0;
   const trecho = J.ate - w / 2 + frente;
   const fim = trecho + w + J.espera;
-  const k = d <= fim ? 0 : d >= fim + J.volta ? 1 : ((d - fim) / J.volta) ** 2 * (3 - (2 * (d - fim)) / J.volta);
-  const andou = (rampa(d, w) - rampa(d - trecho, w)) * (1 - k);
+  const s = Math.min(1, Math.max(0, (d - fim) / J.sai));
+  const k = s * s * (3 - 2 * s);
+  const andou = rampa(d, w) - rampa(d - trecho, w);
   if (andou <= 0) return { x: x0, y, z: z0, giro: giro0, andou: 0 };
   const q = pontoDoTrilho(p, u0 + andou);
   // (o lado do miolo: o trilho virado um quarto de volta para dentro do laço)
   const nx = -q.dz;
   const nz = q.dx;
   const sobe = Math.min(1, andou / 2);
+  const lado = S.lado * (S.dz + J.afasta * k);
   return {
-    x: q.x - S.lado * S.dz * nx,
-    y: y + (deitada ? J.sobe.deitada : J.sobe.emPe) * sobe * sobe * (3 - 2 * sobe),
-    z: q.z - S.lado * S.dz * nz,
+    x: q.x - lado * nx,
+    y: y + (deitada ? J.sobe.deitada : J.sobe.emPe) * sobe * sobe * (3 - 2 * sobe) + J.voa * k,
+    z: q.z - lado * nz,
     giro: Math.atan2(-q.dx, -q.dz) + S.lado * S.vira,
     andou,
   };
