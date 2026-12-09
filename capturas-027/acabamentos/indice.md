@@ -73,5 +73,5 @@ Fotos com `E2E_MODO_TESTE=0`, na placa, pelo `e2e/brinquedos-027.spec.ts` ("foto
 A gola da vampirinha, montada no carrossel, passava do alto da cabeça e as pontas pareciam chifres. Agora ela vai até a altura dos olhos, baixa em toda a volta de trás, e a frente de cada lado é redonda; o alto dela fica pelo menos 4 cm abaixo do alto da cabeça em 419 poses (andando, correndo, gestos, carrossel, trem, balanço e vassoura; `golaAcompanhaCorpo.test.ts`).
 
 - `gola-montada/vampirinha/<tela>/` (`ACABAMENTOS_SO=vampirinha`, `ACABAMENTOS_PASTA=capturas-027/acabamentos/gola-montada`): montada, de três quartos por trás (`montada-tres-quartos-costas-dia|noite`) e pela câmera do jogo (`montada-a-bordo-dia|noite`), nas três telas.
-- `gola-montada/andando/<tela>/` (`GOLA_ANDANDO=1`, `GOLA_PASTA`): as rajadas andando e correndo, de costas e de três quartos.
-- `gola-montada/jogo/<tela>/` (`GOLA_ANDANDO=1 GOLA_JOGO=1`): andando, pela câmera do jogo.
+- `gola-montada/andando/` (`GOLA_ANDANDO=1`, `GOLA_PASTA`): as rajadas de 5 quadros andando e correndo (`<quem>-<costas|lado|tres-quartos>-<n>-<empe|pc>`): a vampirinha, o vampirinho e o herói.
+- `gola-montada/jogo/` (`GOLA_ANDANDO=1 GOLA_JOGO=1`): a vampirinha andando, pela câmera do jogo (`jogo-vampirinha-andando-<n>-<empe|pc>`).
