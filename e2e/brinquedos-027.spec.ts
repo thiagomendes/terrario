@@ -923,8 +923,7 @@ for (const tela of FOTOS_FANTASIAS)
           // (3ª rodada: em pé, a tela estreita, mais de frente, para a cabeça do morceguinho caber
           // do lado dela)
           const g = (empe ? [0.75, 0.6, 0.9, 0.5] : [1.1, 0.9, 1.3, 0.75])[i % 4];
-          // (em pé, mais de cima: o morceguinho da frente, que gira junto, tapava a metade de baixo)
-          const rumo: V3 = [Math.sin(g), empe ? 0.5 : 0.3, Math.cos(g)];
+          const rumo: V3 = [Math.sin(g), 0.3, Math.cos(g)];
           // (deitado e no computador, a tela baixa: mais longe, para caber do chapéu ao pé acima da
           // barra; a Bruxinha, com o chapéu, mira mais alto e fica mais longe)
           // (3ª rodada: mira entre ela e a cabeça do morceguinho, um tico mais longe)

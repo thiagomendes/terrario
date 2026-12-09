@@ -1,6 +1,25 @@
-# Spec 027, parte 3: as fotos do portão visual (8 dez)
+# Spec 027, parte 3: as fotos do portão visual (8 e 9 dez)
 
-## 3ª rodada (em andamento, 8 dez, noite)
+## 4ª rodada (9 dez, manhã): os ajustes da 3ª revisão
+
+Todas na placa, com `E2E_MODO_TESTE=0`, nas três telas, de dia e de noite, depois do último commit
+de jogo (o pescoço em curva). As fotos agora vigiam os olhos e saem de novo se ela piscou
+(`e2e/sem-piscar.ts`).
+
+| Apontamento | O que mudou | Fotos |
+|---|---|---|
+| 0. a janela do túnel da n10 | no núcleo, `JANELA_TUNEL` vai 10,5 blocos depois da saída (pela distância no trilho); o fantasminha da saída vai junto do vagão dela e a câmera chega mais perto na passagem. A carinha grande com a mãozinha fica à vista 4,7 a 5,1 s em pé, 4 s deitado e 5,8 s no computador (era 1,1, 0,75 e 2 s) | `voltas/*/n10-dica`, `n10-tchau`, `n10-carinha.json` |
+| 1. o varão no pescoço | a cabeça do morceguinho mais alta, e o pescoço sai baixinho do peito e sobe em curva até ela, como o de um cavalinho de carrossel; o varão passa no meio do pescoço | `brinquedos/*/morceguinho-de-perto-dia`, `carrossel-*`, `../desenhos/computador/morcego-*` |
+| 2. o montado em pé no carrossel | a câmera montada em pé mais inclinada (`INCLINA_EM_PE_NO_CARROSSEL`): ela em cima do morceguinho dela | `brinquedos/empe/carrossel-a-bordo-*` |
+| 3. a asa na carinha do vizinho | a régua mede a carinha do morceguinho de trás: a asa de quem vai na frente passa a 0,116 dela | `brinquedos/*/carrossel-*` |
+| 4. a capa na vassoura | cada capa levanta pelo comprimento dela (`levantaCapaNaVassoura`): a curta da bruxinha 0,2 (cai), a de vampiro 0,76 e a de estrelas 0,9 | `vassoura/*/parada-*`, `andando-*`, `../desenhos/*/vassoura-*` |
+| 5. o selo do ícone da n9 | a vassoura sobe para o canto de cima, toda fora do selo; o arco pequeno atrás dela saiu (o selo já é o arco) | `voltas/*/quadro` |
+| 6. a costura do capuz | regravado de costas, em pé, no computador e de noite: o alto do capuz sai liso. A linha escura que fica é a sombra da beira do capuz no lençol, embaixo, e não no alto | `../desenhos/*/fantasminha-*-de-costas-dia` |
+| 7. os quadradinhos amarelos debaixo das abóboras | era o lampião contado como cubo na malha do chão: o chão em volta ganhava a sombra de canto e o de baixo não, e de noite ficava um quadrado aceso. Agora a luz em volta dele é lisa | `trem/*/laco-noite` |
+| 8. piscada e fotos sem o assunto | a foto vigia os olhos; os dois brinquedos em pé de mais longe e do alto; a teia de frente, sem o pé do pórtico; a locomotiva no meio de `passando-noite`; no carrossel de fantasia, a cabeça do morceguinho dela tem que estar na foto, longe da beira | `trem/empe/a-bordo-sentada-dia`, `brinquedos/deitado/balanco-a-bordo-noite`, `trem/computador/passando-noite`, `brinquedos/empe/os-dois-*`, `fantasias/*/carrossel-*`, `brinquedos/computador/teia-de-perto-dia` |
+| 9. o carrossel de noite | o chão em oito gomos de dois lilases; o chão, as bolinhas laranja e o babado vão no plástico que as lâmpadas da beira alumiam (escurecem pouco de noite) | `brinquedos/*/carrossel-noite`, `carrossel-a-bordo-noite` |
+
+## 3ª rodada (8 dez, noite)
 
 Regravadas depois do commit 523a8fd6, na placa, com `E2E_MODO_TESTE=0`:
 - `voltas/*`: a n9 (o desenho da vassoura no `quadro`) e a n10. Na n10, a mãozinha só aparece com
