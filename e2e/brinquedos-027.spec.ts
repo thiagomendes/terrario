@@ -69,7 +69,7 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
     // desenhando por software, entre ler onde ela está e o quadro sair, o carrossel girava e ela
     // ficava atrás do mastro)
     const w = window as unknown as {
-      __cam: { p: number[]; a: number[]; fov: number; segue?: { c: [number, number]; longe: number; y: number; ay: number } } | null;
+      __cam: { p: number[]; a: number[]; fov: number; segue?: { c: [number, number]; longe: number; y: number; ay: number; gira?: number } } | null;
       __encaixar: boolean;
     };
     w.__cam = null;
@@ -96,8 +96,9 @@ async function abrir(browser: Browser, tamanho: Tamanho, id: string, nitido = fa
       if (f.segue) {
         const q = e.jogadorPes!();
         const s = f.segue;
-        const d = Math.hypot(q[0] - s.c[0], q[2] - s.c[1]) || 1;
-        pp = [s.c[0] + ((q[0] - s.c[0]) / d) * s.longe, s.y, s.c[1] + ((q[2] - s.c[1]) / d) * s.longe];
+        // (`gira`: a câmera desliza na volta, este tanto do rumo dela, para vê-la de três quartos)
+        const ang = Math.atan2(q[0] - s.c[0], q[2] - s.c[1]) + (s.gira ?? 0);
+        pp = [s.c[0] + Math.sin(ang) * s.longe, s.y, s.c[1] + Math.cos(ang) * s.longe];
         aa = [q[0], q[1] + s.ay, q[2]];
       }
       c.position.set(pp[0], pp[1], pp[2]);
@@ -643,6 +644,10 @@ for (const tela of FOTOS_ACAB)
         ({ q, ux, uz } = await perto());
         await camera([q[0] + ux * 3.2, q[1] + 0.5, q[2] + uz * 3.2], [q[0], q[1] + 0.1, q[2]], 0.8);
         await foto('morcego', `de-lado-${nome}`, 120);
+        // de costas, de perto (a nuca, as orelhonas por trás e os ombros das asas)
+        ({ q, ux, uz } = await perto());
+        await camera([q[0] + ux * 1.3 - uz * 2.2, q[1] + 1.2, q[2] + uz * 1.3 + ux * 2.2], [q[0] + uz * 0.9, q[1] + 0.35, q[2] - ux * 0.9], 0.8);
+        await foto('morcego', `de-costas-${nome}`, 120);
         // o carrossel inteiro, de fora e de cima (em pé, mais longe: mais alto, acima dos postes e
         // das placas do caminho)
         await camera([c.x + 5 * longe, c.y + 2.2 + 2 * longe, c.z + 5 * longe], [c.x, c.y + 0.8, c.z], 0.95);
@@ -670,6 +675,17 @@ for (const tela of FOTOS_ACAB)
           },
         );
         await foto('morcego', `montada-${nome}`, 2500);
+        // de perto, de três quartos (a câmera da foto: na do jogo, atrás dela, o corpo dela tapava
+        // o morceguinho em que ela vai montada)
+        // (de três quartos pela frente dela, de fora da roda e um tico de cima: a carinha dele e a
+        // dela, as mãos no guidão; de trás, a cabeça dela tapava tudo)
+        await page.evaluate(
+          ({ p, a, s }) => ((window as unknown as { __cam: unknown }).__cam = { p, a, fov: 0.9, segue: s }),
+          // (`gira` positivo vai para a frente dela; com 0,32, de fora da roda, ela saía quase de
+          // lado e o cabelo tapava o rosto)
+          { p: [0, 0, 0], a: [0, 0, 0], s: { c: [c.x, c.z] as [number, number], longe: 2.2 + 3 * longe, y: c.y + 2.8, ay: 0.6, gira: 0.75 } },
+        );
+        await foto('morcego', `montada-perto-${nome}`, 1500);
         await camera(null);
         await encaixar(true);
         await quadros(3);

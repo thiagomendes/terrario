@@ -4,8 +4,8 @@ import { CORPOS, IDS_MODELOS, aparenciaPadrao, aplicarCorpo, type Aparencia } fr
 import { FANTASIAS, FANTASIAS_DE_MORADOR, FANTASIAS_PREMIUM } from '../../src/personagem/fantasias';
 import type { Peca } from '../../src/personagem/boneco';
 import { PREMIUM } from '../../src/jogo/alma';
-import { CABECA_MORCEGO, VARAO_MORCEGO, bolasDoPescoco } from '../../src/render/baile/brinquedos';
-import { CORPO_MORCEGO, SELA_MORCEGO, pecasFinasDaAsa, pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
+import { CABECA_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
+import { CORPO_MORCEGO, MANTA_MORCEGO, SELA_MORCEGO, pecasFinasDaAsa, pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
 import { ALTURA_SOBE_DESCE_MORCEGO, MORCEGOS_CARROSSEL } from '../../src/jogo/brinquedosBaile';
 import { JUNTAS_PASSEIO } from '../../src/render/baile/passeios';
 import { atravessado, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
@@ -18,7 +18,7 @@ import { COMPLETO, posesDoCarrossel } from './posesDoCarrossel';
  * inteiras no corpo do morceguinho, e a asa nova, na raiz de antes, cortava a cintura.
  *
  * - **As pernas** (abertas: `JUNTAS_PASSEIO.carrossel.pernasAbre`) passam por fora do corpo, da
- *   barriga, do pescoço e da sela: o corpo do morceguinho, varrido de lado a lado em retas de 2 em
+ *   barriga, do peito e da sela: o corpo do morceguinho, varrido de lado a lado em retas de 2 em
  *   2 cm, não atravessa perna nenhuma; no máximo a coxa encosta, afundando um dedinho no pelúcia
  *   (`ENCOSTA`).
  * - **As asas** (a membrana, varrida de ponta a ponta, o braço, os dedos e a garrinha do pulso)
@@ -27,6 +27,9 @@ import { COMPLETO, posesDoCarrossel } from './posesDoCarrossel';
  * - **As asas e os vizinhos** (portão visual, 8 dez: os dedos de um cruzavam a cara do outro): as
  *   asas de um morceguinho passam longe (`LONGE`) da cabeça, das orelhonas, do corpo, do varão e
  *   das asas dos morceguinhos da frente e de trás, em qualquer altura do sobe e desce.
+ * - **A cabeça do de trás** (a prancha `B`, 9 dez: a cabeça desceu, pousada no peito) não encosta
+ *   em quem monta no da frente: nas costas, no cabelo, na roupa, na mochila; a fantasia que abre
+ *   atrás dela sentada (a capa, as asas, a guitarra) no máximo encosta na pelúcia.
  *
  * Quem: cada modelo e corpo, sem fantasia, com cada fantasia (dos temas, dos moradores e as
  * premium) e com cada premium vestível que não é chapéu (a roupa, as costas, a mão e o ombro).
@@ -109,7 +112,6 @@ function folgaDoVizinho(d: number, dy: number): { f: number; onde: string } {
     // uma bola na frente dela que vai até 5 cm à frente, de bochecha a bochecha, e mais `LONGE`
     // de folga: portão visual da parte 3, 3ª rodada, a asa de um passava na carinha do outro)
     { nome: 'carinha', c: [0, CABECA_MORCEGO.y - 0.02, CABECA_MORCEGO.z + 0.14], r: [0.24 + LONGE, 0.17 + LONGE, 0.16 + LONGE] },
-    ...bolasDoPescoco().map((p) => ({ nome: 'pescoço', c: p.c, r: p.r })),
     ...CORPO_MORCEGO,
   ];
   let m = { f: Infinity, onde: '' };
@@ -166,8 +168,21 @@ function vestidos(): { rotulo: string; a: Aparencia }[] {
  * uma beira à outra da bola achatada (ou da sela), por dentro dela.
  */
 function retasDoCorpo(): { nome: string; a: V3; c: V3 }[] {
+  const out = varrerBolas(CORPO_MORCEGO);
+  const passo = 0.02;
+  // (a sela e a manta creme por baixo dela, um tico maior)
+  for (const [nome, s] of [
+    ['sela', SELA_MORCEGO],
+    ['manta', MANTA_MORCEGO],
+  ] as const)
+    for (let y = s.c[1] - s.t[1] / 2; y <= s.c[1] + s.t[1] / 2 + 1e-9; y += passo / 2)
+      for (let z = s.c[2] - s.t[2] / 2; z <= s.c[2] + s.t[2] / 2 + 1e-9; z += passo)
+        out.push({ nome, a: [s.c[0] - s.t[0] / 2, y, z], c: [s.c[0] + s.t[0] / 2, y, z] });
+  return out;
+}
+/** Bolas achatadas varridas de lado a lado: retas em x, de 2 em 2 cm em y e z, por dentro delas. */
+function varrerBolas(bolas: readonly { nome: string; c: readonly number[]; r: readonly number[] }[]): { nome: string; a: V3; c: V3 }[] {
   const out: { nome: string; a: V3; c: V3 }[] = [];
-  const bolas = [...CORPO_MORCEGO, ...bolasDoPescoco().map((p) => ({ nome: 'pescoço', c: p.c, r: p.r }))];
   const passo = 0.02;
   for (const b of bolas)
     for (let y = b.c[1] - b.r[1]; y <= b.c[1] + b.r[1]; y += passo)
@@ -177,11 +192,22 @@ function retasDoCorpo(): { nome: string; a: V3; c: V3 }[] {
         const w = b.r[0] * Math.sqrt(u);
         out.push({ nome: b.nome, a: [b.c[0] - w, y, z], c: [b.c[0] + w, y, z] });
       }
-  const s = SELA_MORCEGO;
-  for (let y = s.c[1] - s.t[1] / 2; y <= s.c[1] + s.t[1] / 2 + 1e-9; y += passo / 2)
-    for (let z = s.c[2] - s.t[2] / 2; z <= s.c[2] + s.t[2] / 2 + 1e-9; z += passo)
-      out.push({ nome: 'sela', a: [s.c[0] - s.t[0] / 2, y, z], c: [s.c[0] + s.t[0] / 2, y, z] });
   return out;
+}
+/**
+ * A cabeça do morceguinho de trás (a bola, a carinha e as orelhonas), no espaço da sela deste, com
+ * ele `dy` mais alto: na prancha `B` (9 dez) a cabeça desceu, quase pousada no peito, e não pode
+ * encostar nas costas, na capa nem nas asas de fantasia de quem monta no da frente.
+ */
+function cabecaDeTras(dy: number, cab: { y: number; z: number } = CABECA_MORCEGO): { nome: string; a: V3; c: V3; raio?: number }[] {
+  const { y, z } = cab;
+  const retas: { nome: string; a: V3; c: V3; raio?: number }[] = varrerBolas([
+    { nome: 'cabeça de trás', c: [0, y, z], r: [0.25 * 1.12, 0.25, 0.25] },
+    // (a carinha sai até uns 3 cm da bola da cabeça: os olhos, o focinho e as bochechas)
+    { nome: 'carinha de trás', c: [0, y - 0.02, z + 0.14], r: [0.24, 0.17, 0.16] },
+  ]);
+  for (const p of pontosDasOrelhonas(cab)) retas.push({ nome: 'orelhona de trás', a: p, c: p, raio: 0.03 });
+  return retas.map((r) => ({ ...r, a: doVizinho(-1, r.a, dy), c: doVizinho(-1, r.c, dy) }));
 }
 const RETAS = retasDoCorpo();
 const ASAS = [...pecasFinasDaAsa(-1), ...pecasFinasDaAsa(1)];
@@ -236,7 +262,7 @@ describe('spec 027 (parte 3, M1): montada no morceguinho, as pernas por fora do 
     quem: { rotulo: string; a: Aparencia }[],
     emQue: typeof poses,
     so: (p: Peca) => boolean,
-    retas: typeof RETAS | typeof ASAS,
+    retas: { nome: string; a: V3; c: V3; raio?: number }[],
   ): { f: number; quem: string; c?: (typeof lista)[number]; formas: number }[] {
     const vistas = new Map<string, { f: number; onde: string }>();
     const out: { f: number; quem: string; c?: (typeof lista)[number]; formas: number }[] = [];
@@ -274,7 +300,7 @@ describe('spec 027 (parte 3, M1): montada no morceguinho, as pernas por fora do 
   });
 
   it(
-    'as pernas: o corpo, a barriga, o pescoço e a sela do morceguinho não atravessam perna nenhuma (a coxa só encosta)',
+    'as pernas: o corpo, a barriga, o peito e a sela do morceguinho não atravessam perna nenhuma (a coxa só encosta)',
     () => {
       const [pior] = varrer(lista, parada, pernas, RETAS);
       console.log(`PERNAS: ${lista.length} vestidos parados, ${pior.formas} formas de perna; a menor folga ${pior.f.toFixed(3)} (${pior.quem})`);
@@ -314,6 +340,36 @@ describe('spec 027 (parte 3, M1): montada no morceguinho, as pernas por fora do 
     console.log(`VIZINHOS: ${pior.f.toFixed(3)} (${pior.quem})`);
     expect(pior.f, pior.quem).toBeGreaterThan(LONGE);
   });
+
+  it(
+    'a cabeça do morceguinho de trás não encosta em quem monta no da frente (as costas, a capa, as asas de fantasia)',
+    () => {
+      // (o que vai nas costas não mexe nos gestos: só parada. A régua, como a das asas: cada
+      // vestido no modelo que chega mais perto, e cada modelo sem nada, com o cabelo dele; a
+      // varredura inteira, com `CARROSSEL_COMPLETO=1`. Cada altura do sobe e desce do de trás,
+      // numa medida só de cada vestido)
+      const perto = COMPLETO ? lista : lista.filter((c) => c.rotulo.startsWith(`${MAIS_PERTO_DAS_ASAS} `) || / sem fantasia$/.test(c.rotulo));
+      const retas = [-1, -0.5, 0, 0.5, 1].flatMap((x) =>
+        cabecaDeTras(x * ALTURA_SOBE_DESCE_MORCEGO).map((r) => ({ ...r, nome: `${r.nome}, ${(x * ALTURA_SOBE_DESCE_MORCEGO).toFixed(2)} mais alto` })),
+      );
+      // (no máximo encosta na pelúcia, como a perna no corpo do bicho, `ENCOSTA`. A cabeça baixa da
+      // prancha `B` fica bem atrás das costas de quem monta no da frente: no fim do respirar, ela
+      // deita um tico para trás, e a ponta da orelhona de dentro do de trás, no alto do sobe e
+      // desce, chega na nuca dela, uns 2 cm. Nenhuma altura nem fundura da cabeça que cabe na frente
+      // do varão, nem orelhonas menores, mais abertas ou deitadas para trás, afastam mais que meio
+      // centímetro. O que sai das costas, a capa, as asas e a guitarra da fantasia e as mochilas,
+      // encosta um tico mais, como antes da prancha `B`: a cabeça a 0,46 encostava 2,6 cm na gola do
+      // vampirinho)
+      const eFantasia = (c: (typeof lista)[number]) =>
+        / (fantasia|premium) /.test(c.rotulo) || !!c.a.premium?.costas || (!c.a.fantasia && c.a.acessorio === 'mochila');
+      const [corpo] = varrer(perto.filter((c) => !eFantasia(c)), parada, todos, retas);
+      const [fantasia] = varrer(perto.filter(eFantasia), parada, todos, retas);
+      console.log(`CABECA DE TRAS: ${perto.length} vestidos parados; o corpo a ${corpo.f.toFixed(3)} (${corpo.quem}); a fantasia a ${fantasia.f.toFixed(3)} (${fantasia.quem})`);
+      expect(corpo.f, corpo.quem).toBeGreaterThan(-ENCOSTA);
+      expect(fantasia.f, fantasia.quem).toBeGreaterThan(-ENCOSTA - 0.005);
+    },
+    600_000,
+  );
 
   it('as pernas abertas só no carrossel: nas outras poses de sentar, nada muda', () => {
     for (const [nome, j] of Object.entries(JUNTAS_PASSEIO))

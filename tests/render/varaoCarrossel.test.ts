@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../../src/temas/todos';
-import { CABECA_MORCEGO, GUIDAO_MORCEGO, VARAO_MORCEGO, bolasDoPescoco } from '../../src/render/baile/brinquedos';
-import { pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
+import { CABECA_MORCEGO, GUIDAO_MORCEGO, VARAO_MORCEGO } from '../../src/render/baile/brinquedos';
+import { PEITO_MORCEGO, pontosDasOrelhonas } from '../../src/render/baile/morceguinho';
 import { atravessado, cabecas, corpos, medirSentado, type MedidaSentado } from '../jogo/passageiroTrem';
 import { COMPLETO, posesDoCarrossel } from './posesDoCarrossel';
 import { aparenciaPadrao, aplicarCorpo, type Corpo, type ModeloId } from '../../src/personagem/aparencia';
@@ -16,7 +16,8 @@ import { aparenciaPadrao, aplicarCorpo, type Corpo, type ModeloId } from '../../
  *   peça encosta, no catálogo parado (cabeças e o que vai no corpo) e, nos enfeites que mais
  *   chegam perto, com a cabeça virando e em cada gesto da roda (os braços ficam
  *   de fora: as mãos seguram o guidão). O medidor conta a peça furada inteira (`atravessado`).
- * - **A cabeça, o pescoço e as orelhinhas do morceguinho** (bolas): os pontos finos de cada peça
+ * - **A cabeça, o peito e as orelhinhas do morceguinho** (bolas; na prancha `B` do dono, 9 dez, o
+ *   pescoço comprido virou o peito gordinho, que sobe até debaixo da cabeça): os pontos finos de cada peça
  *   de quem monta (24 por volta) não entram neles mais que o teto do pano (6 cm), e o corpo e o
  *   rosto ficam longe.
  *
@@ -44,10 +45,15 @@ const EIXOS: { nome: string; a: V3; c: V3; raio: number }[] = [
   { nome: 'varão', a: [0, -0.6, VARAO_MORCEGO], c: [0, 3.2, VARAO_MORCEGO], raio: 0.045 },
   { nome: 'haste do guidão', a: [0, g.y, g.z], c: [0, g.y, VARAO_MORCEGO], raio: 0.026 },
 ];
+/** Onde começa o alto do peito, à frente de quem monta (blocos, no espaço da sela). */
+const PEITO_ALTO = 0.75;
 /** As bolas do morceguinho perto de quem monta (o meio e os raios). */
 const BOLAS: { nome: string; c: V3; r: V3 }[] = [
   { nome: 'cabeça', c: [0, CABECA_MORCEGO.y, CABECA_MORCEGO.z], r: [0.28, 0.25, 0.25] },
-  ...bolasDoPescoco().map((p) => ({ nome: 'pescoço', c: p.c, r: p.r })),
+  // (do peito, só o alto, que ficou no lugar do pescoço, na frente do rosto e do corpo de quem monta:
+  // o de baixo, entre as pernas, é da régua das pernas, `morceguinhoMontado.test.ts`, que deixa o
+  // pé e a perna encostarem no corpo do bicho como num cavalinho)
+  ...PEITO_MORCEGO.filter((p) => p.c[2] > PEITO_ALTO).map((p) => ({ nome: 'peito', c: p.c, r: p.r })),
   ...[-1, 1].map((s) => orelhona(s)),
 ];
 /**
@@ -124,7 +130,7 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
   );
 
   it(
-    'a cabeça, o pescoço e as orelhinhas do morceguinho: o pano entra no máximo um dedinho, e o corpo e o rosto ficam longe',
+    'a cabeça, o peito e as orelhinhas do morceguinho: o pano entra no máximo um dedinho, e o corpo e o rosto ficam longe',
     () => {
       const EH_PANO = /^(saia|lencol)/;
       let pano = { f: -Infinity, quem: '' };
@@ -154,7 +160,7 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
     900_000,
   );
 
-  it('portão visual (3ª rodada): o varão passa no pescoço, atrás da cabeça e das orelhonas, e nunca sai do cocuruto', () => {
+  it('portão visual (3ª rodada): o varão passa no peito, atrás da cabeça e das orelhonas, e nunca sai do cocuruto', () => {
     const R = 0.045;
     // (a cabeça: a distância do eixo do varão até a casca, de cima a baixo dela)
     const cab = BOLAS[0];
@@ -167,12 +173,12 @@ describe('spec 027 (parte 3, revisão de 8 dez): o varão e a cabeça do morcegu
     // (positiva: o varão fica atrás da cabeça; a folga é da casca do varão)
     const folgaCabeca = -cabeca - R;
     const orelhas = Math.min(...pontosDasOrelhonas(CABECA_MORCEGO).map((p) => Math.hypot(p[0], p[2] - VARAO_MORCEGO))) - R - 0.03;
-    // (e dentro do pescoço: algum trecho do varão inteiro dentro de uma bola dele)
-    const dentro = bolasDoPescoco().some((p) => {
+    // (e dentro do peito: algum trecho do varão inteiro dentro de uma bola dele)
+    const dentro = PEITO_MORCEGO.some((p) => {
       const dz = (VARAO_MORCEGO - p.c[2]) / p.r[2];
       return dz * dz < 1 && R < p.r[0] * Math.sqrt(1 - dz * dz) - 0.04;
     });
-    console.log(`VARAO no pescoço: a cabeça a ${folgaCabeca.toFixed(3)}, as orelhonas a ${orelhas.toFixed(3)}, dentro do pescoço ${dentro}`);
+    console.log(`VARAO no peito: a cabeça a ${folgaCabeca.toFixed(3)}, as orelhonas a ${orelhas.toFixed(3)}, dentro do peito ${dentro}`);
     expect(folgaCabeca).toBeGreaterThan(0.02);
     expect(orelhas).toBeGreaterThan(0.02);
     expect(dentro).toBe(true);
