@@ -89,20 +89,31 @@ export const VARAO_MORCEGO = 0.94;
  */
 export const CABECA_MORCEGO = { y: 0.46, z: 1.3 } as const;
 /**
- * O pescoço que liga a cabeça ao corpo: um tubo redondo (de ponta redonda) que sobe para a frente,
- * do peito (`de`, `raio`) até debaixo da cabeça (`ate`, `raioCima`), por baixo dos pés de quem
- * monta; o varão passa no meio dele. Engrossa para cima, onde ninguém encosta: fino por igual, lia
- * um cano. (Em bolas soltas, lia uma lagarta de contas.)
+ * O pescoço que liga a cabeça ao corpo: um tubo redondo que sai do peito (`de`, `raio`) baixinho
+ * para a frente, por baixo dos pés de quem monta, e sobe em curva até debaixo da cabeça (`ate`,
+ * `raioCima`), puxado por `curva`, como o pescoço de um cavalinho de carrossel; o varão passa no
+ * meio dele. (Em bolas soltas, lia uma lagarta de contas; reto e comprido, um cano.)
  */
-export const PESCOCO_MORCEGO = { de: [0, -0.29, 0.53], ate: [0, 0.3, 1.14], raio: 0.125, raioCima: 0.24 } as const;
-/** O pescoço em bolas encavaladas (a 3 cm uma da outra), para as medidas dos testes. */
-export function bolasDoPescoco(): { c: [number, number, number]; r: [number, number, number] }[] {
-  const { de, ate, raio, raioCima } = PESCOCO_MORCEGO;
-  const n = Math.ceil(Math.hypot(ate[0] - de[0], ate[1] - de[1], ate[2] - de[2]) / 0.03);
+export const PESCOCO_MORCEGO = {
+  de: [0, -0.29, 0.53],
+  curva: [0, -0.17, 1.12],
+  ate: [0, 0.3, 1.14],
+  raio: 0.125,
+  raioCima: 0.17,
+} as const;
+/** `n + 1` pontos do pescoço, do peito à cabeça (o meio e o raio de cada um). */
+export function pontosDoPescoco(n: number): { c: [number, number, number]; r: number }[] {
+  const { de, curva, ate, raio, raioCima } = PESCOCO_MORCEGO;
   return Array.from({ length: n + 1 }, (_, i) => {
-    const r = raio + ((raioCima - raio) * i) / n;
-    return { c: [0, 1, 2].map((e) => de[e] + ((ate[e] - de[e]) * i) / n) as [number, number, number], r: [r, r, r] };
+    const t = i / n;
+    const u = 1 - t;
+    const c = [0, 1, 2].map((e) => u * u * de[e] + 2 * u * t * curva[e] + t * t * ate[e]) as [number, number, number];
+    return { c, r: raio + (raioCima - raio) * t * t };
   });
+}
+/** O pescoço em bolas encavaladas (a uns 3 cm uma da outra), para as medidas dos testes. */
+export function bolasDoPescoco(): { c: [number, number, number]; r: [number, number, number] }[] {
+  return pontosDoPescoco(36).map((p) => ({ c: p.c, r: [p.r, p.r, p.r] }));
 }
 /**
  * O guidão dourado do morceguinho (acerto do dono: montada, a criança segura com as duas mãos):
@@ -210,7 +221,7 @@ export const ALCA_ARO = 0.35;
  * pescoço, o guidão e o varão de sempre.
  */
 function morcegoDeMontar(k: Kit): void {
-  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, pescoco: PESCOCO_MORCEGO, guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
+  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, pescoco: pontosDoPescoco(6), guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
 }
 /**
  * Quanto o balanço de teia escurece de noite (as outras peças escurecem 0,38): as duas

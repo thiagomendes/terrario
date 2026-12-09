@@ -332,7 +332,8 @@ export function carinhaDeMorcego(k: Kit, cab: CabecaMorcego): void {
 /** O lugar do guidão e do varão (de `brinquedos.ts`, para não importar de volta). */
 export interface MedidasMontar {
   cabeca: { y: number; z: number };
-  pescoco: { de: readonly number[]; ate: readonly number[]; raio: number; raioCima: number };
+  /** Os pontos do pescoço, do peito à cabeça (o meio e o raio de cada um). */
+  pescoco: readonly { c: readonly number[]; r: number }[];
   guidao: { y: number; z: number; meia: number; pegador: number };
   varao: number;
 }
@@ -353,12 +354,14 @@ export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   k.caixa(sl.t, sl.c, COR.laranja, 0.03);
   k.bola(1, [corpo.c[0], corpo.c[1], sl.c[2]], COR.creme, [corpo.r[0] + 0.008, corpo.r[1] + 0.006, 0.03], undefined, 8);
   // o pescoço que liga a cabeça ao corpo, subindo para a frente, por baixo dos pés de quem monta
+  // (pedaços de tubo entre os pontos da curva, com uma bolinha em cada junta: a curva lisa)
   const pd = m.pescoco;
-  const de: V3 = [pd.de[0], pd.de[1], pd.de[2]];
-  const ate: V3 = [pd.ate[0], pd.ate[1], pd.ate[2]];
-  haste(k, de, ate, pd.raio, MC.corpo, 12, pd.raioCima);
-  k.bola(pd.raio, de, MC.corpo, [1, 1, 1], undefined, 8);
-  k.bola(pd.raioCima, ate, MC.corpo, [1, 1, 1], undefined, 8);
+  pd.forEach((p, i) => {
+    const c: V3 = [p.c[0], p.c[1], p.c[2]];
+    k.bola(p.r, c, MC.corpo, [1, 1, 1], undefined, 10);
+    const q = pd[i + 1];
+    if (q) haste(k, c, [q.c[0], q.c[1], q.c[2]], p.r, MC.corpo, 12, q.r);
+  });
   // a cabeça (lá na frente, erguida, na frente do varão), as orelhonas e a carinha
   const { y: cy, z: cz } = m.cabeca;
   k.bola(0.25, [0, cy, cz], MC.corpo, [1.12, 1, 1]);

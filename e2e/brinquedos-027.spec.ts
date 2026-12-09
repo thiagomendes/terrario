@@ -422,9 +422,9 @@ for (const tela of FOTOS)
       if (tela === 'empe') {
         const L = Math.hypot(c.x - b.x, c.z - b.z) || 1;
         const [ux, uz] = [(c.x - b.x) / L, (c.z - b.z) / L];
-        const g = 0.22;
+        const g = 0.05;
         const [rx, rz] = [ux * Math.cos(g) - uz * Math.sin(g), ux * Math.sin(g) + uz * Math.cos(g)];
-        await camera([c.x + rx * 13, y + 11, c.z + rz * 13], [c.x + (b.x - c.x) * 0.45, y + 0.5, c.z + (b.z - c.z) * 0.45], 0.95);
+        await camera([c.x + rx * 14, y + 13, c.z + rz * 14], [c.x + (b.x - c.x) * 0.3, y + 0.5, c.z + (b.z - c.z) * 0.3], 0.95);
       } else await camera([mx, y + 15, c.z + 12], [mx, y + 0.5, c.z - 1], 0.95);
       await foto(`os-dois-${nome}`, 2500);
       await camera(null);
@@ -923,7 +923,8 @@ for (const tela of FOTOS_FANTASIAS)
           // (3ª rodada: em pé, a tela estreita, mais de frente, para a cabeça do morceguinho caber
           // do lado dela)
           const g = (empe ? [0.75, 0.6, 0.9, 0.5] : [1.1, 0.9, 1.3, 0.75])[i % 4];
-          const rumo: V3 = [Math.sin(g), 0.3, Math.cos(g)];
+          // (em pé, mais de cima: o morceguinho da frente, que gira junto, tapava a metade de baixo)
+          const rumo: V3 = [Math.sin(g), empe ? 0.5 : 0.3, Math.cos(g)];
           // (deitado e no computador, a tela baixa: mais longe, para caber do chapéu ao pé acima da
           // barra; a Bruxinha, com o chapéu, mira mais alto e fica mais longe)
           // (3ª rodada: mira entre ela e a cabeça do morceguinho, um tico mais longe)
