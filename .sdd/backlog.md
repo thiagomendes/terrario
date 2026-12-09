@@ -5,7 +5,20 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 ## Fila combinada (23 nov 2026; a 037 entrou em 24 nov)
 
 **Ordem de execução (dono, 6 dez 2026; vale sobre a numeração abaixo, que é histórica):**
-1. **027** Noite das Fantasias, parte 3 (os passeios) (em andamento, não publicada: parou na nuvem em 8 dez com o portão visual pedindo consertos no trem; o dono quer todos os ajustes antes de publicar, inclusive o morceguinho, a vassoura e o capuz do fantasminha; ver a Situação em `.sdd/specs/027-mundo-halloween/tasks.md`, ramo `feat/027-parte-3`)
+1. ~~**027** Noite das Fantasias, parte 3 (os passeios)~~ **publicada em 9 dez** (ver "Feitas"). Falta a rodada em família.
+1a. **Acabamentos da 027 parte 3, logo depois de publicar** (regra do dono de 9 dez: médios em peças que não mudaram), conserto solto, antes da 020:
+   - a abóbora gigante de noite atrás do balanço, que pode assustar (vem primeiro);
+   - a nuca no porta-vassouras, à noite, em pé;
+   - o carrossel montado, deitado, com a criança pequena no canto;
+   - os botões tapando os dois brinquedos, em pé, de noite;
+   - o laço visto de cima, de noite, claro demais;
+   - a capa da bruxinha parecendo babador;
+   - a orelha do morceguinho de lado.
+1b. **Defeito antigo: a mãozinha da dica na chegada** (`guia-chegada` c6, `e2e/guia-chegada.spec.ts:212`): a mãozinha não aparece em até 4 s. Cai também na `main` (achado na conferência da 027, 9 dez).
+1c. **Limpeza:**
+   - o `Ref.barra` espelha a caixa e deixa as varetas quase transparentes; é usado em 206 lugares de outros mundos;
+   - `encaixeFantasias` e `encaixeFantasiasFesta` com uns 200 s no Vitest: passar para a régua com chave;
+   - suítes antigas de e2e (`capturas-037`, `noite-fantasias-fotos`) que chamam o `pick` sem a escala da página.
 2. **020** Casca nativa (o app nos aparelhos da família, sem loja)
 3. **045** Riqueza do Doce Reino
 4. **046** Riqueza do Rancho Alegre
@@ -175,6 +188,12 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 - **A dica "trocar" nos fãs da plateia da Vila** (achado na revisão da 027, 21 nov): o defeito da dica de trocar nos fãs da plateia, a conferir e consertar numa spec própria. Fora da 027.
 
 ## Feitas e publicadas (resumo)
+- **027, Noite das Fantasias, parte 3, os passeios (9 dez 2026):**
+  - **O que entrou:** o trenzinho no laço com o túnel e os fantasminhas nas janelinhas; o carrossel de morceguinhos; o balanço de teia; as vassouras de montar com o porta-vassouras; as missões n9 (passar de vassoura sob os arcos) e n10 (dar tchau ao fantasminha na saída do túnel); `VERSAO_REDE` 23.
+  - **Desenhos:** o dono escolheu a alternativa A do morceguinho, da vassoura e do capuz.
+  - **Portão visual:** quatro rodadas no computador, mais a da nuvem. A última já seguiu as regras novas do ciclo (ver `.sdd/memoria.md`, 9 dez).
+  - **Conferência:** 85 min, com a paridade 36/36. Escapou um defeito só do ramo, a lente no túnel no computador, consertado antes de publicar.
+  - **Falta:** a rodada em família e os acabamentos da lista 1a.
 - **042, Conferência mais rápida (7 dez 2026):** só ferramenta de teste; o jogo da criança fica igual. Na nuvem, o navegador de teste liga um modo de teste (escala 2,5, sem sombra e brilho, as malhas na tela a cada 1 s, a lógica em tempo real); a `conferir.ts` repete sozinha o que caiu, no ramo e na base; o mapa de som mais fino; as réguas de som fora do mundo 3D; o Vitest 2,3 vezes mais rápido. A régua do dono: o tamanho da 040 conferido em 84 min com a repetição (na 040: 198 min, mais 185 de repetições e 114 na `main`), nada caindo só no ramo. 9 testes de prazo foram para o "só no aparelho" e 1 para a quarentena, com o que conferir jogando. De quebra: na roda aberta no celular deitado, a coluna da esquerda dá licença.
 - **040, O som de dentro de casa (5 dez 2026):** dentro de casa, o som de fora abafa (porta aberta: a chuva uns −13 dB; fechada: uns −18 dB, nunca abaixo de −20), com passagem de uns 0,5 s, em todos os mundos: casas que a criança constrói, portas de bloco e casas prontas (estas no nível "porta aberta"). Só cliente, sem `VERSAO_REDE`. A régua da chuva no navegador achou e corrigiu o Q do abafador. Primeira spec toda na nuvem.
 - **039, Móveis e utensílios, parte 2 (27 nov 2026):** fogão (cozinha sem carvão, com o anel na panela e vapor), geladeira (guarda comida, abre com luz), mesa (até 4 em volta comem juntas, com pratinhos; a cadeira posta colada vira de frente para a mesa; a câmera de lado mostra a amiga), TV de rack (quatro desenhos nossos: joaninha, barquinho, trenzinho e ovelhinhas) e aparelho de som (musiquinha de 20 s), com os painéis e as receitas na aba Casa. `VERSAO_REDE` 20 (a 027 passou para 21 e 22). Paridade 36 de 36; duas rodadas do portão visual; a sala de teste da nuvem com a geladeira e o fogão voltando depois de a sala dormir.
