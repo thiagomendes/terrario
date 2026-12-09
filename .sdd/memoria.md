@@ -12,7 +12,7 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
   ```
   Se um vídeo falhar, ele prefere o texto a esperar regravar.
 - **Decisões** (26 nov): pela caixa de perguntas, com opções e a recomendada primeiro. Quando ele não consegue descrever o que quer, mostrar opções concretas para ele reagir funciona bem.
-- **Na nuvem, 24 horas** (4 dez): sem limite de horário para trabalhar nem para testar. Os boletins continuam nos horários em que o dono lê.
+- **Horário** (7 dez): das 7h às 23h de Brasília no computador do dono, testes inclusive. A fase de 24 horas na nuvem (4 a 8 dez) acabou.
 - **Sem prazos** (1 dez): não dizer "fica para amanhã" nem estimar a hora de terminar. Fazer o que der até o horário combinado e contar o que andou.
 - **Relatório visual ao fechar a spec** (6 nov): evidências, números, fotos, decisões e o que falta, no Painel do Terrário.
 - **Publicar sem esperar o ok dele** (16 nov): ao fim de cada spec, depois de conferir tudo. Em seguida, mandar o resumo com fotos e o aviso para recarregar.
@@ -27,6 +27,15 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
 - **Toda spec com número** (6 dez): todo tema do backlog que vai virar spec já recebe o número, mesmo antes de escrita, com a pasta `.sdd/specs/NNN-slug/` e um `spec.md` com `status: DRAFT` (só o número e o resumo, até ser escrita). O número não é a ordem. Conserto solto de defeito não precisa de número.
 - **Revisão de spec proporcional** (5 dez): spec pequena, só de cliente e sem visual novo, o orquestrador revisa sozinho; o agente novo revisa quando mexe no núcleo, na rede, no servidor ou traz visual novo. Medir pelo retrabalho no código se algo escapa.
 - **Processo mais leve antes de spec nova** (5 dez): "continuar assim é inviável para manutenção e evolução do game". Depois da 040, antes de qualquer spec, otimizar a conferência na nuvem (o plano está no backlog, "Conferência mais rápida").
+- **Ciclo de entrega mais curto** (9 dez, depois de um estudo com o Fable). O motivo: na 027 parte 3, a construção levou 12 h e o acabamento depois dos portões passou de 39 h; o portão não liberou de primeira em nenhuma das 8 últimas specs. O dono adotou:
+  - o portão visual por peça, assim que ela fica pronta (o portão final continua);
+  - desenho novo numa prancha para o dono antes de construir em volta, seguindo com a recomendada até ele responder;
+  - dois revisores novos em paralelo na 1ª rodada, um em "a criança entende?" e o outro no acabamento;
+  - testes lentos e paridade só no fim da fase ou da spec;
+  - agente com 45 min sem avanço devolve o problema;
+  - da 2ª rodada em diante, o portão olha só o que mudou: grave segura sempre, e médio em peça que não mudou vai para uma lista consertada logo depois de publicar, que aparece no boletim.
+
+  Não adotou: specs cortadas por atração; as specs continuam inteiras. A régua única das fotos e as medidas em pixels (tamanho do alvo da dica, controles tapando o assunto, claridade à noite) entram aos poucos, dentro das specs, quando o problema aparece.
 - **Agentes editam código só com Edit e Write** (16 nov): script de shell que reescreve arquivo é barrado pelo modo automático.
 
 ## Como o orquestrador vinha trabalhando (passagem para a nuvem, 4 dez 2026)
