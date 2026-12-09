@@ -12,7 +12,7 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
   ```
   Se um vídeo falhar, ele prefere o texto a esperar regravar.
 - **Decisões** (26 nov): pela caixa de perguntas, com opções e a recomendada primeiro. Quando ele não consegue descrever o que quer, mostrar opções concretas para ele reagir funciona bem.
-- **Na nuvem, 24 horas** (4 dez): sem limite de horário para trabalhar nem para testar. Os boletins continuam nos horários em que o dono lê.
+- **Horário** (7 dez): das 7h às 23h de Brasília no computador do dono, testes inclusive. A fase de 24 horas na nuvem (4 a 8 dez) acabou.
 - **Sem prazos** (1 dez): não dizer "fica para amanhã" nem estimar a hora de terminar. Fazer o que der até o horário combinado e contar o que andou.
 - **Relatório visual ao fechar a spec** (6 nov): evidências, números, fotos, decisões e o que falta, no Painel do Terrário.
 - **Publicar sem esperar o ok dele** (16 nov): ao fim de cada spec, depois de conferir tudo. Em seguida, mandar o resumo com fotos e o aviso para recarregar.
