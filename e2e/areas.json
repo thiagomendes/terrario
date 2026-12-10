@@ -782,12 +782,6 @@
     },
     {
       "suite": "guia-chegada.spec.ts",
-      "titulo": "c6 em pé: chega no canteiro 4",
-      "motivo": "defeito do jogo, não do teste: no celular em pé, a criança chega pela trilha virada de lado para a obra e os fantasmas da camada de baixo ficam fora da tela (à esquerda) ou atrás do boneco; a mãozinha não acha lugar e não aparece (3 de 3 em 24 nov, com o diagnóstico no log)",
-      "nota": "sai da quarentena quando a mãozinha (src/ui/alma/maoObra.ts) ou a chegada no canteiro for consertada"
-    },
-    {
-      "suite": "guia-chegada.spec.ts",
       "titulo": "c3 inteira andando",
       "motivo": "provável defeito do jogo: às vezes a criança para na padaria (a 0,7 do ponto), o guia diz que chegou, o ✓ do núcleo não vem e o chegou volta a falso sem pegadas: fica parada na porta (1 de 3 em 24 nov, 1 de 2 na 027)",
       "nota": "conferir a regra de chegar do cliente contra a do núcleo"

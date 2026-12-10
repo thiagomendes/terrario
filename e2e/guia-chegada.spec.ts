@@ -196,7 +196,13 @@ test('c6 em pé: chega no canteiro 4 e a mãozinha mostra onde o toque põe o bl
   let postos = 0;
   for (let k = 0; k < 2; k++) {
     const fm = await page.evaluate(() => window.__guia!.fantasmaDaMao());
-    if (!fm) break;
+    if (!fm) {
+      // por que cada bloco de baixo ficou de fora (para achar a causa)
+      console.log(
+        `guia: c6 sem lugar no toque ${k + 1}: ${await page.evaluate(() => window.__guia!.motivoMao?.())} corpo ${JSON.stringify(await page.evaluate(() => window.__brumaluz!.caixaDoBonecoNaTela?.()))}`,
+      );
+      break;
+    }
     const t = await page.evaluate(
       (q) => window.__brumaluz!.telaDoPonto!(q.x + 0.5, q.y + 0.5, q.z + 0.5),
       fm,
