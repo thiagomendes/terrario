@@ -115,7 +115,7 @@ export function criarMaoObra(e: EstadoDepuracao, scene: Scene): MaoObra {
     return !!p && p.x === f.x && p.y === f.y && p.z === f.z;
   }
 
-  /** Testes: por que a mãozinha do bolo não achou lugar (o último motivo). */
+  /** Testes: por que a mãozinha não achou lugar (no bolo, o último motivo; na obra, o de cada bloco). */
   let motivo = '';
   function escolher(): Ponto | null {
     const pes = e.jogadorPes?.();
@@ -145,6 +145,7 @@ export function criarMaoObra(e: EstadoDepuracao, scene: Scene): MaoObra {
       t.y < corpo.y1 + FOLGA_DO_CORPO;
     let melhor: Ponto | null = null;
     let custo = Infinity;
+    const motivos: string[] = [];
     for (const f of lista) {
       if (f.y > yMin) continue;
       const t = tela(f.x + 0.5, f.y + 0.5, f.z + 0.5);
@@ -157,18 +158,33 @@ export function criarMaoObra(e: EstadoDepuracao, scene: Scene): MaoObra {
       // e os 20% da largura em pé jogavam fora os blocos azuis à vista ao lado do boneco quando
       // a criança chega de viés pela porta do tapume (sem eles a mãozinha não aparecia, c6).
       const esquerda = !!t && (seguida ? t.x >= mx : maoBoaParaDica(t, innerWidth, innerHeight));
+      // (testes: na obra, o motivo de cada bloco de baixo que ficou de fora)
+      const fora = (m: string) => {
+        if (!seguida) motivos.push(`${f.x},${f.z} ${m}`);
+      };
       if (!t || !esquerda || t.x > innerWidth - mx || t.y < cima || t.y > innerHeight - baixo) {
         if (seguida) motivo = `tela ${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'atras'}`;
+        fora(`tela ${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'atras'}`);
         continue;
       }
-      if (!seguida && pessoas.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < 75)) continue;
-      if (naFrenteDoCorpo(t)) continue;
+      if (!seguida && pessoas.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < 75)) {
+        fora('gente');
+        continue;
+      }
+      if (naFrenteDoCorpo(t)) {
+        fora('corpo');
+        continue;
+      }
       // no bolo o toque é do canto (o fantasma mais perto do dedo na tela), sem conferir o raio
-      if (!seguida && !toquePega(t.x, t.y, f, todos)) continue;
+      if (!seguida && !toquePega(t.x, t.y, f, todos)) {
+        fora('raio');
+        continue;
+      }
       const k = Math.hypot(f.x + 0.5 - pes[0], f.z + 0.5 - pes[2]);
       // nem colado no boneco (o corpo tapa), nem longe (o dedo não alcança)
       if (k > (seguida ? 6 : 4.5)) {
         if (seguida) motivo = `longe ${k.toFixed(1)}`;
+        fora(`longe ${k.toFixed(1)}`);
         continue;
       }
       // no bolo, o de trás primeiro (o da frente, cheio, taparia o de trás)
@@ -178,6 +194,7 @@ export function criarMaoObra(e: EstadoDepuracao, scene: Scene): MaoObra {
         melhor = { x: f.x, y: f.y, z: f.z };
       }
     }
+    if (!seguida) motivo = motivos.join('; ');
     return melhor;
   }
 
