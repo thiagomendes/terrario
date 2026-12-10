@@ -32,3 +32,14 @@ Tiradas com o código dos commits 0c350b47 a 5fb32b65. As raias e as câmeras da
 - **A gola** (`golas/vampirinha-*`, `vampirinha/<empe|deitado|computador>/montada-tres-quartos-costas-*`): abre menos em cima; de perfil sem tapa-orelha, e montada a aba não cruza a bochecha.
 - **O carrossel pela câmera do jogo** (`morcego/<empe|deitado|computador>/montada-a-bordo-*`, `vampirinha/*/montada-a-bordo-*`): o morceguinho dela no meio da tela; a carinha do de trás vai para a beira.
 - Os outros (`capas/bruxinha-*`, `capas/principe-*`, `golas/heroi-*`) não mudaram: estão aqui para comparar.
+
+## Rodada 3, depois da 3ª olhada (`rodada-3/`)
+
+Tiradas com o código do commit 4a5b4822. Nas fotos das capas e das golas, cada boneco anda numa raia a 4 blocos das outras (antes, dois caíam na mesma e saíam um dentro do outro), e a abóbora gigante fica longe da linha de cada câmera (antes, de costas, ela ficava em volta da cabeça dele).
+
+- **A capa de estrelas** (`capas/capa-estrelas-andando-*`): a mesma forma da capa do herói (a fita ondulada com dobras). Só o tecido muda: o veludo, a lua e as estrelas soltas, chatas no pano, nunca em fila. De lado: `-lado-1..5-<pc|empe|deitado>`.
+- **O cachecol por cima da capa** (`capas/cachecol-e-capa-andando-*`): de lado, de três quartos e de costas.
+- **A capa do vampiro** (`golas/vampirinho-correndo-*`, `golas/vampirinha-andando-*`): voltou à da 1ª rodada. Da 2ª ficou só a gola: mais baixa, sem tapa-orelha e sem cruzar a bochecha. A gola abre um tico mais em cima dos ombros, longe do cabelo comprido.
+- **O carrossel pela câmera do jogo** (`morcego/<empe|deitado|computador>/montada-a-bordo-*`, `vampirinha/*/montada-a-bordo-*`): voltou ao enquadramento da 1ª rodada (1,35 em pé e 1,2 deitado).
+- **A vampirinha montada** (`vampirinha/*/montada-tres-quartos-costas-*`): a gola, de três quartos de costas.
+- Os outros (`capas/bruxinha-*`, `capas/principe-*`, `golas/heroi-*`, `morcego/*` fora do a bordo) não mudaram: estão aqui para comparar.
