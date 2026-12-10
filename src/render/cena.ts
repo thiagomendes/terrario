@@ -1365,6 +1365,11 @@ export interface EstadoDepuracao {
   caixaDoDestaque?: () => number[] | null;
   /** Testes: onde um ponto do mundo aparece na tela (coordenadas CSS), ou null atrás da câmera. */
   telaDoPonto?: (x: number, y: number, z: number) => { x: number; y: number } | null;
+  /**
+   * A caixa do boneco da criança na tela (coordenadas CSS), das peças à vista: a mãozinha da
+   * obra não aponta para um bloco que o corpo tapa. Null sem o boneco à vista.
+   */
+  caixaDoBonecoNaTela?: () => { x0: number; y0: number; x1: number; y1: number } | null;
   /** Testes: vira o olhar para o centro da tela mirar este ponto do mundo. */
   mirarPonto?: (x: number, y: number, z: number) => void;
   /** Mira um bloco pelo centro da tela (testes): yaw e pitch para o raio da câmera passar no centro dele. */
@@ -5496,6 +5501,29 @@ export function criarCena(
     if (v.z < 0 || v.z > 1) return null;
     const r = canvas.getBoundingClientRect();
     return { x: r.left + (v.x / w) * r.width, y: r.top + (v.y / h) * r.height };
+  };
+  estado.caixaDoBonecoNaTela = () => {
+    if (!personagem.raiz.isEnabled()) return null;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const m of personagem.raiz.getChildMeshes(false)) {
+      if (!m.isEnabled() || !m.isVisible || m.visibility <= 0 || !m.getTotalVertices()) continue;
+      // (as peças do boneco não sincronizam a caixa no mundo, `naVista`: os cantos da caixa
+      // local vão pela matriz de agora)
+      const mundo = m.getWorldMatrix();
+      for (const c of m.getBoundingInfo().boundingBox.vectors) {
+        const q = Vector3.TransformCoordinates(c, mundo);
+        const t = estado.telaDoPonto!(q.x, q.y, q.z);
+        if (!t) continue;
+        x0 = Math.min(x0, t.x);
+        y0 = Math.min(y0, t.y);
+        x1 = Math.max(x1, t.x);
+        y1 = Math.max(y1, t.y);
+      }
+    }
+    return x0 <= x1 ? { x0, y0, x1, y1 } : null;
   };
   // spec 032: onde fica a mão da criança na tela (a mãozinha do "Toque para comer" aponta ali)
   estado.maoNaTela = () => {

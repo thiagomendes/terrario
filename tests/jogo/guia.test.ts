@@ -31,6 +31,7 @@ import {
   type MundoDoGuia,
 } from '../../src/jogo/guia';
 import type { V3 } from '../../src/jogo/caminho';
+import { MIOLO_CANTEIRO, noLoteObra } from '../../src/world/obras';
 
 const m = (id: string): Missao => missaoPorId(id)!;
 
@@ -61,6 +62,16 @@ describe('030: alvo da missão na Cidade Grande', () => {
     expect(a.x).toBeGreaterThanOrEqual(l.x0);
     expect(a.x).toBeLessThan(l.x0 + l.largura);
     expect(chegouAoAlvo(a, l.x0 - 3, l.z0 - 3)).toBe(false);
+    // na calçada, na frente da porta do tapume, ainda não chegou (de lá a obra fica de lado);
+    // lá dentro, perto dos blocos do fundo, continua chegada
+    const [fx, fz] = a.lugar!.frente;
+    expect(chegouAoAlvo(a, fx, fz)).toBe(false);
+    // nem no vão da porta, na fileira do tapume (a um passo do ponto de dentro)
+    const [px, pz] = noLoteObra(l, 3, 0);
+    const [qx, qz] = noLoteObra(l, 4, 0);
+    expect(chegouAoAlvo(a, (px + qx) / 2 + 0.5, (pz + qz) / 2 + 0.5)).toBe(false);
+    const [bx, bz] = noLoteObra(l, MIOLO_CANTEIRO.s1, MIOLO_CANTEIRO.f1);
+    expect(chegouAoAlvo(a, bx + 0.5, bz + 0.5)).toBe(true);
   });
 
   it('passeio: o lugar ainda não visto mais perto pela calçada; os vistos não voltam', () => {

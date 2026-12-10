@@ -14,11 +14,14 @@ import type { EstadoDepuracao } from '../../render/cena';
 import { fantasmaNoRaio } from '../../jogo/miraObra';
 import { Bloco } from '../../world/blocks';
 import { CANTEIRO_BOLO } from '../../world/protecao';
+import { maoBoaParaDica } from './dicaToque';
 
 const CONTORNO = '#5a3a22';
 const MENTA = '#5fe3c4';
 /** Parada sem pôr bloco: a mãozinha mostra de novo (s). */
 const ESPERA_MAO = 8;
+/** O dedo da mãozinha fica pelo menos isto fora da caixa do boneco na tela (px). */
+const FOLGA_DO_CORPO = 8;
 
 /** A mãozinha (desenho nosso); também a da dica de toque (`dicaToque.ts`). */
 export const MAO_SVG = `<svg viewBox="0 0 80 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -126,9 +129,20 @@ export function criarMaoObra(e: EstadoDepuracao, scene: Scene): MaoObra {
     const gente = (e.criaturas?.() ?? [])
       .filter((c) => Math.hypot(c.x - pes[0], c.z - pes[2]) < 10)
       .flatMap((c) => [tela(c.x, c.y + 0.7, c.z), tela(c.x, c.y + 1.5, c.z)]);
+    // O próprio boneco pela caixa dele na tela (as peças de verdade, com a cabeça larga): os
+    // círculos de 75 px em volta da linha do meio do corpo jogavam fora, por 1 ou 2 px, o bloco
+    // azul à vista logo ao lado do cabelo. Sem a caixa, os círculos.
     // (no bolo, a mãozinha pode ficar atrás do boneco: ele fica transparente, spec 031)
-    if (!seguida) for (const dy of [0.5, 1.1, 1.7]) gente.push(tela(pes[0], pes[1] + dy, pes[2]));
+    const corpo = seguida ? null : (e.caixaDoBonecoNaTela?.() ?? null);
+    if (!seguida && !corpo)
+      for (const dy of [0.5, 1.1, 1.7]) gente.push(tela(pes[0], pes[1] + dy, pes[2]));
     const pessoas = gente.filter((t): t is { x: number; y: number } => !!t);
+    const naFrenteDoCorpo = (t: { x: number; y: number }) =>
+      !!corpo &&
+      t.x > corpo.x0 - FOLGA_DO_CORPO &&
+      t.x < corpo.x1 + FOLGA_DO_CORPO &&
+      t.y > corpo.y0 - FOLGA_DO_CORPO &&
+      t.y < corpo.y1 + FOLGA_DO_CORPO;
     let melhor: Ponto | null = null;
     let custo = Infinity;
     for (const f of lista) {
@@ -138,11 +152,17 @@ export function criarMaoObra(e: EstadoDepuracao, scene: Scene): MaoObra {
       const mx = seguida ? 34 : Math.min(190, innerWidth * 0.2);
       const cima = seguida ? 44 : 130;
       const baixo = seguida ? 110 : 150;
-      if (!t || t.x < mx || t.x > innerWidth - mx || t.y < cima || t.y > innerHeight - baixo) {
+      // Na obra, do lado esquerdo basta a mão inteira caber na tela, fora do joystick e da barra
+      // (`maoBoaParaDica`, a mesma mãozinha da dica de toque): a coluna de botões fica à direita,
+      // e os 20% da largura em pé jogavam fora os blocos azuis à vista ao lado do boneco quando
+      // a criança chega de viés pela porta do tapume (sem eles a mãozinha não aparecia, c6).
+      const esquerda = !!t && (seguida ? t.x >= mx : maoBoaParaDica(t, innerWidth, innerHeight));
+      if (!t || !esquerda || t.x > innerWidth - mx || t.y < cima || t.y > innerHeight - baixo) {
         if (seguida) motivo = `tela ${t ? `${Math.round(t.x)},${Math.round(t.y)}` : 'atras'}`;
         continue;
       }
       if (!seguida && pessoas.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < 75)) continue;
+      if (naFrenteDoCorpo(t)) continue;
       // no bolo o toque é do canto (o fantasma mais perto do dedo na tela), sem conferir o raio
       if (!seguida && !toquePega(t.x, t.y, f, todos)) continue;
       const k = Math.hypot(f.x + 0.5 - pes[0], f.z + 0.5 - pes[2]);

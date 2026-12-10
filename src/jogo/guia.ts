@@ -11,7 +11,7 @@ import { lavouraDoBloco, madura } from './plantio';
 import { Bloco, obterBloco } from '../world/blocks';
 import type { LoteCidade, PlanoCidade } from '../world/cidade';
 import { frenteDaLoja, rotaPelaCidade, type LugarCidade } from '../world/ruasCidade';
-import { loteDoCanteiro, noLoteObra } from '../world/obras';
+import { loteDoCanteiro, MIOLO_CANTEIRO, noLoteObra } from '../world/obras';
 import { frenteDaPorta, noLote, TAM_LOTE, type Lote, type PlanoPovoado } from '../world/povoado';
 import type { PlanoCanto } from '../world/cantoMissoes';
 import type { PlanoVila } from '../world/vilaNeon';
@@ -177,6 +177,22 @@ export function lugarDoCanteiro(p: PlanoCidade, l: LoteCidade): LugarCidade {
   return { frente: fora, passos: [[dentro[0], p.h + 1, dentro[1]]] };
 }
 
+/**
+ * O lado de dentro do tapume do canteiro (o miolo, em blocos do mundo). Chegar na obra é pisar
+ * aqui: com o raio em volta do passo de dentro, a criança "chegava" ainda na calçada, na porta do
+ * tapume, de lado para a obra, e a mãozinha não achava bloco azul à vista (o c6 em pé).
+ */
+export function caixaDoMioloCanteiro(l: LoteCidade): CaixaChao {
+  const [ax, az] = noLoteObra(l, MIOLO_CANTEIRO.s0, MIOLO_CANTEIRO.f0);
+  const [bx, bz] = noLoteObra(l, MIOLO_CANTEIRO.s1, MIOLO_CANTEIRO.f1);
+  return {
+    x0: Math.min(ax, bx),
+    z0: Math.min(az, bz),
+    x1: Math.max(ax, bx) + 1,
+    z1: Math.max(az, bz) + 1,
+  };
+}
+
 /** Quanto se anda pela calçada de (x, z) até a frente do lugar (a rota dos moradores). */
 function andarNaCidade(p: PlanoCidade, de: { x: number; z: number }, lugar: LugarCidade): number {
   const rota = rotaPelaCidade(p, [de.x, de.z], lugar.frente);
@@ -216,8 +232,9 @@ function alvoNaCidade(
       placa: [l.x0 + l.largura / 2, p.h + 1, l.z0 + l.profundidade / 2],
       figura: `obra:${c.canteiro}`,
       lugar,
-      // chegou é lá dentro, perto dos blocos azuis (na porta do tapume ela ainda não vê a obra)
-      raio: 1.6,
+      // chegou é lá dentro, perto dos blocos azuis (na porta do tapume ela ainda não vê a obra):
+      // do lado de dentro do tapume, e continua chegada andando em volta da obra
+      caixa: caixaDoMioloCanteiro(l),
     };
   }
   if (c.tipo === 'lugares') {
