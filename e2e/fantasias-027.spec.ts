@@ -220,6 +220,10 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
           setTarget(v: unknown): void;
         };
         cam.position.set(...f.p);
+        // (lista de depois da 027, 10 dez: as luzes dos premium, como as estrelas da capa, apagam
+        // nos amigos a mais de 9,5 blocos da câmera do jogo, e a câmera do jogo fica com a criança,
+        // longe da praça; a câmera da foto está perto: acesas, como no jogo)
+        for (const m of c.getScene().meshes) if (m.material?.name.startsWith('premium-luz-')) m.isVisible = true;
         const alvo = cam.position.clone();
         alvo.set(...f.a);
         cam.setTarget(alvo);
@@ -254,7 +258,25 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
     // (cada um longe dos outros, andando para o −z de verdade: o boneco de amigo só anda quando
     // ele muda de lugar. A cada quadro, o lugar vem do relógio desde a última volta ao começo, e
     // a câmera vai junto com quem está na foto: `__golaCam`, o desvio da câmera e do alvo)
-    const lista = quem.map((q, i) => ({ ...q, x: base.x - 6 + i * 6, y: base.y, z, yaw: Math.PI }));
+    // (lista de depois da 027, 10 dez: cada um numa raia sem peça do chão. Na do príncipe havia uma
+    // abóbora, e o amigo de mentirinha, posto pelo teste sem física, passava por dentro dela; no
+    // jogo a abóbora é sólida. A raia anda de meio em meio bloco até ficar a 1,3 de toda abóbora
+    // do chão no trecho que ele anda nas tomadas, uns 16 blocos, e longe da abóbora gigante, que
+    // tapava a câmera)
+    const pecas = await page.evaluate(() =>
+      window
+        .__brumaluz!.baile!()!
+        .pecas.filter((p) => p.tipo === 'abobora' || p.tipo === 'abobora-gigante')
+        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 1.3 : (p.n ?? 6) / 2 + 2.5] as [number, number, number]),
+    );
+    const raiaLivre = (x0: number) => {
+      for (const d of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5]) {
+        const x = x0 + d;
+        if (pecas.every(([px, pz, r]) => Math.abs(px - x) > r || pz > z + r || pz < z - 16 - r)) return x;
+      }
+      return x0;
+    };
+    const lista = quem.map((q, i) => ({ ...q, x: raiaLivre(base.x - 6 + i * 6), y: base.y, z, yaw: Math.PI }));
     await page.evaluate((l) => {
       const w = window as unknown as {
         __golaT0: number;
