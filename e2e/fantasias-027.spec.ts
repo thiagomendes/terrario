@@ -267,16 +267,23 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
       window
         .__brumaluz!.baile!()!
         .pecas.filter((p) => p.tipo === 'abobora' || p.tipo === 'abobora-gigante')
-        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 1.3 : (p.n ?? 6) / 2 + 2.5] as [number, number, number]),
+        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 1.3 : (p.n ?? 6) / 2 + 1] as [number, number, number]),
     );
+    // (a folga da raia: o quanto a peça mais perto passa da conta dela; a primeira raia com folga
+    // em toda peça, a mais perto da de antes; se nenhuma tiver, a de mais folga)
+    const folga = (x: number) =>
+      Math.min(...pecas.filter(([, pz, r]) => pz <= z + r && pz >= z - 16 - r).map(([px, , r]) => Math.abs(px - x) - r), 9);
     const raiaLivre = (x0: number) => {
-      for (const d of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5]) {
-        const x = x0 + d;
-        if (pecas.every(([px, pz, r]) => Math.abs(px - x) > r || pz > z + r || pz < z - 16 - r)) return x;
-      }
-      return x0;
+      let melhor = x0;
+      for (let d = 0; d <= 4; d += 0.5)
+        for (const x of d === 0 ? [x0] : [x0 + d, x0 - d]) {
+          if (folga(x) > 0) return x;
+          if (folga(x) > folga(melhor)) melhor = x;
+        }
+      return melhor;
     };
     const lista = quem.map((q, i) => ({ ...q, x: raiaLivre(base.x - 6 + i * 6), y: base.y, z, yaw: Math.PI }));
+    console.log(`RAIAS ${tela}: ${lista.map((l, i) => `${l.id} ${(l.x - (base.x - 6 + i * 6)).toFixed(1)} (folga ${folga(l.x).toFixed(2)})`).join(', ')}`);
     await page.evaluate((l) => {
       const w = window as unknown as {
         __golaT0: number;
