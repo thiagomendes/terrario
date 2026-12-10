@@ -271,11 +271,36 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
       window
         .__brumaluz!.baile!()!
         .pecas.filter((p) => !p.ate)
-        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 2 : p.tipo === 'abobora-gigante' ? (p.n ?? 6) / 2 + 1 : 0.9] as [number, number, number]),
+        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 2 : p.tipo === 'abobora-gigante' ? (p.n ?? 6) / 2 + 1 : 0.9, p.tipo === 'abobora-gigante'] as [number, number, number, boolean]),
     );
+    // (3ª olhada, 10 dez: de costas, a abóbora gigante lá longe, no rumo da câmera, ficava em volta
+    // da cabeça dele, como se ele estivesse dentro dela; e de três quartos, a câmera olha para trás
+    // dele. A gigante conta pela linha de cada câmera, que passa por ele e segue adiante: o centro
+    // dela fica a mais do raio e 1,5 bloco dessa linha, até 40 blocos. As outras abóboras contam
+    // também até 6 blocos atrás)
+    const naConta = ([, pz, r, gig]: [number, number, number, boolean], z0: number, vel: number) =>
+      gig || (pz <= z0 + 6 + r && pz >= z0 - vel * 2.2 - 2 * kRaia - r - 1);
     const kRaia = tela === 'empe' ? 1.5 : 1;
     // (as câmeras de lado e de três quartos andam do lado −x dele: `tomadas`, abaixo)
     const cameras = [2.6 * kRaia, 1.9 * kRaia];
+    // (o lugar de cada câmera, em x e z, em volta dele, como nas `tomadas`)
+    const olhos: Array<[number, number]> = [[-2.6 * kRaia, 0], [-1.9 * kRaia, -1.9 * kRaia], [-1.7 * kRaia, 2.0 * kRaia]];
+    const longeDaLinha = (px: number, pz: number, r: number, x: number, z0: number, vel: number) => {
+      let pior = 99;
+      // (as fotos saem de 0,7 a uns 2,2 s depois da volta ao começo)
+      for (let s = 0.6; s <= 2.4; s += 0.3)
+        for (const [cx, cz] of olhos) {
+          const bz = z0 - vel * s;
+          const n = Math.hypot(cx, cz);
+          const ux = -cx / n;
+          const uz = -cz / n;
+          const t = (px - x) * ux + (pz - bz) * uz;
+          if (t > 40) continue;
+          const d = t > 0 ? Math.abs((px - x) * uz - (pz - bz) * ux) : Math.hypot(px - x, pz - bz);
+          pior = Math.min(pior, d - r - 1.5);
+        }
+      return pior;
+    };
     // (a folga da raia: o quanto a peça mais perto passa da conta dela, no trecho que ele anda
     // durante uma tomada (uns 2,2 s); a primeira raia com folga em toda peça, a mais perto da de
     // antes, e cada um pode também começar uns blocos antes ou depois; se nenhuma tiver, a de mais
@@ -283,15 +308,19 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
     const folga = (x: number, z0: number, vel: number) =>
       Math.min(
         ...pecas
-          .filter(([, pz, r]) => pz <= z0 + 2 * kRaia + r + 1 && pz >= z0 - vel * 2.2 - 2 * kRaia - r - 1)
+          .filter((p) => naConta(p, z0, vel))
           // (o banco tem 2 blocos de comprido: 1,2 de folga nas raias das câmeras)
-          .map(([px, , r]) => Math.min(Math.abs(px - x) - r, ...cameras.map((c) => Math.abs(px - (x - c)) - Math.max(r, 1.2)))),
+          .map(([px, pz, r, gig]) =>
+            gig
+              ? longeDaLinha(px, pz, r, x, z0, vel)
+              : Math.min(Math.abs(px - x) - r, ...cameras.map((c) => Math.abs(px - (x - c)) - Math.max(r, 1.2))),
+          ),
         9,
       );
     const raiaLivre = (x0: number, vel: number) => {
       let melhor = { x: x0, z };
-      for (const z0 of [z, z - 4, z + 4, z - 8, z + 8])
-        for (let d = 0; d <= 4; d += 0.5)
+      for (const z0 of [z, z - 4, z + 4, z - 8, z + 8, z - 12, z + 12])
+        for (let d = 0; d <= 12; d += 0.5)
           for (const x of d === 0 ? [x0] : [x0 + d, x0 - d]) {
             if (folga(x, z0, vel) > 0) return { x, z: z0 };
             if (folga(x, z0, vel) > folga(melhor.x, melhor.z, vel)) melhor = { x, z: z0 };
