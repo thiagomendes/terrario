@@ -345,16 +345,14 @@ export function vistaNoCarrossel(alturaPivo: number, zoom: number, deitada = fal
  * fora dela, olhando para o mastro. Subir a câmera não dá: ela iria para o babado do toldo
  * (`brinquedosNaTela.test.ts`).
  *
- * 2ª olhada (revisor de 10 dez): com 1,35, a carinha no meio da tela era a do morceguinho de trás,
- * encostada no pé dela, e o dela aparecia de nuca. Nas fotos, com mais de π/2 (1,95) a carinha de
- * trás seguia no meio; com 0,8, o morceguinho dela fica no meio da tela, a carinha dele de lado
- * junto das pernas dela, e a do de trás vai para a beira.
+ * 2ª olhada (revisor de 10 dez): com 1,95 e com 0,8 o enquadramento ficou pior que com 1,35 e
+ * 1,2; o revisor escolheu este, e ele fica.
  */
 export function inclinaNoCarrossel(deitada: boolean): number {
   return deitada ? INCLINA_DEITADA_NO_CARROSSEL_BAILE : INCLINA_EM_PE_NO_CARROSSEL;
 }
-export const INCLINA_EM_PE_NO_CARROSSEL = 0.8;
-export const INCLINA_DEITADA_NO_CARROSSEL_BAILE = 0.8;
+export const INCLINA_EM_PE_NO_CARROSSEL = 1.35;
+export const INCLINA_DEITADA_NO_CARROSSEL_BAILE = 1.2;
 /**
  * A distância da câmera montada no carrossel na tela deitada (acabamento de 9 dez: na de 4, a da
  * vila, a criança ficava pequena num canto da tela baixa, atrás do morceguinho e do varão).
