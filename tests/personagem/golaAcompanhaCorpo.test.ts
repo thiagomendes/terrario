@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../../src/temas/todos';
 import { CORPOS, ESTILOS_CABELO, IDS_MODELOS, aparenciaPadrao, aplicarCorpo, vestirFantasia, type Aparencia } from '../../src/personagem/aparencia';
 import { planoBoneco, type Peca, type PlanoBoneco } from '../../src/personagem/boneco';
-import { BASE_DA_GOLA, GOLA_FORRO, aberturaDaGola, pontoDaGola } from '../../src/personagem/bonecoFesta';
+import { GOLA_FORRO, aberturaDaGola, pontoDaGola } from '../../src/personagem/bonecoFesta';
 import { FANTASIAS, FANTASIAS_DE_MORADOR, FANTASIAS_PREMIUM } from '../../src/personagem/fantasias';
 import { PREMIUM } from '../../src/jogo/alma';
 import { PITCH_BAIXO, PITCH_CIMA } from '../../src/player/camera';
@@ -101,8 +101,11 @@ const OLHAR = (() => {
 function piorNaGola(plano: PlanoBoneco, poses: typeof DO_CORPO): { f: number; onde: string } {
   const gola = plano.pecas.find((p) => p.nome === 'gola-alta-forro')!;
   const pala = plano.pecas.find((p) => p.nome === 'gola-pala')!;
-  // (a gola começa `BASE_DA_GOLA` abaixo do alto do tronco, nas costas: `pontoDaGola`)
-  const troncoH = gola.malha!.pos[1] + BASE_DA_GOLA;
+  // (o alto do tronco sai do primeiro ponto do forro, o de baixo na ponta da frente, t = 0 e
+  // u = −1: `pontoDaGola` com o tronco em 0 dá a altura dele acima do alto do tronco. Lista de
+  // depois da 027, 10 dez: antes a conta tirava só `BASE_DA_GOLA`, mas esse ponto também sobe
+  // `ERGUE_GOLA`, e o teste media uma gola 14 cm mais alta que a desenhada)
+  const troncoH = gola.malha!.pos[1] - pontoDaGola(0, 0, -1, GOLA_FORRO.dr, GOLA_FORRO.baixa)[1];
   const cabeca = plano.pecas.filter(EH_CABECA);
   let pior = { f: -Infinity, onde: '' };
   for (const pose of poses) {
