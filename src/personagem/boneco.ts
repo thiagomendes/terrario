@@ -15,7 +15,6 @@ import {
   type MedidasBoneco,
 } from './bonecoFantasia';
 import { vestirPremiumNoPlano } from './bonecoPremium';
-import { pivoDaCapaNaGola } from './bonecoFesta';
 import { pecasVestidas, type FantasiaVestida } from './fantasias';
 import { acessorioEscondido } from './tesouroEFantasia';
 import { temPes } from './brinquedoAndar';
@@ -994,8 +993,6 @@ export function planoBoneco(a: Aparencia): PlanoBoneco {
   // lista de depois da 027 (10 dez, decisão do orquestrador): com capa, o cachecol fica, por cima
   // dela, como se veste de verdade (a criança escolheu os dois)
   if (pecas.some((p) => p.junta === 'capa')) cachecolPorCimaDaCapa(pecas);
-  // (e, com a gola alta, o pano da capa cai da beira de baixo da gola: `pivoDaCapaNaGola`)
-  if (pecas.some((p) => p.nome === 'gola-alta')) juntas.capa = { ...juntas.capa, pos: pivoDaCapaNaGola(medidas) };
   // spec 026: de patins (só na Vila Neon), por cima do sapato, das botas e do tênis
   if (a.patins) vestirPatins(pecas, medidas);
   // parte 3: de skate (a prancha debaixo dos pés; o corpo sobe em cima dela na pose)
