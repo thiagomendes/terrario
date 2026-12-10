@@ -317,17 +317,34 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
           ),
         9,
       );
+    // (e longe das raias dos que já escolheram, 4 blocos: na 3ª olhada, dois caíram na mesma raia e
+    // as fotos saíram com os dois bonecos um dentro do outro)
+    const raiasTomadas: number[] = [];
     const raiaLivre = (x0: number, vel: number) => {
       let melhor = { x: x0, z };
+      const livre = (x: number) => raiasTomadas.every((t) => Math.abs(t - x) >= 4);
       for (const z0 of [z, z - 4, z + 4, z - 8, z + 8, z - 12, z + 12])
         for (let d = 0; d <= 12; d += 0.5)
           for (const x of d === 0 ? [x0] : [x0 + d, x0 - d]) {
+            if (!livre(x)) continue;
             if (folga(x, z0, vel) > 0) return { x, z: z0 };
-            if (folga(x, z0, vel) > folga(melhor.x, melhor.z, vel)) melhor = { x, z: z0 };
+            if (!livre(melhor.x) || folga(x, z0, vel) > folga(melhor.x, melhor.z, vel)) melhor = { x, z: z0 };
           }
       return melhor;
     };
-    const lista = quem.map((q, i) => ({ ...q, ...raiaLivre(base.x - 6 + i * 6, q.vel), y: base.y, yaw: Math.PI }));
+    const lista = quem.map((q, i) => {
+      const r = raiaLivre(base.x - 6 + i * 6, q.vel);
+      raiasTomadas.push(r.x);
+      return { ...q, ...r, y: base.y, yaw: Math.PI };
+    });
+    // (as abóboras mais perto de cada um, para conferir a conta no registro)
+    for (const l of lista)
+      console.log(
+        `PERTO ${l.id}: ${pecas
+          .filter(([px, pz]) => Math.abs(px - l.x) < 4 && pz < l.z + 8 && pz > l.z - 16)
+          .map(([px, pz, r]) => `(${(px - l.x).toFixed(1)}, ${(pz - l.z).toFixed(1)}, r ${r})`)
+          .join(' ')}`,
+      );
     console.log(
       `RAIAS ${tela}: ${lista.map((l, i) => `${l.id} ${(l.x - (base.x - 6 + i * 6)).toFixed(1)}/${(l.z - z).toFixed(0)} (folga ${folga(l.x, l.z, l.vel).toFixed(2)})`).join(', ')}`,
     );
