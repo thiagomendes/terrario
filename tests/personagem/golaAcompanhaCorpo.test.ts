@@ -280,8 +280,12 @@ describe('acerto do dono (9 dez): a gola acompanha o corpo, e a cabeça não pas
     let pior = { f: -Infinity, quem: '' };
     for (const corpo of CORPOS)
       for (const { rotulo, plano } of vestidas(aplicarCorpo(aparenciaPadrao(), corpo))) {
-        // (o pano da capa é da régua do balanço, `conferirBalanco`: aqui, o que vai nele)
-        const naCapa = plano.pecas.filter((x) => x.junta === 'capa' && x.forma !== 'placa');
+        // (o pano da capa é da régua do balanço, `conferirBalanco`: aqui, o que vai nele. Desde a
+        // lista de depois da 027, 10 dez, o pano é uma malha curva com a bainha em rolinho: ficam
+        // de fora como a placa reta de antes)
+        const naCapa = plano.pecas.filter(
+          (x) => x.junta === 'capa' && x.forma !== 'placa' && !/^capa-(pano|veludo)(-bainha)?$/.test(x.nome),
+        );
         if (!naCapa.length) continue;
         const cabeca = plano.pecas.filter(EH_CABECA);
         const entra = (giros: ReturnType<typeof girosDaPose>, escalas: ReturnType<typeof escalasDaPose>) => {

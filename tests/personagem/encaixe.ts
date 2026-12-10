@@ -709,6 +709,49 @@ const EH_BRACO = /^braco[ED]-(manga|ombro|punho|mao|bufante|dragona|xadrez)/;
  * dez) e a golinha, a pelúcia e os broches.
  */
 const EH_ENFEITE_DA_CAPA = /^(gola-(alta|pala|beira)|capa-(gola|pelucia|broche))/;
+/**
+ * O pano curvo da capa (lista de depois da 027, 10 dez: a malha no lugar da placa reta). A bainha
+ * (`-bainha`) vai pela beira dele, e a grossura dela é a do pano (`tamanho[2]`).
+ */
+const EH_PANO_DA_CAPA = /^capa-(pano|veludo)$/;
+
+/** Os triângulos do pano no plano xy, com a caixa de cada um (guardados por malha). */
+const panosXY = new WeakMap<object, Array<{ t: [V3, V3, V3]; caixa: [number, number, number, number] }>>();
+/**
+ * Onde o pano curvo da capa passa (o z dele) no ponto (x, y) do espaço da peça; `null` fora dele.
+ * O pano é uma folha que não dobra sobre si vista de frente: em cada (x, y) há um z só (se dois
+ * triângulos se tocam ali, vale o mais perto do corpo, o de z maior).
+ */
+function superficieDoPano(p: Peca, x: number, y: number): number | null {
+  const chave = p.malha ?? p;
+  let tris = panosXY.get(chave);
+  if (!tris) {
+    tris = triangulosDa(p).map((t) => ({
+      t,
+      caixa: [
+        Math.min(t[0][0], t[1][0], t[2][0]),
+        Math.min(t[0][1], t[1][1], t[2][1]),
+        Math.max(t[0][0], t[1][0], t[2][0]),
+        Math.max(t[0][1], t[1][1], t[2][1]),
+      ],
+    }));
+    panosXY.set(chave, tris);
+  }
+  let z: number | null = null;
+  for (const { t, caixa } of tris) {
+    if (x < caixa[0] - 1e-9 || x > caixa[2] + 1e-9 || y < caixa[1] - 1e-9 || y > caixa[3] + 1e-9) continue;
+    const [a, b, c] = t;
+    const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    if (Math.abs(det) < 1e-12) continue;
+    const w1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det;
+    const w2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
+    const w3 = 1 - w1 - w2;
+    if (w1 < -1e-9 || w2 < -1e-9 || w3 < -1e-9) continue;
+    const zz = w1 * a[2] + w2 * b[2] + w3 * c[2];
+    if (z === null || zz > z) z = zz;
+  }
+  return z;
+}
 
 /**
  * Capa, saia e rabo balançando sem atravessar o boneco (spec 017, pedido do dono), numa pose:
@@ -755,7 +798,7 @@ export function conferirBalanco(
     if (pior) problemas.push({ tipo: 'saia', ...pior });
   }
   const panos = plano.pecas
-    .filter((p) => p.junta === 'capa' && p.forma === 'placa')
+    .filter((p) => p.junta === 'capa' && (p.forma === 'placa' || (p.forma === 'malha' && EH_PANO_DA_CAPA.test(p.nome))))
     .map((p) => medirPeca(plano, p, giros, 6, escalas));
   if (panos.length) {
     const corpo = plano.pecas
@@ -779,14 +822,21 @@ export function conferirBalanco(
         if (c.peca.nome === 'gola-pala' && c.peca.cor === pano.peca.cor) continue;
         for (const q of c.pontos) {
           const l = pano.paraDentro(q);
-          if (!dentroDoPerfil(pano.peca.perfil ?? [], l[0], l[1])) continue;
+          // (o z a partir do meio do pano; no pano curvo da capa, 10 dez, a partir do pano naquele
+          // ponto: a mesma conta)
+          let lz = l[2];
+          if (pano.peca.forma === 'malha') {
+            const z0 = superficieDoPano(pano.peca, l[0], l[1]);
+            if (z0 === null) continue;
+            lz -= z0;
+          } else if (!dentroDoPerfil(pano.peca.perfil ?? [], l[0], l[1])) continue;
           // a frente do pano é o lado +z (o do corpo): nada pode ficar atrás dela
           // o cabelo pode cair por cima da capa (atrás dela), só não pode cortar o pano; a gola,
           // a golinha, a pelúcia e os broches da capa, presos no tronco (acerto do dono, 9 dez),
           // também: com a capa levantada para trás, a gola fica por cima do pano, sem cortá-lo
           const porCima = c.peca.junta === 'cabeca' || EH_ENFEITE_DA_CAPA.test(c.peca.nome);
           const meia = pano.peca.tamanho[2] / 2;
-          const entrou = porCima ? meia - Math.abs(l[2]) : meia - l[2];
+          const entrou = porCima ? meia - Math.abs(lz) : meia - lz;
           if (entrou > 0.003 && (!pior || entrou > pior.medida))
             pior = { medida: entrou, peca: c.peca.nome, outra: pano.peca.nome };
         }

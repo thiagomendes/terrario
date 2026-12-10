@@ -444,7 +444,24 @@ export function beiraDaGola(troncoH: number, raio: number): { pos: number[]; ind
   for (let i = 0; i <= NL; i++) linha.push(pontoDaGola(troncoH, i / NL, -1, dr));
   for (let j = 1; j <= NC; j++) linha.push(pontoDaGola(troncoH, 1, -1 + (2 * j) / NC, dr));
   for (let i = NL - 1; i >= 0; i--) linha.push(pontoDaGola(troncoH, i / NL, 1, dr));
-  const LADOS = 6;
+  // (o rumo para fora, no chão)
+  return tuboPelaLinha(linha, raio, 6, (p) => {
+    const lr = Math.hypot(p[0], p[2]) || 1;
+    return [p[0] / lr, 0, p[2] / lr];
+  });
+}
+
+/**
+ * Um rolinho de pano (`raio`, com `lados` gomos na volta) pela `linha`: a beira da gola e a bainha
+ * da capa. `fora` dá, em cada ponto, um rumo que não vai pela linha (o anel fica perpendicular a
+ * ela, com um eixo nesse rumo).
+ */
+export function tuboPelaLinha(
+  linha: V3[],
+  raio: number,
+  lados: number,
+  fora: (p: V3) => V3,
+): { pos: number[]; ind: number[] } {
   const pos: number[] = [];
   const ind: number[] = [];
   linha.forEach((p, i) => {
@@ -453,27 +470,167 @@ export function beiraDaGola(troncoH: number, raio: number): { pos: number[]; ind
     const tg = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const lt = Math.hypot(tg[0], tg[1], tg[2]) || 1;
     const T = tg.map((v) => v / lt);
-    // (o rumo para fora, no chão, e o outro eixo do anel, perpendicular aos dois)
-    const lr = Math.hypot(p[0], p[2]) || 1;
-    const fora = [p[0] / lr, 0, p[2] / lr];
-    const d = fora[0] * T[0] + fora[2] * T[2];
-    const R = [fora[0] - d * T[0], -d * T[1], fora[2] - d * T[2]];
+    // (o outro eixo do anel, perpendicular aos dois)
+    const f = fora(p);
+    const d = f[0] * T[0] + f[1] * T[1] + f[2] * T[2];
+    const R = [f[0] - d * T[0], f[1] - d * T[1], f[2] - d * T[2]];
     const lR = Math.hypot(R[0], R[1], R[2]) || 1;
     const N = R.map((v) => v / lR);
     const B = [T[1] * N[2] - T[2] * N[1], T[2] * N[0] - T[0] * N[2], T[0] * N[1] - T[1] * N[0]];
-    for (let k = 0; k < LADOS; k++) {
-      const g = (k / LADOS) * Math.PI * 2;
+    for (let k = 0; k < lados; k++) {
+      const g = (k / lados) * Math.PI * 2;
       const [c, s] = [Math.cos(g) * raio, Math.sin(g) * raio];
       pos.push(p[0] + N[0] * c + B[0] * s, p[1] + N[1] * c + B[1] * s, p[2] + N[2] * c + B[2] * s);
     }
   });
   for (let i = 0; i < linha.length - 1; i++)
-    for (let k = 0; k < LADOS; k++) {
-      const a = i * LADOS + k;
-      const b = i * LADOS + ((k + 1) % LADOS);
-      ind.push(a, b, a + LADOS, b, b + LADOS, a + LADOS);
+    for (let k = 0; k < lados; k++) {
+      const a = i * lados + k;
+      const b = i * lados + ((k + 1) % lados);
+      ind.push(a, b, a + lados, b, b + lados, a + lados);
     }
   return { pos, ind };
+}
+
+// ------------------------------------------------------------------ o pano da capa
+
+/**
+ * A forma do pano de uma capa (lista de depois da 027, 10 dez). A placa reta de antes, vista de
+ * lado, virava uma vara ou uma tábua nas costas, como uma espada. Agora o pano é uma malha curva:
+ * - `cima`, `baixo` e `comp`: a largura nos ombros, a largura na barra e o comprimento no meio;
+ * - `sobe(u)`: o quanto a barra sobe em cada ponto da largura (`u` de −1 a 1): as pontas redondas,
+ *   os gomos da capa curta, as ondinhas do veludo;
+ * - `volta`: o quanto as beiras dos lados vêm para a frente na barra (o pano abraça o corpo: de
+ *   lado, aparece a beira do pano, e não o fio dele);
+ * - `barriga`: o quanto a barra se afasta das costas (o pano cai em curva, e não reto);
+ * - `dobras` e `fundo`: as dobras que abrem em leque do ombro até a barra (para trás, longe do
+ *   corpo), e a fundura delas na barra.
+ * No espaço do pano: y = 0 no ombro, descendo; o corpo fica para +z.
+ */
+export interface FormaDaCapa {
+  cima: number;
+  baixo: number;
+  comp: number;
+  sobe: (u: number) => number;
+  volta: number;
+  /** De que fração do comprimento a volta começa (sem nada, do ombro). */
+  abraca?: number;
+  /** O quanto o pano fica mais longe das costas que o de sempre (sem nada, encostado). */
+  recuo?: number;
+  barriga: number;
+  dobras: number;
+  fundo: number;
+}
+
+/** Um ponto do pano da capa: `u` de um lado (−1) ao outro (1), `v` do ombro (0) à barra (1). */
+export function pontoDaCapa(f: FormaDaCapa, u: number, v: number): V3 {
+  const d = v * (f.comp - f.sobe(u));
+  const k = d / f.comp;
+  const x = u * (f.cima / 2 + ((f.baixo - f.cima) / 2) * k);
+  const dobra = 0.5 - 0.5 * Math.cos(Math.PI * f.dobras * (u + 1));
+  // (a volta só começa abaixo de `f.abraca`, da fração do comprimento: lá em cima, as beiras ficam
+  // atrás das costas, do colete e das mãos, que vão para trás andando)
+  const a = f.abraca ?? 0;
+  const s = Math.max(0, Math.min(1, (k - a) / (1 - a)));
+  const z = f.volta * u * u * s * s * (3 - 2 * s) - f.barriga * k * k - f.fundo * k * dobra;
+  return [x, -d, z];
+}
+
+/**
+ * A normal do pano (para fora, nas costas: −z) num ponto, e o giro (x, y) que leva o +z de uma
+ * placa para ela (as estrelas da capa de estrelas assentam no pano, rentes às dobras).
+ */
+export function giroNoPano(f: FormaDaCapa, u: number, v: number): [number, number] {
+  const e = 0.01;
+  const a = pontoDaCapa(f, u - e, v);
+  const b = pontoDaCapa(f, u + e, v);
+  const c = pontoDaCapa(f, u, Math.max(0, v - e));
+  const d = pontoDaCapa(f, u, Math.min(1, v + e));
+  const du = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const dv = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+  // (du × dv aponta para +z ou −z conforme o sentido; a de fora é a de z negativo)
+  let n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
+  if (n[2] > 0) n = n.map((q) => -q);
+  const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  n = n.map((q) => q / l);
+  return [Math.asin(-n[1]), Math.atan2(n[0], n[2])];
+}
+
+const NU_CAPA = 18;
+const NV_CAPA = 8;
+
+/** A malha do pano da capa (a grade de `u` e `v`). */
+export function malhaDaCapa(f: FormaDaCapa): { pos: number[]; ind: number[] } {
+  const pos: number[] = [];
+  const ind: number[] = [];
+  for (let i = 0; i <= NV_CAPA; i++)
+    for (let j = 0; j <= NU_CAPA; j++) pos.push(...pontoDaCapa(f, -1 + (2 * j) / NU_CAPA, i / NV_CAPA));
+  for (let i = 0; i < NV_CAPA; i++)
+    for (let j = 0; j < NU_CAPA; j++) {
+      const a0 = i * (NU_CAPA + 1) + j;
+      const b0 = (i + 1) * (NU_CAPA + 1) + j;
+      ind.push(a0, b0, b0 + 1, a0, b0 + 1, a0 + 1);
+    }
+  return { pos, ind };
+}
+
+/**
+ * A bainha da capa: um rolinho pelos dois lados e pela barra (em cima, a gola cobre). De lado, a
+ * beira do pano tem grossura de pano, e a barra ondula com as dobras.
+ */
+export function bainhaDaCapa(f: FormaDaCapa, raio: number): { pos: number[]; ind: number[] } {
+  const linha: V3[] = [];
+  for (let i = 0; i <= NV_CAPA; i++) linha.push(pontoDaCapa(f, -1, i / NV_CAPA));
+  for (let j = 1; j <= NU_CAPA; j++) linha.push(pontoDaCapa(f, -1 + (2 * j) / NU_CAPA, 1));
+  for (let i = NV_CAPA - 1; i >= 0; i--) linha.push(pontoDaCapa(f, 1, i / NV_CAPA));
+  // (o rolinho fica rente à frente do pano, do lado do corpo, e cresce para fora, nas costas)
+  const atras = Math.max(0, raio - FOLHA_DA_CAPA);
+  return tuboPelaLinha(
+    linha.map(([x, y, z]) => [x, y, z - atras] as V3),
+    raio,
+    6,
+    () => [0, 0, 1],
+  );
+}
+
+/**
+ * Meia grossura do pano da capa (blocos): a malha é uma folha, e a régua do encaixe conta 8 mm de
+ * cada lado de toda malha de pano (`encaixe.ts`).
+ */
+export const FOLHA_DA_CAPA = 0.008;
+
+/**
+ * O pano da capa na junta da capa (atrás dos ombros), com a bainha: a frente do pano encosta nas
+ * costas (2 cm atrás da junta), como a placa de antes. `nome` é o do pano; a bainha vai com
+ * `-bainha` (na cor `corBainha`, ou na do pano), rente à frente dele e grossa para fora.
+ * `tamanho[2]` é a grossura da folha, que a régua do balanço usa (`conferirBalanco`).
+ */
+export function panoDaCapa(
+  pecas: Peca[],
+  nome: string,
+  f: FormaDaCapa,
+  raio: number,
+  cor: string,
+  extra: Partial<Peca> = {},
+  corBainha = cor,
+  extraBainha: Partial<Peca> = {},
+): V3 {
+  const pos: V3 = [0, -0.005, -0.025 - (f.recuo ?? 0) - FOLHA_DA_CAPA];
+  const t: V3 = [f.baixo, f.comp, 2 * FOLHA_DA_CAPA];
+  por(pecas, nome, 'capa', 'tronco', 'malha', t, pos, cor, { malha: malhaDaCapa(f), ...extra });
+  por(pecas, `${nome}-bainha`, 'capa', 'tronco', 'malha', t, pos, corBainha, {
+    malha: bainhaDaCapa(f, raio),
+    ...extraBainha,
+  });
+  return pos;
+}
+
+/** A barra com as pontas redondas (a capa comprida): sobe só nos cantos. */
+export function pontasRedondas(canto = 0.2, r = 0.06): (u: number) => number {
+  return (u) => {
+    const q = (Math.abs(u) - (1 - canto)) / canto;
+    return q <= 0 ? 0 : r * (1 - Math.sqrt(Math.max(0, 1 - q * q)));
+  };
 }
 
 // ------------------------------------------------------------------ as orelhinhas

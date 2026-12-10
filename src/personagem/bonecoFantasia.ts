@@ -21,8 +21,11 @@ import {
   mechasGrisalhas,
   oculosRedondos,
   orelhasDeBichinho,
+  panoDaCapa,
   perfilAsaDeMorcego,
+  pontasRedondas,
   rabinhoEBigodeDeGatinho,
+  type FormaDaCapa,
   sobrancelhas,
   xale,
 } from './bonecoFesta';
@@ -244,54 +247,46 @@ function perfilLenco(w: number, h: number): P2[] {
 }
 
 /**
- * Pano da capa: estreito em cima (cabe entre os braços, que balançam sem entrar nele) e largo
- * embaixo, com as pontas de baixo arredondadas. Em cima no y = 0, descendo até −comprimento.
+ * O pano da capa comprida (dos heróis e do vampirinho): estreito em cima (cabe entre os braços,
+ * que balançam sem entrar nele) e largo embaixo, com as pontas de baixo arredondadas. Lista de
+ * depois da 027 (10 dez): de lado, a placa reta virava uma vara nas costas; agora o pano cai em
+ * curva, abraça um tico o corpo nos lados da barra e abre em três dobras (`FormaDaCapa`).
  */
-function perfilCapa(cima: number, baixo: number, comprimento: number): P2[] {
-  const r = Math.min(0.07, baixo / 6);
-  const pts: P2[] = [
-    [-cima / 2, 0],
-    [cima / 2, 0],
-  ];
-  // lado direito descendo até a ponta redonda
-  const meioBaixo = baixo / 2;
-  pts.push([meioBaixo, -comprimento + r]);
-  for (let i = 1; i <= 3; i++) {
-    const a = (i / 4) * (Math.PI / 2);
-    pts.push([meioBaixo - r + Math.cos(a) * r, -comprimento + r - Math.sin(a) * r]);
-  }
-  pts.push([0, -comprimento - 0.01]);
-  for (let i = 3; i >= 1; i--) {
-    const a = (i / 4) * (Math.PI / 2);
-    pts.push([-meioBaixo + r - Math.cos(a) * r, -comprimento + r - Math.sin(a) * r]);
-  }
-  pts.push([-meioBaixo, -comprimento + r]);
-  // sentido anti-horário
-  return pts.reverse();
+export function formaCapaComprida(comp: number): FormaDaCapa {
+  return {
+    cima: 0.36,
+    baixo: 0.62,
+    comp,
+    sobe: pontasRedondas(0.22, 0.065),
+    volta: 0.14,
+    abraca: 0.45,
+    barriga: 0.08,
+    dobras: 3,
+    fundo: 0.05,
+  };
 }
 
 /**
- * O contorno da capa curta: abre dos ombros (`cima`) até a barra (`baixo`), e a barra tem `gomos`
- * pontas redondas, como um pano recortado (de costas, reta, ela lia como um babador).
+ * A capa curta (da realeza e da bruxinha): abre dos ombros até a barra, mais larga que as costas,
+ * e a barra tem três pontas redondas, como um pano recortado (de costas, reta, ela lia como um
+ * babador). As três dobras caem uma em cada ponta.
  */
-export function perfilCapaCurta(cima: number, baixo: number, comprimento: number, gomos = 3, fundo = 0.06): P2[] {
-  const pts: P2[] = [
-    [-cima / 2, 0],
-    [cima / 2, 0],
-  ];
-  const yBeira = -comprimento + fundo;
-  const PASSOS = 6;
-  for (let g = 0; g < gomos; g++) {
-    const xa = baixo / 2 - (g * baixo) / gomos;
-    const xb = baixo / 2 - ((g + 1) * baixo) / gomos;
-    for (let i = 0; i <= PASSOS; i++) {
-      if (g > 0 && i === 0) continue;
-      const s = i / PASSOS;
-      pts.push([xa + (xb - xa) * s, yBeira - fundo * Math.sin(Math.PI * s)]);
-    }
-  }
-  // sentido anti-horário
-  return pts.reverse();
+export function formaCapaCurta(comp: number): FormaDaCapa {
+  const gomos = 3;
+  const fundo = 0.06;
+  return {
+    cima: 0.36,
+    baixo: 0.57,
+    comp,
+    sobe: (u) => {
+      const g = Math.min(gomos - 1e-9, ((u + 1) / 2) * gomos);
+      return fundo * (1 - Math.sin(Math.PI * (g - Math.floor(g))));
+    },
+    volta: 0.06,
+    barriga: 0.05,
+    dobras: gomos,
+    fundo: 0.05,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -762,30 +757,6 @@ export function vestirFantasia(
     }
   };
 
-  /** Pano da capa preso na junta da capa (atrás dos ombros), com a gola por cima. */
-  const pano = (
-    nome: string,
-    c: string,
-    cima: number,
-    baixo: number,
-    comprimento: number,
-    espessura: number,
-    z = 0,
-  ) => {
-    // o contorno já vai de y = 0 (na junta) até −comprimento; a frente do pano encosta nas
-    // costas (que ficam 2 cm atrás da junta)
-    placa(
-      nome,
-      'capa',
-      'tronco',
-      perfilCapa(cima, baixo, comprimento),
-      espessura,
-      [0, -0.005, -0.025 - espessura / 2 + z],
-      c,
-      { brilho: 0.28 },
-    );
-  };
-
   for (const p of vestidas) {
     const c = cor(p);
     switch (p.tipo) {
@@ -1053,11 +1024,9 @@ export function vestirFantasia(
         // lia como uma mochila de bolsos. Agora ela abre dos ombros até a barra, mais larga que as
         // costas, e a barra tem três pontas redondas, de pano recortado, sem dobras)
         // (a barra a 0,57: mais larga, a ponta da trança comprida, dançando, entrava no pano)
-        const comp = 0.37;
-        const esp = 0.035;
-        placa('capa-pano', 'capa', 'tronco', perfilCapaCurta(0.36, 0.57, comp), esp, [0, -0.005, -0.025 - esp / 2], c, {
-          brilho: 0.28,
-        });
+        // (lista de depois, 10 dez: de lado, a placa reta virava uma tábua; agora o pano cai em
+        // curva, com uma dobra em cada ponta da barra e a bainha em rolinho: `formaCapaCurta`)
+        panoDaCapa(pecas, 'capa-pano', formaCapaCurta(0.37), 0.02, c, { brilho: 0.28 });
         for (let i = 0; i < 6; i++)
           bola(
             `capa-pelucia${i}`,
@@ -1076,7 +1045,7 @@ export function vestirFantasia(
       case 'capa': {
         const emb = corDaPeca(f, 'emblema');
         const comp = Math.min(0.66, quadril + troncoH - 0.1);
-        pano('capa-pano', c, 0.36, 0.62, comp, 0.04);
+        panoDaCapa(pecas, 'capa-pano', formaCapaComprida(comp), 0.02, c, { brilho: 0.28 });
         // (a golinha e os broches presos no tronco: `noOmbroDaCapa`)
         caixa('capa-gola', 'tronco', 'tronco', [0.4, 0.075, 0.13], noOmbroDaCapa(m, [0, 0.015, 0.055]), emb, 0.035);
         for (const s of [-1, 1])
