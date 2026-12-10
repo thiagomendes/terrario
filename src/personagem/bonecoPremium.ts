@@ -360,24 +360,25 @@ function tenisCometa(P: Pecas, m: MedidasBoneco): void {
 
 // ------------------------------------------------------------------ capa de estrelas
 /**
- * O pano da capa de estrelas: estreito em cima, largo embaixo, pontas redondas, e o veludo caindo
- * em três dobras, cada uma um tico mais comprida na barra (lista de depois da 027, 10 dez: de lado,
- * a placa reta virava uma tábua nas costas; `FormaDaCapa`).
+ * O pano da capa de estrelas: largo desde os ombros, as pontas redondas e o veludo caindo em três
+ * dobras rasas (lista de depois da 027, 10 dez: de lado, a placa reta virava uma tábua nas costas;
+ * `FormaDaCapa`). Na 2ª olhada (revisor de 10 dez), de lado ela parecia uma espingarda: fina em
+ * cima, larga e recortada embaixo, com a beira de ouro em zigue-zague. Agora quase reta dos ombros à
+ * barra, a barra lisa e as dobras rasas: de lado, a beira é uma curva mansa de pano caindo.
  */
 export function formaCapaEstrelas(comp: number): FormaDaCapa {
-  const cantos = pontasRedondas(0.2, 0.075);
   return {
-    cima: 0.36,
-    baixo: 0.74,
+    cima: 0.42,
+    baixo: 0.6,
     comp,
-    sobe: (u) => cantos(u) - 0.018 * (0.5 - 0.5 * Math.cos(Math.PI * 3 * (u + 1))),
+    sobe: pontasRedondas(0.22, 0.065),
     volta: 0.14,
     abraca: 0.45,
     // (sem fantasia, a roupa do modelo fica: a gola da jaqueta passa 1 cm atrás das costas)
     recuo: 0.008,
     barriga: 0.08,
     dobras: 3,
-    fundo: 0.045,
+    fundo: 0.025,
   };
 }
 
@@ -405,23 +406,23 @@ function capaDeEstrelas(P: Pecas, m: MedidasBoneco): void {
   const { quadril, troncoH } = m;
   // a capa da fantasia (se houver) dá lugar à de estrelas
   P.tirar(/^capa-/);
-  const comp = Math.min(0.72, quadril + troncoH - 0.08);
+  // (a barra lisa, sem as três pontinhas de 2 cm que desciam a mais: 2 cm mais comprida, a mesma
+  // barra de antes, e a capa mais comprida do jogo, `levantaCapaNaVassoura`)
+  const comp = Math.min(0.74, quadril + troncoH - 0.06);
   const forma = formaCapaEstrelas(comp);
   const raio = 0.0175;
   const noite = '#1d2a78';
   const violeta = '#5a2aa8';
-  // o veludo: azul-noite em cima que vira violeta na barra, com a bainha de ouro em volta (no
-  // lugar da placa de ouro um pouco maior atrás do veludo de antes)
-  const pano = panoDaCapa(
-    P.lista,
-    'capa-veludo',
-    forma,
-    raio,
-    noite,
-    { premium: true, viva: true, brilho: 0.55, pintar: (_x, y) => misturarCor(noite, violeta, -y / comp) },
-    OURO_FUNDO,
-    { premium: true, brilho: 0.8 },
-  );
+  // o veludo: azul-noite em cima que vira violeta na barra, e a bainha do mesmo veludo (2ª olhada
+  // de 10 dez: a beira de ouro desenhava o contorno da capa de lado, como uma coronha; o ouro fica
+  // na gola, nos broches, nas estrelas e na lua)
+  const veludo = {
+    premium: true as const,
+    viva: true,
+    brilho: 0.55,
+    pintar: (_x: number, y: number) => misturarCor(noite, violeta, -y / comp),
+  };
+  const pano = panoDaCapa(P.lista, 'capa-veludo', forma, raio, noite, veludo, noite, veludo);
   // as estrelas por fora do veludo (nas costas), em três tempos de piscar, e a lua: cada uma
   // assentada no pano curvo, rente a ele (`fx`: fração da largura, do meio; `fy`: do comprimento)
   const noPano = (fx: number, fy: number, giro: number): { pos: V3; rot: V3 } => {
@@ -435,14 +436,14 @@ function capaDeEstrelas(P: Pecas, m: MedidasBoneco): void {
   const estrelas: Array<[number, number, number, 0 | 1 | 2]> = [
     // [fração de x na largura, fração do comprimento, raio, tempo]
     [-0.28, 0.2, 0.05, 0],
-    [0.22, 0.3, 0.038, 1],
+    [0.12, 0.36, 0.038, 1],
     [-0.05, 0.42, 0.06, 2],
-    [0.33, 0.55, 0.045, 0],
-    [-0.34, 0.62, 0.04, 1],
+    [0.28, 0.55, 0.045, 0],
+    [-0.28, 0.66, 0.04, 1],
     [0.06, 0.72, 0.035, 0],
     [-0.15, 0.86, 0.05, 2],
     [0.25, 0.86, 0.042, 1],
-    [0.38, 0.18, 0.028, 2],
+    [0.05, 0.1, 0.028, 2],
   ];
   estrelas.forEach(([fx, fy, r, tempo], i) => {
     const { pos, rot } = noPano(fx, fy, 0.3 * i);
@@ -451,16 +452,16 @@ function capaDeEstrelas(P: Pecas, m: MedidasBoneco): void {
       rot,
     });
   });
-  // pontinhos de poeira de estrela
+  // pontinhos de poeira de estrela (longe das beiras: de lado, nas beiras, saíam do contorno)
   const pontos: Array<[number, number]> = [
-    [0.1, 0.14],
-    [-0.4, 0.4],
-    [0.4, 0.4],
+    [-0.12, 0.08],
+    [-0.3, 0.4],
+    [0.3, 0.38],
     [-0.22, 0.5],
     [0.16, 0.6],
     [-0.02, 0.92],
-    [0.42, 0.72],
-    [-0.42, 0.8],
+    [0.3, 0.72],
+    [-0.3, 0.8],
   ];
   pontos.forEach(([fx, fy], i) => {
     const { pos, rot } = noPano(fx, fy, 0);
@@ -469,8 +470,8 @@ function capaDeEstrelas(P: Pecas, m: MedidasBoneco): void {
       rot,
     });
   });
-  // (a lua onde ela ficava: uns 10 cm para o lado e para cima de 0,36 do comprimento)
-  const lua = noPano(0.2 + 0.1 / (0.36 + 0.38 * 0.22), 0.22, -0.35);
+  // (a lua no alto, do lado da estrela grande, longe da beira)
+  const lua = noPano(0.24, 0.22, -0.35);
   P.placa('capa-lua', 'capa', 'tronco', perfilLua(0.075), 0.014, lua.pos, '#ffe9a0', { luz: 'ouro', rot: lua.rot });
   // a gola de ouro e os broches de estrela na frente dos ombros (presos no tronco: `noOmbroDaCapa`)
   P.caixa('capa-gola', 'tronco', 'tronco', [0.42, 0.07, 0.13], noOmbroDaCapa(m, [0, 0.015, 0.055]), OURO, 0.033, { brilho: 0.85 });
