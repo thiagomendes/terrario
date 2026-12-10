@@ -6,14 +6,26 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
 
 **Ordem de execução (dono, 6 dez 2026; vale sobre a numeração abaixo, que é histórica):**
 1. ~~**027** Noite das Fantasias, parte 3 (os passeios)~~ **publicada em 9 dez** (ver "Feitas"). Falta a rodada em família.
-1a. **Acabamentos da 027 parte 3, logo depois de publicar** (regra do dono de 9 dez: médios em peças que não mudaram), conserto solto, antes da 020:
-   - a abóbora gigante de noite atrás do balanço, que pode assustar (vem primeiro);
-   - a nuca no porta-vassouras, à noite, em pé;
-   - o carrossel montado, deitado, com a criança pequena no canto;
-   - os botões tapando os dois brinquedos, em pé, de noite;
-   - o laço visto de cima, de noite, claro demais;
-   - a capa da bruxinha parecendo babador;
-   - a orelha do morceguinho de lado.
+1a. ~~Acabamentos da 027 parte 3~~ **publicados em 9 dez à noite** (merge 3deff29d, ramo `fix/027-acabamentos`):
+   - a abóbora gigante simpática;
+   - o morceguinho refeito gordinho (prancha B, escolha do dono), virado um tico para fora, para não encostar em quem monta na frente;
+   - a gola do vampiro e as golinhas das capas presas no tronco, sem entrar na cabeça, e abaixo do alto da cabeça em toda pose;
+   - a capa curta sem cara de babador;
+   - sem barulho de passo na vassoura (pedido do dono);
+   - a câmera montada no carrossel com a tela deitada mais perto;
+   - fotos regravadas.
+   - **Conferência:** 85 min e mais 47 min, com a paridade 36/36; nada caiu só no ramo.
+1a'. **Lista de depois dos acabamentos** (médios e detalhes dos revisores de 9 dez, conserto solto antes da 020):
+   - a capa vista de lado vira uma vara ou tábua dura (vampiro, herói, estrelas, bruxinha, príncipe);
+   - a vampirinha montada, vista de três quartos por trás: a aba da gola cruza a bochecha;
+   - a aba da gola de perfil parece tapa-orelha;
+   - na câmera do jogo montada, o morceguinho da própria criança quase não aparece, e o de trás parece colado no quadril dela;
+   - o príncipe passa por dentro das abóboras do chão;
+   - a capa de estrelas sem estrelas visíveis no tecido;
+   - na foto do laço, a criança minúscula atrás da abóbora do arco;
+   - o morceguinho: a mancha cinza sob o queixo de noite e a tira clara na nuca;
+   - as réguas exatas que não fecham: a coxa de quem monta entra de 4 a 10 cm no corpo do morceguinho, e a gola alta encosta uns 4 cm na orelhona do de trás. Os testes seguem com a conta antiga e registram a exata.
+   - **Quarentena:** `lampioes-027:174` (um bicho nasceu ou sumiu na medida) e `premium-presentes:298` (1101 ms, com teto de 1000) caíram na conferência de 9 dez.
 1b. **Defeito antigo: a mãozinha da dica na chegada** (`guia-chegada` c6, `e2e/guia-chegada.spec.ts:212`): a mãozinha não aparece em até 4 s. Cai também na `main` (achado na conferência da 027, 9 dez).
 1c. **Limpeza:**
    - o `Ref.barra` espelha a caixa e deixa as varetas quase transparentes; é usado em 206 lugares de outros mundos;
