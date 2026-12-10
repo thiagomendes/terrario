@@ -557,6 +557,9 @@ for (const tela of FOTOS_ACAB)
   test(`fotos dos acabamentos (${tela})`, async ({ browser }) => {
     test.setTimeout(900_000);
     const page = await abrir(browser, tela, `acabamentos-027-${tela}`, true);
+    // (lista de depois da 027, 10 dez: no computador, a mira do meio da tela caía na nuca dela nas
+    // fotos montada; o resto da interface fica)
+    await page.addStyleTag({ content: '.hud .mira { display: none !important; }' });
     const telaNome = tela === 'pc' ? 'computador' : tela;
     const foto = async (item: string, nome: string, espera = 1500) => {
       const pasta = `${PASTA_ACAB}/${item}/${telaNome}`;

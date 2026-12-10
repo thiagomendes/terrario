@@ -249,6 +249,8 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
       { id: 'capa-estrelas-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 0, premium: { costas: 'capa-estrelas' } }, vel: 3.2, correndo: false },
       { id: 'bruxinha-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 2, fantasia: { id: 'bruxinha-festa', cor: 0 } }, vel: 3.2, correndo: false },
       { id: 'principe-andando', aparencia: { corpo: 'masculino', cabeloEstilo: 3, pele: 1, fantasia: { id: 'realeza-estrelas', cor: 0 } }, vel: 3.2, correndo: false },
+      // (lista de depois da 027: o cachecol por cima da capa de estrelas, como se veste de verdade)
+      { id: 'cachecol-e-capa-andando', aparencia: { corpo: 'masculino', cabeloEstilo: 0, pele: 2, acessorio: 'cachecol', premium: { costas: 'capa-estrelas' } }, vel: 3.2, correndo: false },
     ];
     const quem = process.env.GOLA_QUEM === 'capas' ? capas : [
       { id: 'vampirinha-andando', aparencia: { corpo: 'feminino', cabeloEstilo: 5, pele: 1, fantasia: { id: 'vampirinho-festa', cor: 0 } }, vel: 3.2, correndo: false },
@@ -262,28 +264,44 @@ test('a gola andando e correndo, em rajadas de quadros', async ({ browser }) => 
     // abóbora, e o amigo de mentirinha, posto pelo teste sem física, passava por dentro dela; no
     // jogo a abóbora é sólida. A raia anda de meio em meio bloco até ficar a 1,3 de toda abóbora
     // do chão no trecho que ele anda nas tomadas, uns 16 blocos, e longe da abóbora gigante, que
-    // tapava a câmera)
+    // tapava a câmera. Na 2ª olhada (revisor de 10 dez): de três quartos, a abóbora logo atrás dele
+    // parecia atravessada, e a câmera de lado entrava num banco; agora a abóbora fica a 2 blocos, e
+    // as raias das câmeras, ao lado dele, também desviam das peças do chão)
     const pecas = await page.evaluate(() =>
       window
         .__brumaluz!.baile!()!
-        .pecas.filter((p) => p.tipo === 'abobora' || p.tipo === 'abobora-gigante')
-        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 1.3 : (p.n ?? 6) / 2 + 1] as [number, number, number]),
+        .pecas.filter((p) => !p.ate)
+        .map((p) => [p.x, p.z, p.tipo === 'abobora' ? 2 : p.tipo === 'abobora-gigante' ? (p.n ?? 6) / 2 + 1 : 0.9] as [number, number, number]),
     );
-    // (a folga da raia: o quanto a peça mais perto passa da conta dela; a primeira raia com folga
-    // em toda peça, a mais perto da de antes; se nenhuma tiver, a de mais folga)
-    const folga = (x: number) =>
-      Math.min(...pecas.filter(([, pz, r]) => pz <= z + r && pz >= z - 16 - r).map(([px, , r]) => Math.abs(px - x) - r), 9);
-    const raiaLivre = (x0: number) => {
-      let melhor = x0;
-      for (let d = 0; d <= 4; d += 0.5)
-        for (const x of d === 0 ? [x0] : [x0 + d, x0 - d]) {
-          if (folga(x) > 0) return x;
-          if (folga(x) > folga(melhor)) melhor = x;
-        }
+    const kRaia = tela === 'empe' ? 1.5 : 1;
+    // (as câmeras de lado e de três quartos andam do lado −x dele: `tomadas`, abaixo)
+    const cameras = [2.6 * kRaia, 1.9 * kRaia];
+    // (a folga da raia: o quanto a peça mais perto passa da conta dela, no trecho que ele anda
+    // durante uma tomada (uns 2,2 s); a primeira raia com folga em toda peça, a mais perto da de
+    // antes, e cada um pode também começar uns blocos antes ou depois; se nenhuma tiver, a de mais
+    // folga)
+    const folga = (x: number, z0: number, vel: number) =>
+      Math.min(
+        ...pecas
+          .filter(([, pz, r]) => pz <= z0 + 2 * kRaia + r + 1 && pz >= z0 - vel * 2.2 - 2 * kRaia - r - 1)
+          // (o banco tem 2 blocos de comprido: 1,2 de folga nas raias das câmeras)
+          .map(([px, , r]) => Math.min(Math.abs(px - x) - r, ...cameras.map((c) => Math.abs(px - (x - c)) - Math.max(r, 1.2)))),
+        9,
+      );
+    const raiaLivre = (x0: number, vel: number) => {
+      let melhor = { x: x0, z };
+      for (const z0 of [z, z - 4, z + 4, z - 8, z + 8])
+        for (let d = 0; d <= 4; d += 0.5)
+          for (const x of d === 0 ? [x0] : [x0 + d, x0 - d]) {
+            if (folga(x, z0, vel) > 0) return { x, z: z0 };
+            if (folga(x, z0, vel) > folga(melhor.x, melhor.z, vel)) melhor = { x, z: z0 };
+          }
       return melhor;
     };
-    const lista = quem.map((q, i) => ({ ...q, x: raiaLivre(base.x - 6 + i * 6), y: base.y, z, yaw: Math.PI }));
-    console.log(`RAIAS ${tela}: ${lista.map((l, i) => `${l.id} ${(l.x - (base.x - 6 + i * 6)).toFixed(1)} (folga ${folga(l.x).toFixed(2)})`).join(', ')}`);
+    const lista = quem.map((q, i) => ({ ...q, ...raiaLivre(base.x - 6 + i * 6, q.vel), y: base.y, yaw: Math.PI }));
+    console.log(
+      `RAIAS ${tela}: ${lista.map((l, i) => `${l.id} ${(l.x - (base.x - 6 + i * 6)).toFixed(1)}/${(l.z - z).toFixed(0)} (folga ${folga(l.x, l.z, l.vel).toFixed(2)})`).join(', ')}`,
+    );
     await page.evaluate((l) => {
       const w = window as unknown as {
         __golaT0: number;
