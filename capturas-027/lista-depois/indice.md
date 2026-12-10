@@ -21,3 +21,14 @@ Também valem para os itens 5 e 6:
 | `montada-a-bordo-dia`, `montada-a-bordo-noite` | ela montada, pela câmera do jogo, de lado, olhando o mastro. (Corrigido na 2ª olhada: a carinha no meio era a do morceguinho de trás, encostada no pé dela, e não a do dela. Ver a rodada 2.) |
 | `montada-dia`, `montada-noite`, `montada-perto-*` | montada, de fora |
 | `carrossel-*`, `de-lado-*`, `de-costas-*`, `de-perto-*` | o carrossel e o morceguinho, sem mudança (para comparar) |
+
+## Rodada 2, depois da 2ª olhada (`rodada-2/`)
+
+Tiradas com o código dos commits 0c350b47 a 5fb32b65. As raias e as câmeras das fotos das capas desviam das abóboras (2 blocos) e dos bancos, cada um pode começar uns blocos antes ou depois, e a mira do computador não aparece.
+
+- **A capa de estrelas** (`capas/capa-estrelas-andando-*`): larga desde os ombros, a barra lisa, a bainha de veludo (sem o ouro), as estrelas e a poeira longe das beiras. De lado: `-lado-1..5-<pc|empe|deitado>`.
+- **O cachecol por cima da capa** (`capas/cachecol-e-capa-andando-*`): o cachecol vermelho fica por fora, em volta do pescoço, e a capa sai de baixo dele.
+- **A capa do vampiro** (`golas/vampirinho-correndo-lado-*`, `golas/vampirinha-andando-lado-*`): o pano cai da beira de baixo da gola, e não de baixo da pala.
+- **A gola** (`golas/vampirinha-*`, `vampirinha/<empe|deitado|computador>/montada-tres-quartos-costas-*`): abre menos em cima; de perfil sem tapa-orelha, e montada a aba não cruza a bochecha.
+- **O carrossel pela câmera do jogo** (`morcego/<empe|deitado|computador>/montada-a-bordo-*`, `vampirinha/*/montada-a-bordo-*`): o morceguinho dela no meio da tela; a carinha do de trás vai para a beira.
+- Os outros (`capas/bruxinha-*`, `capas/principe-*`, `golas/heroi-*`) não mudaram: estão aqui para comparar.
