@@ -9,6 +9,7 @@ import { baileDoMundo, definirEstiloMundo, ESTILO_PADRAO } from '../../src/world
 import { limparPovoados } from '../../src/world/povoado';
 import { LUZ_NO_BALANCO, criarBrinquedosNaTela } from '../../src/render/baile/brinquedos';
 import {
+  INCLINA_DEITADA_NO_CARROSSEL_BAILE,
   INCLINA_EM_PE_NO_CARROSSEL,
   JUNTAS_PASSEIO,
   PITCH_NO_CARROSSEL_BAILE,
@@ -22,7 +23,6 @@ import {
 import {
   DURA_DESCER,
   DURA_SENTAR,
-  INCLINA_NO_CARROSSEL,
   SEGUE_NO_CARROSSEL,
   SEGURAR_PARA_SAIR,
   ZOOM_NO_CARROSSEL,
@@ -405,8 +405,8 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     // tomavam o terço de cima da tela: perto do babado, a câmera fica bem abaixo delas)
     const baixoBabado = yBeira - 0.1 - 0.24 * 0.75;
     const piorBabado = new Map<number, number>();
-    // (na tela deitada e na em pé, mais de lado)
-    for (const inclina of [INCLINA_NO_CARROSSEL, INCLINA_EM_PE_NO_CARROSSEL])
+    // (na tela deitada e na em pé, as duas quase do lado de fora dela: lista de depois da 027)
+    for (const inclina of [INCLINA_DEITADA_NO_CARROSSEL_BAILE, INCLINA_EM_PE_NO_CARROSSEL])
     for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE])
       // (deitada, a câmera começa mais perto: `ZOOM_DEITADA_NO_CARROSSEL`)
       for (const zoom of [ZOOM_DEITADA_NO_CARROSSEL, ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])

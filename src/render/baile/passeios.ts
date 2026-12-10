@@ -22,7 +22,6 @@ import {
   DURA_DESCER,
   DURA_SENTAR,
   ESPERA_SEGUIR,
-  INCLINA_NO_CARROSSEL,
   SEGUE_NO_CARROSSEL,
   SEGURAR_PARA_SAIR,
   VIRA_NA_RODA,
@@ -338,20 +337,31 @@ export function vistaNoCarrossel(alturaPivo: number, zoom: number, deitada = fal
  * Montada no carrossel da festa, o olhar vai ao longo da volta virado este tanto para dentro (rad):
  * a câmera atrás e do lado de fora da criança. Na tela em pé, mais de lado (portão visual da parte
  * 3, 3ª rodada: de trás, o corpo dela tapava o morceguinho, e a tela estreita mostrava só ela de
- * costas e o varão; de lado, a cabeça erguida dele na frente, as asas e ela em cima). Na deitada,
- * a do carrossel da vila (`INCLINA_NO_CARROSSEL`).
+ * costas e o varão; de lado, a cabeça erguida dele na frente, as asas e ela em cima).
+ *
+ * Lista de depois da 027 (10 dez): com 1,05 em pé e a da vila (0,62) deitada, a câmera ainda ficava
+ * atrás dela o bastante para o corpo dela tapar o morceguinho dela, e a cabeça do morceguinho de
+ * trás (mais perto da lente) parecia colada no quadril dela. Agora a câmera fica quase do lado de
+ * fora dela, olhando para o mastro: o morceguinho dela inteiro de lado (a cabeça na frente, as
+ * asas, o rabinho) e o de trás longe dela na tela. Subir a câmera não dá: ela iria para o babado do
+ * toldo (`brinquedosNaTela.test.ts`).
  */
 export function inclinaNoCarrossel(deitada: boolean): number {
-  return deitada ? INCLINA_NO_CARROSSEL : INCLINA_EM_PE_NO_CARROSSEL;
+  return deitada ? INCLINA_DEITADA_NO_CARROSSEL_BAILE : INCLINA_EM_PE_NO_CARROSSEL;
 }
-export const INCLINA_EM_PE_NO_CARROSSEL = 1.05;
+export const INCLINA_EM_PE_NO_CARROSSEL = 1.35;
+export const INCLINA_DEITADA_NO_CARROSSEL_BAILE = 1.2;
 /**
  * A distância da câmera montada no carrossel na tela deitada (acabamento de 9 dez: na de 4, a da
  * vila, a criança ficava pequena num canto da tela baixa, atrás do morceguinho e do varão).
  */
 export const ZOOM_DEITADA_NO_CARROSSEL = 3.3;
-/** Quanto a vista montada no carrossel baixa a mais na tela deitada (em vezes a distância). */
-export const VISTA_DEITADA_NO_CARROSSEL = 0.1;
+/**
+ * Quanto a vista montada no carrossel baixa a mais na tela deitada (em vezes a distância). Lista de
+ * depois da 027 (10 dez): com a câmera de lado, a carinha do morceguinho dela fica mais baixa na tela
+ * e, com 0,1, a barra dos itens tapava a boca dele no celular deitado.
+ */
+export const VISTA_DEITADA_NO_CARROSSEL = 0.17;
 /** O mastro do meio, com folga (blocos): a câmera não entra aqui. */
 export const RAIO_DO_MASTRO_BAILE = 0.8;
 
