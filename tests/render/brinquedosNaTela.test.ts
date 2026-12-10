@@ -14,6 +14,7 @@ import {
   PITCH_NO_CARROSSEL_BAILE,
   RAIO_DO_MASTRO_BAILE,
   VISTA_DEITADA_NO_CARROSSEL,
+  ZOOM_DEITADA_NO_CARROSSEL,
   amigoNoPasseio,
   criarPasseiosNaTela,
   vistaNoCarrossel,
@@ -32,6 +33,7 @@ import { criarAnimador } from '../../src/player/animacao';
 import { aplicarJuntas, fazerGesto, gestoDoAnimador } from '../../src/personagem/gestos';
 import type { Pose } from '../../src/personagem/poses';
 import {
+  GIRO_MORCEGO,
   LUGARES_BALANCO,
   MORCEGOS_CARROSSEL,
   PERIODO_BALANCO,
@@ -309,7 +311,8 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     // (vai atrás do morceguinho, que anda: fica para trás o giro dele dividido pela pressa de seguir)
     const atraso = (2 * Math.PI) / VOLTA_CARROSSEL_BAILE / SEGUE_NO_CARROSSEL;
     // (sem `deitada`: a tela em pé, a câmera mais de lado)
-    expect(Math.abs(dif(cam.yaw, l.yaw + INCLINA_EM_PE_NO_CARROSSEL - atraso))).toBeLessThan(0.03);
+    // (o olhar é o da volta: o corpo dela vira `GIRO_MORCEGO` para fora com o morceguinho)
+    expect(Math.abs(dif(cam.yaw, l.yaw - GIRO_MORCEGO + INCLINA_EM_PE_NO_CARROSSEL - atraso))).toBeLessThan(0.03);
     expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 2);
     expect(cam.zoom).toBeGreaterThanOrEqual(ZOOM_NO_CARROSSEL);
     // a criança arrasta o dedo: a câmera é dela por um tempo (não segue)
@@ -338,7 +341,7 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     expect(p.noLugar()).toBe(true);
     expect(cam.pitch).toBeCloseTo(PITCH_NO_CARROSSEL_BAILE, 6);
     const l4 = lugarNoCarrossel(c, 4, m.tn);
-    expect(Math.abs(dif(cam.yaw, l4.yaw + INCLINA_EM_PE_NO_CARROSSEL))).toBeLessThan(0.15);
+    expect(Math.abs(dif(cam.yaw, l4.yaw - GIRO_MORCEGO + INCLINA_EM_PE_NO_CARROSSEL))).toBeLessThan(0.15);
   });
 
   it('no computador (o pivô mais alto), montada no carrossel a vista baixa até a do celular e volta ao descer; na tela deitada, um tico mais; no celular em pé, nada', () => {
@@ -405,12 +408,13 @@ describe('spec 027 (T35): sair andando do carrossel e do balanço', () => {
     // (na tela deitada e na em pé, mais de lado)
     for (const inclina of [INCLINA_NO_CARROSSEL, INCLINA_EM_PE_NO_CARROSSEL])
     for (const alturaPivo of [ALTURA_PIVO, ALTURA_PIVO_TOQUE])
-      for (const zoom of [ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])
+      // (deitada, a câmera começa mais perto: `ZOOM_DEITADA_NO_CARROSSEL`)
+      for (const zoom of [ZOOM_DEITADA_NO_CARROSSEL, ZOOM_NO_CARROSSEL, ZOOM_TOQUE_EM_PE, 7])
         for (let t = 0; t < VOLTA_CARROSSEL_BAILE * 2; t += 0.4) {
           const l = lugarNoCarrossel(c, 2, t);
           // (seguindo, ela fica um tico para trás do giro: as duas pontas)
           const atraso = t < VOLTA_CARROSSEL_BAILE ? 0 : (2 * Math.PI) / VOLTA_CARROSSEL_BAILE / SEGUE_NO_CARROSSEL;
-          const yaw = l.yaw + inclina - atraso;
+          const yaw = l.yaw - GIRO_MORCEGO + inclina - atraso;
           const pitch = PITCH_NO_CARROSSEL_BAILE;
           // o pivô da órbita: nos olhos de quem está em pé, um tico acima, e o ombro à direita; no
           // computador, a vista inteira baixa `vistaNoCarrossel` vezes a distância

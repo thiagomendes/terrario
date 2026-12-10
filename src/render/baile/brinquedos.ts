@@ -27,6 +27,7 @@ import { COR, Kit } from './trem';
 import { haste, morceguinhoDeMontar } from './morceguinho';
 import type { PlanoBaile } from '../../world/noiteFantasias';
 import {
+  GIRO_MORCEGO,
   LUGARES_BALANCO,
   MORCEGOS_CARROSSEL,
   NA_BEIRADA,
@@ -72,7 +73,7 @@ export interface BrinquedosNaTela {
 
 /**
  * O morceguinho de montar (o desenho do morceguinho da festa, crescido para a criança montar): a
- * origem é a sela (os pés de quem monta), a frente é +z. O varão passa no pescoço dele, na frente
+ * origem é a sela (os pés de quem monta), a frente é +z. O varão passa no peito dele, na frente
  * da sela, longe na frente de quem monta: a aba mais larga do catálogo (o chapéu caipira, com a
  * cabeça balançando) só fica livre dele a partir de 0,89 (revisão de 8 dez: a 0,48, o varão
  * atravessava os chapéus de aba, o capacete de astronauta e, na reverência, a cabeça).
@@ -82,39 +83,12 @@ export const VARAO_MORCEGO = 0.94;
  * A cabeça do morceguinho (o meio da bola): erguida, inteira na frente do varão, na frente da barra
  * da saia de princesa e do lençol do fantasminha (sentada, o pano fica justo: `PANO_SENTADO`, de
  * `passeios.ts`). `varaoCarrossel.test.ts` mede. (Portão visual da parte 3, 3ª rodada: com o varão
- * atravessando a cabeça, de cima ele saía do cocuruto, um espeto. Agora a cabeça vai na frente,
- * erguida como a do cavalinho, e o varão passa no pescoço. Baixa e na frente, ela entrava embaixo
- * da asa do morceguinho da frente; erguida, a carinha passa longe dela,
- * `morceguinhoMontado.test.ts`.)
+ * atravessando a cabeça, de cima ele saía do cocuruto, um espeto. Agora a cabeça vai na frente e o
+ * varão passa no peito, logo atrás dela. Na prancha `B` do dono, 9 dez, ela desceu de 0,46 para
+ * 0,38, quase pousada no peito gordinho, sem pescoço; a carinha continua longe da asa do
+ * morceguinho da frente, `morceguinhoMontado.test.ts`.)
  */
-export const CABECA_MORCEGO = { y: 0.46, z: 1.3 } as const;
-/**
- * O pescoço que liga a cabeça ao corpo: um tubo redondo que sai do peito (`de`, `raio`) baixinho
- * para a frente, por baixo dos pés de quem monta, e sobe em curva até debaixo da cabeça (`ate`,
- * `raioCima`), puxado por `curva`, como o pescoço de um cavalinho de carrossel; o varão passa no
- * meio dele. (Em bolas soltas, lia uma lagarta de contas; reto e comprido, um cano.)
- */
-export const PESCOCO_MORCEGO = {
-  de: [0, -0.29, 0.53],
-  curva: [0, -0.17, 1.12],
-  ate: [0, 0.3, 1.14],
-  raio: 0.125,
-  raioCima: 0.17,
-} as const;
-/** `n + 1` pontos do pescoço, do peito à cabeça (o meio e o raio de cada um). */
-export function pontosDoPescoco(n: number): { c: [number, number, number]; r: number }[] {
-  const { de, curva, ate, raio, raioCima } = PESCOCO_MORCEGO;
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    const u = 1 - t;
-    const c = [0, 1, 2].map((e) => u * u * de[e] + 2 * u * t * curva[e] + t * t * ate[e]) as [number, number, number];
-    return { c, r: raio + (raioCima - raio) * t * t };
-  });
-}
-/** O pescoço em bolas encavaladas (a uns 3 cm uma da outra), para as medidas dos testes. */
-export function bolasDoPescoco(): { c: [number, number, number]; r: [number, number, number] }[] {
-  return pontosDoPescoco(36).map((p) => ({ c: p.c, r: [p.r, p.r, p.r] }));
-}
+export const CABECA_MORCEGO = { y: 0.3, z: 1.3 } as const;
 /**
  * O guidão dourado do morceguinho (acerto do dono: montada, a criança segura com as duas mãos):
  * uma barra de lado a lado na frente do peito, abaixo do queixo, presa no varão por uma haste
@@ -217,11 +191,11 @@ export function aroDoBalanco(b: { raio: number; corda: number }): { y: number; r
 /** O ângulo (rad) de cada alça do aro do balanço, contado da viga. */
 export const ALCA_ARO = 0.35;
 /**
- * O morceguinho de montar (a alternativa `A` do dono, 8 dez: `morceguinho.ts`), com a cabeça, o
- * pescoço, o guidão e o varão de sempre.
+ * O morceguinho de montar (a alternativa `A` do dono, 8 dez, gordinho e sem pescoço na prancha `B`
+ * de 9 dez: `morceguinho.ts`), com a cabeça, o guidão e o varão.
  */
 function morcegoDeMontar(k: Kit): void {
-  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, pescoco: pontosDoPescoco(12), guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
+  morceguinhoDeMontar(k, { cabeca: CABECA_MORCEGO, guidao: GUIDAO_MORCEGO, varao: VARAO_MORCEGO });
 }
 /**
  * Quanto o balanço de teia escurece de noite (as outras peças escurecem 0,38): as duas
@@ -343,9 +317,11 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
     k.bola(0.07, [0, TOLDO_CARROSSEL + 0.52, 0], COR.ouro);
     // os varões dourados (um por morceguinho, no pescoço dele) e a bolinha em cada ponta
     for (let i = 0; i < MORCEGOS_CARROSSEL; i++) {
+      // (o varão vai com o morceguinho, virado um tico para fora: `GIRO_MORCEGO`)
       const a = (i * Math.PI * 2) / MORCEGOS_CARROSSEL;
-      const x = Math.sin(a) * c.raio + Math.cos(a) * VARAO_MORCEGO;
-      const z = Math.cos(a) * c.raio - Math.sin(a) * VARAO_MORCEGO;
+      const rumo = a + Math.PI / 2 + GIRO_MORCEGO;
+      const x = Math.sin(a) * c.raio + Math.sin(rumo) * VARAO_MORCEGO;
+      const z = Math.cos(a) * c.raio + Math.cos(rumo) * VARAO_MORCEGO;
       haste(k, [x, P, z], [x, yT - 0.06, z], 0.045, COR.ouro);
       k.bola(0.07, [x, yT - 0.06, z], COR.ouro);
       k.bola(0.07, [x, P + 0.03, z], COR.ouro);
@@ -363,7 +339,7 @@ export function criarBrinquedosNaTela(scene: Scene, plano: PlanoBaile, opcoes: O
       const no = new TransformNode(`baile-carrossel-morcego${i}`, scene);
       no.parent = roda;
       no.position.set(Math.sin(a) * c.raio, 0, Math.cos(a) * c.raio);
-      no.rotation.y = a + Math.PI / 2;
+      no.rotation.y = a + Math.PI / 2 + GIRO_MORCEGO;
       const m = base.createInstance(`baile-carrossel-morcego${i}-m`);
       m.parent = no;
       m.isPickable = false;

@@ -22,7 +22,7 @@
  */
 import type { Junta, Peca, SubjuntaPremium } from './boneco';
 import type { MedidasBoneco } from './bonecoFantasia';
-import { perfilCoracao, perfilEstrela, perfilFolha } from './bonecoFantasia';
+import { noOmbroDaCapa, perfilCoracao, perfilEstrela, perfilFolha } from './bonecoFantasia';
 import type { PremiumVestido } from './aparencia';
 import { vestirPremiumLojinha } from './bonecoPremiumLojinha';
 
@@ -476,10 +476,10 @@ function capaDeEstrelas(P: Pecas, m: MedidasBoneco): void {
     luz: 'ouro',
     rot: [0, Math.PI, -0.35],
   });
-  // a gola de ouro e os broches de estrela na frente dos ombros
-  P.caixa('capa-gola', 'capa', 'tronco', [0.42, 0.07, 0.13], [0, 0.015, -0.035], OURO, 0.033, { brilho: 0.85 });
+  // a gola de ouro e os broches de estrela na frente dos ombros (presos no tronco: `noOmbroDaCapa`)
+  P.caixa('capa-gola', 'tronco', 'tronco', [0.42, 0.07, 0.13], noOmbroDaCapa(m, [0, 0.015, 0.055]), OURO, 0.033, { brilho: 0.85 });
   for (const s of [-1, 1])
-    P.placa(`capa-broche${s}`, 'capa', 'tronco', perfilEstrela(0.052), 0.024, [s * 0.16, 0.03, 0.09], OURO, {
+    P.placa(`capa-broche${s}`, 'tronco', 'tronco', perfilEstrela(0.052), 0.024, noOmbroDaCapa(m, [s * 0.16, 0.03, 0.09]), OURO, {
       luz: 'ouro',
     });
 }

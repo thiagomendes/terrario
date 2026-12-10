@@ -204,17 +204,30 @@ for (const tela of FOTOS)
       // (portão visual da parte 3: de 2,4 para o lado e 1,2 para trás dela, a linha da lente até o
       // porta-vassouras passava pela nuca. Agora a câmera fica do lado, um tico na frente dela: ela
       // de perfil, chegando, e o porta-vassouras livre, conferido pelos raios até ele)
+      // (acabamentos da parte 3: em pé, a tela estreita, a nuca dela, a 2,6 da lente, enchia o
+      // lado esquerdo da foto. Em pé, primeiro a câmera mais na frente dela, de três quartos pela
+      // frente: o rosto chegando e ela menor, com o porta-vassouras do lado)
       let livre = Infinity;
       let tapado: string[] = [];
       for (const [lado, atras, alto] of [
+        ...(tela === 'empe'
+          ? ([
+              // (bem na frente dela e para o lado, a uns 4 blocos: o rosto chegando e ela menor;
+              // a mira mais perto do porta-vassouras, para ele entrar inteiro)
+              [3.0, -2.6, 2.2],
+              [2.8, -2.4, 2.1],
+              [2.6, -2.2, 2.0],
+            ] as const)
+          : []),
         [2.6, -0.2, 1.8],
         [2.4, 0.3, 1.9],
         [3.0, -0.6, 2.0],
         [2.0, -0.4, 1.6],
       ] as const) {
+        const [mf, mr] = tela === 'empe' && atras < -1 ? [0.6, 0.62] : [0.5, 0.5];
         await camera(
           [rx * lado - pv.fx * atras, alto, rz * lado - pv.fz * atras],
-          [pv.fx * 0.5 - rx * 0.5, 0.8, pv.fz * 0.5 - rz * 0.5],
+          [pv.fx * mf - rx * mr, 0.8, pv.fz * mf - rz * mr],
           abertura,
         );
         await page.waitForTimeout(600);
@@ -269,6 +282,11 @@ for (const tela of FOTOS)
       expect(tapado, 'porta-vassouras: nada na frente dele').toEqual([]);
       await foto(`porta-vassouras-${nome}`, 2500);
       await camera(null);
+    }
+    // (só o porta-vassouras, com `VASSOURA_SO_PORTA`: as fotos de um acabamento só dele)
+    if (process.env.VASSOURA_SO_PORTA) {
+      await page.context().close();
+      return;
     }
     // a Bruxinha, na praça (a pedrinha lilás), de vassoura
     await page.evaluate(() => window.__brumaluz!.personagem!.definir({ fantasia: { id: 'bruxinha-festa', cor: 0 } } as never));

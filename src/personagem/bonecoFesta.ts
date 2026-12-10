@@ -339,18 +339,7 @@ export function golaAlta(pecas: Peca[], m: MedidasBoneco, cor: string, forro: st
     const pos: number[] = [];
     const ind: number[] = [];
     for (let i = 0; i <= NV; i++)
-      for (let j = 0; j <= NU; j++) {
-        const t = i / NV;
-        const u = -1 + (2 * j) / NU;
-        // T10 (decisão do orquestrador): bem mais alta e mais aberta que a do esboço. Na cabeça
-        // grande do boneco, a gola do esboço sumia atrás dela vista de frente; agora o pano sobe
-        // até a altura do alto da cabeça e abre em leque dos dois lados, com as duas pontas de
-        // cima levantadas: de frente, o vampirinho se reconhece pela gola atrás da cabeça
-        const r = 0.46 + 0.22 * t ** 1.4 - dr;
-        const th = u * (1.22 + 0.3 * t);
-        const y = troncoH - 0.04 + (0.74 - baixa) * t + 0.16 * t ** 2 * Math.abs(u) ** 2.2;
-        pos.push(r * Math.sin(th), y, -r * Math.cos(th));
-      }
+      for (let j = 0; j <= NU; j++) pos.push(...pontoDaGola(troncoH, i / NV, -1 + (2 * j) / NU, dr, baixa));
     for (let i = 0; i < NV; i++)
       for (let j = 0; j < NU; j++) {
         const a0 = i * (NU + 1) + j;
@@ -359,20 +348,132 @@ export function golaAlta(pecas: Peca[], m: MedidasBoneco, cor: string, forro: st
       }
     return { pos, ind };
   };
-  // T13: a gola vai presa na junta da capa (a mesma do pano dela): quando a capa balança (andar,
-  // dançar, sentar), a gola balança junto e o pano nunca atravessa a gola. O desenho é feito no
-  // espaço do tronco e levado para o da junta da capa (o ombro de trás)
-  const capa: V3 = [0, troncoH - 0.03, -m.prof / 2 + 0.02];
-  const naCapa = (p: V3): V3 => [p[0] - capa[0], p[1] - capa[1], p[2] - capa[2]];
-  por(pecas, 'gola-alta', 'capa', 'tronco', 'malha', [1, 0.5, 1], naCapa([0, 0, 0]), cor, { malha: fazer(0, 0) });
-  por(pecas, 'gola-alta-forro', 'capa', 'tronco', 'malha', [1, 0.5, 1], naCapa([0, 0, 0]), forro, {
-    malha: fazer(0.016, 0.02),
+  // a gola e a pala vão presas no tronco (acerto do dono, 9 dez: na junta da capa, que levanta
+  // para trás andando, o alto da gola, acima do ombro de trás, girava para a frente, e a cabeça
+  // atravessava a gola. Presas na cabeça, a pala e a beira de baixo, abaixo do meio dela, iam para
+  // a frente, no alto dos braços, quando a cabeça deita para trás). O pano da capa sai do ombro de
+  // trás, logo abaixo da gola
+  por(pecas, 'gola-alta', 'tronco', 'tronco', 'malha', [1, 0.5, 1], [0, 0, 0], cor, { malha: fazer(0, 0) });
+  por(pecas, 'gola-alta-forro', 'tronco', 'tronco', 'malha', [1, 0.5, 1], [0, 0, 0], forro, {
+    malha: fazer(GOLA_FORRO.dr, GOLA_FORRO.baixa),
   });
+  por(pecas, 'gola-beira', 'tronco', 'tronco', 'malha', [1, 0.5, 1], [0, 0, 0], cor, { malha: beiraDaGola(troncoH, 0.022) });
   // a pala que liga a gola aos ombros (debaixo da nuca, sem entrar na cabeça), funda o bastante
-  // para chegar no pano da gola atrás (nos modelos de tronco mais fino, a gola ficava solta)
-  por(pecas, 'gola-pala', 'capa', 'tronco', 'caixa', [m.larg + 0.1, 0.06, 0.42], naCapa([0, troncoH - 0.035, -m.prof / 2 - 0.17]), cor, {
+  // para chegar no pano da gola atrás (nos modelos de tronco mais fino, a gola ficava solta). Rente
+  // à beira de baixo da gola, uns 5 cm abaixo do alto do tronco, e só atrás da nuca, mais estreita que
+  // o tronco: mais alta, a nuca entrava nela quando a cabeça deita para trás; mais larga, o cabelo
+  // comprido dos lados e a trança, dançando, e a mão que vai para trás correndo
+  por(pecas, 'gola-pala', 'tronco', 'tronco', 'caixa', [m.larg - 0.1, 0.06, 0.48], [0, troncoH - BASE_DA_GOLA - 0.036, -m.prof / 2 - 0.2], cor, {
     raio: 0.03,
   });
+}
+/**
+ * Até onde a gola dá a volta, de cada lado (rad, a partir da nuca), na altura `t`. Embaixo, ela
+ * começa mais atrás dos ombros (0,7, e não 1,22): a ponta de baixo, em cima do ombro, entrava no
+ * braço na passada larga e na mão levantada dançando; em cima, o leque abre como antes.
+ */
+export function aberturaDaGola(t: number): number {
+  return 0.7 + 0.82 * t;
+}
+/**
+ * O quanto as pontas de baixo da gola sobem dos ombros (blocos): na passada larga correndo, o
+ * braço que vai para trás passava na ponta de baixo.
+ */
+const ERGUE_GOLA = 0.14;
+/** O quanto a beira de baixo da gola fica abaixo do alto do tronco, nas costas (blocos). */
+export const BASE_DA_GOLA = 0.05;
+/** O forro da gola: um tico para dentro (`dr`) e mais baixo (`baixa`) que o pano. */
+export const GOLA_FORRO = { dr: 0.016, baixa: 0.02 } as const;
+/**
+ * Um ponto da gola alta, no espaço do tronco: `t` de baixo (0) para cima (1), `u` de um lado do
+ * rosto (-1) ao outro (1), passando por trás da cabeça.
+ *
+ * T10 (decisão do orquestrador): bem mais alta e mais aberta que a do esboço. Na cabeça grande do
+ * boneco, a gola do esboço sumia atrás dela vista de frente; agora o pano sobe até a altura do alto
+ * da cabeça e abre em leque dos dois lados, com as duas pontas de cima levantadas: de frente, o
+ * vampirinho se reconhece pela gola atrás da cabeça.
+ */
+export function pontoDaGola(troncoH: number, t: number, u: number, dr = 0, baixa = 0): V3 {
+  // (acerto do dono, 9 dez: mais larga embaixo, 0,59 e não 0,46, para o cabelo comprido, o chanel
+  // e os cachos caberem dentro do forro, também com a cabeça batendo no gesto do roqueiro; em cima,
+  // como antes)
+  const r = 0.59 + 0.09 * t ** 1.4 - dr;
+  const th = u * aberturaDaGola(t);
+  const h = alturaDaGola(u);
+  const y =
+    troncoH - BASE_DA_GOLA + (ALTO_DA_GOLA - baixa) * t * h + PONTA_DA_GOLA * t ** 2 * Math.abs(u) ** 2.2 * h + ERGUE_GOLA * (1 - t) ** 2 * u * u;
+  return [r * Math.sin(th), y, -r * Math.cos(th)];
+}
+/**
+ * A altura da gola dos lados do rosto, acima da beira de baixo (blocos), e o quanto as pontas
+ * sobem a mais. Acabamento de 9 dez (2ª revisão): até o alto da cabeça, com as pontas levantadas,
+ * a gola passava 12 cm acima dela, e montada no carrossel, com a câmera do jogo na altura dela, as
+ * duas pontas saíam por cima do cabelo como chifres. Agora ela vai até a altura dos olhos: a
+ * cabeça fica sempre acima dela (`golaAcompanhaCorpo.test.ts`).
+ */
+const ALTO_DA_GOLA = 0.58;
+const PONTA_DA_GOLA = 0.04;
+/**
+ * O quanto a gola sobe em cada ponto da volta (1 dos lados do rosto, `NUCA_DA_GOLA` atrás da nuca).
+ * Acabamento de 9 dez: presa no tronco, a gola alta inteira atrás da cabeça, vista de costas (como
+ * a criança vê o próprio boneco), era um balde roxo tapando a cabeça; ela desce atrás e fica alta
+ * só dos lados, emoldurando o rosto. Na 2ª revisão: baixa em toda a volta de trás (em V, a beira
+ * subindo atrás da cabeça cruzava o cabelo como uma faixa escura) e subindo só dos lados; e a
+ * frente de cada lado redonda (`ARREDONDA`), sem a ponta afiada em cima.
+ */
+export const NUCA_DA_GOLA = 0.3;
+/** De onde (|u|) a frente de cada lado começa a descer, redonda, e o quanto ela desce na beira. */
+const ARREDONDA = { de: 0.78, desce: 0.6 } as const;
+export function alturaDaGola(u: number): number {
+  const w = Math.abs(u);
+  const s = Math.max(0, Math.min(1, (w - 0.4) / 0.42));
+  const sobe = NUCA_DA_GOLA + (1 - NUCA_DA_GOLA) * s * s * (3 - 2 * s);
+  const q = Math.max(0, (w - ARREDONDA.de) / (1 - ARREDONDA.de));
+  return sobe * Math.sqrt(1 - ARREDONDA.desce * q * q);
+}
+/**
+ * A beira da gola, um rolinho do pano (`raio`) pela volta toda, de baixo de um lado, por cima e de
+ * baixo do outro: de lado, a gola era uma folha fina; com o rolinho ela tem grossura de pano.
+ */
+export function beiraDaGola(troncoH: number, raio: number): { pos: number[]; ind: number[] } {
+  const linha: V3[] = [];
+  const NL = 8;
+  const NC = 24;
+  // (um tico para dentro, entre o pano e o forro)
+  const dr = GOLA_FORRO.dr / 2;
+  for (let i = 0; i <= NL; i++) linha.push(pontoDaGola(troncoH, i / NL, -1, dr));
+  for (let j = 1; j <= NC; j++) linha.push(pontoDaGola(troncoH, 1, -1 + (2 * j) / NC, dr));
+  for (let i = NL - 1; i >= 0; i--) linha.push(pontoDaGola(troncoH, i / NL, 1, dr));
+  const LADOS = 6;
+  const pos: number[] = [];
+  const ind: number[] = [];
+  linha.forEach((p, i) => {
+    const a = linha[Math.max(0, i - 1)];
+    const b = linha[Math.min(linha.length - 1, i + 1)];
+    const tg = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const lt = Math.hypot(tg[0], tg[1], tg[2]) || 1;
+    const T = tg.map((v) => v / lt);
+    // (o rumo para fora, no chão, e o outro eixo do anel, perpendicular aos dois)
+    const lr = Math.hypot(p[0], p[2]) || 1;
+    const fora = [p[0] / lr, 0, p[2] / lr];
+    const d = fora[0] * T[0] + fora[2] * T[2];
+    const R = [fora[0] - d * T[0], -d * T[1], fora[2] - d * T[2]];
+    const lR = Math.hypot(R[0], R[1], R[2]) || 1;
+    const N = R.map((v) => v / lR);
+    const B = [T[1] * N[2] - T[2] * N[1], T[2] * N[0] - T[0] * N[2], T[0] * N[1] - T[1] * N[0]];
+    for (let k = 0; k < LADOS; k++) {
+      const g = (k / LADOS) * Math.PI * 2;
+      const [c, s] = [Math.cos(g) * raio, Math.sin(g) * raio];
+      pos.push(p[0] + N[0] * c + B[0] * s, p[1] + N[1] * c + B[1] * s, p[2] + N[2] * c + B[2] * s);
+    }
+  });
+  for (let i = 0; i < linha.length - 1; i++)
+    for (let k = 0; k < LADOS; k++) {
+      const a = i * LADOS + k;
+      const b = i * LADOS + ((k + 1) % LADOS);
+      ind.push(a, b, a + LADOS, b, b + LADOS, a + LADOS);
+    }
+  return { pos, ind };
 }
 
 // ------------------------------------------------------------------ as orelhinhas

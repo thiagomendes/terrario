@@ -302,11 +302,19 @@ export function rostoDaAbobora(
   gomos: number,
   tipo: Carinha,
   aceso: 'dia' | 'noite' | 'sempre',
-  /** De noite, a pupila escura com o brilhinho no olho aceso (a abóbora gigante). */
-  pupilas = false,
+  /**
+   * A abóbora gigante da praça (acabamentos da parte 3: de noite, os olhos acesos com a pupila
+   * escura no meio da tela, atrás do balanço, podiam assustar uma criança de 3 anos): os olhos
+   * menores e mais baixos, o brilhinho maior, a bochecha rosada pintada na casca e, de noite, os
+   * olhinhos rindo (dois arquinhos acesos, sem nada escuro), numa luz mais quente.
+   */
+  gigante = false,
 ): void {
   const k = 0.6 * L;
   const cy = 0.36 * L;
+  // o meio dos olhos e o raio (a gigante: menores e mais baixos, a carinha de bebê)
+  const oy = cy + (gigante ? 0.15 : 0.19) * k;
+  const raioOlho = (gigante ? 0.125 : 0.15) * k;
   // a película afasta da casca na medida da abóbora (as facetas da bola grande saem mais)
   const folga = 0.015 + 0.006 * L;
   const olho = (ox: number, fechado: boolean): Array<[number, number]> =>
@@ -330,7 +338,7 @@ export function rostoDaAbobora(
           const topo = i < 7;
           return [ox + u * 0.14 * k, cy + 0.19 * k + (topo ? 0.05 : 0.0) * k * (1 - u * u)] as [number, number];
         })
-      : circulo(0.15 * k, 18, ox, cy + 0.19 * k).map(([u, v]) => [u, cy + 0.19 * k + (v - cy - 0.19 * k) * 1.08] as [number, number]);
+      : circulo(raioOlho, 18, ox, oy).map(([u, v]) => [u, oy + (v - oy) * 1.08] as [number, number]);
   // o sorriso em U, uma faixa grossa de pontas redondas
   const boca: Array<[number, number]> = [];
   const N = 20;
@@ -342,10 +350,42 @@ export function rostoDaAbobora(
     const u = -1 + (2 * i) / N;
     boca.push([0.31 * k * u, cy - 0.05 * k - 0.2 * k * (1 - u * u) - 0.055 * k]);
   }
-  const pintar = (destino: Pecas, cor: string, desloca: number) => {
-    pelicula(r, destino, L, gomos, base, olho(-0.2 * k, false), [-0.2 * k, cy + 0.19 * k], cor, desloca);
-    const direito = olho(0.2 * k, tipo === 'piscadinha');
-    pelicula(r, destino, L, gomos, base, direito, [0.2 * k, cy + 0.19 * k + (tipo === 'piscadinha' ? 0.02 * k : 0)], cor, desloca);
+  // a gigante, de noite: os olhinhos rindo, dois arquinhos (∩) grossos, de pontas redondas
+  // (revisão: os arcos finos de ponta fina, vistos de lado, viravam um olhar de malvado)
+  const GROSSO = 0.062 * k;
+  const arquinho = (ox: number, u: number): [number, number] => [ox + 0.13 * k * u, oy - 0.03 * k + 0.09 * k * (1 - u * u)];
+  const rindo = (ox: number): Array<[number, number]> => {
+    const cima: Array<[number, number]> = [];
+    const baixo: Array<[number, number]> = [];
+    const M = 14;
+    for (let i = 0; i <= M; i++) {
+      const u = -1 + (2 * i) / M;
+      const [x, v] = arquinho(ox, u);
+      // (a grossura na perpendicular da curva: na vertical, as pontas inclinadas afinavam e a
+      // bolinha da ponta saía maior que o arco)
+      const [tx, tv] = [0.13 * k, -0.18 * k * u];
+      const l = Math.hypot(tx, tv);
+      const [nx, nv] = [(-tv / l) * GROSSO, (tx / l) * GROSSO];
+      cima.push([x + nx, v + nv]);
+      baixo.push([x - nx, v - nv]);
+    }
+    return [...cima, ...baixo.reverse()];
+  };
+  const pintar = (destino: Pecas, cor: string, desloca: number, olhosRindo = false) => {
+    if (olhosRindo) {
+      for (const ox of [-0.2 * k, 0.2 * k]) {
+        pelicula(r, destino, L, gomos, base, rindo(ox), [ox, oy], cor, desloca, true);
+        // as pontas redondas
+        for (const u of [-1, 1]) {
+          const [x, v] = arquinho(ox, u);
+          pelicula(r, destino, L, gomos, base, circulo(GROSSO, 12, x, v), [x, v], cor, desloca);
+        }
+      }
+    } else {
+      pelicula(r, destino, L, gomos, base, olho(-0.2 * k, false), [-0.2 * k, oy], cor, desloca);
+      const direito = olho(0.2 * k, tipo === 'piscadinha');
+      pelicula(r, destino, L, gomos, base, direito, [0.2 * k, oy + (tipo === 'piscadinha' ? 0.02 * k : 0)], cor, desloca);
+    }
     pelicula(r, destino, L, gomos, base, boca, [0, cy - 0.2 * k], cor, desloca, true);
     if (tipo === 'lingua')
       pelicula(r, destino, L, gomos, base, circulo(0.07 * k, 12, 0.06 * k, cy - 0.27 * k), [0.06 * k, cy - 0.27 * k], '#ff8a8a', desloca + 0.01);
@@ -356,23 +396,34 @@ export function rostoDaAbobora(
     // (o brilhinho dos dois olhos para o meio da cara: portão da T24, o do olho esquerdo, mais
     // para fora, caía no vinco entre dois gomos e ficava com um "x" no meio)
     if (aceso === 'dia')
-      for (const ox of [-0.16 * k, 0.16 * k])
-        pelicula(r, d.dia, L, gomos, base, circulo(0.04 * k, 10, ox, cy + 0.24 * k), [ox, cy + 0.24 * k], '#fff4e6', folga + 0.025);
-  }
-  if (aceso === 'noite') {
-    pintar(d.noite, CORES.luz, folga + 0.01);
-    // portão da T24 (a abóbora gigante): de noite, a pupila escura com o brilhinho dentro do olho
-    // aceso, como de dia (o olho todo aceso, vazio, deixava a carinha sem olhar)
-    if (pupilas)
-      for (const ox of [-0.2 * k, 0.2 * k]) {
-        if (ox > 0 && tipo === 'piscadinha') continue;
-        const py = cy + 0.17 * k;
-        pelicula(r, d.noite, L, gomos, base, circulo(0.085 * k, 14, ox, py), [ox, py], '#4a220e', folga + 0.02);
-        const bx = ox - Math.sign(ox) * 0.03 * k;
-        pelicula(r, d.noite, L, gomos, base, circulo(0.032 * k, 10, bx, py + 0.035 * k), [bx, py + 0.035 * k], '#fff4e6', folga + 0.03);
+      for (const ox of [-0.16 * k, 0.16 * k]) {
+        const by = oy + (gigante ? 0.035 : 0.05) * k;
+        const bx = gigante ? ox + Math.sign(ox) * 0.005 * k : ox;
+        pelicula(r, d.dia, L, gomos, base, circulo((gigante ? 0.048 : 0.04) * k, 12, bx, by), [bx, by], '#fff4e6', folga + 0.025);
+        // (a gigante: e o pontinho de baixo, do outro lado, o olhar molhadinho de bichinho)
+        if (gigante) {
+          const [px, py] = [ox + Math.sign(ox) * 0.075 * k, oy - 0.045 * k];
+          pelicula(r, d.dia, L, gomos, base, circulo(0.02 * k, 8, px, py), [px, py], '#fff4e6', folga + 0.025);
+        }
       }
   }
+  if (aceso === 'noite') pintar(d.noite, gigante ? LUZ_DA_GIGANTE : CORES.luz, folga + 0.01, gigante);
+  // a bochecha rosada pintada na casca (de dia e de noite: uma vez só, na chamada do dia), abaixo
+  // dos olhos, fora do sorriso
+  if (gigante && aceso === 'dia')
+    for (const s of [-1, 1]) {
+      const [bx, by] = [s * 0.43 * k, cy - 0.01 * k];
+      const bochecha = circulo(0.075 * k, 16, bx, by).map(([u, v]) => [bx + (u - bx) * 1.25, v] as [number, number]);
+      // (um rosa claro: de noite, a casca escurece, e o rosa forte virava uma mancha vinho de lado)
+      pelicula(r, r.d.corpo, L, gomos, base, bochecha, [bx, by], '#ffab98', folga);
+      // de noite, por cima, a bochecha um pouco acesa num rosa médio (revisão: apagada, de noite,
+      // ela ficava marrom-escura, como um buraco)
+      pelicula(r, d.noite, L, gomos, base, bochecha, [bx, by], '#cf877e', folga + 0.008);
+    }
 }
+
+/** A luz do rosto da abóbora gigante de noite: a da vela, mais quente que a das janelas. */
+const LUZ_DA_GIGANTE = '#ffbe4d';
 
 // ------------------------------------------------------------------ a praça
 
@@ -405,7 +456,7 @@ function aboboraGigante(r: Ref, d: DesenhoBaile, L: number): void {
   bolinha(r, 0, 0.86 * L, 0, 0.07 * L, verdeTalo, [1, 0.6, 1], undefined, 0, 12);
   bolinha(r, -0.14 * L, 0.725 * L, 0.02 * L, 0.11 * L, '#5cbf63', [1.6, 0.18, 0.9], undefined, 0.25, 12);
   bolinha(r, 0.12 * L, 0.725 * L, -0.06 * L, 0.09 * L, '#5cbf63', [1.6, 0.18, 0.9], undefined, -0.5, 12);
-  rostoDaAbobora(r, d, [0, 0, 0], L, 10, 'sorriso', 'dia');
+  rostoDaAbobora(r, d, [0, 0, 0], L, 10, 'sorriso', 'dia', true);
   rostoDaAbobora(r, d, [0, 0, 0], L, 10, 'sorriso', 'noite', true);
 }
 

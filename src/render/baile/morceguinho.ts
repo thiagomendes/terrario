@@ -7,13 +7,12 @@
  * - **a carinha** com os olhos dos bonecos do jogo, o focinho clarinho com o narizinho, o sorriso
  *   aberto com a linguinha e as bochechas (sem presa: nada assusta);
  * - **as asas de membrana** com o braço, três dedos e a beira recortada em arcos entre as pontas
- *   (as pontas são redondas), dobradas no pulso: o braço baixo, por baixo da saia de quem monta, e
- *   a mão da asa levantada para o lado e para cima (`ASA_MORCEGO`).
+ *   (as pontas são redondas), dobradas no pulso, abertas dos ombros como bracinhos (`ASA_MORCEGO`).
  *
- * A origem é a sela (os pés de quem monta), a frente é +z. A cabeça, o pescoço, o varão e o
- * guidão ficam onde estavam (`brinquedos.ts`: as medidas do varão e do guidão valem). O corpo é
- * fino em cima, entre as pernas abertas de quem monta (`JUNTAS_PASSEIO.carrossel`), e as pernas
- * passam por fora dele. `tests/render/morceguinhoMontado.test.ts` mede as pernas e as asas contra
+ * Em 9 dez o corpo mudou (a prancha `B` do dono): gordinho, sem pescoço, a cabeça quase pousada no
+ * peito (`TRONCO_MORCEGO`). A origem é a sela (os pés de quem monta), a frente é +z. O varão e o
+ * guidão ficam onde estavam (`brinquedos.ts`). O corpo é fino em cima, entre as pernas abertas de
+ * quem monta (`JUNTAS_PASSEIO.carrossel`), e as pernas passam por fora dele. `tests/render/morceguinhoMontado.test.ts` mede as pernas e as asas contra
  * o catálogo inteiro.
  */
 import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
@@ -27,9 +26,20 @@ type V3 = [number, number, number];
 /**
  * Um tubo liso pelos pontos (o meio e o raio de cada um), sem tampas: os anéis seguem a curva e
  * as normais são as do tubo, sem quina nas juntas. Para curvas no plano y-z (x = 0), como o
- * pescoço do morceguinho: o lado de cada anel é o eixo x.
+ * pescoço do morceguinho: o lado de cada anel é o eixo x. Com `ry`, o anel é achatado: `r` para o
+ * lado (x) e `ry` no plano da curva (o tronco do morceguinho, fino entre as pernas e alto).
+ *
+ * Com `arco`, só um pedaço da volta de cada anel (de `de` a `ate`, rad; 0 é o lado de +x e π/2 o
+ * de baixo, ou o da frente onde o tubo sobe): a barriga do morceguinho é o pedaço de baixo do
+ * tronco, de outra cor, com a beira na linha dos anéis (sem tubo por dentro do outro).
  */
-export function tuboLiso(k: Kit, pontos: readonly { c: readonly number[]; r: number }[], cor: string, lados = 10): void {
+export function tuboLiso(
+  k: Kit,
+  pontos: readonly { c: readonly number[]; r: number; ry?: number }[],
+  cor: string,
+  lados = 10,
+  arco?: (i: number) => [number, number],
+): void {
   const pos: number[] = [];
   const nor: number[] = [];
   const ind: number[] = [];
@@ -43,12 +53,16 @@ export function tuboLiso(k: Kit, pontos: readonly { c: readonly number[]; r: num
     // (a normal no plano da curva: a tangente virada um quarto de volta em torno de x)
     const ny = -tz / tl;
     const nz = ty / tl;
+    const ry = p.ry ?? p.r;
+    const [de, ate] = arco ? arco(i) : [0, Math.PI * 2];
     for (let j = 0; j <= lados; j++) {
-      const t = (j / lados) * Math.PI * 2;
+      const t = de + (j / lados) * (ate - de);
       const [cx, cs] = [Math.cos(t), Math.sin(t)];
-      const v = [cx, cs * ny, cs * nz];
-      pos.push(p.c[0] + v[0] * p.r, p.c[1] + v[1] * p.r, p.c[2] + v[2] * p.r);
-      nor.push(v[0], v[1], v[2]);
+      pos.push(p.c[0] + cx * p.r, p.c[1] + cs * ny * ry, p.c[2] + cs * nz * ry);
+      // (a normal da elipse: o rumo dividido pelo raio de cada eixo)
+      const [a, b] = [cx / p.r, cs / ry];
+      const l = Math.hypot(a, b) || 1;
+      nor.push(a / l, (b * ny) / l, (b * nz) / l);
     }
   });
   const anel = lados + 1;
@@ -56,7 +70,9 @@ export function tuboLiso(k: Kit, pontos: readonly { c: readonly number[]; r: num
     for (let j = 0; j < lados; j++) {
       const a = i * anel + j;
       const b = a + anel;
-      ind.push(a, b, a + 1, a + 1, b, b + 1);
+      // (a volta dos triângulos para fora: na de antes, o pescoço mostrava a parede de dentro, do
+      // lado de lá, e saía de um lilás acinzentado, de outro material que a cabeça)
+      ind.push(a, a + 1, b, a + 1, b + 1, b);
     }
   const vd = new VertexData();
   vd.positions = pos;
@@ -125,22 +141,150 @@ export interface BolaMorcego {
   r: V3;
 }
 
+/** Um anel do tronco: o meio (no plano y-z), a meia largura (`r`, em x) e a meia altura (`ry`). */
+export interface AnelTronco {
+  c: V3;
+  r: number;
+  ry: number;
+}
+
 /**
- * O corpo do morceguinho (as bolas achatadas, no espaço da sela), sem a cabeça e o pescoço (que
- * são os de `brinquedos.ts`): o corpo fino em cima (entre as pernas de quem monta), a barriga
- * creme por baixo, os pezinhos encolhidos e o rabinho. Os testes medem por estas.
+ * O corpo de antes, a bola achatada entre as pernas de quem monta (as pernas abertas passam rente a
+ * ela, medidas contra o catálogo inteiro): no meio, os anéis do tronco ficam em cima dela, e o
+ * tronco liso passa por dentro.
+ */
+const CORPO_DO_MEIO: BolaMorcego = { nome: 'corpo', c: [0, -0.24, 0.02], r: [0.122, 0.2, 0.36] };
+/** Os limites (em z) do trecho do tronco que segue o corpo de antes. */
+const MEIO_DO_TRONCO = [-0.12, 0.3] as const;
+/** O anel do corpo de antes na altura `z` (o corte da bola achatada). */
+function anelDoMeio(z: number): AnelTronco {
+  const { c, r } = CORPO_DO_MEIO;
+  const f = Math.sqrt(Math.max(0, 1 - ((z - c[2]) / r[2]) ** 2));
+  return { c: [0, c[1], z], r: r[0] * f, ry: r[1] * f };
+}
+
+/**
+ * O corpo do morceguinho, da anca à cabeça, gordinho (o dono escolheu a prancha `B` em 9 dez:
+ * antes, o tronco fino da mesma grossura e o pescoço comprido liam como uma cobrinha com cabeça de
+ * gatinho). Um tubo liso de anéis achatados, sem pescoço:
+ * - **no meio** (entre as pernas de quem monta, de z −0,12 a 0,3), o corpo de antes, anel por anel
+ *   (as pernas abertas passam rente a ele: `morceguinhoMontado.test.ts`);
+ * - **atrás**, a anca redonda, com o rabinho de toquinho (`RABINHO`);
+ * - **na frente**, o peito: fino entre os pés de quem monta, engorda na frente deles, como um ovo,
+ *   e sobe até debaixo da cabeça, que fica quase pousada nele, presa por um queixo curto. O varão
+ *   passa por dentro do peito, logo atrás da cabeça (`varaoCarrossel.test.ts`); a barriga larga
+ *   não cabe embaixo da sela (o chão do carrossel fica a 0,45 dela na descida).
+ *
+ * Os pontos de controle (o tubo passa por eles, numa curva lisa: `anéisDoTronco`).
+ */
+const TRONCO_MORCEGO: readonly AnelTronco[] = [
+  // a anca redonda (o rabinho é um toquinho à parte, `RABINHO`)
+  { c: [0, -0.26, -0.33], r: 0.07, ry: 0.09 },
+  { c: [0, -0.255, -0.27], r: 0.1, ry: 0.15 },
+  { c: [0, -0.25, -0.2], r: 0.11, ry: 0.18 },
+  // (no meio, os anéis do corpo de antes: `CORPO_DO_MEIO`)
+  ...[-0.12, -0.05, 0.02, 0.09, 0.16, 0.23, 0.3].map((z) => anelDoMeio(z)),
+  // o peito gordinho
+  { c: [0, -0.22, 0.4], r: 0.08, ry: 0.13 },
+  { c: [0, -0.13, 0.52], r: 0.14, ry: 0.2 },
+  { c: [0, -0.05, 0.66], r: 0.19, ry: 0.25 },
+  { c: [0, 0.0, 0.8], r: 0.21, ry: 0.27 },
+  { c: [0, 0.03, 0.95], r: 0.21, ry: 0.26 },
+  { c: [0, 0.09, 1.08], r: 0.18, ry: 0.22 },
+  { c: [0, 0.17, 1.18], r: 0.14, ry: 0.16 },
+  // (a ponta do tubo fica dentro da cabeça)
+  { c: [0, 0.28, 1.27], r: 0.09, ry: 0.09 },
+];
+/** O rabinho: um toquinho redondo, sem ponta (o meio e os raios). */
+export const RABINHO: BolaMorcego = { nome: 'rabo', c: [0, -0.25, -0.37], r: [0.075, 0.07, 0.07] };
+
+/**
+ * Os anéis do tronco, do rabinho ao peito, numa curva lisa pelos pontos de controle (Catmull-Rom,
+ * `por` anéis entre dois pontos).
+ */
+export function aneisDoTronco(por = 2): AnelTronco[] {
+  const P = TRONCO_MORCEGO;
+  const out: AnelTronco[] = [];
+  const cr = (a: number, b: number, c: number, d: number, t: number) =>
+    0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+  for (let i = 0; i < P.length - 1; i++) {
+    // (no meio, os pontos já vêm a cada 7 cm: um anel em cada um basta, e o orçamento de
+    // triângulos dos oito morceguinhos agradece)
+    const n = Math.hypot(P[i + 1].c[1] - P[i].c[1], P[i + 1].c[2] - P[i].c[2]) > 0.08 ? por : 1;
+    for (let j = 0; j < n; j++) {
+      const t = j / n;
+      const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
+      out.push({
+        c: [0, cr(a.c[1], b.c[1], c.c[1], d.c[1], t), cr(a.c[2], b.c[2], c.c[2], d.c[2], t)],
+        r: cr(a.r, b.r, c.r, d.r, t),
+        ry: cr(a.ry, b.ry, c.ry, d.ry, t),
+      });
+    }
+  }
+  out.push({ ...P[P.length - 1], c: [...P[P.length - 1].c] });
+  return out;
+}
+
+/**
+ * A barriga creme, contínua de debaixo da sela até o queixo (acerto do dono, 9 dez), agora o
+ * pedaço de baixo do próprio tronco (a meia largura da faixa, rad, na volta de cada anel): começa
+ * em ponta debaixo da sela e abre até `BARRIGA` no peito, onde o tronco sobe e a faixa fica na
+ * frente, até debaixo da cabeça. Acabamento de 9 dez: antes era um tubo por dentro do tronco, que
+ * só aparecia por baixo, e a beira saía em manchas brancas de dia e numa sujeira cinza de noite;
+ * agora a beira é a linha dos anéis, lisa. Os pezinhos escuros de antes saíram: embaixo da anca,
+ * rente ao chão do carrossel, liam como pedrinhas soltas.
+ */
+const BARRIGA = 0.85;
+export function faixaDaBarriga(a: AnelTronco): number {
+  const u = Math.max(0, Math.min(1, (a.c[2] + 0.16) / 0.3));
+  return BARRIGA * u * u * (3 - 2 * u);
+}
+
+/**
+ * Os anéis de um tubo como bolas achatadas, para as medidas: cada uma vai além dos anéis vizinhos
+ * (uma vez e meia o passo: no meio do caminho entre dois anéis, a união fica a uns 6% do raio do
+ * tubo) e, onde o tubo sobe (o peito), cobre o anel inclinado inteiro (a meia altura do anel vira
+ * fundura).
+ */
+function bolasDosAneis(an: readonly AnelTronco[], nome: string, pula = (_a: AnelTronco) => false): BolaMorcego[] {
+  const bolas: BolaMorcego[] = [];
+  an.forEach((a, i) => {
+    if (pula(a)) return;
+    const [p, q] = [an[Math.max(0, i - 1)], an[Math.min(an.length - 1, i + 1)]];
+    const passo = Math.max(Math.hypot(a.c[1] - p.c[1], a.c[2] - p.c[2]), Math.hypot(a.c[1] - q.c[1], a.c[2] - q.c[2]));
+    const [ty, tz] = [q.c[1] - p.c[1], q.c[2] - p.c[2]];
+    const sobe = Math.abs(ty) / (Math.hypot(ty, tz) || 1);
+    bolas.push({ nome, c: a.c, r: [a.r, a.ry, Math.max(1.5 * passo, a.ry * sobe + 0.5 * passo)] });
+  });
+  return bolas;
+}
+
+/**
+ * O corpo do morceguinho para as medidas dos testes (no espaço da sela), sem a cabeça: no meio, o
+ * corpo de antes (o tronco passa por dentro dele); na anca e no peito (que sobe até debaixo da
+ * cabeça, com o varão por dentro), cada anel do tronco como uma bola achatada; o rabinho e a
+ * barriga creme.
  */
 export const CORPO_MORCEGO: readonly BolaMorcego[] = [
-  { nome: 'corpo', c: [0, -0.24, 0.02], r: [0.122, 0.2, 0.36] },
-  { nome: 'barriga', c: [0, -0.33, 0.08], r: [0.12, 0.12, 0.28] },
-  { nome: 'pe', c: [-0.08, -0.46, -0.14], r: [0.06, 0.042, 0.078] },
-  { nome: 'pe', c: [0.08, -0.46, -0.14], r: [0.06, 0.042, 0.078] },
-  // (o rabinho baixo: a capa do vampirinho cai atrás da sela)
-  { nome: 'rabo', c: [0, -0.28, -0.39], r: [0.07, 0.056, 0.084] },
+  CORPO_DO_MEIO,
+  ...bolasDosAneis(aneisDoTronco(), 'corpo', (a) => a.c[2] > MEIO_DO_TRONCO[0] + 1e-6 && a.c[2] < MEIO_DO_TRONCO[1] - 1e-6),
+  RABINHO,
 ];
+/** Só o peito (do corpo das medidas): o varão passa por dentro dele. */
+export const PEITO_MORCEGO: readonly BolaMorcego[] = CORPO_MORCEGO.filter((b) => b.nome === 'corpo' && b.c[2] > MEIO_DO_TRONCO[1]);
 
-/** A sela laranja de beirada creme (a caixa: o meio e os tamanhos). */
-export const SELA_MORCEGO = { c: [0, 0.0, -0.04] as V3, t: [0.3, 0.06, 0.4] as V3 };
+/**
+ * A selinha laranja, uma almofada redonda abraçando o lombo (a bola achatada: o meio e os raios;
+ * o alto fica onde quem monta senta, a 0,03). Acabamento de 9 dez: a caixa larga e chata de antes,
+ * por cima do lombo fino, lia como uma bandeja apoiada nele.
+ */
+export const SELA_MORCEGO: BolaMorcego = { nome: 'sela', c: [0, -0.03, -0.17], r: [0.13, 0.06, 0.12] };
+/**
+ * A manta creme por baixo da sela, a beirada que aparece em volta dela, também abraçando o lombo.
+ * As duas ficam atrás das coxas de quem monta (que vão para a frente e para baixo do quadril, de
+ * z 0 em diante): a caixa de antes, até 0,17 na frente, entrava uns 12 cm nelas.
+ */
+export const MANTA_MORCEGO: BolaMorcego = { nome: 'manta', c: [0, -0.05, -0.17], r: [0.14, 0.042, 0.13] };
 
 /**
  * A asa (plana, u para fora, v para a frente): o bordo da frente reto até o pulso, a ponta e a
@@ -157,7 +301,9 @@ const ASA = {
   ] as P2[],
 };
 /** A grossura da membrana e o raio dos ossos (o braço, os dedos). */
-export const OSSOS_ASA = { membrana: 0.035, braco: 0.03, dedo: 0.022, dedinho: 0.018, pulso: 0.04 } as const;
+// (o pulso, da grossura do braço: a bolinha maior, escura, de frente ficava ao lado do olho do
+// morceguinho e lia como antena; acabamento de 9 dez)
+export const OSSOS_ASA = { membrana: 0.035, braco: 0.03, dedo: 0.022, dedinho: 0.018, pulso: 0.032 } as const;
 
 /**
  * Onde a asa sai do corpo e como ela fica: `raiz` (do lado direito; a esquerda é espelhada),
@@ -166,16 +312,14 @@ export const OSSOS_ASA = { membrana: 0.035, braco: 0.03, dedo: 0.022, dedinho: 0
  * `corda` (de frente para trás: a asa larga e não funda, para a barra de trás passar longe da cara
  * do morceguinho de trás).
  *
- * Portão visual da parte 3 (8 dez): a asa inteira levantada cortava a saia de quem monta, e a asa
- * inteira baixa ficava deitada no chão do carrossel, como um tapete. A asa é dobrada no pulso, como
- * a de morcego de verdade: o braço sai da barriga, quase deitado, por baixo da barra da saia, até
- * fora dela; dali, a mão da asa (a membrana entre os dedos) sobe aberta para o lado e para cima, à
- * vista, longe da saia, da capa e da cara do morceguinho de trás. `morceguinhoMontado.test.ts` mede
- * contra o catálogo inteiro e contra os vizinhos do carrossel. A dobra de 1 rad (e não 1,1): mais
- * em pé, a ponta do dedo de cima encostava no passarinho do ombro e a barra de trás, nas asas de
- * borboleta.
+ * A prancha `B` do dono (9 dez): as asas saem dos ombros, logo atrás da cabeça, e abrem para os
+ * lados como bracinhos, a mão da asa subindo no pulso, com a ponta longe do chão (antes saíam da
+ * barriga, baixas, e liam como placas soltas perto do chão). Viradas um tico para a frente
+ * (`recua` negativo), a barra de trás passa longe das mãos de quem monta, no guidão; na `A`, para
+ * cima em V, chegavam a 0,008 do braço nos gestos. `morceguinhoMontado.test.ts` mede contra o
+ * catálogo inteiro e contra os vizinhos do carrossel.
  */
-export const ASA_MORCEGO = { raiz: [0.06, -0.4, -0.19] as V3, diedro: 0.15, recua: 0.12, dobra: 1.0, escala: 1.15, corda: 0.85 };
+export const ASA_MORCEGO = { raiz: [0.17, 0.1, 0.84] as V3, diedro: 0.3, recua: -0.2, dobra: 0.75, escala: 0.95, corda: 0.75 };
 
 /** Os arcos da barra de trás, da ponta `i` à `i + 1` (sem o primeiro ponto). */
 function arcoDaBarra(i: number): P2[] {
@@ -248,9 +392,22 @@ export function pecasFinasDaAsa(s: number): { nome: string; a: V3; c: V3; raio: 
   out.push({ nome: 'dedo', a: pontoDaAsa(s, ASA.pulso, 0.022, true), c: pontoDaAsa(s, ASA.pontas[0], 0.018, true), raio: OSSOS_ASA.dedo });
   out.push({ nome: 'dedo', a: pontoDaAsa(s, ASA.pulso, 0.022, true), c: pontoDaAsa(s, ASA.pontas[1], 0.018, true), raio: OSSOS_ASA.dedinho });
   out.push({ nome: 'dedo', a: pontoDaAsa(s, ASA.pulso, 0.022), c: pontoDaAsa(s, ASA.pontas[2], 0.018), raio: OSSOS_ASA.dedinho });
-  const pulso = pontoDaAsa(s, ASA.pulso, 0.03);
+  const pulso = pontoDaAsa(s, ASA.pulso, 0.022);
   out.push({ nome: 'pulso', a: pulso, c: pulso, raio: OSSOS_ASA.pulso });
+  const ombro = ombroDaAsa(s);
+  out.push({ nome: 'ombro', a: ombro, c: ombro, raio: OMBRO_ASA });
   return out;
+}
+
+/** O raio do ombro da asa, a bolinha onde o braço sai do tronco. */
+const OMBRO_ASA = 0.08;
+/**
+ * O ombro da asa (acerto do dono, 9 dez: as asas pareciam soltas, flutuando ao lado): a bolinha na
+ * raiz do braço, meio dentro do tronco, que mostra de onde a asa sai.
+ */
+function ombroDaAsa(s: number): V3 {
+  const p = pontoDaAsa(s, ASA.raiz, 0.022);
+  return [p[0] + s * 0.012, p[1] + 0.012, p[2]];
 }
 
 /**
@@ -271,8 +428,10 @@ function asasDeMembrana(k: Kit): void {
     haste(k, pontoDaAsa(s, ASA.pulso, 0.022, true), pontoDaAsa(s, ASA.pontas[0], 0.018, true), OSSOS_ASA.dedo, MC.dedo, 4);
     haste(k, pontoDaAsa(s, ASA.pulso, 0.022, true), pontoDaAsa(s, ASA.pontas[1], 0.018, true), OSSOS_ASA.dedinho, MC.dedo, 4);
     haste(k, pontoDaAsa(s, ASA.pulso, 0.022), pontoDaAsa(s, ASA.pontas[2], 0.018), OSSOS_ASA.dedinho, MC.dedo, 4);
-    // o dedinho do pulso (a garrinha redonda, sem ponta)
-    k.bola(OSSOS_ASA.pulso, pontoDaAsa(s, ASA.pulso, 0.03), MC.dedo, [1, 1, 1], undefined, 4);
+    // o pulso, a junta redonda dos ossos (da grossura do braço, sem garrinha)
+    k.bola(OSSOS_ASA.pulso, pontoDaAsa(s, ASA.pulso, 0.022), MC.dedo, [1, 1, 1], undefined, 4);
+    // o ombro, da cor do tronco
+    k.bola(OMBRO_ASA, ombroDaAsa(s), MC.corpo, [1, 1, 1], undefined, 4);
   }
 }
 
@@ -281,13 +440,18 @@ function asasDeMembrana(k: Kit): void {
  * morcego abre para o lado; a de gato é um triângulo em pé no alto da cabeça).
  */
 export function perfilOrelhona(): P2[] {
+  // (o pé desce para dentro da cabeça: com o pé reto, a quina de fora ficava fora da bola, e o
+  // fundo da orelha, com o miolo dos dois lados, aparecia em escada de costas e de baixo)
   const pts: P2[] = [
     [-0.16, 0],
+    [-0.12, -0.07],
+    [0.13, -0.07],
     [0.17, 0],
   ];
-  pts.push(...arco([0.17, 0], [0.2, 0.2], [0.1, 0.31], 6));
-  pts.push(...arco([0.1, 0.31], [0.06, 0.35], [0.01, 0.31], 3));
-  pts.push(...arco([0.01, 0.31], [-0.1, 0.2], [-0.16, 0], 5).slice(0, -1));
+  // (a beira em mais pedaços: de costas, com 6, a beira lisa saía em degraus)
+  pts.push(...arco([0.17, 0], [0.2, 0.2], [0.1, 0.31], 9));
+  pts.push(...arco([0.1, 0.31], [0.06, 0.35], [0.01, 0.31], 4));
+  pts.push(...arco([0.01, 0.31], [-0.1, 0.2], [-0.16, 0], 8).slice(0, -1));
   return pts;
 }
 
@@ -325,9 +489,14 @@ export function orelhonas(k: Kit, base: V3, escala = 1, giro = 0.72, cores = { f
     const miolo = perfil.map(([x, y]) => [x * 0.6 + s * 0.01 * escala, y * 0.68 + 0.025 * escala] as P2);
     const m = matrizDaOrelha(s, base, giro);
     const esp = 0.06 * escala;
-    k.dados(dadosPlaca(perfil, esp), m, cores.fora);
-    k.dados(dadosPlaca(miolo, esp / 3), Matrix.Translation(0, 0, esp * 0.57).multiply(m), cores.dentro);
-    k.dados(dadosPlaca(miolo, esp / 3), Matrix.Translation(0, 0, -esp * 0.57).multiply(m), cores.costas);
+    // (a beira lisa: com a normal de cada pedaço do contorno, de costas ela saía em degraus)
+    k.dados(dadosPlaca(perfil, esp, true), m, cores.fora);
+    // (o miolo quase rente à placa: mais saltado, de lado, a orelha era uma escada de três degraus)
+    // (e fino: saltado meia lâmina, de costas, a beira dele aparecia como um degrau claro dentro da
+    // orelha; agora sai só uns 2 mm da placa)
+    const lamina = esp / 30;
+    k.dados(dadosPlaca(miolo, 2 * lamina), Matrix.Translation(0, 0, esp * 0.5).multiply(m), cores.dentro);
+    k.dados(dadosPlaca(miolo, 2 * lamina), Matrix.Translation(0, 0, -esp * 0.5).multiply(m), cores.costas);
   }
 }
 
@@ -374,8 +543,6 @@ export function carinhaDeMorcego(k: Kit, cab: CabecaMorcego): void {
 /** O lugar do guidão e do varão (de `brinquedos.ts`, para não importar de volta). */
 export interface MedidasMontar {
   cabeca: { y: number; z: number };
-  /** Os pontos do pescoço, do peito à cabeça (o meio e o raio de cada um). */
-  pescoco: readonly { c: readonly number[]; r: number }[];
   guidao: { y: number; z: number; meia: number; pegador: number };
   varao: number;
 }
@@ -384,26 +551,19 @@ export interface MedidasMontar {
 export function morceguinhoDeMontar(k: Kit, m: MedidasMontar): void {
   // (oito morceguinhos na mesma vista: as formas pequenas e as achatadas levam poucos gomos, para
   // o carrossel caber no orçamento de triângulos; a cabeça, de frente para quem olha, leva todos)
-  const [corpo, barriga, ...resto] = CORPO_MORCEGO;
-  k.bola(1, corpo.c, MC.corpo, corpo.r, undefined, 8);
-  k.bola(1, barriga.c, COR.creme, barriga.r, undefined, 7);
-  for (const b of resto) k.bola(1, b.c, b.nome === 'pe' ? MC.dedo : MC.corpo, b.r, undefined, 4);
-  // a sela laranja, presa por uma cinta creme em volta do corpo
-  // (portão visual da parte 3, 2ª rodada: com a beirada creme por baixo, a sela vazia, de cima,
-  // era uma capa laranja sobre as folhas creme, um livro. A cinta, descendo dos lados da sela até a
-  // barriga, é o que diz "sela" de longe)
-  const sl = SELA_MORCEGO;
-  k.caixa(sl.t, sl.c, COR.laranja, 0.03);
-  k.bola(1, [corpo.c[0], corpo.c[1], sl.c[2]], COR.creme, [corpo.r[0] + 0.008, corpo.r[1] + 0.006, 0.03], undefined, 8);
-  // o pescoço que liga a cabeça ao corpo, subindo para a frente, por baixo dos pés de quem monta
-  // (um tubo liso pela curva, `tuboLiso`, com uma bolinha só nas pontas, a de baixo saindo do
-  // peito e a de cima na cabeça. Com uma bolinha de 10 gomos em cada junta, os oito pescoços
-  // somavam 32 mil triângulos e o laço com o trem passando ia a 456 mil, acima do teto de 450 mil;
-  // com pedaços de tubo cruzados nas juntas, cada junta ficava um anel, como uma minhoca)
-  const pd = m.pescoco;
-  tuboLiso(k, pd, MC.corpo, 12);
-  for (const p of [pd[0], pd[pd.length - 1]]) k.bola(p.r, [p.c[0], p.c[1], p.c[2]], MC.corpo, [1, 1, 1], undefined, 7);
-  // a cabeça (lá na frente, erguida, na frente do varão), as orelhonas e a carinha
+  // o corpo num tubo só, da anca à cabeça (acerto do dono, 9 dez: um bicho só, gordinho, a cabeça
+  // quase pousada no peito), e o rabinho, um toquinho redondo
+  // (a barriga creme é o pedaço de baixo do tronco, de debaixo da sela até o queixo: `faixaDaBarriga`)
+  const tronco = aneisDoTronco();
+  const baixo = Math.PI / 2;
+  tuboLiso(k, tronco, MC.corpo, 10, (i) => [baixo + faixaDaBarriga(tronco[i]), baixo - faixaDaBarriga(tronco[i]) + Math.PI * 2]);
+  tuboLiso(k, tronco, COR.creme, 4, (i) => [baixo - faixaDaBarriga(tronco[i]), baixo + faixaDaBarriga(tronco[i])]);
+  k.bola(1, RABINHO.c, MC.corpo, RABINHO.r, undefined, 6);
+  // a selinha laranja, uma almofada sobre a manta creme (sem a cinta em volta do corpo: a linha
+  // branca, de lado, lia como um corte)
+  k.bola(1, SELA_MORCEGO.c, COR.laranja, SELA_MORCEGO.r, undefined, 10);
+  k.bola(1, MANTA_MORCEGO.c, COR.creme, MANTA_MORCEGO.r, undefined, 8);
+  // a cabeça (lá na frente, em cima do peito, na frente do varão), as orelhonas e a carinha
   const { y: cy, z: cz } = m.cabeca;
   k.bola(0.25, [0, cy, cz], MC.corpo, [1.12, 1, 1]);
   orelhonas(k, peDaOrelhona(m.cabeca));

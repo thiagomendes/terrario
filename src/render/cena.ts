@@ -7650,6 +7650,8 @@ export function criarCena(
       noChao: j.noChao,
       velocidadeHoriz: vel,
       correndo: vel > (VEL_ANDAR + VEL_CORRER) / 2,
+      // spec 027: montada na vassoura (nos pés), ela voa baixinho: sem barulho de passo no chão
+      semPes: !!aparencia.vassoura && personagem.vassoura?.() === 'pes',
     });
     // spec 019: "chuá" ao cair na água e braçadas nadando
     const agua = passoSomAgua(somAgua, {

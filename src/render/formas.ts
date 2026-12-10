@@ -181,7 +181,13 @@ export function dadosMalhaPano(pos: number[], ind: number[], avessoClaro = false
   return vd;
 }
 
-export function dadosPlaca(perfil: Array<[number, number]>, espessura: number): VertexData {
+/**
+ * Uma placa do contorno `perfil` (no plano xy) com a `espessura` em z. Com `bordaLisa`, a beira
+ * curva sai lisa: a normal de cada canto é a média das duas faces vizinhas, menos nas quinas (mais
+ * de 60 graus), que continuam vivas (acabamento da 027: a beira da orelhona do morceguinho, vista
+ * de costas, saía em degraus, uma faixa de luz por pedaço do contorno).
+ */
+export function dadosPlaca(perfil: Array<[number, number]>, espessura: number, bordaLisa = false): VertexData {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -207,21 +213,34 @@ export function dadosPlaca(perfil: Array<[number, number]>, espessura: number): 
     area += x0 * y1 - x1 * y0;
   }
   const sinal = area >= 0 ? 1 : -1;
+  const faces: [number, number][] = [];
   for (let i = 0; i < n; i++) {
     const [x0, y0] = perfil[i];
     const [x1, y1] = perfil[(i + 1) % n];
     const l = Math.hypot(x1 - x0, y1 - y0) || 1;
-    const nx = ((y1 - y0) / l) * sinal;
-    const ny = (-(x1 - x0) / l) * sinal;
+    faces.push([((y1 - y0) / l) * sinal, (-(x1 - x0) / l) * sinal]);
+  }
+  // (a normal do canto entre a face `a` e a `b`: a média, se a quina é suave; senão, a da face `a`)
+  const noCanto = (a: number, b: number): readonly [number, number] => {
+    const [fa, fb] = [faces[a], faces[(b + n) % n]];
+    if (!bordaLisa || fa[0] * fb[0] + fa[1] * fb[1] < 0.5) return fa;
+    const l = Math.hypot(fa[0] + fb[0], fa[1] + fb[1]) || 1;
+    return [(fa[0] + fb[0]) / l, (fa[1] + fb[1]) / l];
+  };
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = perfil[i];
+    const [x1, y1] = perfil[(i + 1) % n];
+    const n0 = noCanto(i, i - 1);
+    const n1 = noCanto(i, i + 1);
     const base = positions.length / 3;
-    for (const [x, y, z] of [
-      [x0, y0, h],
-      [x1, y1, h],
-      [x1, y1, -h],
-      [x0, y0, -h],
-    ]) {
+    for (const [x, y, z, nn] of [
+      [x0, y0, h, n0],
+      [x1, y1, h, n1],
+      [x1, y1, -h, n1],
+      [x0, y0, -h, n0],
+    ] as const) {
       positions.push(x, y, z);
-      normals.push(nx, ny, 0);
+      normals.push(nn[0], nn[1], 0);
       uvs.push(0, 0);
     }
     pushTri(positions, normals, indices, base, base + 1, base + 2);

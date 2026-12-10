@@ -44,6 +44,16 @@ export const ALCANCE_CARROSSEL = 3;
  */
 export const TOLDO_CARROSSEL = 3.9;
 
+/**
+ * O quanto cada morceguinho (com quem monta, o varão e o guidão) vira para fora da roda (rad,
+ * negativo: para fora). Acabamento de 9 dez: na roda de 2,2 com oito, o morceguinho de trás, reto
+ * na volta, punha a cara e a orelhona nas costas de quem monta no da frente (até 10 cm para dentro
+ * dela); virado um tico para fora, olhando para quem está vendo, a cabeça dele passa ao lado, longe
+ * das costas. Só o rumo do corpo muda: o lugar (os pés) e o sobe e desce são os mesmos, e o núcleo
+ * não usa o rumo.
+ */
+export const GIRO_MORCEGO = -0.25;
+
 /** O ângulo do morceguinho `i` no instante `t` (rad, só cresce). */
 export function anguloDoMorcego(i: number, t: number): number {
   return (DUAS_PI * t) / VOLTA_CARROSSEL_BAILE + (i * DUAS_PI) / MORCEGOS_CARROSSEL;
@@ -62,7 +72,7 @@ export function lugarNoCarrossel(c: CarrosselBaile, i: number, t: number): Lugar
     x: c.x + Math.sin(a) * c.raio,
     y: c.y + ASSENTO_MORCEGO + subidaDoMorcego(k, t) * ALTURA_SOBE_DESCE_MORCEGO,
     z: c.z + Math.cos(a) * c.raio,
-    yaw: a + Math.PI / 2,
+    yaw: a + Math.PI / 2 + GIRO_MORCEGO,
   };
 }
 

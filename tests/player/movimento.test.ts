@@ -6,7 +6,7 @@ import { ALTURA, SEMENTE_PADRAO, TAM_X, TAM_Z, gerarChunk, indice } from '../../
 function simular(
   d: ReturnType<typeof criarDetectorMovimento>,
   tempo: number,
-  estado: { noChao: boolean; velocidadeHoriz: number; correndo: boolean },
+  estado: { noChao: boolean; velocidadeHoriz: number; correndo: boolean; semPes?: boolean },
 ) {
   const dt = 0.01;
   const lista: string[] = [];
@@ -32,6 +32,16 @@ describe('detector de movimento', () => {
     expect(simular(ar, 1, { noChao: false, velocidadeHoriz: 4, correndo: false })).not.toContain(
       'passo',
     );
+  });
+
+  it('de vassoura (sem os pés no chão) não dá passo, e pulo e aterrissagem continuam', () => {
+    const v = criarDetectorMovimento();
+    const voando = { noChao: true, velocidadeHoriz: 6, correndo: true, semPes: true };
+    expect(simular(v, 2, voando)).toEqual([]);
+    expect(simular(v, 0.2, { ...voando, noChao: false })).toEqual(['pulo']);
+    expect(simular(v, 0.1, voando)).toEqual(['aterrissagem']);
+    // ao descer da vassoura, os passos voltam
+    expect(simular(v, 1.01, { ...voando, semPes: false })).toHaveLength(3);
   });
 
   it('pulo e aterrissagem', () => {
