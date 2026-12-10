@@ -18,6 +18,6 @@ Também valem para os itens 5 e 6:
 
 | Foto | O que mostra |
 |---|---|
-| `montada-a-bordo-dia`, `montada-a-bordo-noite` | ela montada, pela câmera do jogo: agora de lado, olhando o mastro, com a carinha do morceguinho dela na frente; deitado, a carinha acima da barra dos itens |
+| `montada-a-bordo-dia`, `montada-a-bordo-noite` | ela montada, pela câmera do jogo, de lado, olhando o mastro. (Corrigido na 2ª olhada: a carinha no meio era a do morceguinho de trás, encostada no pé dela, e não a do dela. Ver a rodada 2.) |
 | `montada-dia`, `montada-noite`, `montada-perto-*` | montada, de fora |
 | `carrossel-*`, `de-lado-*`, `de-costas-*`, `de-perto-*` | o carrossel e o morceguinho, sem mudança (para comparar) |
