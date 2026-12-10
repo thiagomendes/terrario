@@ -36,6 +36,9 @@ Decisões e preferências do dono que valem daqui para a frente e que não estã
   - da 2ª rodada em diante, o portão olha só o que mudou: grave segura sempre, e médio em peça que não mudou vai para uma lista consertada logo depois de publicar, que aparece no boletim.
 
   Não adotou: specs cortadas por atração; as specs continuam inteiras. A régua única das fotos e as medidas em pixels (tamanho do alvo da dica, controles tapando o assunto, claridade à noite) entram aos poucos, dentro das specs, quando o problema aparece.
+- **Faixa azul no pé da tela do iPhone** (9 dez): não consertar na web; some com a casca nativa (020).
+- **Arrumação diária do disco** (10 dez, depois de o WSL travar com 30 GB a mais num dia): todo dia, antes do relatório das 22h, rodar `scripts/arrumar-disco.sh --limpar`. Ele apaga sozinho o cache velho do Docker e as worktrees publicadas e paradas há 2 dias. O resto ele só relata, e vai ao dono no relatório do dia. Fechar a worktree de um conserto logo depois de publicar. O disco virtual do WSL no Windows não encolhe sozinho: compactar é com o dono.
+- **Máquina com o dono** (10 dez): quando ele pede para segurar, parar agentes, testes e contêineres na hora, e só retomar quando ele avisar.
 - **Agentes editam código só com Edit e Write** (16 nov): script de shell que reescreve arquivo é barrado pelo modo automático.
 
 ## Como o orquestrador vinha trabalhando (passagem para a nuvem, 4 dez 2026)
