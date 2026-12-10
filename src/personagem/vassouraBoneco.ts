@@ -23,6 +23,7 @@
 import type { Junta, Peca, RotacoesPose } from './boneco';
 import type { Pose } from './poses';
 import { Pecas } from './bonecoPremium';
+import { QUEDA_DA_CAPA_NA_GOLA } from './bonecoFesta';
 import type { EstadoAndar } from './brinquedoAndar';
 
 type V3 = [number, number, number];
@@ -243,6 +244,9 @@ export function comprimentoDaCapa(pecas: readonly Peca[]): number {
     else if (p.malha) for (let i = 1; i < p.malha.pos.length; i += 3) baixo = Math.min(baixo, p.malha.pos[i]);
     m = Math.min(m, p.pos[1] + baixo);
   }
+  // (com a gola alta, o pano cai da beira de baixo da gola, mais abaixo: do ombro até a barra é o
+  // mesmo de antes)
+  if (m < 0 && pecas.some((p) => p.nome === 'gola-pala')) m -= QUEDA_DA_CAPA_NA_GOLA;
   return m < 0 ? -m : 0;
 }
 

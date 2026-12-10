@@ -23,6 +23,7 @@ import {
   orelhasDeBichinho,
   panoDaCapa,
   perfilAsaDeMorcego,
+  QUEDA_DA_CAPA_NA_GOLA,
   pontasRedondas,
   rabinhoEBigodeDeGatinho,
   type FormaDaCapa,
@@ -1045,7 +1046,14 @@ export function vestirFantasia(
       case 'capa': {
         const emb = corDaPeca(f, 'emblema');
         const comp = Math.min(0.66, quadril + troncoH - 0.1);
-        panoDaCapa(pecas, 'capa-pano', formaCapaComprida(comp), 0.02, c, { brilho: 0.28 });
+        // (com a gola alta, o pano cai da beira de baixo da gola, mais abaixo e mais atrás:
+        // `pivoDaCapaNaGola`. A barra fica na mesma altura, e o pano volta um tico para as pernas,
+        // como uma capa pendurada na gola)
+        const naGola = vestidas.some((q) => q.tipo === 'gola-alta');
+        const forma = naGola
+          ? { ...formaCapaComprida(comp - QUEDA_DA_CAPA_NA_GOLA), barriga: -0.08 }
+          : formaCapaComprida(comp);
+        panoDaCapa(pecas, 'capa-pano', forma, 0.02, c, { brilho: 0.28 });
         // (a golinha e os broches presos no tronco: `noOmbroDaCapa`)
         caixa('capa-gola', 'tronco', 'tronco', [0.4, 0.075, 0.13], noOmbroDaCapa(m, [0, 0.015, 0.055]), emb, 0.035);
         for (const s of [-1, 1])

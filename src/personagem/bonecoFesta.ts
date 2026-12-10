@@ -362,18 +362,59 @@ export function golaAlta(pecas: Peca[], m: MedidasBoneco, cor: string, forro: st
   // para chegar no pano da gola atrás (nos modelos de tronco mais fino, a gola ficava solta). Rente
   // à beira de baixo da gola, uns 5 cm abaixo do alto do tronco, e só atrás da nuca, mais estreita que
   // o tronco: mais alta, a nuca entrava nela quando a cabeça deita para trás; mais larga, o cabelo
-  // comprido dos lados e a trança, dançando, e a mão que vai para trás correndo
-  por(pecas, 'gola-pala', 'tronco', 'tronco', 'caixa', [m.larg - 0.1, 0.06, 0.48], [0, troncoH - BASE_DA_GOLA - 0.036, -m.prof / 2 - 0.2], cor, {
-    raio: 0.03,
-  });
+  // comprido dos lados e a trança, dançando, e a mão que vai para trás correndo.
+  // Lista de depois da 027 (10 dez): reta, de lado ela saía do ombro como uma prateleira, com o pano
+  // da capa pendurado embaixo dela, em L. Agora ela desce dos ombros para trás até a beira de baixo
+  // da gola na nuca (`DESCE_GOLA`), e o pano da capa cai de lá (`pivoDaCapaNaGola`)
+  const { frente, tras } = palaDaGola(m);
+  const comp = Math.hypot(tras[1] - frente[1], tras[2] - frente[2]);
+  por(
+    pecas,
+    'gola-pala',
+    'tronco',
+    'tronco',
+    'caixa',
+    [m.larg - 0.1, 0.06, comp],
+    [0, (frente[1] + tras[1]) / 2, (frente[2] + tras[2]) / 2],
+    cor,
+    { raio: 0.03, rot: [-Math.atan2(frente[1] - tras[1], frente[2] - tras[2]), 0, 0] },
+  );
+}
+/**
+ * O quanto a beira de baixo da gola desce na nuca (blocos; dos lados do rosto, nada). Com ela, a
+ * pala desce dos ombros para trás, e o pano da capa cai da beira de baixo da gola.
+ */
+export const DESCE_GOLA = 0.08;
+/** E o quanto ela abre a mais lá (blocos): o cabelo comprido dos lados, no roqueiro, chegava lá. */
+const ABRE_GOLA = 0.09;
+/** O meio da ponta da frente (rente aos ombros) e da de trás (na gola) da pala, no tronco. */
+function palaDaGola(m: { troncoH: number; prof: number }): { frente: V3; tras: V3 } {
+  const y = m.troncoH - BASE_DA_GOLA - 0.036;
+  return { frente: [0, y, -m.prof / 2 + 0.04], tras: [0, y - DESCE_GOLA, -m.prof / 2 - 0.44 - ABRE_GOLA] };
+}
+/**
+ * Onde o pano da capa fica preso com a gola alta (a junta `capa`, no tronco): debaixo da ponta de
+ * trás da pala, na beira de baixo da gola, e não atrás dos ombros. O pano cai de lá, e a pala e a
+ * capa fazem, de lado, uma linha só descendo dos ombros.
+ */
+export function pivoDaCapaNaGola(m: { troncoH: number; prof: number }): V3 {
+  const { tras } = palaDaGola(m);
+  return [0, tras[1] - 0.03, tras[2] + 0.05];
 }
 /**
  * Até onde a gola dá a volta, de cada lado (rad, a partir da nuca), na altura `t`. Embaixo, ela
  * começa mais atrás dos ombros (0,7, e não 1,22): a ponta de baixo, em cima do ombro, entrava no
- * braço na passada larga e na mão levantada dançando; em cima, o leque abre como antes.
+ * braço na passada larga e na mão levantada dançando.
+ *
+ * Lista de depois da 027 (10 dez): em cima, ela ia até 1,52 (quase o lado da cabeça), e a frente
+ * de cada lado ficava do lado da orelha. De perfil parecia um tapa-orelha, e montada, vista de três
+ * quartos por trás, a aba de perto cruzava a bochecha. Agora o leque abre só até 1,15: a frente de
+ * cada lado fica na linha da nuca, atrás da orelha, e de frente a gola ainda sai dos dois lados da
+ * cabeça. (Mais para trás, ou deitando o alto para trás, ela subia acima da cabeça quando o corpo
+ * deita para a frente, na reverência e na vassoura.)
  */
 export function aberturaDaGola(t: number): number {
-  return 0.7 + 0.82 * t;
+  return 0.7 + 0.45 * t;
 }
 /**
  * O quanto as pontas de baixo da gola sobem dos ombros (blocos): na passada larga correndo, o
@@ -382,6 +423,11 @@ export function aberturaDaGola(t: number): number {
 const ERGUE_GOLA = 0.14;
 /** O quanto a beira de baixo da gola fica abaixo do alto do tronco, nas costas (blocos). */
 export const BASE_DA_GOLA = 0.05;
+/**
+ * O quanto o pano da capa fica mais abaixo com a gola alta (`pivoDaCapaNaGola`) que atrás dos
+ * ombros (blocos): o pano é mais curto este tanto, e a barra fica onde ficava.
+ */
+export const QUEDA_DA_CAPA_NA_GOLA = BASE_DA_GOLA + 0.036 + DESCE_GOLA;
 /** O forro da gola: um tico para dentro (`dr`) e mais baixo (`baixa`) que o pano. */
 export const GOLA_FORRO = { dr: 0.016, baixa: 0.02 } as const;
 /**
@@ -397,11 +443,19 @@ export function pontoDaGola(troncoH: number, t: number, u: number, dr = 0, baixa
   // (acerto do dono, 9 dez: mais larga embaixo, 0,59 e não 0,46, para o cabelo comprido, o chanel
   // e os cachos caberem dentro do forro, também com a cabeça batendo no gesto do roqueiro; em cima,
   // como antes)
-  const r = 0.59 + 0.09 * t ** 1.4 - dr;
+  // (lista de depois da 027, 10 dez: embaixo, na nuca, ela desce até a pala, `DESCE_GOLA`, e abre
+  // um tico mais, `ABRE_GOLA`; dos lados do rosto, como antes)
+  const nuca = (1 - t) ** 2 * (1 - u * u) ** 2;
+  const r = 0.59 + 0.09 * t ** 1.4 + ABRE_GOLA * nuca - dr;
   const th = u * aberturaDaGola(t);
   const h = alturaDaGola(u);
   const y =
-    troncoH - BASE_DA_GOLA + (ALTO_DA_GOLA - baixa) * t * h + PONTA_DA_GOLA * t ** 2 * Math.abs(u) ** 2.2 * h + ERGUE_GOLA * (1 - t) ** 2 * u * u;
+    troncoH -
+    BASE_DA_GOLA +
+    (ALTO_DA_GOLA - baixa) * t * h +
+    PONTA_DA_GOLA * t ** 2 * Math.abs(u) ** 2.2 * h +
+    ERGUE_GOLA * (1 - t) ** 2 * u * u -
+    DESCE_GOLA * nuca;
   return [r * Math.sin(th), y, -r * Math.cos(th)];
 }
 /**
@@ -409,9 +463,11 @@ export function pontoDaGola(troncoH: number, t: number, u: number, dr = 0, baixa
  * sobem a mais. Acabamento de 9 dez (2ª revisão): até o alto da cabeça, com as pontas levantadas,
  * a gola passava 12 cm acima dela, e montada no carrossel, com a câmera do jogo na altura dela, as
  * duas pontas saíam por cima do cabelo como chifres. Agora ela vai até a altura dos olhos: a
- * cabeça fica sempre acima dela (`golaAcompanhaCorpo.test.ts`).
+ * cabeça fica sempre acima dela (`golaAcompanhaCorpo.test.ts`). Lista de depois da 027 (10 dez):
+ * com a frente de cada lado mais para trás (`aberturaDaGola`), o alto dela sobe mais quando o corpo
+ * deita para a frente (na vassoura); 2,5 cm mais baixa, a cabeça segue acima dela.
  */
-const ALTO_DA_GOLA = 0.58;
+const ALTO_DA_GOLA = 0.555;
 const PONTA_DA_GOLA = 0.04;
 /**
  * O quanto a gola sobe em cada ponto da volta (1 dos lados do rosto, `NUCA_DA_GOLA` atrás da nuca).

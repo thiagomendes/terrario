@@ -15,6 +15,7 @@ import {
   type MedidasBoneco,
 } from './bonecoFantasia';
 import { vestirPremiumNoPlano } from './bonecoPremium';
+import { pivoDaCapaNaGola } from './bonecoFesta';
 import { pecasVestidas, type FantasiaVestida } from './fantasias';
 import { acessorioEscondido } from './tesouroEFantasia';
 import { temPes } from './brinquedoAndar';
@@ -990,6 +991,11 @@ export function planoBoneco(a: Aparencia): PlanoBoneco {
   }
   // spec 023: os premium de roupa e de costas, por cima do look e da fantasia
   if (a.premium) vestirPremiumNoPlano(a.premium, pecas, medidas, !!vestidaAgora);
+  // lista de depois da 027 (10 dez, decisão do orquestrador): com capa, o cachecol fica, por cima
+  // dela, como se veste de verdade (a criança escolheu os dois)
+  if (pecas.some((p) => p.junta === 'capa')) cachecolPorCimaDaCapa(pecas);
+  // (e, com a gola alta, o pano da capa cai da beira de baixo da gola: `pivoDaCapaNaGola`)
+  if (pecas.some((p) => p.nome === 'gola-alta')) juntas.capa = { ...juntas.capa, pos: pivoDaCapaNaGola(medidas) };
   // spec 026: de patins (só na Vila Neon), por cima do sapato, das botas e do tênis
   if (a.patins) vestirPatins(pecas, medidas);
   // parte 3: de skate (a prancha debaixo dos pés; o corpo sobe em cima dela na pose)
@@ -1012,6 +1018,23 @@ export function planoBoneco(a: Aparencia): PlanoBoneco {
   // ganha o joelho; esticada, é a mesma perna de antes
   if (!a.patins && !a.skate && temPes(a.premium?.andar)) dividirPernas(plano);
   return plano;
+}
+
+/**
+ * O cachecol com capa (lista de depois da 027, 10 dez): em volta do pescoço, a volta de trás dele
+ * passava pela beira de cima do pano e pela gola de ouro da capa de estrelas, e a capa levantada
+ * andando cortava o cachecol (uns 9 cm). Com capa, ele vai um tico para trás (`para`) e inclina,
+ * alto na nuca e baixo no peito (`inclina`, rad), como um cachecol de verdade por cima da gola: a
+ * volta de trás fica acima da beira do pano, e a capa sai de baixo dele.
+ */
+export const CACHECOL_SOBRE_A_CAPA = { para: 0.06, inclina: 0.3 } as const;
+
+/** Com capa, o cachecol vai por cima dela (`CACHECOL_SOBRE_A_CAPA`). */
+function cachecolPorCimaDaCapa(pecas: Peca[]): void {
+  const c = pecas.find((p) => p.nome === 'cachecol');
+  if (!c) return;
+  c.pos = [c.pos[0], c.pos[1], c.pos[2] - CACHECOL_SOBRE_A_CAPA.para];
+  c.rot = [CACHECOL_SOBRE_A_CAPA.inclina, 0, 0];
 }
 
 /**

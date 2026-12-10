@@ -706,9 +706,10 @@ const EH_PERNA = /^perna[ED]-(perna|sapato|bota)/;
 const EH_BRACO = /^braco[ED]-(manga|ombro|punho|mao|bufante|dragona|xadrez)/;
 /**
  * O que enfeita a beira de cima da capa, preso no tronco: a gola alta (com o rolinho da beira, 9
- * dez) e a golinha, a pelúcia e os broches.
+ * dez) e a golinha, a pelúcia e os broches. E o cachecol, que com capa vai por cima dela (lista de
+ * depois da 027, 10 dez): pode ficar atrás do pano, só não pode cortá-lo.
  */
-const EH_ENFEITE_DA_CAPA = /^(gola-(alta|pala|beira)|capa-(gola|pelucia|broche))/;
+const EH_ENFEITE_DA_CAPA = /^(gola-(alta|pala|beira)|capa-(gola|pelucia|broche)|cachecol$)/;
 /**
  * O pano curvo da capa (lista de depois da 027, 10 dez: a malha no lugar da placa reta). A bainha
  * (`-bainha`) vai pela beira dele, e a grossura dela é a do pano (`tamanho[2]`).

@@ -31,15 +31,6 @@ const CAPAS: Array<{ quem: string; a: (base: Aparencia) => Aparencia; fundo: num
  */
 const NO_PANO = /^capa-(estrela|poeira|lua)/;
 
-/**
- * O que já atravessava antes da malha curva e fica anotado (lista de depois da 027, 10 dez): o anel
- * do cachecol da tecelã passa pelo alto da capa de estrelas quando ela levanta (no pulo e no começo
- * do sentar: 11 cm na placa reta de antes, 9 cm agora). O cachecol só aparece com a capa de
- * estrelas (a fantasia tira o enfeite); fica para uma decisão do dono (guardar o cachecol debaixo
- * da capa, como a mochila, tira da vista algo que a criança escolheu).
- */
-const JA_ATRAVESSAVA = (rotulo: string, peca: string) => rotulo === 'capa de estrelas' && peca === 'cachecol';
-
 const EH_PANO = /^capa-(pano|veludo)$/;
 
 /** O fundo do pano (em z, no espaço dele), com a bainha. */
@@ -74,7 +65,6 @@ describe('as capas de lado são pano, e não uma vara (lista de depois da 027)',
     ];
     const falhas: string[] = [];
     let capas = 0;
-    let anotado = 0;
     for (const v of vestir)
       for (const modelo of IDS_MODELOS)
         for (const corpo of CORPOS) {
@@ -85,10 +75,6 @@ describe('as capas de lado são pano, e não uma vara (lista de depois da 027)',
           for (const p of poses)
             for (const x of conferirBalanco(plano, girosDaPose(p), escalasDaPose(p))) {
               if (x.tipo !== 'capa' || NO_PANO.test(x.outra)) continue;
-              if (JA_ATRAVESSAVA(v.rotulo, x.peca)) {
-                anotado = Math.max(anotado, x.medida);
-                continue;
-              }
               const k = `${x.peca}/${x.outra}`;
               if ((pior.get(k)?.medida ?? 0) < x.medida) pior.set(k, { medida: x.medida, pose: p.nome });
             }
@@ -96,8 +82,25 @@ describe('as capas de lado são pano, e não uma vara (lista de depois da 027)',
         }
     expect(capas).toBeGreaterThan(0);
     expect(falhas.slice(0, 30)).toEqual([]);
-    // (o anotado não piora: 9,1 cm hoje)
-    console.log(`CACHECOL na capa de estrelas levantada: ${anotado.toFixed(3)}`);
-    expect(anotado).toBeLessThanOrEqual(0.092);
+  }, 600_000);
+
+  it('com capa, o cachecol vai por cima dela: a volta de trás fica atrás do pano, sem cortá-lo', () => {
+    // (lista de depois da 027, 10 dez, decisão do orquestrador: a criança escolheu os dois, e o
+    // cachecol não some; antes, a capa de estrelas levantada cortava a volta de trás dele, 9 cm)
+    let vistos = 0;
+    for (const modelo of IDS_MODELOS)
+      for (const corpo of CORPOS) {
+        const base = { ...aplicarCorpo(aparenciaPadrao(modelo), corpo), acessorio: 'cachecol' as const };
+        const sem = planoBoneco(base).pecas.find((p) => p.nome === 'cachecol')!;
+        const plano = planoBoneco({ ...base, premium: { costas: 'capa-estrelas' } });
+        const com = plano.pecas.find((p) => p.nome === 'cachecol')!;
+        // (fica no pescoço, só que para trás)
+        expect(com.pos[2]).toBeLessThan(sem.pos[2]);
+        vistos++;
+        for (const p of posesDeTeste())
+          for (const x of conferirBalanco(plano, girosDaPose(p), escalasDaPose(p)))
+            expect(x.tipo === 'capa' && x.peca === 'cachecol' ? `${modelo} ${corpo} ${p.nome}: ${x.medida.toFixed(3)}` : '').toBe('');
+      }
+    expect(vistos).toBeGreaterThan(0);
   }, 600_000);
 });
