@@ -15,7 +15,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
    - a câmera montada no carrossel com a tela deitada mais perto;
    - fotos regravadas.
    - **Conferência:** 85 min e mais 47 min, com a paridade 36/36; nada caiu só no ramo.
-1a'. **Lista de depois dos acabamentos** (médios e detalhes dos revisores de 9 dez, conserto solto antes da 020):
+1a'. **Lista de depois dos acabamentos** (médios e detalhes dos revisores de 9 dez, conserto solto antes da 020). **10 dez:** feitos no ramo `fix/027-depois`, falta a conferência e publicar (ver a Situação da 027). Sobram para uma próxima: a capa de estrelas de lado que lembra varinha, a "prateleira" da capa do vampiro de lado, o vampiro escuro à noite sobre o morceguinho, o príncipe que parece careca de costas, a manchinha no queixo e a tira na nuca do morceguinho, e o pedreiro grande atrás do joystick na foto da chegada.
    - a capa vista de lado vira uma vara ou tábua dura (vampiro, herói, estrelas, bruxinha, príncipe);
    - a vampirinha montada, vista de três quartos por trás: a aba da gola cruza a bochecha;
    - a aba da gola de perfil parece tapa-orelha;
@@ -26,7 +26,7 @@ Ideias e pedidos do dono que ainda não viraram spec, e a fila combinada. A orde
    - o morceguinho: a mancha cinza sob o queixo de noite e a tira clara na nuca;
    - as réguas exatas que não fecham: a coxa de quem monta entra de 4 a 10 cm no corpo do morceguinho, e a gola alta encosta uns 4 cm na orelhona do de trás. Os testes seguem com a conta antiga e registram a exata.
    - **Quarentena:** `lampioes-027:174` (um bicho nasceu ou sumiu na medida) e `premium-presentes:298` (1101 ms, com teto de 1000) caíram na conferência de 9 dez.
-1b. **Defeito antigo: a mãozinha da dica na chegada** (`guia-chegada` c6, `e2e/guia-chegada.spec.ts:212`): a mãozinha não aparece em até 4 s. Cai também na `main` (achado na conferência da 027, 9 dez).
+1b. **(Consertado em 10 dez no ramo `fix/guia-chegada-c6`, junto com a 1a'.) Defeito antigo: a mãozinha da dica na chegada** (`guia-chegada` c6, `e2e/guia-chegada.spec.ts:212`): a mãozinha não aparece em até 4 s. Cai também na `main` (achado na conferência da 027, 9 dez).
 1c. **Limpeza:**
    - o `Ref.barra` espelha a caixa e deixa as varetas quase transparentes; é usado em 206 lugares de outros mundos;
    - `encaixeFantasias` e `encaixeFantasiasFesta` com uns 200 s no Vitest: passar para a régua com chave;
